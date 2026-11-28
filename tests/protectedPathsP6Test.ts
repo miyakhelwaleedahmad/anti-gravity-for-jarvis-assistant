@@ -13,7 +13,9 @@
  *      itself
  *   C  the same paths written another way are refused too: "./" in front,
  *      other letter case (one file on Windows); also the older rules
- *      (security/, .env, package.json), which "./" used to get past
+ *      (security/, .env, package.json), which "./" used to get past; and
+ *      the other Windows names of one file (trailing dot or space, ":stream",
+ *      a "~1" short name)
  *   D  ordinary files are still allowed
  *   E  lintPatch() reports a patch that changes a protected file
  *   F  a code defect in a protected file is refused before any worktree is
@@ -79,12 +81,17 @@ ok('B  every listed path (and every file under core/agents/, a new one too) is r
 ok('B  the list itself is refused', refused(LIST), pathProblem(LIST) ?? 'allowed');
 
 console.log('\n--- C. Written another way, still refused ---');
+// The same file spelled differently: refused by the rule for that file, not by some other refusal.
 for (const p of ['./bridge/modelRouter.ts', 'Bridge/ModelRouter.ts', 'CORE/AGENTS/agentManager.ts', 'core/./codeRepair.ts', 'JARVIS.TS', 'bridge\\modelRouter.ts', './security/riskEngine.ts', 'Security/riskEngine.ts', '.ENV', './package.json']) {
-  ok(`C  ${p}`, !!pathProblem(p), pathProblem(p) ?? 'allowed');
+  ok(`C  ${p}: refused as a file no repair may change`, refused(p), pathProblem(p) ?? 'allowed');
+}
+// Other Windows names of one file: refused as not a plain path, before any rule is tried.
+for (const p of ['bridge/modelRouter.ts.', 'bridge/modelRouter.ts ', 'bridge/modelRouter.ts::$DATA', 'core/codeRepair.ts:x', 'bridge/MODELR~1.TS', 'SECURI~1/riskEngine.ts']) {
+  ok(`C  ${JSON.stringify(p)}: refused as not a plain path`, /not a plain repository path/.test(pathProblem(p) ?? ''), pathProblem(p) ?? 'allowed');
 }
 
 console.log('\n--- D. Ordinary files are still allowed ---');
-for (const p of ['core/goalExecutor.ts', 'tools/fsTools.ts', 'tests/addRegressionTest.ts', 'bridge/openaiProvider.ts', 'core/agentsNotes.ts', 'docs/notes.md']) {
+for (const p of ['core/goalExecutor.ts', 'tools/fsTools.ts', 'tests/addRegressionTest.ts', 'bridge/openaiProvider.ts', 'core/agentsNotes.ts', 'docs/notes.md', 'docs/v1.2/notes.md', 'core/.hidden/x.ts', 'tests/a.b.cTest.ts']) {
   ok(`D  ${p}`, pathProblem(p) === undefined, pathProblem(p) ?? '');
 }
 
@@ -101,6 +108,7 @@ console.log('\n--- F. A defect in a protected file is refused before any work --
     return codeRepairProblem(issue);
   };
   ok('F  bridge/modelRouter.ts: refused', /does not change/.test(at('bridge/modelRouter.ts') ?? ''), at('bridge/modelRouter.ts') ?? 'qualifies');
+  ok('F  core/worktreeExecutor.ts (the code that enforces these rules): refused', /does not change/.test(at('core/worktreeExecutor.ts') ?? ''), at('core/worktreeExecutor.ts') ?? 'qualifies');
   ok('F  core/agents/behaviors/toolLoop.ts: refused', /does not change/.test(at('core/agents/behaviors/toolLoop.ts') ?? ''), at('core/agents/behaviors/toolLoop.ts') ?? 'qualifies');
   ok('F  core/goalExecutor.ts: still qualifies', at('core/goalExecutor.ts') === undefined, at('core/goalExecutor.ts') ?? '');
 }

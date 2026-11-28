@@ -124,6 +124,9 @@ export function pathProblem(rel: string): string | undefined {
   const p = String(rel).replace(/\\/g, '/');
   if (!p || p.startsWith('/') || /^[A-Za-z]:/.test(p)) return `${p || '(empty)'} is not a repository-relative path`;
   if (p.split('/').some((s) => s === '..' || s === '')) return `${p} leaves the repository`;
+  // Windows names one file several ways: a trailing dot or space is dropped, "name:stream" (or "::$DATA") is the
+  // same file, "NAME~1.TS" is its short name. None is a plain repository path, so none can hide a rule below.
+  if (p.split('/').some((s) => s !== '.' && (/[. ]$/.test(s) || s.includes(':') || /~\d/.test(s)))) return `${p} is not a plain repository path (a trailing dot or space, a ":" or a short "~1" name)`;
   // The file the path names: "./" parts dropped, letter case ignored (one file on Windows), so neither hides a rule below.
   const file = p.split('/').filter((s) => s !== '.').join('/');
   const hit = FORBIDDEN_PATHS.find((re) => re.test(file) || re.test(file.toLowerCase()));
