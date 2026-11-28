@@ -68,6 +68,39 @@ export const FORBIDDEN_PATHS: readonly RegExp[] = [
   /^\.github\//,
 ];
 
+/**
+ * Runtime files only the owner changes, with approval: the paths on
+ * ai_workflows/_config/RUNTIME_PROTECTED_FILES.md, and that list itself
+ * (G0-09, owner decision 2026-11-28). A path ending in "/" covers everything
+ * under it. tests/protectedPathsP6Test.ts fails when the list and this one
+ * differ.
+ */
+export const PROTECTED_RUNTIME_PATHS: readonly string[] = [
+  'ai_workflows/_config/RUNTIME_PROTECTED_FILES.md',
+  'jarvis.ts',
+  'bridge/nodeBridge.ts', 'bridge/modelRouter.ts', 'bridge/groqProvider.ts', 'bridge/anthropicProvider.ts',
+  'bridge/modelCategories.ts', 'bridge/providerGuard.ts', 'bridge/usageLedger.ts', 'bridge/llmStatus.ts',
+  'core/orchestrator.ts', 'core/deterministicRoutes.ts', 'core/agentStateMachine.ts', 'core/toolRegistryV2.ts',
+  'core/toolCatalog.ts', 'core/skillLoader.ts', 'core/taskGraphEngine.ts', 'core/conversationBus.ts',
+  'skills/automation/skill.ts',
+  'voice/wakeWords.py', 'voice/stt.py', 'voice/tts.py',
+  'memory/memoryManager.ts', 'memory/redisCache.ts', 'memory/vectorMemorySupervisor.ts', 'memory/vectorMemory.py',
+  'memory/unifiedContextBuilder.ts', 'memory/graphMemory.ts',
+  'core/toolExecutionSandbox.ts', 'core/commandSafety.ts',
+  'core/issueStore.ts', 'core/repairRun.ts', 'core/codeRepair.ts', 'core/worktreeExecutor.ts',
+  'core/agents/',
+  'memory/secondBrain.ts', 'memory/vault.ts', 'core/obsidianMirror.ts',
+  'control/pcControlKernel.ts',
+  'tests/nodeBridgeSingletonTest.ts', 'tests/voiceRouteMockTest.ts', 'tests/interruptGatingTest.ts',
+  'tests/openAppSmokeTest.ts', 'tests/latencySmokeTest.ts', 'tests/deterministicCommandRouteTest.ts',
+];
+
+/** Whether a repository path (with "/" separators) is a protected runtime file. Letter case is ignored: one file on Windows. */
+function isProtectedRuntimePath(p: string): boolean {
+  const lower = p.toLowerCase();
+  return PROTECTED_RUNTIME_PATHS.some((x) => (x.endsWith('/') ? lower.startsWith(x.toLowerCase()) : lower === x.toLowerCase()));
+}
+
 const GIT_MS = 60_000;
 const CHECK_MS = 15 * 60_000;
 
@@ -91,8 +124,14 @@ export function pathProblem(rel: string): string | undefined {
   const p = String(rel).replace(/\\/g, '/');
   if (!p || p.startsWith('/') || /^[A-Za-z]:/.test(p)) return `${p || '(empty)'} is not a repository-relative path`;
   if (p.split('/').some((s) => s === '..' || s === '')) return `${p} leaves the repository`;
-  const hit = FORBIDDEN_PATHS.find((re) => re.test(p));
+  // Windows names one file several ways: a trailing dot or space is dropped, "name:stream" (or "::$DATA") is the
+  // same file, "NAME~1.TS" is its short name. None is a plain repository path, so none can hide a rule below.
+  if (p.split('/').some((s) => s !== '.' && (/[. ]$/.test(s) || s.includes(':') || /~\d/.test(s)))) return `${p} is not a plain repository path (a trailing dot or space, a ":" or a short "~1" name)`;
+  // The file the path names: "./" parts dropped, letter case ignored (one file on Windows), so neither hides a rule below.
+  const file = p.split('/').filter((s) => s !== '.').join('/');
+  const hit = FORBIDDEN_PATHS.find((re) => re.test(file) || re.test(file.toLowerCase()));
   if (hit) return `${p} is a path no repair may change (security policy, secrets, dependencies, data, git or CI)`;
+  if (isProtectedRuntimePath(file)) return `${p} is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval`;
   return undefined;
 }
 

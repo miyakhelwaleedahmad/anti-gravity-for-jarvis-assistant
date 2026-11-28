@@ -7,6 +7,11 @@
 > 4. Post-implementation verification (stages/05_verification/)
 >
 > Paths checked against the repository on 2026-10-23 (`claude/jarvis-repair`).
+>
+> Code repair never changes a file on this list, or this list itself
+> (`PROTECTED_RUNTIME_PATHS` in `core/worktreeExecutor.ts`, G0-09, owner
+> decision 2026-11-28). When you add or remove a path here, change that list
+> too: `tests/protectedPathsP6Test.ts` fails until both agree.
 
 ---
 
@@ -32,10 +37,16 @@ bridge/nodeBridge.ts               ← WebSocket server, READY client registry, 
 bridge/modelRouter.ts              ← LLM routing and failover (Gemini/Groq; Claude first when JARVIS_LLM_PROVIDER=anthropic)
 bridge/groqProvider.ts             ← OpenAI-compatible client (Gemini or Groq)
 bridge/anthropicProvider.ts        ← Claude client (official SDK)
+bridge/modelCategories.ts          ← Routes per kind of call (JARVIS_MODEL_*), strict routes, independent QA
+bridge/providerGuard.ts            ← Per-provider breaker, request limits and capability refusals
+bridge/usageLedger.ts              ← Record of every model call (provider, model, tokens, refusals)
+bridge/llmStatus.ts                ← Provider health and fallback notice shown on the dashboard
 ```
 
 **Why protected:** NodeBridge is a singleton. Duplicate starts cause EADDRINUSE.
-Model router changes affect all LLM responses.
+Model router changes affect all LLM responses. The route, guard, ledger and
+status files decide which model answers, what it may be sent, and what the
+owner is told about it.
 
 ---
 

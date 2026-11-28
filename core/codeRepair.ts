@@ -35,7 +35,7 @@ import * as path from 'path';
 import { dataRoot, getWorkspaceRoot } from './workspaceRoot.js';
 import { issueStore as defaultStore, isActive, type Issue, type IssueStore } from './issueStore.js';
 import { REPO_ROOT } from './sourceLocation.js';
-import { WorktreeExecutor, checkoutState, lintPatch, type CheckCommand, type CheckResult, type FileChange, type Worktree } from './worktreeExecutor.js';
+import { WorktreeExecutor, checkoutState, lintPatch, pathProblem, type CheckCommand, type CheckResult, type FileChange, type Worktree } from './worktreeExecutor.js';
 import { redact } from '../security/redactor.js';
 
 export interface RepairBrief {
@@ -100,7 +100,8 @@ export function codeRepairProblem(issue: Issue | undefined): string | undefined 
   if (issue.category !== 'code_defect') return `the issue is a ${issue.category} failure, not a code defect; code repair is only for faults in JARVIS's own code`;
   const loc = issue.sourceLocation;
   if (loc.status !== 'KNOWN' || !loc.file || !loc.line) return `the failing line is not known (${loc.status}: ${loc.reason ?? 'no stack trace'}), and a repair is not guessed`;
-  if (/^(security\/|tests\/|node_modules\/)/.test(loc.file)) return `the failure is in ${loc.file}, which code repair does not change`;
+  // Also a protected runtime file (core/worktreeExecutor.ts): refused here, before any worktree is made.
+  if (/^(security\/|tests\/|node_modules\/)/.test(loc.file) || pathProblem(loc.file)) return `the failure is in ${loc.file}, which code repair does not change`;
   return undefined;
 }
 
