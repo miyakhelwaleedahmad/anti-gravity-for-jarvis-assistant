@@ -225,11 +225,26 @@ export class GroqProvider implements ILLMProvider {
       : GroqProvider.sharedState;
   }
 
+  /**
+   * Token counts of each finished stream, by its request (the router reads
+   * them with streamUsageFor). A stream asks for them with
+   * stream_options.include_usage; they used to be missing, so every spoken
+   * reply was recorded as "? in / ? out" (PC run 2026-11-29).
+   */
+  private readonly streamUsageByRequest = new WeakMap<ILLMRequest, NonNullable<ILLMResponse["usage"]>>();
+  /** Token counts of the last finished stream (null: it sent none). Read streamUsageFor() for one request's. */
+  lastStreamUsage: ILLMResponse["usage"] | null = null;
+
+  /** The token counts of this request's stream; undefined if it sent none or has not finished. */
+  streamUsageFor(request: ILLMRequest): ILLMResponse["usage"] | undefined {
+    return this.streamUsageByRequest.get(request);
+  }
+
   /** What this client passes through (bridge/llmTypes.ts). Images are untested here, so not claimed. */
   capabilities(): ProviderCapabilities {
     return {
       streaming: true, toolCalling: true, structuredOutput: false, imageInput: false, audioInput: false,
-      audioOutput: false, webSearch: false, reportsUsage: true, reportsStreamUsage: false,
+      audioOutput: false, webSearch: false, reportsUsage: true, reportsStreamUsage: true,
       cancellation: true, ownBreaker: true,
     };
   }
@@ -488,10 +503,14 @@ export class GroqProvider implements ILLMProvider {
     const MAX_ATTEMPTS = LLM_MAX_ATTEMPTS;
     let response: Response | null = null;
     let lastError: Error | null = null;
+    // Ask for the stream's token counts. A server that does not know the
+    // option is asked once more without it, so the reply still streams.
+    let askForUsage = true;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const body = this.buildBody(request, currentModel, request.max_tokens ?? llmConfig.maxTokens);
       body.stream = true;
+      if (askForUsage) body.stream_options = { include_usage: true };
 
       let res: Response;
       try {
@@ -524,8 +543,15 @@ export class GroqProvider implements ILLMProvider {
       }
 
       if (!res.ok) {
+        const detail = await readErrorText(res);
+        if (askForUsage && res.status === 400 && /stream_options|include_usage/i.test(detail)) {
+          console.warn(`${TAG()} The server refused stream_options; streaming without token counts.`);
+          askForUsage = false;
+          attempt--;   // the same request without the option: not a failed attempt
+          continue;
+        }
         // Not retried, and not re-sent through chat(): it would fail the same way.
-        throw new LLMHttpError(res.status, `${PROVIDER_LABEL()} streaming error ${res.status}: ${await readErrorText(res)}`);
+        throw new LLMHttpError(res.status, `${PROVIDER_LABEL()} streaming error ${res.status}: ${detail}`);
       }
 
       this.handle429Success();
@@ -541,6 +567,9 @@ export class GroqProvider implements ILLMProvider {
     const reader = response.body.getReader();
     const decoder = new TextDecoder("utf-8");
     let buffer = "";
+    // Gemini sends the running totals on every chunk, Groq once under
+    // x_groq.usage on an extra last chunk: keep the latest, never add them up.
+    let reported: Record<string, unknown> | undefined;
 
     while (true) {
       if (request.signal?.aborted) {
@@ -557,9 +586,11 @@ export class GroqProvider implements ILLMProvider {
       for (const line of lines) {
         if (line.startsWith('data: ')) {
           const dataStr = line.slice(6).trim();
-          if (dataStr === '[DONE]') return;
+          if (dataStr === '[DONE]') { this.noteStreamUsage(request, reported); return; }
           try {
             const data = JSON.parse(dataStr);
+            const counts = data?.x_groq?.usage ?? data?.usage;
+            if (counts && typeof counts === "object") reported = counts;
             const piece = data?.choices?.[0]?.delta?.content;
             if (piece) yield piece;
           } catch {
@@ -568,6 +599,16 @@ export class GroqProvider implements ILLMProvider {
         }
       }
     }
+    this.noteStreamUsage(request, reported);
+  }
+
+  /** Keeps a finished stream's token counts for its request; none sent: unknown, not the last stream's. */
+  private noteStreamUsage(request: ILLMRequest, counts: Record<string, unknown> | undefined): void {
+    const num = (v: unknown) => (typeof v === "number" ? v : null);
+    if (!counts) { this.lastStreamUsage = null; return; }
+    const usage = { promptTokens: num(counts.prompt_tokens), completionTokens: num(counts.completion_tokens), totalTokens: num(counts.total_tokens) };
+    this.streamUsageByRequest.set(request, usage);
+    this.lastStreamUsage = usage;
   }
 
   /**

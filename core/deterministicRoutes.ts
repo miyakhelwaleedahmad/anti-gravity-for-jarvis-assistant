@@ -30,6 +30,12 @@ const THANKS = /^(?:(?:ok|okay|cool|alright) )?(?:thanks|thank you)(?: (?:jarvis
 // JARVIS has no voice command that closes itself; this is said, nothing is done.
 const CLOSE_JARVIS = /^close (?:jarvis|jar)$/;
 const CLOSE_JARVIS_REPLY = "I can't close myself by voice, sir. Close my window or press Ctrl+C.";
+// PC run 2026-11-29: "are you listening me" went to the planner and two model
+// calls, 20 s for "Yes, sir, I am listening." Asking whether JARVIS hears you
+// needs no model. Matched after the voice clean-up, which drops "can you"
+// ("can you hear me" arrives as "hear me"). "are you there" stays the greeting.
+const PRESENCE_CHECK = /^(?:(?:hello|hi|hey) )?(?:jarvis )?(?:are you (?:listening(?: to me| me)?|still listening|awake|still there|with me)|(?:do you )?hear me|you there|(?:respond|reply|answer)(?: to)? me)(?: jarvis)?$/;
+const PRESENCE_REPLY = "Yes, sir. I'm listening.";
 
 /** Routes that only say something: nothing to do, nothing to wait for. */
 const SMALL_TALK_ROUTES = new Set(['simple_reply', 'greeting']);
@@ -354,6 +360,9 @@ export function matchDeterministicCommand(input: string, continueOfferOpen = fal
   const greetings = ['hello', 'hi', 'hey', 'are you there', 'jarvis hello', 'jarvis hi'];
   if (greetings.includes(clean)) {
     return { type: 'greeting', reply: 'Hello, sir. How may I assist you today?' };
+  }
+  if (PRESENCE_CHECK.test(clean)) {
+    return { type: 'simple_reply', reply: PRESENCE_REPLY };
   }
 
   // 3. Capabilities / Identity — from the tool registry, not a fixed sentence.
