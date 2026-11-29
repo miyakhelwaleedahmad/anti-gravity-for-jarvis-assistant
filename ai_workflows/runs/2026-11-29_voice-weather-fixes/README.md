@@ -56,14 +56,20 @@ and #13.
 
 ## Not verified / open
 
-- Gemini stream token counts on the real service: not seen yet. The replies
-  in the PC runs came from planning (not streamed), and the weather reply now
-  needs no second model call. To check: a request whose answer is streamed
-  after a tool, then look for `[LLM usage] ... streamed` with numbers.
+- Gemini stream token counts on the real service: seen on the owner's PC
+  later the same day (`595 in / 32 out tokens ... streamed`); see
+  `2026-11-29_fallback-missing-args/`. Closed.
 - An unknown place: `get_weather` fails, and its fallback `web_search` is called
-  without a query ("web search requires a query argument"). Not fixed.
-- STT crashed once at start (`exit code 3221226356`) on the PC and was restarted
-  by self-healing within 3 s. Not investigated.
+  without a query ("web search requires a query argument"). Fixed in
+  `2026-11-29_fallback-missing-args/`.
+- STT crashed once at start (`exit code 3221226356` = `0xC0000374`, heap
+  corruption) on the PC and was restarted by self-healing within 3 s. Looked
+  into on 2026-11-29: neither Windows log on the PC has an entry for it
+  (`wevtutil` queries of "Application Error" and "Windows Error Reporting":
+  no `python.exe` entry; the newest Application Error is from 2026-10-27).
+  Not seen in the two later runs. No code change (no evidence of the cause);
+  if it comes back, a crash dump (WER LocalDumps for python.exe, owner's
+  approval) is the next step.
 - Gemini latency on the PC (timeouts of 20 s, one `503 high demand`) is on the
   provider's side.
 - Review: no separate review session; GitHub's review bots skipped (CodeRabbit:
