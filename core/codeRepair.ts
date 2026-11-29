@@ -50,7 +50,7 @@ export interface RepairBrief {
 }
 
 export interface PatchProposal {
-  /** Whole new contents of each changed file. */
+  /** Each changed file: small edits to an existing file, or the whole content of a new or small one (G0-10). */
   files: FileChange[];
   /** Name of the regression test the patch adds (tests/<name>.ts), which must fail before and pass after. */
   testName?: string;
@@ -67,8 +67,11 @@ export interface CodeRepairDeps {
   review?: (diff: string, brief: RepairBrief) => Promise<{ approved: boolean; notes: string; tokens?: number | null }>;
   /** The checks for a patch (default: type check + tests touching the changed files + its regression test). */
   checks?: (changed: string[], testName: string | undefined, wt: Worktree) => CheckCommand[];
-  /** Whether the regression test fails on the unpatched code (default: run it at the base commit). */
-  testFailsBefore?: (testName: string, wt: Worktree) => Promise<boolean>;
+  /**
+   * Whether the regression test fails on the unpatched code (default: run it at the base commit). true: it does,
+   * by reporting a failed check; false: it passes; a string: why its failure does not count (G0-11).
+   */
+  testFailsBefore?: (testName: string, wt: Worktree) => Promise<boolean | string>;
   now?: () => number;
 }
 
@@ -140,23 +143,47 @@ function defaultChecks(changed: string[], testName: string | undefined, wt: Work
   ];
 }
 
+/**
+ * The author's JSON reply as a patch. Each file is either edits to an existing
+ * file ({"path","edits":[{"old","new"}]}) or the whole content of a new or
+ * small file ({"path","content"}); an entry with neither, or an edit with
+ * empty old text, is refused here (G0-10).
+ */
+export function parseAuthorReply(text: string, tokens: number | null = null): PatchProposal {
+  const raw = text.replace(/^```(?:json)?\s*|\s*```\s*$/g, '').trim();
+  const body = JSON.parse(raw) as { files?: unknown; testName?: unknown; explanation?: unknown };
+  if (!Array.isArray(body.files) || !body.files.length) throw new Error('the author returned no files');
+  const files = body.files.map((entry, i): FileChange => {
+    const f = (entry ?? {}) as { path?: unknown; content?: unknown; edits?: unknown };
+    const p = String(f.path ?? '');
+    if (Array.isArray(f.edits)) {
+      const edits = f.edits.map((e, j) => {
+        const old = String((e as { old?: unknown })?.old ?? '');
+        if (!old) throw new Error(`file ${i + 1} (${p}): edit ${j + 1} has empty old text`);
+        return { old, new: String((e as { new?: unknown })?.new ?? '') };
+      });
+      return { path: p, edits };
+    }
+    if (typeof f.content === 'string') return { path: p, content: f.content };
+    throw new Error(`file ${i + 1} (${p}) has neither edits nor content`);
+  });
+  return {
+    files,
+    ...(body.testName ? { testName: String(body.testName).replace(/\.ts$/, '').replace(/^tests\//, '') } : {}),
+    explanation: String(body.explanation ?? ''),
+    tokens,
+  };
+}
+
 async function defaultAuthor(brief: RepairBrief, attempt: number, lastFailure?: string): Promise<PatchProposal> {
   const { modelRouter } = await import('../bridge/modelRouter.js');
   const res = await modelRouter.categoryChat('coding', {
     messages: [
-      { role: 'system', content: 'You repair one defect in a TypeScript project. Reply with JSON only: {"files":[{"path":"repo/relative/path","content":"the whole new file"}],"testName":"<name of a new tests/<name>.ts file you add, which fails before the fix and passes after>","explanation":"one sentence"}. Change as little as possible. Never edit or delete existing tests, never skip a test, never raise a time limit, never touch security/, .env files, package files, data/ or CI. The test prints "=== Results: N passed, M failed ===" and exits non-zero on failure, like the other tests.' },
+      { role: 'system', content: 'You repair one defect in a TypeScript project. Reply with JSON only: {"files":[{"path":"repo/relative/path","edits":[{"old":"text copied exactly from the file, found there once","new":"its replacement"}]},{"path":"tests/<name>.ts","content":"the whole new test file"}],"testName":"<name of the new tests/<name>.ts file you add, which fails before the fix and passes after>","explanation":"one sentence"}. Change an existing file with edits (include enough surrounding lines that the old text is found once); send whole "content" only for a new file. Change as little as possible. Never edit or delete existing tests, never skip a test, never raise a time limit, never touch security/, .env files, package files, data/ or CI. The test prints "=== Results: N passed, M failed ===" and exits non-zero on failure, like the other tests; on the old code it must run and report at least one failed check, not stop on an import or syntax error.' },
       { role: 'user', content: JSON.stringify({ ...brief, attempt, ...(lastFailure ? { previousAttemptFailed: lastFailure } : {}) }) },
     ],
   });
-  const raw = res.content.replace(/^```(?:json)?\s*|\s*```\s*$/g, '').trim();
-  const body = JSON.parse(raw) as { files?: FileChange[]; testName?: string; explanation?: string };
-  if (!Array.isArray(body.files) || !body.files.length) throw new Error('the author returned no files');
-  return {
-    files: body.files.map((f) => ({ path: String(f.path), content: String(f.content) })),
-    ...(body.testName ? { testName: String(body.testName).replace(/\.ts$/, '').replace(/^tests\//, '') } : {}),
-    explanation: String(body.explanation ?? ''),
-    tokens: res.usage?.totalTokens ?? null,
-  };
+  return parseAuthorReply(res.content, res.usage?.totalTokens ?? null);
 }
 
 async function defaultReview(diff: string, brief: RepairBrief): Promise<{ approved: boolean; notes: string; tokens?: number | null }> {
@@ -172,7 +199,7 @@ async function defaultReview(diff: string, brief: RepairBrief): Promise<{ approv
   return { approved: body.approved === true, notes: String(body.notes ?? ''), tokens: res.usage?.totalTokens ?? null };
 }
 
-async function defaultTestFailsBefore(testName: string, wt: Worktree, exec: WorktreeExecutor): Promise<boolean> {
+async function defaultTestFailsBefore(testName: string, wt: Worktree, exec: WorktreeExecutor): Promise<boolean | string> {
   // The new test, alone, against the base code: copy it aside, reset, run, restore.
   const rel = `tests/${testName}.ts`;
   const file = path.join(wt.path, rel);
@@ -184,7 +211,16 @@ async function defaultTestFailsBefore(testName: string, wt: Worktree, exec: Work
   fs.writeFileSync(file, content);
   const [r] = await exec.check(wt, [{ file: npx, args: ['tsx', rel], label: `${testName} before the fix` }]);
   for (const s of saved) if (s.c !== null) { fs.mkdirSync(path.dirname(path.join(wt.path, s.p)), { recursive: true }); fs.writeFileSync(path.join(wt.path, s.p), s.c); }
-  return !r!.passed;
+  if (r!.passed) return false;
+  // It must fail by reporting a failed check, not by stopping before its checks (G0-11).
+  return reportsFailedCheck(r!.tail) || `did not report a failed check on the old code (it stopped before its checks, exit code ${r!.exitCode ?? 'none'})`;
+}
+
+/** Whether a test's output ends with its results line and at least one failed check: "=== Results: N passed, M failed ===", M ≥ 1. */
+export function reportsFailedCheck(output: string): boolean {
+  const all = [...output.matchAll(/=== Results: (\d+) passed, (\d+) failed ===/g)];
+  const last = all[all.length - 1];
+  return !!last && Number(last[2]) >= 1;
 }
 
 export async function proposeCodeRepair(issueId: string, deps: CodeRepairDeps = {}): Promise<CodeRepairReport> {
@@ -246,8 +282,12 @@ export async function proposeCodeRepair(issueId: string, deps: CodeRepairDeps = 
     if (!proposal.testName || !diff.files.some((f) => f.path === `tests/${proposal.testName}.ts` && f.status.startsWith('A'))) {
       attempt.result = 'rejected: no new regression test'; lastFailure = 'add a new regression test file under tests/'; continue;
     }
-    if (!(await (deps.testFailsBefore ?? ((t, w) => defaultTestFailsBefore(t, w, exec)))(proposal.testName, wt))) {
-      attempt.result = 'rejected: the regression test passes without the fix, so it proves nothing'; lastFailure = attempt.result; continue;
+    const failsBefore = await (deps.testFailsBefore ?? ((t, w) => defaultTestFailsBefore(t, w, exec)))(proposal.testName, wt);
+    if (failsBefore !== true) {
+      attempt.result = typeof failsBefore === 'string'
+        ? `rejected: the regression test ${failsBefore}, so it proves nothing`
+        : 'rejected: the regression test passes without the fix, so it proves nothing';
+      lastFailure = attempt.result; continue;
     }
     attempt.checks = await exec.check(wt, (deps.checks ?? defaultChecks)(diff.files.map((f) => f.path), proposal.testName, wt));
     const failing = attempt.checks.filter((c) => !c.passed).map((c) => c.label).sort().join('|');

@@ -33,10 +33,51 @@ export interface Worktree {
   repoRoot: string;
 }
 
+/** One small change to an existing file: `old`, copied exactly from the file and found there once, becomes `new`. */
+export interface FileEdit {
+  old: string;
+  new: string;
+}
+
+/**
+ * One changed file: either its whole `content` (a new file, or a small
+ * existing one) or `edits` to an existing file (G0-10), never both.
+ */
 export interface FileChange {
   /** Repository-relative, forward slashes. */
   path: string;
-  content: string;
+  content?: string;
+  edits?: FileEdit[];
+}
+
+/**
+ * An existing file longer than this (characters) is changed only with edits:
+ * its whole content would be a long model answer, which can be cut off at the
+ * answer's token limit and lose the rest of the file (G0-10).
+ */
+export const MAX_WHOLE_FILE_CHARS = 20_000;
+
+/**
+ * Applies edits in order, each to the text the previous ones left. An edit
+ * whose old text is empty, not found, or found more than once is refused.
+ * A file with Windows line endings also matches old text written with "\n";
+ * the replacement then gets the file's line endings.
+ */
+export function applyEdits(file: string, text: string, edits: FileEdit[]): string {
+  let out = text;
+  edits.forEach((e, i) => {
+    const which = `${file}: edit ${i + 1}`;
+    if (typeof e?.old !== 'string' || typeof e?.new !== 'string') throw new Error(`${which} needs "old" and "new" text`);
+    if (!e.old) throw new Error(`${which} has empty old text`);
+    const crlf = out.includes('\r\n') && !e.old.includes('\r\n');
+    const from = crlf ? e.old.replace(/\n/g, '\r\n') : e.old;
+    const to = crlf ? e.new.replace(/\r?\n/g, '\r\n') : e.new;
+    const at = out.indexOf(from);
+    if (at < 0) throw new Error(`${which}: the old text was not found in the file`);
+    if (out.indexOf(from, at + 1) >= 0) throw new Error(`${which}: the old text is found more than once; include more of the lines around it`);
+    out = out.slice(0, at) + to + out.slice(at + from.length);
+  });
+  return out;
 }
 
 export interface CheckCommand {
@@ -171,21 +212,46 @@ export class WorktreeExecutor {
     await gitOk(wt.path, ['clean', '-q', '-fd', '-e', 'node_modules']);
   }
 
-  /** Write the files of a patch. Throws, writing nothing, if any path is not allowed. */
+  /**
+   * Write the files of a patch. Throws, writing nothing, if any path is not
+   * allowed, a file is listed twice, or any file's new content cannot be
+   * worked out (an edit that does not apply, edits to a missing file, the
+   * whole content of a large existing file; G0-10).
+   */
   write(wt: Worktree, files: FileChange[]): void {
     const problems = files.map((f) => pathProblem(f.path)).filter((p): p is string => !!p);
     if (problems.length) throw new Error(problems.join('; '));
     const root = fs.realpathSync(wt.path);
-    for (const f of files) {
+    const seen = new Set<string>();
+    // Every file's new content first: nothing is written unless all of them can be.
+    const planned = files.map((f) => {
       const target = path.resolve(root, f.path);
       const rel = path.relative(root, target);
       if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`${f.path} leaves the worktree`);
+      const key = rel.toLowerCase();
+      if (seen.has(key)) throw new Error(`${f.path} is listed twice; send one entry per file`);
+      seen.add(key);
+      const exists = fs.existsSync(target) && fs.statSync(target).isFile();
+      if (f.edits !== undefined && f.content !== undefined) throw new Error(`${f.path} has both edits and whole content; send one`);
+      if (f.edits !== undefined) {
+        if (!Array.isArray(f.edits) || !f.edits.length) throw new Error(`${f.path}: edits must be a non-empty list`);
+        if (!exists) throw new Error(`${f.path} does not exist; a new file is sent whole, as content`);
+        return { f, target, content: applyEdits(f.path, fs.readFileSync(target, 'utf8'), f.edits) };
+      }
+      if (typeof f.content !== 'string') throw new Error(`${f.path} has neither edits nor content`);
+      if (exists) {
+        const size = fs.readFileSync(target, 'utf8').length;
+        if (size > MAX_WHOLE_FILE_CHARS) throw new Error(`${f.path} has ${size} characters; change an existing file this large with edits, not its whole content (a long answer can be cut off)`);
+      }
+      return { f, target, content: f.content };
+    });
+    for (const { f, target, content } of planned) {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       // A link inside the worktree must not lead out of it.
       const parentReal = fs.realpathSync(path.dirname(target));
       const parentRel = path.relative(root, parentReal);
       if (parentRel.startsWith('..') || path.isAbsolute(parentRel)) throw new Error(`${f.path} is reached through a link out of the worktree`);
-      fs.writeFileSync(target, f.content);
+      fs.writeFileSync(target, content);
     }
   }
 
