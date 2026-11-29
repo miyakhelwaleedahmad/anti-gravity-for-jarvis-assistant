@@ -55,11 +55,29 @@ and left out. `tests/fallbackArgsTest.ts` added.
 | Typecheck | clean |
 | Full CI (Linux) | 268 passed, 0 failed, 9 skipped |
 
-On the PC: not yet; the owner's check is "what's the weather in <an unknown place>".
+On the owner's PC (2026-11-29): `tests/fallbackArgsTest.ts` 7/7. By voice,
+"what's the weather in Atlantis" was heard by Google STT as "Atlanta" (a real
+city), so the unknown-place path was not reached by voice; the weather was
+said correctly ("In Atlanta it is 7.8°C and overcast, feels like 4.1°C, sir.").
+
+### Attempt 2: the skip was logged on every call
+
+The PC log showed `Fallback "web_search" for "get_weather" not used` on a
+call that succeeded: the chain is built before the primary runs, so the line
+was printed every time. The reasons are now collected and printed only when
+the primary fails (`reportSkipped()`). `tests/fallbackArgsTest.ts` section 4
+(added first) failed on attempt 1 (8 passed, 1 failed) and passes now
+(9 passed, 0 failed).
+
+### Gemini stream token counts (open item of `2026-11-29_voice-weather-fixes/`)
+
+Seen on the real service on the owner's PC: `gemini-3.5-flash-lite
+conversation: 595 in / 32 out tokens, 1742 ms, streamed` and `436 in / 34 out
+tokens, 1467 ms, streamed`. Gemini accepted `stream_options`. Closed.
 
 ## 07 Closure
 
-Status: implemented and Linux-verified, PC check pending.
+Status: implemented; Linux-verified; the test verified on the owner's PC; the unknown-place reply not yet heard by voice.
 - `deep_search` (`topic`) → `web_search` (`query`) is fixed by the same rule
   (its fallback is now skipped instead of failing); a `topic`→`query` mapping
   that would let web_search actually help is a possible later change, not made.

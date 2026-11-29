@@ -13,6 +13,8 @@
  *   2. a fallback missing a required argument is left out; the next fallback
  *      that gets what it needs still runs
  *   3. a fallback that gets its required arguments runs as before
+ *   4. a call whose primary succeeds says nothing about fallbacks (the
+ *      "not used" line printed on every get_weather call on the owner's PC)
  *
  * Open-Meteo is a stand-in (fetch is replaced); the other tools are stand-ins
  * registered here. No network.
@@ -65,6 +67,7 @@ const stand = (name: string, inputSchema: Record<string, unknown>, fallbacks: st
 stand('test_fb_needs_query', { query: { type: 'string', description: 'q', required: true } }, [], 'needs-query answered');
 stand('test_fb_any', { note: { type: 'string', description: 'n', required: false } }, [], 'any answered');
 stand('test_fb_primary', { location: { type: 'string', description: 'l', required: true } }, ['test_fb_needs_query', 'test_fb_any'], 'Error: primary failed for its own reason.');
+stand('test_fb_primary_ok', { location: { type: 'string', description: 'l', required: true } }, ['test_fb_needs_query'], 'primary answered');
 stand('test_fb_primary_q', { query: { type: 'string', description: 'q', required: true } }, ['test_fb_needs_query'], 'Error: primary_q failed.');
 
 console.log('\n=== A fallback is not run without the arguments it needs ===\n');
@@ -92,6 +95,17 @@ console.log('\n--- 3. A fallback that gets its arguments runs as before ---');
   calls.length = 0;
   const r = await toolRegistryV2.execute('test_fb_primary_q', { query: 'x' });
   ok('3. it runs and answers', calls.join(',') === 'test_fb_primary_q,test_fb_needs_query' && r.success && r.output === 'needs-query answered', `${calls.join(' → ')}; ${r.output}`);
+}
+
+console.log('\n--- 4. A primary that succeeds says nothing about fallbacks ---');
+{
+  const warned: string[] = [];
+  const realWarn = console.warn;
+  console.warn = (...a: unknown[]) => { warned.push(a.map(String).join(' ')); };
+  let r;
+  try { r = await toolRegistryV2.execute('test_fb_primary_ok', { location: 'x' }); } finally { console.warn = realWarn; }
+  ok('4. the primary answers', r.success && r.output === 'primary answered', r.output);
+  ok('4. no "not used" line for its fallback', !warned.some((w) => /not used/.test(w)), warned.join(' | ') || 'nothing printed');
 }
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
