@@ -156,12 +156,16 @@ const TIMEOUT_MS = Number(process.env['JARVIS_TEST_TIMEOUT_MS'] ?? 120_000);
 /**
  * Tests that do a lot of real work get their own limit (REL-101). Measured on
  * the owner's PC: finalIntegrationSuiteTest 104 s (twelve live commands),
- * windowsScriptsTest 88.6 s (real PowerShell scripts), both close to 120 s.
- * Each limit is about 2.5x its measured time; the rest keep TIMEOUT_MS.
+ * windowsScriptsTest 88.6 s (real PowerShell scripts), codeRepairTest 102.9 s
+ * and codeRepairPhase3Test 98.1 s (real git worktrees and test runs;
+ * 2026-11-29), all close to 120 s. Each limit is about 2.5x its measured
+ * time; the rest keep TIMEOUT_MS.
  */
 const SLOW_TEST_LIMIT_MS: Record<string, number> = {
   finalIntegrationSuiteTest: 270_000,
   windowsScriptsTest: 240_000,
+  codeRepairTest: 260_000,
+  codeRepairPhase3Test: 250_000,
 };
 const timeLimitFor = (name: string): number => Math.max(TIMEOUT_MS, SLOW_TEST_LIMIT_MS[name] ?? 0);
 /** The exit code a test uses for "my environment is not available" (with a BLOCKED: line). */
