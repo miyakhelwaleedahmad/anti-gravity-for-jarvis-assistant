@@ -23,8 +23,16 @@ import { fileURLToPath } from 'url';
 import { installFakeTts } from './fakeTts.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const skillsDir = path.join(path.resolve(here, '..'), 'skills');
-const workspace = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-weather-reply-')));
+const repoRoot = path.resolve(here, '..');
+const skillsDir = path.join(repoRoot, 'skills');
+// read_file refuses AppData (security/workspacePathPolicy.ts), and Windows
+// keeps its temp folder there, so on Windows the throwaway workspace goes in
+// the repository's data/ folder (data/verify-windows-*/ is git-ignored).
+const inAppData = process.platform === 'win32' && /[\\/]appdata[\\/]/i.test(os.tmpdir());
+if (inAppData) fs.mkdirSync(path.join(repoRoot, 'data'), { recursive: true });
+const workspace = fs.realpathSync(inAppData
+  ? fs.mkdtempSync(path.join(repoRoot, 'data', 'verify-windows-weather-'))
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-weather-reply-')));
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(workspace, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
 process.env['JARVIS_DATA_ROOT'] = workspace;
