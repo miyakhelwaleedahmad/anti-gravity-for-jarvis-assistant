@@ -34,7 +34,8 @@ const CLOSE_JARVIS_REPLY = "I can't close myself by voice, sir. Close my window 
 // calls, 20 s for "Yes, sir, I am listening." Asking whether JARVIS hears you
 // needs no model. Matched after the voice clean-up, which drops "can you"
 // ("can you hear me" arrives as "hear me"). "are you there" stays the greeting.
-const PRESENCE_CHECK = /^(?:(?:hello|hi|hey) )?(?:jarvis )?(?:are you (?:listening(?: to me| me)?|still listening|awake|still there|with me)|(?:do you )?hear me|you there|(?:respond|reply|answer)(?: to)? me)(?: jarvis)?$/;
+// Also as Google STT hears it: "are you listen", "r u listening", "response me".
+const PRESENCE_CHECK = /^(?:(?:hello|hi|hey) )?(?:jarvis )?(?:(?:(?:are|r) (?:you|u)|you) (?:listen(?:ing)?(?: to me| me)?|still listening|awake|still there|with me)|(?:do you )?hear me|you there|(?:respond|response|reply|answer)(?: to)? me)(?: jarvis)?$/;
 const PRESENCE_REPLY = "Yes, sir. I'm listening.";
 
 /** Routes that only say something: nothing to do, nothing to wait for. */

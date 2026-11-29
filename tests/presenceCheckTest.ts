@@ -68,7 +68,9 @@ console.log('\n=== "Are you listening?" is answered at once ===\n');
 console.log('--- 1. The phrases ---');
 const PHRASES = ['are you listening me', 'are you listening to me', 'are you listening', 'Are you listening, Jarvis?',
   'can you hear me', 'do you hear me', 'can you hear me jarvis', 'hey jarvis can you hear me', 'are you awake', 'you there',
-  'are you still there', 'are you with me', 'hello are you listening', 'can you respond to me'];
+  'are you still there', 'are you with me', 'hello are you listening', 'can you respond to me',
+  // As Google STT heard them on the owner's PC (2026-11-29): "jarvis are you listen", "can you response me".
+  'jarvis are you listen', 'are you listen me', 'r u listening', 'are u listening', 'you listening', 'can you response me'];
 for (const t of PHRASES) {
   const r = route(t);
   ok(`1. "${t}": "${REPLY}"`, r?.reply === REPLY, JSON.stringify(r));
@@ -90,7 +92,7 @@ for (const t of ['are you listening me', 'can you hear me']) {
 }
 
 console.log('\n--- 3. Lookalikes ---');
-for (const t of ['are you listening to music', 'listen to me', 'can you hear me play the guitar', 'do you hear music',
+for (const t of ['are you listening to music', 'are you listen to music', 'listen to me', 'can you hear me play the guitar', 'do you hear music',
   'respond to my email', 'are you there yet with the report']) {
   const r = route(t);
   ok(`3. "${t}" is not the listening reply`, r?.reply !== REPLY, JSON.stringify(r));
