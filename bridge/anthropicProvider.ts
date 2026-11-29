@@ -128,8 +128,15 @@ export class AnthropicProvider implements ILLMProvider {
   private checked = new Map<string, Promise<void>>();
   /** The id the model list returned for each model name looked up (an alias's dated id). */
   private canonical = new Map<string, string>();
-  /** Token counts of the last finished stream (modelRouter records them). */
+  /** Token counts of the last finished stream. Shared by every stream: read streamUsageFor() for one request's. */
   lastStreamUsage: ILLMResponse['usage'] | null = null;
+  /** Each finished stream's token counts, by its request object: two streams at once never swap them. */
+  private readonly streamUsageByRequest = new WeakMap<ILLMRequest, NonNullable<ILLMResponse['usage']>>();
+
+  /** The token counts of the stream sent with this request object, once it has finished; undefined before or without one. */
+  streamUsageFor(request: ILLMRequest): ILLMResponse['usage'] | undefined {
+    return this.streamUsageByRequest.get(request);
+  }
 
   constructor(private readonly env: Record<string, string | undefined> = process.env, private readonly factory?: () => Anthropic) {}
 
@@ -242,7 +249,9 @@ export class AnthropicProvider implements ILLMProvider {
       if (final.stop_reason === 'refusal' && !yielded) fromAnthropicMessage(final);   // throws, with the category
       const input = typeof final.usage?.input_tokens === 'number' ? final.usage.input_tokens : null;
       const output = typeof final.usage?.output_tokens === 'number' ? final.usage.output_tokens : null;
-      this.lastStreamUsage = { promptTokens: input, completionTokens: output, totalTokens: input !== null && output !== null ? input + output : null };
+      const usage = { promptTokens: input, completionTokens: output, totalTokens: input !== null && output !== null ? input + output : null };
+      this.streamUsageByRequest.set(request, usage);
+      this.lastStreamUsage = usage;
       llmStatus.recordSuccess('request', 'anthropic');
     } catch (err) {
       if (request.signal?.aborted) throw err;

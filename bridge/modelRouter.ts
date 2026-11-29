@@ -49,6 +49,16 @@ export function modelFor(provider: string, model: string | undefined, cfg: Pick<
   return model;
 }
 
+/**
+ * The token counts a provider reports for the stream sent with this request
+ * object: its own when the provider can say (Claude, streamUsageFor), else the
+ * provider's last stream's. Two Claude streams at once never swap counts.
+ */
+function streamUsageOf(provider: ILLMProvider, request: ILLMRequest): ILLMResponse["usage"] | null | undefined {
+  const p = provider as { streamUsageFor?: (r: ILLMRequest) => ILLMResponse["usage"] | undefined; lastStreamUsage?: ILLMResponse["usage"] | null };
+  return typeof p.streamUsageFor === "function" ? p.streamUsageFor(request) : p.lastStreamUsage;
+}
+
 const TEXT_PART_TYPES = new Set(["text", "input_text"]);
 const IMAGE_PART_TYPES = new Set(["image", "image_url", "input_image"]);
 const AUDIO_PART_TYPES = new Set(["input_audio", "audio"]);
@@ -948,7 +958,7 @@ export class ModelRouter {
       }
       reported = true;
       this.guardFor(name).noteSuccess(admitted.ticket);
-      const usage = (provider as { lastStreamUsage?: ILLMResponse["usage"] | null }).lastStreamUsage;
+      const usage = streamUsageOf(provider, sent);
       this.noteUsage(sent, name, started, true, false, true, usage ? { content: "", usage } : undefined);
     } catch (err) {
       reported = true;
@@ -1027,7 +1037,7 @@ export class ModelRouter {
       reported = true;
       this.guardFor(selectedProviderName).noteSuccess(admitted.ticket);
       // Token counts when the provider reports them for a stream (Claude does); else null, not 0.
-      const usage = (provider as { lastStreamUsage?: ILLMResponse["usage"] | null }).lastStreamUsage;
+      const usage = streamUsageOf(provider, sent);
       this.noteUsage(sent, selectedProviderName, started, true, fromRoute, true, usage ? { content: "", usage } : undefined);
       recordRouteFallback();
     } catch (err) {
