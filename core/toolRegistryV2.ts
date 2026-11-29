@@ -487,6 +487,16 @@ export class ToolRegistryV2 {
     return false;
   }
 
+  /** True when this call's arguments give the fallback every argument it requires; otherwise the reason goes to `skipped`. */
+  private fallbackHasArgs(primary: AgentTool, name: string, args: Record<string, unknown>, skipped: string[]): boolean {
+    const fallback = this.tools.get(name);
+    if (!fallback) return true;   // reported as "not registered" where the chain runs
+    const missing = this.validateArgs(fallback, args);
+    if (missing === null) return true;
+    skipped.push(`[ToolRegistry] Fallback "${name}" for "${primary.name}" not used: ${missing}.`);
+    return false;
+  }
+
   /** Tools registered with derived metadata because the catalogue has no entry. */
   derivedMetaTools(): string[] {
     return [...this._derivedMeta];
@@ -917,8 +927,13 @@ export class ToolRegistryV2 {
     level: number,
   ): Promise<ToolResult> {
     // Fallbacks run with this call's arguments and approval, so only those no
-    // riskier for them than the call itself (SEC-09).
-    const chain = [tool.name, ...tool.fallbacks.filter((name) => this.fallbackAllowed(tool, name, args, level))];
+    // riskier for them than the call itself (SEC-09), and only those those
+    // arguments are enough for: get_weather's { location } gave web_search no
+    // query, and its error hid the real one (owner's PC, 2026-11-29).
+    // The fallbacks left out are reported only when the primary fails, not on every call.
+    const skipped: string[] = [];
+    const reportSkipped = () => { for (const line of skipped.splice(0)) console.warn(line); };
+    const chain = [tool.name, ...tool.fallbacks.filter((name) => this.fallbackAllowed(tool, name, args, level) && this.fallbackHasArgs(tool, name, args, skipped))];
 
     for (let i = 0; i < chain.length; i++) {
       const toolName = chain[i]!;
@@ -983,6 +998,7 @@ export class ToolRegistryV2 {
           // It may have happened (B4): returned at once, never repeated by a
           // retry or a fallback tool.
           if (!isError || i === chain.length - 1 || isOutcomeUnknown(output)) {
+            if (isError) reportSkipped();
             return {
               success: !isError,
               output,
@@ -994,6 +1010,7 @@ export class ToolRegistryV2 {
             };
           }
 
+          reportSkipped();
           console.warn(`[ToolRegistry] Tool "${toolName}" returned error, trying fallback...`);
           break; // move to next in chain
 
@@ -1028,6 +1045,7 @@ export class ToolRegistryV2 {
       } // end retry loop
 
       // If we've exhausted retries for this chain entry, try next fallback
+      reportSkipped();
       if (i < chain.length - 1) {
         console.warn(`[ToolRegistry] Tool "${toolName}" exhausted retries. Trying next fallback...`);
       } else {

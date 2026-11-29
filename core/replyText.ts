@@ -126,6 +126,23 @@ export function capabilityListReply(): string {
 }
 
 /**
+ * What to say after get_weather (skills/weather/skill.ts): one sentence from
+ * its multi-line report. The report used to be spoken as "Task completed,
+ * sir." (PC run 2026-11-29), so the weather was never said. null when the
+ * text is not a weather report (an error is spoken as it is).
+ */
+export function describeWeatherResult(result: string): string | null {
+  const place = /Weather for ([^,:\n]+)/.exec(result)?.[1]?.trim();
+  const condition = /Condition:\s*([^\n]+)/.exec(result)?.[1]?.trim();
+  const temp = /Temperature:\s*(-?[\d.]+)\s*(°[CF])(?:\s*\(feels like (-?[\d.]+)\s*°[CF]\))?/.exec(result);
+  if (!place || !temp) return null;
+  const [, now, unit, feels] = temp;
+  const what = condition && condition !== 'Unknown' ? ` and ${condition.toLowerCase()}` : '';
+  const feel = feels !== undefined && feels !== now ? `, feels like ${feels}${unit}` : '';
+  return `In ${place} it is ${now}${unit}${what}${feel}, sir.`;
+}
+
+/**
  * What to say after run_command. Its output starts "Exit code: N"; a failed
  * command with long output used to be reported as "Task completed, sir."
  */

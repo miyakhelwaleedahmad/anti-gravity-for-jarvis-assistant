@@ -41,7 +41,7 @@ import { recordFailure } from './issueStore.js';
 import { captureInFlight, noteInFlight } from './selfCheck.js';
 import { selectPlanningToolNames, shouldUseHeavyContext } from './planningToolSelection.js';
 import {
-  describeCommandResult, desktopReply, devStatusReply, parseJson, repairFailure, systemStatusReply, trendingReply,
+  describeCommandResult, describeWeatherResult, desktopReply, devStatusReply, parseJson, repairFailure, systemStatusReply, trendingReply,
 } from './replyText.js';
 import { isClarifyingQuestion } from './clarification.js';
 import { matchDeterministicCommand, brainPayload, type DeterministicRoute } from './deterministicRoutes.js';
@@ -1637,6 +1637,11 @@ export class JarvisOrchestrator {
       } else if (firstNode && firstNode.tool === 'run_command' && firstNode.result) {
         console.log(`[Orchestrator] run_command output:\n${firstNode.result}`);
         reply = describeCommandResult(firstNode.result);
+      } else if (firstNode && firstNode.tool === 'get_weather' && firstNode.result) {
+        // The weather, said in one sentence; the full report and forecast in the console.
+        console.log(`[Orchestrator] get_weather result:\n${firstNode.result}`);
+        reply = describeWeatherResult(firstNode.result)
+          ?? (firstNode.result.length < 150 ? firstNode.result : 'The weather report is in the console, sir.');
       } else if (firstNode && firstNode.result) {
         try {
           const parsed = JSON.parse(firstNode.result);
@@ -1652,6 +1657,11 @@ export class JarvisOrchestrator {
         } catch {
           if (firstNode.result.length < 150) {
             reply = firstNode.result;
+          } else {
+            // A long text result used to be spoken as "Task completed, sir.":
+            // it is printed here and the reply says where it is.
+            console.log(`[Orchestrator] ${firstNode.tool} result:\n${firstNode.result}`);
+            reply = 'Done, sir. The result is in the console.';
           }
         }
       }
