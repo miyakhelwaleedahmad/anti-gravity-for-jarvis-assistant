@@ -159,6 +159,13 @@ export class NodeBridge {
    * close the turn that reply is still waiting on.
    */
   private _inFlight = new Map<string, number>();
+  /**
+   * Replies stopped while in flight. tts.py still reports their speaking_end;
+   * with nothing newer in flight it ends the turn. It used to be ignored as
+   * "no longer in flight", and the conversation bus stayed "speaking", with
+   * the wake word paused, until its 12–40 s guard (owner's PC, 2026-11-29).
+   */
+  private _stoppedIds = new Set<string>();
   private _speechSeq = 0;
 
   // Bridge-level event emitter for internal events (client_connected, etc.)
@@ -584,9 +591,17 @@ export class NodeBridge {
 
     console.log("[NodeBridge] RX type=speaking_end role=tts");
     if (Array.isArray(payload?.ids)) {
-      const covered = payload.ids.map(String).filter((id: string) => this._inFlight.delete(id));
+      const ids: string[] = payload.ids.map(String);
+      const covered = ids.filter((id: string) => this._inFlight.delete(id));
       if (covered.length === 0) {
-        console.log(`[NodeBridge] speaking_end for replies no longer in flight (${payload.ids.join(", ").slice(0, 80)}) — ignored.`);
+        const stopped = ids.length > 0 && ids.every((id) => this._stoppedIds.has(id));
+        for (const id of ids) this._stoppedIds.delete(id);
+        if (stopped && this._inFlight.size === 0) {
+          console.log(`[NodeBridge] speaking_end for stopped repl${ids.length === 1 ? "y" : "ies"} (${ids.join(", ").slice(0, 80)}) — speaking turn ends.`);
+          this.closeSpeakingTurn(payload);
+          return;
+        }
+        console.log(`[NodeBridge] speaking_end for replies no longer in flight (${ids.join(", ").slice(0, 80)}) — ignored.`);
         return;
       }
     } else {
@@ -630,6 +645,8 @@ export class NodeBridge {
       this.pendingTTS = [];
       this._lastQueuedTts = "";
       if (this._inFlight.size > 0) {
+        for (const id of this._inFlight.keys()) this._stoppedIds.add(id);
+        while (this._stoppedIds.size > 32) this._stoppedIds.delete(this._stoppedIds.values().next().value as string);
         this._inFlight.clear();
         this.noteSpeechOutcome("cancelled", "stopped before it finished");
       }
