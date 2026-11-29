@@ -49,10 +49,31 @@ export function modelFor(provider: string, model: string | undefined, cfg: Pick<
   return model;
 }
 
-/** A message part that is an image, in any of the shapes JARVIS or a provider uses. */
-export function hasImagePart(request: ILLMRequest): boolean {
-  return request.messages.some((m) => Array.isArray(m.content) && m.content.some((part) =>
-    !!part && typeof part === "object" && ["image", "image_url", "input_image"].includes(String((part as { type?: unknown }).type))));
+const TEXT_PART_TYPES = new Set(["text", "input_text"]);
+const IMAGE_PART_TYPES = new Set(["image", "image_url", "input_image"]);
+const AUDIO_PART_TYPES = new Set(["input_audio", "audio"]);
+
+/**
+ * What a request's message parts need, beyond text: images, audio, and the
+ * type of any other part (a document, a file, or one no adapter knows; review
+ * L6). No adapter sends those others: the Claude adapter keeps only text
+ * parts, so such a part would be dropped without a word.
+ */
+export function partNeeds(request: ILLMRequest): { image: boolean; audio: boolean; other: string[] } {
+  const needs = { image: false, audio: false, other: [] as string[] };
+  for (const m of request.messages) {
+    if (!Array.isArray(m.content)) continue;
+    for (const part of m.content) {
+      if (part === null || part === undefined) continue;
+      const type = typeof part === "object" ? (part as { type?: unknown }).type : undefined;
+      const name = typeof type === "string" && type ? type : typeof part === "object" ? "(untyped)" : `(${typeof part})`;
+      if (TEXT_PART_TYPES.has(name)) continue;
+      if (IMAGE_PART_TYPES.has(name)) needs.image = true;
+      else if (AUDIO_PART_TYPES.has(name)) needs.audio = true;
+      else if (!needs.other.includes(name)) needs.other.push(name);
+    }
+  }
+  return needs;
 }
 
 /**
@@ -304,14 +325,19 @@ export class ModelRouter {
 
   /**
    * Why this provider must not be sent this request now, or undefined: an
-   * image or tools it declared it cannot take, its open breaker, or its
+   * image, audio or tools it declared it cannot take, a part no adapter sends
+   * (a document, a file, an unknown type; review L6), its open breaker, or its
    * request limit. Checked just before sending, so a refused call is not sent
-   * and is not counted against the provider.
+   * and is not counted against the provider. A provider that declares no
+   * capabilities has none of the first three enforced.
    */
   private admit(name: string, provider: ILLMProvider, request: ILLMRequest): { refused: Error; ticket?: undefined } | { refused?: undefined; ticket: GuardTicket } {
     const caps = this.capabilitiesOf(provider);
     if (caps) {
-      if (!caps.imageInput && hasImagePart(request)) return { refused: new Error(`Provider "${name}" cannot take this request: no image input.`) };
+      const needs = partNeeds(request);
+      if (!caps.imageInput && needs.image) return { refused: new Error(`Provider "${name}" cannot take this request: no image input.`) };
+      if (!caps.audioInput && needs.audio) return { refused: new Error(`Provider "${name}" cannot take this request: no audio input.`) };
+      if (needs.other.length) return { refused: new Error(`Provider "${name}" cannot take this request: its adapter sends no ${needs.other.map((t) => `"${t}"`).join(", ")} part.`) };
       if (!caps.toolCalling && request.tools?.length) return { refused: new Error(`Provider "${name}" cannot take this request: no tool calling.`) };
     }
     try {
