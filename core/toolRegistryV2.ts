@@ -487,6 +487,16 @@ export class ToolRegistryV2 {
     return false;
   }
 
+  /** True when this call's arguments give the fallback every argument it requires. */
+  private fallbackHasArgs(primary: AgentTool, name: string, args: Record<string, unknown>): boolean {
+    const fallback = this.tools.get(name);
+    if (!fallback) return true;   // reported as "not registered" where the chain runs
+    const missing = this.validateArgs(fallback, args);
+    if (missing === null) return true;
+    console.warn(`[ToolRegistry] Fallback "${name}" for "${primary.name}" not used: ${missing}.`);
+    return false;
+  }
+
   /** Tools registered with derived metadata because the catalogue has no entry. */
   derivedMetaTools(): string[] {
     return [...this._derivedMeta];
@@ -917,8 +927,10 @@ export class ToolRegistryV2 {
     level: number,
   ): Promise<ToolResult> {
     // Fallbacks run with this call's arguments and approval, so only those no
-    // riskier for them than the call itself (SEC-09).
-    const chain = [tool.name, ...tool.fallbacks.filter((name) => this.fallbackAllowed(tool, name, args, level))];
+    // riskier for them than the call itself (SEC-09), and only those those
+    // arguments are enough for: get_weather's { location } gave web_search no
+    // query, and its error hid the real one (owner's PC, 2026-11-29).
+    const chain = [tool.name, ...tool.fallbacks.filter((name) => this.fallbackAllowed(tool, name, args, level) && this.fallbackHasArgs(tool, name, args))];
 
     for (let i = 0; i < chain.length; i++) {
       const toolName = chain[i]!;
