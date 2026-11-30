@@ -54,3 +54,4 @@ runs/
 | 2026-11-29 | `2026-11-29_stopped-speech-turn/` | A stopped reply's speaking_end was ignored; the bus stayed "speaking" 12–40 s with the wake word paused | IMPLEMENTED, LINUX-VERIFIED (PC check pending; no separate review) |
 | 2026-11-30 | `2026-11-30_whisper-slow-load/` | Whisper took 49 s to load at start (9.5 s alone); the vector model now loads in Windows background mode | IMPLEMENTED, LINUX-VERIFIED (PC check pending; no separate review) |
 | 2026-11-30 | `2026-11-30_watcher-read-not-change/` | The file watcher restarted TTS and STT at start for scripts that were only opened (Windows last-access events) | IMPLEMENTED, LINUX-VERIFIED (PC check pending; no separate review) |
+| 2026-11-30 | `2026-11-30_llm-status-same-millisecond/` | A provider failure in the same millisecond as a success was not shown (providerHealthTest failed on GitHub windows) | IMPLEMENTED, LINUX-VERIFIED (GitHub windows check pending; no separate review) |

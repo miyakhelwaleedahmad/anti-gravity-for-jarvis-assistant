@@ -94,11 +94,19 @@ function ago(ms: number): string {
 
 export class LLMStatusTracker {
   private state: Omit<LLMStatusSnapshot, 'provider' | 'model' | 'fastModel' | 'host' | 'hasKey'> = {};
+  // Order of the records. Timestamps can be equal (two pings within one
+  // millisecond on the GitHub Windows runner, 2026-11-30), and a failure right
+  // after a success was then dropped; health() compares these numbers instead.
+  private seq = 0;
+  private okSeq = 0;
+  private errorSeq = 0;
+  private fallbackSeq = 0;
 
   /** A request or probe to the configured provider worked. */
   recordSuccess(via: 'request' | 'probe' = 'request', provider: string = llmConfig.provider): void {
     // The provider asked first (Claude when JARVIS_LLM_PROVIDER=anthropic); its fallback's calls are not its health.
     if (provider !== llmConfig.primary) return;
+    this.okSeq = ++this.seq;
     this.state.lastOkAt = Date.now();
     this.state.lastOkVia = via;
     this.state.lastCheckAt = this.state.lastOkAt;
@@ -108,6 +116,7 @@ export class LLMStatusTracker {
   recordFailure(err: unknown, via: 'request' | 'probe' = 'request', provider: string = llmConfig.provider): ClassifiedLLMError {
     const c = classifyLLMError(err);
     if (c.kind === 'aborted' || provider !== llmConfig.primary) return c;
+    this.errorSeq = ++this.seq;
     this.state.lastError = { ...c, at: Date.now(), provider, via };
     this.state.lastCheckAt = this.state.lastError.at;
     return c;
@@ -115,6 +124,7 @@ export class LLMStatusTracker {
 
   /** The router answered from a fallback provider because the primary failed. */
   recordFallback(from: string, to: string, reason: string): void {
+    this.fallbackSeq = ++this.seq;
     this.state.lastFallback = { at: Date.now(), from, to, reason: redact(reason).slice(0, 160) };
   }
 
@@ -145,10 +155,10 @@ export class LLMStatusTracker {
     const name = providerName(s.provider);
     const keyVar = s.provider === 'gemini' ? 'GEMINI_API_KEY' : 'GROQ_API_KEY';
     if (!s.hasKey) return { status: 'offline', detail: `${name}: missing ${keyVar}` };
-    const err = s.lastError && s.lastError.provider === s.provider && (!s.lastOkAt || s.lastError.at > s.lastOkAt) ? s.lastError : undefined;
+    const err = s.lastError && s.lastError.provider === s.provider && this.errorSeq > this.okSeq ? s.lastError : undefined;
     // A fallback answered after a provider failed: say which one failed (a route's own provider, or the
     // primary) and which answered (review L5). The primary's error detail is shown only when it is the one.
-    if (s.lastFallback && (!s.lastOkAt || s.lastFallback.at >= s.lastOkAt) && (!err || s.lastFallback.at >= err.at)) {
+    if (s.lastFallback && this.fallbackSeq > this.okSeq && (!err || this.fallbackSeq > this.errorSeq)) {
       const failedIsPrimary = s.lastFallback.from === s.provider;
       return {
         status: 'degraded',
