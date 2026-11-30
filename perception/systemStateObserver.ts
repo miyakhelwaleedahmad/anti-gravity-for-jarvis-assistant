@@ -18,11 +18,20 @@ export interface SystemStateObserverConfig {
   jarvisServicesIntervalMs: number;
   systemStatsIntervalMs: number;
   writeIntervalMs: number;
+  /** The background window poll starts this long after start(). */
+  windowsFirstPollDelayMs: number;
 }
 
 function envMs(name: string, fallback: number): number {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/** Like envMs, but 0 is allowed (no delay). */
+function envMsOrZero(name: string, fallback: number): number {
+  const raw = process.env[name];
+  const value = Number(raw);
+  return raw !== undefined && raw.trim() !== '' && Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
 const DEFAULT_CONFIG: SystemStateObserverConfig = {
@@ -35,6 +44,12 @@ const DEFAULT_CONFIG: SystemStateObserverConfig = {
   jarvisServicesIntervalMs: envMs('JARVIS_SERVICES_POLL_MS',      20000),  // was 15000
   systemStatsIntervalMs:    envMs('JARVIS_SYSTEM_STATS_POLL_MS',  15000),  // was 10000
   writeIntervalMs:          envMs('JARVIS_SYSTEM_STATE_WRITE_MS', 5000),   // was 3000
+  // Owner's PC, 2026-11-30: the first window query (PowerShell compiling its
+  // helper) took 1.4 s with JARVIS closed but over 15 s at start, while
+  // Whisper and the voice loaded, and once the session was restarted at 30 s.
+  // The window list is not needed in the first seconds; requests that need it
+  // read it themselves.
+  windowsFirstPollDelayMs:  envMsOrZero('JARVIS_WINDOWS_FIRST_POLL_DELAY_MS', 30000),
 };
 
 
@@ -97,7 +112,8 @@ export class SystemStateObserver {
     }
 
     // Schedule background loops
-    this.schedule(async () => this.pollWindowsState(), this.config.activeWindowIntervalMs);
+    const windowsPollFrom = Date.now() + this.config.windowsFirstPollDelayMs;
+    this.schedule(async () => { if (Date.now() >= windowsPollFrom) await this.pollWindowsState(); }, this.config.activeWindowIntervalMs);
     this.schedule(async () => this.pollChromeState(), this.config.chromeTabsIntervalMs);
     this.schedule(async () => this.pollJarvisServices(), this.config.jarvisServicesIntervalMs);
     this.schedule(async () => this.pollSystemStats(), this.config.systemStatsIntervalMs);
@@ -107,8 +123,13 @@ export class SystemStateObserver {
     );
     
     // Initial runs (asynchronous to avoid blocking startup)
+    if (this.config.windowsFirstPollDelayMs > 0) {
+      console.log(`[SystemStateObserver] First window poll in ${Math.round(this.config.windowsFirstPollDelayMs / 1000)}s (speech services load first).`);
+    }
+    const firstWindowsPoll = setTimeout(() => { if (this.isRunning) this.pollWindowsState(); }, this.config.windowsFirstPollDelayMs);
+    firstWindowsPoll.unref();
+    this.timers.push(firstWindowsPoll);
     setImmediate(() => {
-      this.pollWindowsState();
       this.pollChromeState();
       this.pollJarvisServices();
       this.pollSystemStats();

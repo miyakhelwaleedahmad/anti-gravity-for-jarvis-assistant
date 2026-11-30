@@ -40,6 +40,8 @@ export interface SkillDescription {
     enum?: string[];
   }>;
   fallbacks?: string[];
+  /** { fallback: { fallbackArg: thisSkillArg } } (see AgentTool.fallbackArgs). */
+  fallbackArgs?: Record<string, Record<string, string>>;
 }
 
 /** What a call says when its skill's first load is still running (spoken; short). */
@@ -232,6 +234,7 @@ export class SkillLoader {
         ])
       ),
       fallbacks: desc.fallbacks ?? [],
+      ...(desc.fallbackArgs ? { fallbackArgs: desc.fallbackArgs } : {}),
 
       async execute(args: Record<string, unknown>, signal?: AbortSignal): Promise<string> {
         // Phase 5: fast-fail for degraded skills

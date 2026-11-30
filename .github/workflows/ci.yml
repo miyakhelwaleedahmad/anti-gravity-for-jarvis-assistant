@@ -145,8 +145,13 @@ jobs:
       - name: Vector service log names levels, no health-poll access lines (BUG-16)
         run: python tests/python/test_vector_logs.py
 
+      - name: Vector model loads in Windows background mode (Whisper loads first)
+        run: python tests/python/test_vector_background_load.py
+
       - name: TTS synthesis retry tells JARVIS it needs more time
         run: python tests/python/test_tts_retry_delay.py
+      - name: The first TTS phrase gets time for the first connection
+        run: python tests/python/test_tts_first_phrase.py
       - name: TTS audio device failure (VOICE-004)
         run: python tests/python/test_tts_audio_device.py
       - name: Offline TTS fallback when edge-tts fails (VOICE-003)

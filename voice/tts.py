@@ -66,6 +66,11 @@ TTS_PITCH     = os.environ.get("JARVIS_TTS_PITCH", "+0Hz")
 # Phase 4: Reduced primary timeout 7s → 5s; retry with 4s (total max ~9s vs old 7s).
 TTS_EDGE_TIMEOUT        = float(os.environ.get("JARVIS_TTS_EDGE_TIMEOUT", "5.0"))
 TTS_EDGE_RETRY_TIMEOUT  = float(os.environ.get("JARVIS_TTS_EDGE_RETRY_TIMEOUT", "4.0"))
+# The first edge-tts phrase of a run opens the first connection: 3.7 s on the
+# owner's PC with JARVIS closed (later phrases 1.7 s and 2.4 s), and over 5 s
+# while the other services load. At TTS_EDGE_TIMEOUT that attempt is not
+# cancelled but given up to this long in total (2026-11-30).
+TTS_EDGE_FIRST_TIMEOUT  = float(os.environ.get("JARVIS_TTS_EDGE_FIRST_TIMEOUT", "10.0"))
 
 TTS_POLL_INTERVAL = float(os.environ.get("JARVIS_TTS_POLL_INTERVAL", "0.02"))
 # After the audio device fails to open, how long before a later phrase tries it again (VOICE-004).
@@ -282,6 +287,8 @@ class TTSEngine:
         self._edge_failures = 0
         self._edge_forbidden = False
         self._edge_skip_until = 0.0
+        # The first edge-tts phrase of a run may take TTS_EDGE_FIRST_TIMEOUT.
+        self._edge_first_phrase = True
         if self._fallback_engines:
             log.info(f"Offline fallback voice(s): {', '.join(n for n, _ in self._fallback_engines)}")
         else:
@@ -429,8 +436,23 @@ class TTSEngine:
             synth_task = asyncio.create_task(communicate.save(self._tmp_path))
             self._current_synth_task = synth_task
 
+            first_phrase = attempt == 1 and self._edge_first_phrase
+            self._edge_first_phrase = False
             try:
-                await asyncio.wait_for(asyncio.shield(synth_task), timeout=timeout)
+                try:
+                    await asyncio.wait_for(asyncio.shield(synth_task), timeout=timeout)
+                except asyncio.TimeoutError:
+                    if not first_phrase or TTS_EDGE_FIRST_TIMEOUT <= timeout:
+                        raise
+                    # The first connection of the run: keep this attempt and
+                    # tell JARVIS the speech needs the extra time.
+                    extra = TTS_EDGE_FIRST_TIMEOUT - timeout
+                    log.info(f"First phrase: edge-tts still working after {timeout}s; waiting up to {TTS_EDGE_FIRST_TIMEOUT}s in total.")
+                    await self._send_lifecycle_event(
+                        "speaking_delay", "synthesis_first_phrase", {"extra_ms": int(round(extra * 1000))},
+                    )
+                    timeout = TTS_EDGE_FIRST_TIMEOUT
+                    await asyncio.wait_for(asyncio.shield(synth_task), timeout=extra)
                 self._current_synth_task = None
                 if _has_audio(self._tmp_path):
                     log.info(f"Synthesis OK on attempt {attempt} ({timeout}s timeout).")

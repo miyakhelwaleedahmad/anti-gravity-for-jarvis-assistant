@@ -171,6 +171,12 @@ export interface AgentTool {
   inputSchema: Record<string, ToolSchemaProperty>;
   fallbacks: string[];
   /**
+   * How a fallback gets an argument the primary calls by another name:
+   * { fallback: { fallbackArg: primaryArg } }, e.g. deep_search's
+   * { web_search: { query: 'topic' } }. An argument the call already has is kept.
+   */
+  fallbackArgs?: Record<string, Record<string, string>>;
+  /**
    * Low-risk tools only: identical calls within 30 s reuse the last result.
    * Opt-in, because most low-risk tools read state that changes ("is notepad
    * open?") or act ("disable full control"), and a cached answer is wrong
@@ -495,6 +501,17 @@ export class ToolRegistryV2 {
     if (missing === null) return true;
     skipped.push(`[ToolRegistry] Fallback "${name}" for "${primary.name}" not used: ${missing}.`);
     return false;
+  }
+
+  /** This call's arguments for a fallback: the primary's, plus any the primary's fallbackArgs map (kept when already given). */
+  private argsForFallback(primary: AgentTool, name: string, args: Record<string, unknown>): Record<string, unknown> {
+    const map = primary.fallbackArgs?.[name];
+    if (!map) return args;
+    const out: Record<string, unknown> = { ...args };
+    for (const [target, source] of Object.entries(map)) {
+      if (out[target] === undefined && args[source] !== undefined) out[target] = args[source];
+    }
+    return out;
   }
 
   /** Tools registered with derived metadata because the catalogue has no entry. */
@@ -933,11 +950,12 @@ export class ToolRegistryV2 {
     // The fallbacks left out are reported only when the primary fails, not on every call.
     const skipped: string[] = [];
     const reportSkipped = () => { for (const line of skipped.splice(0)) console.warn(line); };
-    const chain = [tool.name, ...tool.fallbacks.filter((name) => this.fallbackAllowed(tool, name, args, level) && this.fallbackHasArgs(tool, name, args, skipped))];
+    const chain = [tool.name, ...tool.fallbacks.filter((name) => this.fallbackAllowed(tool, name, this.argsForFallback(tool, name, args), level) && this.fallbackHasArgs(tool, name, this.argsForFallback(tool, name, args), skipped))];
 
     for (let i = 0; i < chain.length; i++) {
       const toolName = chain[i]!;
       const currentTool = this.tools.get(toolName);
+      const callArgs = i === 0 ? args : this.argsForFallback(tool, toolName, args);
 
       if (!currentTool) {
         console.warn(`[ToolRegistry] Fallback tool "${toolName}" not registered. Skipping.`);
@@ -957,7 +975,7 @@ export class ToolRegistryV2 {
       // its changes are safe to repeat says so with its own retryPolicy.
       const policy: RetryPolicy = {
         ...this.DEFAULT_RETRY,
-        ...(this.safeToRepeat(currentTool, args) ? {} : { maxRetries: 0 }),
+        ...(this.safeToRepeat(currentTool, callArgs) ? {} : { maxRetries: 0 }),
         ...(currentTool.retryPolicy ?? {}),
       };
 
@@ -980,9 +998,9 @@ export class ToolRegistryV2 {
           // Phase 5: route through sandbox for medium/high risk tools
           let output: string;
           if (currentTool.riskLevel === 'low' && !currentTool.asksOwner) {
-            output = await this._executeRaw(currentTool, args, externalSignal);
+            output = await this._executeRaw(currentTool, callArgs, externalSignal);
           } else {
-            output = await toolExecutionSandbox.run(currentTool, args, externalSignal);
+            output = await toolExecutionSandbox.run(currentTool, callArgs, externalSignal);
           }
           const durationMs = Date.now() - attemptStart;
 
@@ -993,7 +1011,7 @@ export class ToolRegistryV2 {
 
           // Record metrics and history
           this._recordMetric(toolName, !isError, durationMs, isError ? output : undefined);
-          this._pushHistory({ tool: toolName, args, success: !isError, durationMs, error: isError ? output : undefined, attemptNumber, timestamp: Date.now() });
+          this._pushHistory({ tool: toolName, args: callArgs, success: !isError, durationMs, error: isError ? output : undefined, attemptNumber, timestamp: Date.now() });
 
           // It may have happened (B4): returned at once, never repeated by a
           // retry or a fallback tool.
@@ -1022,7 +1040,7 @@ export class ToolRegistryV2 {
           // It may have happened (B4): no retry and no fallback tool.
           if (isOutcomeUnknown(errMsg)) {
             this._recordMetric(toolName, false, durationMs, errMsg);
-            this._pushHistory({ tool: toolName, args, success: false, durationMs, error: errMsg, attemptNumber, timestamp: Date.now() }, err);
+            this._pushHistory({ tool: toolName, args: callArgs, success: false, durationMs, error: errMsg, attemptNumber, timestamp: Date.now() }, err);
             return { success: false, output: errMsg, error: errMsg, tool: toolName, durationMs: Date.now() - startTime, attemptNumber };
           }
 
@@ -1031,12 +1049,12 @@ export class ToolRegistryV2 {
           if (isTimeout && policy.skipRetryOnTimeout) {
             console.warn(`[ToolRegistry] Tool "${toolName}" timed out — no retry per policy.`);
             this._recordMetric(toolName, false, durationMs, errMsg);
-            this._pushHistory({ tool: toolName, args, success: false, durationMs, error: errMsg, attemptNumber, timestamp: Date.now() }, err);
+            this._pushHistory({ tool: toolName, args: callArgs, success: false, durationMs, error: errMsg, attemptNumber, timestamp: Date.now() }, err);
             break;
           }
 
           this._recordMetric(toolName, false, durationMs, errMsg);
-          this._pushHistory({ tool: toolName, args, success: false, durationMs, error: errMsg, attemptNumber, timestamp: Date.now() }, err);
+          this._pushHistory({ tool: toolName, args: callArgs, success: false, durationMs, error: errMsg, attemptNumber, timestamp: Date.now() }, err);
 
           if (attempt < policy.maxRetries) {
             console.warn(`[ToolRegistry] Tool "${toolName}" threw (attempt ${attempt + 1}/${policy.maxRetries + 1}): ${errMsg}. Retrying...`);
