@@ -16,5 +16,6 @@
       "required": false
     }
   },
-  "fallbacks": ["web_search"]
+  "fallbacks": ["web_search"],
+  "fallbackArgs": { "web_search": { "query": "topic" } }
 }
