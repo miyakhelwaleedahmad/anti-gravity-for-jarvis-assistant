@@ -58,3 +58,4 @@ runs/
 | 2026-11-30 | `2026-11-30_tts-first-phrase-timeout/` | The greeting timed out in edge-tts at start (first connection 3.7 s on a quiet PC, over 5 s at start); the first phrase now gets up to 10 s | IMPLEMENTED, LINUX-VERIFIED (PC check pending; no separate review) |
 | 2026-11-30 | `2026-11-30_ps-first-query-timeout/` | The first PowerShell window query timed out at start (1.4 s on a quiet PC, over 15 s at start); the background window poll now starts 30 s after start | IMPLEMENTED, LINUX-VERIFIED (PC check pending; no separate review) |
 | 2026-11-30 | `2026-11-30_repair-id-same-second/` | Two code-repair proposals for one issue in the same second got the same branch (codeRepairPhase3Test failed in CI coverage) | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-11-30 | `2026-11-30_probe-summary-loading/` | The health summary said "1 failed" while the vector model was only loading | IMPLEMENTED, LINUX-VERIFIED (no separate review) |

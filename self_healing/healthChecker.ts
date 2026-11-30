@@ -133,9 +133,14 @@ export class HealthChecker {
 
     this.isRunning = false;
 
-    const passed = results.filter(r => r.ok).length;
-    const failed = results.filter(r => !r.ok).length;
-    console.log(`[HealthChecker] ✅ Probes complete: ${passed} OK, ${failed} failed.`);
+    // A model still loading is not a failure, and a service off on purpose is
+    // not "OK" (owner's PC, 2026-11-30: "5 OK, 1 failed" while it loaded).
+    const loading = results.filter(r => r.loading).length;
+    const notRunning = results.filter(r => r.inactive).length;
+    const passed = results.filter(r => r.ok && !r.inactive && !r.loading).length;
+    const failed = results.filter(r => !r.ok && !r.loading).length;
+    const extra = `${loading ? `, ${loading} still loading` : ''}${notRunning ? `, ${notRunning} not running` : ''}`;
+    console.log(`[HealthChecker] ✅ Probes complete: ${passed} OK, ${failed} failed${extra}.`);
 
     return results;
   }
