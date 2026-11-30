@@ -32,6 +32,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { randomBytes } from 'crypto';
 import { dataRoot, getWorkspaceRoot } from './workspaceRoot.js';
 import { issueStore as defaultStore, isActive, type Issue, type IssueStore } from './issueStore.js';
 import { REPO_ROOT } from './sourceLocation.js';
@@ -228,7 +229,10 @@ export async function proposeCodeRepair(issueId: string, deps: CodeRepairDeps = 
   const now = deps.now ?? Date.now;
   const repo = deps.repoRoot ?? REPO_ROOT;
   const startedAt = new Date(now()).toISOString();
-  const repairId = `${issueId.replace(/^iss-/, '')}-${startedAt.replace(/[-:.TZ]/g, '').slice(0, 14)}`;
+  // The time alone repeated within a second: two proposals for one issue got the
+  // same branch and git refused the second (GitHub CI, 2026-11-30). A random
+  // suffix keeps each run's branch and worktree its own.
+  const repairId = `${issueId.replace(/^iss-/, '')}-${startedAt.replace(/[-:.TZ]/g, '').slice(0, 14)}-${randomBytes(2).toString('hex')}`;
   const issue = store.get(issueId);
   const base: CodeRepairReport = { repairId, issueId, status: 'BLOCKED', reason: '', attempts: [], checkoutUnchanged: null, tokensUsed: null, startedAt, finishedAt: startedAt };
   const problem = codeRepairProblem(issue);
