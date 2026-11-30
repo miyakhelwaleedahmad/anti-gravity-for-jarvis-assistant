@@ -106,5 +106,3 @@ after N s` once the vector model has loaded.
 
 Status: implemented and Linux-verified; PC check pending. 05b review: no
 separate review session.
-</content>
-</invoke>
