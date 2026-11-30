@@ -38,8 +38,12 @@ export class FSWatcher {
   private debounceTimers: Map<string, NodeJS.Timeout> = new Map();
   private readonly START_TIME = Date.now();
   private readonly STARTUP_GRACE_MS = 10_000;
+  private baseDir = "";
+  /** Modification time of the last change acted on, per file. */
+  private lastActedMtime: Map<string, number> = new Map();
 
   start(baseDir: string): void {
+    this.baseDir = baseDir;
     const dirsToWatch = ["voice", "core", "bridge", "memory", "config"];
 
     for (const dir of dirsToWatch) {
@@ -95,7 +99,32 @@ export class FSWatcher {
     this.debounceTimers.set(relativeFilePath, timer);
   }
 
+  /**
+   * False when the file was only opened. On Windows fs.watch also reports a
+   * last-access time update (libuv asks ReadDirectoryChangesW for
+   * FILE_NOTIFY_CHANGE_LAST_ACCESS), so a service opening its own script to
+   * run it looked like an edit and was restarted (owner's PC, 2026-11-30).
+   * A change counts when the modification time is newer than the start, or
+   * than the last change acted on. A file that cannot be read counts.
+   */
+  private wasModified(relativeFilePath: string): boolean {
+    let mtimeMs: number;
+    try {
+      mtimeMs = fs.statSync(path.join(this.baseDir, relativeFilePath)).mtimeMs;
+    } catch {
+      return true;
+    }
+    const since = Math.max(this.START_TIME, this.lastActedMtime.get(relativeFilePath) ?? 0);
+    if (mtimeMs <= since) return false;
+    this.lastActedMtime.set(relativeFilePath, mtimeMs);
+    return true;
+  }
+
   private handleFileChange(relativeFilePath: string): void {
+    if (!this.wasModified(relativeFilePath)) {
+      console.log(`[FSWatcher] ${relativeFilePath} was opened, not changed — ignored.`);
+      return;
+    }
     console.log(`[FSWatcher] 🔄 Change detected: ${relativeFilePath}`);
 
     // CONV-GUARD: Defer action if JARVIS is currently in a conversation or speaking
