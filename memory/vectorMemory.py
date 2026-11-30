@@ -26,6 +26,7 @@ pages) are refused, POST bodies must be JSON, and the /docs pages are off.
 from __future__ import annotations
 
 import os
+import sys
 import json
 import time
 import asyncio
@@ -179,20 +180,68 @@ def _get_model():
     return _model
 
 
+# ─── Windows background mode while the model loads ──────────────────────────
+# Owner's PC, 2026-11-30: importing faster_whisper took 9.5 s on its own but
+# 49.2 s during start-up, while this service loaded sentence-transformers and
+# PyTorch from the same drive. Windows' background processing mode
+# (SetPriorityClass PROCESS_MODE_BACKGROUND_BEGIN / _END, current process only)
+# lowers this process's CPU, disk and memory priority, so the speech services
+# load first. It applies only while the model loads.
+_PROCESS_MODE_BACKGROUND_BEGIN = 0x00100000
+_PROCESS_MODE_BACKGROUND_END = 0x00200000
+_IS_WINDOWS = sys.platform == "win32"
+
+
+def _kernel32():
+    """kernel32 with the two calls typed (a HANDLE is 64-bit on 64-bit Windows)."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.GetCurrentProcess.argtypes = []
+    k32.SetPriorityClass.restype = wintypes.BOOL
+    k32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    return k32
+
+
+def _set_background_mode(begin: bool) -> bool:
+    """Begin or end background processing mode; True if Windows accepted it."""
+    if not _IS_WINDOWS or os.environ.get("JARVIS_VECTOR_BACKGROUND_LOAD", "true").lower() == "false":
+        return False
+    mode = _PROCESS_MODE_BACKGROUND_BEGIN if begin else _PROCESS_MODE_BACKGROUND_END
+    what = "start" if begin else "end"
+    try:
+        k32 = _kernel32()
+        if k32.SetPriorityClass(k32.GetCurrentProcess(), mode):
+            return True
+        import ctypes
+        log.warning(f"[Startup] Windows refused to {what} background mode (error {ctypes.get_last_error()}).")
+    except Exception as exc:
+        log.warning(f"[Startup] Could not {what} background mode: {exc}")
+    return False
+
+
 async def _load_model_in_background() -> None:
     """Load the model off the event loop, then restore the persisted store.
 
     _model_ready turns true only after the restore, so every endpoint keeps
     answering 503 ("loading") until searches would see the full store.
+    On Windows the load runs in background processing mode (see above).
     """
     global _model_ready, _model_error
     log.info("[Startup] Loading embedding model in the background...")
+    background = _set_background_mode(True)
+    if background:
+        log.info("[Startup] Windows background mode on while the model loads (speech services load first).")
     try:
         await asyncio.to_thread(_get_model)
     except Exception as e:
         _model_error = f"{e.__class__.__name__}: {e}"[:200]
         log.error(f"[Startup] FATAL: Could not load embedding model: {e}")
         return
+    finally:
+        if background and _set_background_mode(False):
+            log.info(f"[Startup] Windows background mode off after {time.time() - _startup_time:.1f}s.")
 
     # Restore any persisted store now that the model (and its dimension) is
     # known. A failure here is never fatal: the store simply stays empty and the
