@@ -60,3 +60,4 @@ runs/
 | 2026-11-30 | `2026-11-30_repair-id-same-second/` | Two code-repair proposals for one issue in the same second got the same branch (codeRepairPhase3Test failed in CI coverage) | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_probe-summary-loading/` | The health summary said "1 failed" while the vector model was only loading | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_deep-search-fallback-query/` | deep_search's fallback web_search got no query (topic → query mapping) | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-11-30 | `2026-11-30_overall-offline-llm-degraded/` | The dashboard said "System: OFFLINE" while Gemini was only busy (503); a degraded LLM now gives "degraded" | IMPLEMENTED, LINUX-VERIFIED (no separate review) |

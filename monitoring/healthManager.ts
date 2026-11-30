@@ -386,15 +386,21 @@ class HealthManager {
     const memoryServices = [services.redis, services.vector_memory];
     const isCoreMemoryFunctional = memoryServices.every(s => s && (s.status === 'online' || s.status === 'degraded' || s.status === 'loading'));
 
+    // Offline only when a core service cannot work (LLM: no key, key refused,
+    // model missing; or not known). A busy, slow or failed-over LLM is
+    // "degraded": on the owner's PC a Gemini 503 showed "System: OFFLINE"
+    // while every service was up (2026-11-30).
+    const isCoreDown = coreServices.some(s => !s || s.status === 'offline' || s.status === 'unknown');
+
     let overallStatus: ServiceStatus = 'degraded';
     if (isCoreOnline && isCoreMemoryFunctional) {
       // Core system intelligence & memory are fully operational.
       // Disconnected optional voice modules ('offline') do not degrade overall system status.
       overallStatus = 'online';
-    } else if (isCoreOnline) {
-      overallStatus = 'degraded';
-    } else {
+    } else if (isCoreDown) {
       overallStatus = 'offline';
+    } else {
+      overallStatus = 'degraded';
     }
 
     this.snapshot = {
