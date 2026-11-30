@@ -79,7 +79,14 @@ show `voice/tts.py was opened, not changed — ignored.` (if Windows reports the
 read) instead of `Triggering graceful restart of Python service: TTS`. An
 edited `.py` file still restarts its service.
 
+On the owner's PC (2026-11-30, `2f26258`): `fsWatcherReadOnlyTest` 5 passed,
+0 failed. In the `pnpm start` that followed, the reads of `stt.py`, `tts.py`
+and `wakeWords.py` came 1–2 s after the start, inside the 10 s grace period
+(`Ignoring early change (startup grace)`), so no restart happened and the new
+check was not reached in a real start. Not yet seen live: a read event after
+the grace period.
+
 ## 07 Closure
 
-Status: implemented and Linux-verified; PC check pending. 05b review: no
+Status: implemented; test verified on Linux and on the owner's PC; the live case (a read after the grace period) not yet seen. 05b review: no
 separate review session.

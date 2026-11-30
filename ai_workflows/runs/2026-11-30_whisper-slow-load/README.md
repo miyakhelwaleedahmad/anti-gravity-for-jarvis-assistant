@@ -97,12 +97,39 @@ with a stand-in kernel32 and a stand-in sentence-transformers. On the old code:
 | Typecheck | clean |
 | Full CI (Linux) | 269 passed, 0 failed, 9 skipped |
 
-Not verified yet: the owner's PC. On the PC, `pnpm start` should log
-`Windows background mode on while the model loads`, then `faster_whisper
-imported in N s` with N well below 49 s, and `Windows background mode off
-after N s` once the vector model has loaded.
+On the owner's PC (2026-11-30, branch at `2f26258`):
+
+| Check | Before | After |
+|---|---|---|
+| `test_vector_background_load.py` | — | 13 passed, 0 failed |
+| `Windows background mode on while the model loads` | — | logged |
+| `faster_whisper imported in` | 49.2 s | 12.5 s |
+| STT `Background init complete in` | 53.7 s | 20.0 s |
+| Vector `Embedding model ready after` | not seen (still loading at 53 s) | 236.6 s (`background mode off after 234.8s`) |
+
+Cost seen: the vector model took about 4 minutes to load in background mode;
+until then memory search ran without vector search, and the deferred re-sync
+ran when it came up ("Vector service is up — running the deferred re-sync").
+
+### Attempt 2: background mode for at most 30 s
+
+Owner's decision 2026-11-30 ("yes do it and push it"): keep background mode
+only for the first part of the load. Whisper was ready after 20 s, and the
+vector model took 236 s in background mode.
+
+- `_load_model_in_background()` ends background mode after
+  `JARVIS_VECTOR_BACKGROUND_MAX_S` (default 30 s) with a timer on the event
+  loop, or when the load ends, whichever comes first; it ends once. The log
+  line names the reason: `(time limit)` or `(model loaded)`, and counts from
+  the start of the load (it printed the epoch in the test, where the server's
+  start time is not set).
+- `tests/python/test_vector_background_load.py` scenario 6 (written first): a
+  load longer than the limit. On attempt 1: 14 passed, 1 failed, then an
+  error (background mode lasted the whole load; no `_background_max_s`).
+  Now: 17 passed, 0 failed. Other vector tests unchanged (23, 23, 33, 5).
+  Full CI (Linux): 270 passed, 0 failed, 9 skipped.
 
 ## 07 Closure
 
-Status: implemented and Linux-verified; PC check pending. 05b review: no
+Status: implemented; verified on Linux and on the owner's PC (Whisper 49.2 s → 12.5 s). Attempt 2 (30 s limit) Linux-verified; its PC check pending. 05b review: no
 separate review session.

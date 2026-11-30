@@ -15,6 +15,9 @@ services get the disk and CPU first.
   3. Windows, background mode cannot begin: the model loads, no END call
   4. Not Windows: no call
   5. JARVIS_VECTOR_BACKGROUND_LOAD=false: no call
+  6. a load longer than JARVIS_VECTOR_BACKGROUND_MAX_S (default 30 s; the
+     owner's PC took 236 s): background mode ends at the limit, once, and the
+     rest of the load runs at normal priority
 
 A stand-in kernel32 records the calls; a stand-in sentence_transformers
 module replaces the real one.
@@ -24,6 +27,7 @@ import importlib
 import os
 import sys
 import tempfile
+import time
 import types
 import warnings
 
@@ -78,10 +82,13 @@ class FakeKernel32:
 events = []  # what happened, in order: "begin", "model", "end"
 
 
-def install_fake_sentence_transformers(kernel, fail=False):
+def install_fake_sentence_transformers(kernel, fail=False, load_s=0.0):
     class SentenceTransformer:
         def __init__(self, *args, **kwargs):
             events.append(("model", kernel.background))
+            if load_s:
+                time.sleep(load_s)
+                events.append(("model_done", kernel.background))
             if fail:
                 raise OSError("model files unreadable")
 
@@ -96,8 +103,12 @@ def install_fake_sentence_transformers(kernel, fail=False):
     sys.modules["sentence_transformers"] = fake
 
 
-def fresh_module(kernel, windows=True, setting=None):
+def fresh_module(kernel, windows=True, setting=None, max_s=None):
     os.environ["JARVIS_VECTOR_STORE_DIR"] = tempfile.mkdtemp(prefix="jarvis-vec-bg-")
+    if max_s is None:
+        os.environ.pop("JARVIS_VECTOR_BACKGROUND_MAX_S", None)
+    else:
+        os.environ["JARVIS_VECTOR_BACKGROUND_MAX_S"] = str(max_s)
     os.environ["JARVIS_VECTOR_PERSIST"] = "false"
     if setting is None:
         os.environ.pop("JARVIS_VECTOR_BACKGROUND_LOAD", None)
@@ -171,6 +182,18 @@ run_load(vm)
 ok("5. no priority call", k.calls == [], f"calls={k.calls}")
 ok("5. the model loads", vm._model_ready is True)
 
+print("\n--- 6. A load longer than the limit ---")
+events.clear()
+k = FakeKernel32()
+install_fake_sentence_transformers(k, load_s=0.8)
+vm = fresh_module(k, max_s=0.2)
+run_load(vm)
+ok("6. background mode ended once", modes(k) == [BEGIN, END], f"modes={[hex(m) for m in modes(k)]}")
+ok("6. it ended before the load finished", events == [("model", True), ("model_done", False)], f"events={events}")
+ok("6. the service is ready", vm._model_ready is True)
+ok("6. the default limit is 30 s", fresh_module(FakeKernel32())._background_max_s() == 30.0)
+
 os.environ.pop("JARVIS_VECTOR_BACKGROUND_LOAD", None)
+os.environ.pop("JARVIS_VECTOR_BACKGROUND_MAX_S", None)
 print(f"\n=== Results: {passed} passed, {failed} failed ===")
 sys.exit(1 if failed else 0)

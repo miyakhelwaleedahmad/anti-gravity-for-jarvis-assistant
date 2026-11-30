@@ -186,7 +186,9 @@ def _get_model():
 # PyTorch from the same drive. Windows' background processing mode
 # (SetPriorityClass PROCESS_MODE_BACKGROUND_BEGIN / _END, current process only)
 # lowers this process's CPU, disk and memory priority, so the speech services
-# load first. It applies only while the model loads.
+# load first. It applies while the model loads, for at most
+# JARVIS_VECTOR_BACKGROUND_MAX_S (default 30 s): on the owner's PC Whisper was
+# ready after 20 s, and the model then took 236 s in background mode.
 _PROCESS_MODE_BACKGROUND_BEGIN = 0x00100000
 _PROCESS_MODE_BACKGROUND_END = 0x00200000
 _IS_WINDOWS = sys.platform == "win32"
@@ -221,6 +223,14 @@ def _set_background_mode(begin: bool) -> bool:
     return False
 
 
+def _background_max_s() -> float:
+    """How long background mode may last (JARVIS_VECTOR_BACKGROUND_MAX_S, default 30 s)."""
+    try:
+        return max(0.0, float(os.environ.get("JARVIS_VECTOR_BACKGROUND_MAX_S", "30")))
+    except ValueError:
+        return 30.0
+
+
 async def _load_model_in_background() -> None:
     """Load the model off the event loop, then restore the persisted store.
 
@@ -230,9 +240,22 @@ async def _load_model_in_background() -> None:
     """
     global _model_ready, _model_error
     log.info("[Startup] Loading embedding model in the background...")
+    loader_start = time.time()
     background = _set_background_mode(True)
+    limit_timer = None
+
+    def end_background(reason: str) -> None:
+        nonlocal background
+        if not background:
+            return
+        background = False
+        if _set_background_mode(False):
+            log.info(f"[Startup] Windows background mode off after {time.time() - loader_start:.1f}s ({reason}).")
+
     if background:
-        log.info("[Startup] Windows background mode on while the model loads (speech services load first).")
+        limit = _background_max_s()
+        log.info(f"[Startup] Windows background mode on while the model loads, at most {limit:.0f}s (speech services load first).")
+        limit_timer = asyncio.get_running_loop().call_later(limit, end_background, "time limit")
     try:
         await asyncio.to_thread(_get_model)
     except Exception as e:
@@ -240,8 +263,9 @@ async def _load_model_in_background() -> None:
         log.error(f"[Startup] FATAL: Could not load embedding model: {e}")
         return
     finally:
-        if background and _set_background_mode(False):
-            log.info(f"[Startup] Windows background mode off after {time.time() - _startup_time:.1f}s.")
+        if limit_timer is not None:
+            limit_timer.cancel()
+        end_background("model loaded")
 
     # Restore any persisted store now that the model (and its dimension) is
     # known. A failure here is never fatal: the store simply stays empty and the
