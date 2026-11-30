@@ -301,6 +301,12 @@
         "installFakeTts"
       ],
       "reason": "uses tests/fakeTts.ts: the real orchestrator.speak() and state machine run; only tts.py is replaced, by a stand-in that reports playback. The weather tool's execute is a stand-in (no network); its registration and the fallback graph stay real"
+    },
+    "tests/planningStillWorkingTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "uses tests/fakeTts.ts: the real orchestrator.speak(), announce() and state machine run; only tts.py is replaced, by a stand-in that reports playback, so the order of what is said can be checked"
     }
   }
 }

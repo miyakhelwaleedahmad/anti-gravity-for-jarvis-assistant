@@ -1421,7 +1421,24 @@ export class JarvisOrchestrator {
 
       const llmStart = performance.now();
       console.log(`[Timing] LLM call starting — model=${llmConfig.model} totalTokensEst=${totalTokens}`);
-      const response = await modelRouter.chat({ ...request, category: 'planning' });
+      // A slow model: say once that JARVIS is still working (owner's PC,
+      // 2026-11-30: two 20 s Gemini time-outs, 42 s of silence). announce()
+      // keeps the PLANNING state. JARVIS_PLANNING_STILL_WORKING_MS=0 turns it off.
+      const stillWorkingRaw = Number(process.env['JARVIS_PLANNING_STILL_WORKING_MS'] ?? '8000');
+      const stillWorkingMs = Number.isFinite(stillWorkingRaw) && stillWorkingRaw >= 0 ? stillWorkingRaw : 8000;
+      const stillWorking = stillWorkingMs > 0
+        ? setTimeout(() => {
+            if (this.isInterrupted() || this.requestSignal()?.aborted) return;
+            console.log(`[Orchestrator] Planning has taken ${stillWorkingMs / 1000}s; telling the user JARVIS is still working.`);
+            this.announce('Still working on it, sir.');
+          }, stillWorkingMs)
+        : undefined;
+      let response: Awaited<ReturnType<typeof modelRouter.chat>>;
+      try {
+        response = await modelRouter.chat({ ...request, category: 'planning' });
+      } finally {
+        if (stillWorking) clearTimeout(stillWorking);
+      }
       const llmMs = Math.round(performance.now() - llmStart);
       // Record in plan stage timings for the outer table
       const planTimings = this.planState().timings;

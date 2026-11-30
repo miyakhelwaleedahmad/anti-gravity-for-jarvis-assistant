@@ -62,3 +62,4 @@ runs/
 | 2026-11-30 | `2026-11-30_deep-search-fallback-query/` | deep_search's fallback web_search got no query (topic → query mapping) | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_overall-offline-llm-degraded/` | The dashboard said "System: OFFLINE" while Gemini was only busy (503); a degraded LLM now gives "degraded" | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_weather-when-llm-down/` | A weather question got the outage sentence while Gemini was down; the fallback now runs get_weather for the place | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-11-30 | `2026-11-30_planning-still-working/` | JARVIS was silent for 42 s while Gemini was slow; after 8 s of planning it now says once "Still working on it, sir." | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
