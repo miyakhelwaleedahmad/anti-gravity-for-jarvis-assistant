@@ -295,6 +295,12 @@
         "installFakeTts"
       ],
       "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), task graph, get_weather and read_file run; only tts.py is replaced by a stand-in that reports playback, so the spoken reply can be read. Open-Meteo is reached through a stand-in fetch (no network in tests)."
+    },
+    "tests/weatherLlmDownTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "uses tests/fakeTts.ts: the real orchestrator.speak() and state machine run; only tts.py is replaced, by a stand-in that reports playback. The weather tool's execute is a stand-in (no network); its registration and the fallback graph stay real"
     }
   }
 }

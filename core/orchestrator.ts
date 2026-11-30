@@ -1498,8 +1498,25 @@ export class JarvisOrchestrator {
       try {
           // A replan appends "[SYSTEM NOTE: ...]" (with failed tool names such as
           // search_memory); matching on it always picked the "system" graph.
-          const lowerInput = input.replace(/\n\n\[SYSTEM NOTE:[\s\S]*$/, '').toLowerCase();
-          if (lowerInput.includes('search') || lowerInput.includes('lookup') || lowerInput.includes('find')) {
+          const cleanInput = input.replace(/\n\n\[SYSTEM NOTE:[\s\S]*$/, '');
+          const lowerInput = cleanInput.toLowerCase();
+          // The weather tool needs no model, and its reply is spoken without one
+          // (owner's PC, 2026-11-30: Gemini 503, "weather in washington dc").
+          const weatherPlace = /\bweather\b(?:\s+like)?\s+(?:in|for|at)\s+(.+)$/i.exec(cleanInput)?.[1]
+            ?.replace(/[?.!,\s]+$/, '')
+            .replace(/(?:\s+(?:today|tomorrow|now|right now|currently|please|sir))+$/i, '')
+            .trim();
+          if (weatherPlace && toolRegistryV2.get('get_weather')) {
+              console.log(`[Orchestrator] Fallback: Engaging emergency weather task graph for "${weatherPlace}".`);
+              const graph = new TaskGraphBuilder(input);
+              graph.addTask({
+                  tool: 'get_weather',
+                  args: { location: weatherPlace },
+                  description: 'Emergency fallback weather'
+              });
+              this.planState().outcome = 'graph';
+              return graph.build();
+          } else if (lowerInput.includes('search') || lowerInput.includes('lookup') || lowerInput.includes('find')) {
               console.log('[Orchestrator] Fallback: Engaging emergency web search task graph.');
               const graph = new TaskGraphBuilder(input);
               graph.addTask({

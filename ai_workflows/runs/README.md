@@ -61,3 +61,4 @@ runs/
 | 2026-11-30 | `2026-11-30_probe-summary-loading/` | The health summary said "1 failed" while the vector model was only loading | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_deep-search-fallback-query/` | deep_search's fallback web_search got no query (topic → query mapping) | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_overall-offline-llm-degraded/` | The dashboard said "System: OFFLINE" while Gemini was only busy (503); a degraded LLM now gives "degraded" | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-11-30 | `2026-11-30_weather-when-llm-down/` | A weather question got the outage sentence while Gemini was down; the fallback now runs get_weather for the place | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
