@@ -44,6 +44,7 @@ import {
   describeCommandResult, describeWeatherResult, desktopReply, devStatusReply, parseJson, repairFailure, systemStatusReply, trendingReply,
 } from './replyText.js';
 import { isClarifyingQuestion } from './clarification.js';
+import { creativeLength } from './creativeRequest.js';
 import { matchDeterministicCommand, brainPayload, type DeterministicRoute } from './deterministicRoutes.js';
 export { capabilitiesReply, describeCommandResult, desktopReply, devStatusReply, systemStatusReply, trendingReply } from './replyText.js';
 export { normalizeVoiceInput } from './voiceInput.js';
@@ -103,7 +104,8 @@ interface PlanState {
   /** The direct answer, when outcome is 'answered'. */
   answer?: string;
 }
-const requestContext = new AsyncLocalStorage<{ callId: string; signal: AbortSignal; plan?: PlanState }>();
+/** maxSpoken: sentences of a reply that are spoken (a story at the length asked for; else SPOKEN_MAX_SENTENCES). */
+const requestContext = new AsyncLocalStorage<{ callId: string; signal: AbortSignal; plan?: PlanState; maxSpoken?: number }>();
 
 // ─── Orchestrator ─────────────────────────────────────────────────────────────
 
@@ -391,7 +393,9 @@ export class JarvisOrchestrator {
     const approvals = record.approvals;
     try {
       // Agent loop starts IMMEDIATELY — goal creation runs in background
-      loopOutcome = await requestContext.run({ callId, signal: controller.signal, plan: planState }, () => this.runAgentLoop(input, source, goals, record));
+      // A story, poem or joke is spoken at the length asked for (owner, 2026-12-01).
+      const maxSpoken = creativeLength(input)?.maxSpoken;
+      loopOutcome = await requestContext.run({ callId, signal: controller.signal, plan: planState, ...(maxSpoken ? { maxSpoken } : {}) }, () => this.runAgentLoop(input, source, goals, record));
 
       // ── Phase 1: Resolve Goal based on actual outcome ──────────────────────
       // PIPELINE-OPT: Resolve the background goal promise now (it ran concurrently
@@ -1376,6 +1380,9 @@ export class JarvisOrchestrator {
     }
 
     messages.push(...trimmedHistory);
+    // A story, poem or joke: the length asked for, and plain sentences to be read aloud (owner, 2026-12-01).
+    const creative = creativeLength(input);
+    if (creative) messages.push({ role: 'system', content: creative.instruction });
     messages.push({ role: 'user', content: input });
 
     const inputTokens = input.length >> 2;
@@ -2247,9 +2254,11 @@ export class JarvisOrchestrator {
     if (!cleanText) return '';
 
     // 3. Apply concise personality rule: limit verbal response to max 3 sentences
+    // (a story, poem or joke: the length asked for, set per request).
+    const maxSpoken = requestContext.getStore()?.maxSpoken ?? SPOKEN_MAX_SENTENCES;
     const sentences = cleanText.split(/(?<=[.!?])\s+/);
-    if (sentences.length > SPOKEN_MAX_SENTENCES) {
-      cleanText = `${sentences.slice(0, SPOKEN_MAX_SENTENCES).join(' ')} ${CONSOLE_NOTE}`;
+    if (sentences.length > maxSpoken) {
+      cleanText = `${sentences.slice(0, maxSpoken).join(' ')} ${CONSOLE_NOTE}`;
     }
     return cleanText;
   }

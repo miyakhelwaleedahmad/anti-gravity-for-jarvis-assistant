@@ -87,7 +87,7 @@ export function shouldUseHeavyContext(input: string): boolean {
  * words, was offered the default set with web_search, and was answered with
  * a search result (night-time weather).
  */
-const CREATIVE_REQUEST = /\b(tell|write|make|compose|create|sing|recite|give|read)\b(?:\s+[\w']+){0,4}?\s+(stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\b/;
+export const CREATIVE_REQUEST = /\b(tell|write|make|compose|create|sing|recite|give|read)\b(?:\s+[\w']+){0,4}?\s+(stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\b/;
 /**
  * …unless it also asks for something a tool does: save or send it, a file, a
  * search, the web. Phrases, not single words: a story about a door that would
