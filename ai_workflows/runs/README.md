@@ -65,3 +65,5 @@ runs/
 | 2026-11-30 | `2026-11-30_planning-still-working/` | JARVIS was silent for 42 s while Gemini was slow; after 8 s of planning it now says once "Still working on it, sir." | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-11-30 | `2026-11-30_timeout-failover-sooner/` | The backup answered only after three 20 s Gemini time-outs (61 s); with a fallback set up, a time-out now goes to it at once | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-12-01 | `2026-12-01_story-request-web-search/` | "Tell me a story about the moon" was offered web_search and answered with night-time weather; a story, poem or joke now gets no tools | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-12-01 | `2026-12-01_wake-command-cut-off/` | "Jarvis tell me a story about" was sent at once and "the moon" dropped; a command ending on an unfinished word now waits up to 4 s for the rest | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-12-01 | `2026-12-01_usage-line-served-model/` | The usage line named the asked model, not the fallback's; it now shows both | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
