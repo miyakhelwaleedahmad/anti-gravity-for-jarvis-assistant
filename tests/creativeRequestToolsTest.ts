@@ -18,6 +18,9 @@
  *   6. a second action in the same request keeps its tools ("… and then close
  *      notepad", "… and what is the weather in london"); a story "about salt
  *      and pepper" still gets none (review finding on PR #19)
+ *   7. a topic word is not a tool request: a story about a door that would not
+ *      open, a poem about Google, kids who play: no tools; a story read from a
+ *      file still gets the file tools (second review finding on PR #19)
  */
 
 import * as fs from 'fs';
@@ -86,6 +89,17 @@ t = tools('tell me a story about salt and pepper');
 ok('6. a story about salt and pepper: no tools', t.length === 0, JSON.stringify(t));
 t = tools('write a poem about rain and wind');
 ok('6. a poem about rain and wind: no tools', t.length === 0, JSON.stringify(t));
+
+t = tools('tell me a story about a door that would not open');
+ok('7. a door that would not open: no tools', t.length === 0, JSON.stringify(t));
+t = tools('write a poem about google');
+ok('7. a poem about google: no tools', t.length === 0, JSON.stringify(t));
+t = tools('tell me a story about kids who play in the park');
+ok('7. kids who play: no tools', t.length === 0, JSON.stringify(t));
+t = tools('read me the story in the file moon.txt');
+ok('7. a story read from a file: file tools', t.some((n) => /file/.test(n)), JSON.stringify(t));
+t = tools('write a story about the moon and save it');
+ok('7. a story and save it: file tools', t.some((n) => /file/.test(n)), JSON.stringify(t));
 
 // End to end: a stand-in model that calls web_search whenever it is offered.
 const STORY = 'Once upon a time, the moon kept watch over a quiet sea, sir.';

@@ -99,3 +99,22 @@ poem and take a screenshot" were each offered no tools.
 - Full CI (Linux) with this fix: 280 passed, 0 failed, 9 skipped. The two
   checks with the bot's examples were added after that run; the test alone:
   16 passed, 0 failed.
+
+## 06c Second review finding (PR #19, Graphify bot, 2026-12-01)
+
+"A story topic can make the planner offer action tools". Verified:
+`CREATIVE_NEEDS_TOOL` matched single words, so "a story about a door that
+would not open" got `open_app`, "a poem about google" got `web_search`, and
+"kids who play" fell back to the default set with `web_search`.
+
+- Reproduction: `tests/creativeRequestToolsTest.ts` checks 7, added before
+  the change: 18 passed, 3 failed.
+- Fix: `CREATIVE_NEEDS_TOOL` matches phrases, not topic words: "save / send /
+  email / copy / paste / print it", "to / in / into / from / on a file,
+  folder, document, desktop, clipboard, notepad", a file name with an
+  extension, "search for / the / online / on / google", "look up", "on / from
+  the web, internet, google, youtube", "online".
+- After: 21 passed, 0 failed. routeGoldenTest 441/441,
+  plannerDesktopToolSelectionTest, capabilityA5eTest 51/51, closeByNameTest
+  88/88, routingA3Test 89/89, boundaryDoublesTest 57/57. Typecheck clean.
+- Full CI (Linux) with this fix: 280 passed, 0 failed, 9 skipped.
