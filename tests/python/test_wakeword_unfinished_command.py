@@ -19,6 +19,9 @@ JARVIS asked "a story about... what?".
      rest instead of being sent after 0.8 s of quiet (owner's PC, 21:41:36);
      a finished follow-up still goes after 0.8 s; nothing more: sent after
      the wait
+  7. the rest is still being turned into text when the wait ends: the
+     command waits for it (review finding on PR #21: Google STT takes 1–3 s);
+     with audio still queued, too; past a hard limit it is sent anyway
 
 Google STT and the bridge are stand-ins; no microphone or network.
 """
@@ -166,6 +169,30 @@ det._activate_context_capture(15)
 hear(det, "open the folder for")
 quiet_for(det, 5.0)
 ok("6. nothing more: sent after the wait", det._ws.commands() == ["open the folder for"], json.dumps(det._ws.commands()))
+
+det = detector()
+hear(det, "Jarvis tell me a story about")
+det._recognizing = 1                       # "the moon" is with Google STT
+det._unfinished_until = _time.time() - 0.5 # the wait has just ended
+asyncio.run(det._flush_unfinished_if_due())
+ok("7. the rest is still being recognised: not sent yet", det._ws.commands() == [], json.dumps(det._ws.commands()))
+det._recognizing = 0
+hear(det, "the moon")                      # its transcript arrives after the wait
+ok("7. …the late rest joins it", det._ws.commands() == ["tell me a story about the moon"], json.dumps(det._ws.commands()))
+
+det = detector()
+hear(det, "Jarvis tell me a story about")
+det._audio_queue.put_nowait(object())      # a phrase recorded, not yet picked up
+det._unfinished_until = _time.time() - 0.5
+asyncio.run(det._flush_unfinished_if_due())
+ok("7. audio still queued: not sent yet", det._ws.commands() == [], json.dumps(det._ws.commands()))
+
+det = detector()
+hear(det, "Jarvis tell me a story about")
+det._recognizing = 1
+det._unfinished_until = _time.time() - 20  # far past the wait
+asyncio.run(det._flush_unfinished_if_due())
+ok("7. past the hard limit: sent anyway", det._ws.commands() == ["tell me a story about"], json.dumps(det._ws.commands()))
 
 print(f"\n=== Results: {passed} passed, {failed} failed ===")
 sys.exit(1 if failed else 0)

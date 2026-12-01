@@ -95,3 +95,20 @@ story about", pause about 2 s, then "the moon": the log shows `Rest of the
 command: "the moon" → "tell me a story about the moon"`.
 05b review: no separate review session.
 - Full CI (Linux) with both 2026-12-01 fixes (this one and the usage line): 281 passed, 0 failed, 9 skipped.
+
+## 06 Review finding (PR #21, Graphify bot, 2026-12-01)
+
+"A delayed transcript can lose the rest of an unfinished command". Verified:
+each phrase is recognised in its own task (Google STT, 1–3 s), and the flush
+sent the held words as soon as the wait ended, so a rest whose text arrived
+after the wait was lost (and the rest check also required the wait to be
+running).
+
+- Reproduction: checks 7 of the same test, added before the change: 13
+  passed, 3 failed.
+- Fix: recognitions in flight are counted (`_recognize` wraps
+  `_recognize_one`); the flush waits while one is in flight or audio waits in
+  the queue, up to `UNFINISHED_HARD_LIMIT_S` (10 s) past the wait; the rest
+  check holds the words until the flush gives up, not only during the wait.
+- After: 16 passed, 0 failed; test_wakeword_followup 6/6,
+  test_wakeword_pause_drops_echo 33/33.

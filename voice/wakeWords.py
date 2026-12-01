@@ -71,6 +71,11 @@ def _completion_wait_s() -> float:
     return value if value >= 0 else 4.0
 
 
+# The longest an unfinished command waits past its wait for a phrase that is
+# still being recorded or turned into text (review finding on PR #21).
+UNFINISHED_HARD_LIMIT_S = 10.0
+
+
 def _looks_unfinished(command: str) -> bool:
     words = command.lower().rstrip(",.!? ").split()
     return bool(words) and words[-1] in UNFINISHED_ENDINGS
@@ -290,6 +295,8 @@ class WakeWordDetector:
         # A command that stopped on an unfinished word, waiting for the rest.
         self._unfinished = ""
         self._unfinished_until = 0.0
+        # Recognitions in flight: a phrase that may be the rest of a command.
+        self._recognizing = 0
 
     def _ws_open(self) -> bool:
         return self._ws is not None and getattr(self._ws, "open", True)
@@ -334,6 +341,13 @@ class WakeWordDetector:
             log.info(f"Follow-up window reopened for {self._context_duration:.0f}s (counted from the end of the reply).")
 
     async def _recognize(self, audio: sr.AudioData) -> None:
+        self._recognizing += 1
+        try:
+            await self._recognize_one(audio)
+        finally:
+            self._recognizing -= 1
+
+    async def _recognize_one(self, audio: sr.AudioData) -> None:
         """
         Offload recognition to a thread. Tries Google STT first.
         HIGH-6: On RequestError (network down), falls back to sphinx (offline)
@@ -377,8 +391,10 @@ class WakeWordDetector:
 
         matched, word = _is_wake_word(text)
 
-        # The rest of an unfinished command ("… about" + "the moon").
-        if self._unfinished and time.time() <= self._unfinished_until:
+        # The rest of an unfinished command ("… about" + "the moon"). Held until
+        # it comes or the flush below gives up, even past the wait: Google STT
+        # takes 1–3 s, so the rest's text can arrive after the wait ends.
+        if self._unfinished:
             if not matched:
                 command = f"{self._unfinished} {text.strip()}"
                 self._unfinished = ""
@@ -489,11 +505,20 @@ class WakeWordDetector:
                 self._capture_thread.force_pause()
 
     async def _flush_unfinished_if_due(self) -> None:
-        """No rest came within the wait: send the words heard as they are."""
-        if self._unfinished and time.time() > self._unfinished_until:
-            command, self._unfinished = self._unfinished, ""
-            log.info(f'No more words within the wait; sending "{command}" as it is.')
-            await self._dispatch(command)
+        """
+        No rest came within the wait: send the words heard as they are. Not
+        while a phrase is still being recognised or waits in the audio queue
+        (it may be the rest), up to UNFINISHED_HARD_LIMIT_S past the wait.
+        """
+        now = time.time()
+        if not self._unfinished or now <= self._unfinished_until:
+            return
+        pending_audio = self._recognizing > 0 or not self._audio_queue.empty()
+        if pending_audio and now <= self._unfinished_until + UNFINISHED_HARD_LIMIT_S:
+            return
+        command, self._unfinished = self._unfinished, ""
+        log.info(f'No more words within the wait; sending "{command}" as it is.')
+        await self._dispatch(command)
 
     async def _consumer_loop(self) -> None:
         log.info("Consumer loop started.")
