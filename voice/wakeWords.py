@@ -297,6 +297,11 @@ class WakeWordDetector:
         self._unfinished_until = 0.0
         # Recognitions in flight: a phrase that may be the rest of a command.
         self._recognizing = 0
+        # Capture order: texts are handled in the order the phrases were recorded.
+        self._seq_issued = 0
+        self._next_seq = 0
+        self._done: dict = {}
+        self._draining = False
 
     def _ws_open(self) -> bool:
         return self._ws is not None and getattr(self._ws, "open", True)
@@ -340,14 +345,41 @@ class WakeWordDetector:
             self.active_until = time.time() + self._context_duration
             log.info(f"Follow-up window reopened for {self._context_duration:.0f}s (counted from the end of the reply).")
 
-    async def _recognize(self, audio: sr.AudioData) -> None:
-        self._recognizing += 1
-        try:
-            await self._recognize_one(audio)
-        finally:
-            self._recognizing -= 1
+    def _take_seq(self) -> int:
+        """The next capture number: phrases are handled in the order they were recorded."""
+        seq = self._seq_issued
+        self._seq_issued += 1
+        return seq
 
-    async def _recognize_one(self, audio: sr.AudioData) -> None:
+    async def _recognize(self, audio: sr.AudioData, seq: Optional[int] = None) -> None:
+        """
+        Recognise one phrase, then handle the texts in the order the phrases
+        were recorded. Each phrase is recognised in its own task, so a short
+        "the moon" could finish before "Jarvis tell me a story about" and was
+        then ignored (second review finding on PR #21).
+        """
+        if seq is None:
+            seq = self._take_seq()
+        self._recognizing += 1
+        text: Optional[str] = None
+        try:
+            text = await self._transcribe(audio)
+        finally:
+            self._done[seq] = text
+            self._recognizing -= 1
+        if self._draining:
+            return  # the task already draining picks this one up in order
+        self._draining = True
+        try:
+            while self._next_seq in self._done:
+                ready = self._done.pop(self._next_seq)
+                self._next_seq += 1
+                if ready is not None:
+                    await self._handle_text(ready)
+        finally:
+            self._draining = False
+
+    async def _transcribe(self, audio: sr.AudioData) -> Optional[str]:
         """
         Offload recognition to a thread. Tries Google STT first.
         HIGH-6: On RequestError (network down), falls back to sphinx (offline)
@@ -368,7 +400,7 @@ class WakeWordDetector:
             log.info(f"🎤 Google STT: \"{text}\"")
         except sr.UnknownValueError:
             # Audio not understood — normal, skip silently
-            return
+            return None
         except sr.RequestError as exc:
             # HIGH-6: Network failure — attempt offline fallback
             log.warning(f"Google STT unavailable: {exc}. Trying offline fallback…")
@@ -378,17 +410,18 @@ class WakeWordDetector:
                     log.info(f"🎤 Sphinx (offline) STT: \"{text}\"")
                 except Exception as sphinx_exc:
                     log.warning(f"Sphinx fallback also failed: {sphinx_exc}. Skipping chunk.")
-                    return
+                    return None
             else:
                 log.warning("No offline STT available (pocketsphinx not installed). Skipping chunk.")
-                return
+                return None
         except Exception as exc:
             log.error(f"Recognition error: {exc}")
-            return
+            return None
 
-        if text is None:
-            return
+        return text
 
+    async def _handle_text(self, text: str) -> None:
+        """What a recognised phrase means: a wake word, a follow-up, the rest of a command."""
         matched, word = _is_wake_word(text)
 
         # The rest of an unfinished command ("… about" + "the moon"). Held until
@@ -513,7 +546,7 @@ class WakeWordDetector:
         now = time.time()
         if not self._unfinished or now <= self._unfinished_until:
             return
-        pending_audio = self._recognizing > 0 or not self._audio_queue.empty()
+        pending_audio = self._recognizing > 0 or not self._audio_queue.empty() or bool(self._done)
         if pending_audio and now <= self._unfinished_until + UNFINISHED_HARD_LIMIT_S:
             return
         command, self._unfinished = self._unfinished, ""
@@ -525,7 +558,7 @@ class WakeWordDetector:
         while self._running:
             try:
                 audio = self._audio_queue.get_nowait()
-                asyncio.create_task(self._recognize(audio))
+                asyncio.create_task(self._recognize(audio, self._take_seq()))
             except queue.Empty:
                 await asyncio.sleep(0.05)
             except Exception as exc:

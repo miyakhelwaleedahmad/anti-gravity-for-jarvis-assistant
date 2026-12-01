@@ -112,3 +112,22 @@ running).
   check holds the words until the flush gives up, not only during the wait.
 - After: 16 passed, 0 failed; test_wakeword_followup 6/6,
   test_wakeword_pause_drops_echo 33/33.
+
+## 06b The finding itself: out-of-order recognition
+
+The bot's detailed comment described a different case from the one fixed in
+06: "If speech recognition finishes the follow-up phrase before the
+unfinished-command phrase, the follow-up is ignored". My first reply on the
+thread called it fixed; I reopened the thread and corrected the reply.
+
+- Reproduction: check 8, through the real audio queue and consumer loop,
+  with the wake phrase taking 0.4 s to recognise and "the moon" 0 s: 16
+  passed, 1 failed (nothing sent; "the moon" ignored).
+- Fix: each phrase gets a capture number when it leaves the audio queue
+  (`_take_seq`); recognition (`_transcribe`) still runs in parallel, but the
+  texts are handled (`_handle_text`) strictly in capture order; a text that
+  arrives early waits in `_done`. The flush also waits while a text waits
+  there.
+- After: 17 passed, 0 failed; test_wakeword_followup 6/6,
+  test_wakeword_pause_drops_echo 33/33; every Python check in the CI file;
+  `compileall` clean; childEnvCoverageTest 8/8, healthLedgerTest 31/31.

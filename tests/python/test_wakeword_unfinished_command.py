@@ -22,6 +22,9 @@ JARVIS asked "a story about... what?".
   7. the rest is still being turned into text when the wait ends: the
      command waits for it (review finding on PR #21: Google STT takes 1–3 s);
      with audio still queued, too; past a hard limit it is sent anyway
+  8. the rest's text arrives BEFORE the wake phrase's (each phrase is
+     recognised in its own task): the phrases are still used in the order they
+     were said (second review finding on PR #21)
 
 Google STT and the bridge are stand-ins; no microphone or network.
 """
@@ -29,7 +32,15 @@ import asyncio
 import json
 import os
 import sys
+import time
 import types
+
+
+class Clip:
+    """A recorded phrase: its text, and how long Google STT takes for it."""
+    def __init__(self, text, delay):
+        self.text = text
+        self.delay = delay
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "voice"))
@@ -46,6 +57,9 @@ class Recognizer:
     def __init__(self, *a, **k):
         self.energy_threshold = 300
     def recognize_google(self, audio):
+        if isinstance(audio, Clip):
+            time.sleep(audio.delay)
+            return audio.text
         return HEARD["text"]
 sr.Recognizer = Recognizer
 sys.modules["speech_recognition"] = sr
@@ -193,6 +207,18 @@ det._recognizing = 1
 det._unfinished_until = _time.time() - 20  # far past the wait
 asyncio.run(det._flush_unfinished_if_due())
 ok("7. past the hard limit: sent anyway", det._ws.commands() == ["tell me a story about"], json.dumps(det._ws.commands()))
+
+det = detector()
+det._running = True
+det._audio_queue.put_nowait(Clip("Jarvis tell me a story about", 0.4))  # slow to recognise
+det._audio_queue.put_nowait(Clip("the moon", 0.0))                      # quick
+async def two_phrases():
+    task = asyncio.create_task(det._consumer_loop())
+    await asyncio.sleep(1.2)
+    det._running = False
+    await task
+asyncio.run(two_phrases())
+ok("8. out of order: still one command, in the order said", det._ws.commands() == ["tell me a story about the moon"], json.dumps(det._ws.commands()))
 
 print(f"\n=== Results: {passed} passed, {failed} failed ===")
 sys.exit(1 if failed else 0)
