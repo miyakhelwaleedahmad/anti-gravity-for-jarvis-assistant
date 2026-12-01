@@ -78,3 +78,24 @@ is spoken in part.
 Status: implemented and Linux-verified. PC check: "Jarvis, tell me a story
 about the moon" is answered with a story, no web search in the log.
 05b review: no separate review session.
+
+## 06 Review finding (PR #19, Graphify bot, 2026-12-01)
+
+"Creative requests can suppress tools needed for a second action"
+(`planningToolSelection.ts`). Verified: "tell me a joke and then close
+notepad", "tell me a story and what is the weather in london" and "write a
+poem and take a screenshot" were each offered no tools.
+
+- Reproduction: `tests/creativeRequestToolsTest.ts` checks 6, added before
+  the change, with the bot's own examples (close chrome, run the tests):
+  11 passed, 5 failed.
+- Fix: the request is split at "and", "then", "also", "after that",
+  "plus", commas and semicolons; the creative parts are dropped and the rest
+  picks its tools as usual, without the default set (so "a story about salt
+  and pepper" still gets none).
+- After: 16 passed, 0 failed. routeGoldenTest 441/441 (no fixture change),
+  plannerDesktopToolSelectionTest, capabilityA5eTest 51/51, closeByNameTest
+  88/88, routingA3Test 89/89, boundaryDoublesTest 57/57. Typecheck clean.
+- Full CI (Linux) with this fix: 280 passed, 0 failed, 9 skipped. The two
+  checks with the bot's examples were added after that run; the test alone:
+  16 passed, 0 failed.

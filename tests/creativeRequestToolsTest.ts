@@ -15,6 +15,9 @@
  *   4. still offered: a story to save in a file (file tools), a search for a
  *      story (web_search), the weather (get_weather)
  *   5. end to end: the story is spoken; web_search does not run
+ *   6. a second action in the same request keeps its tools ("… and then close
+ *      notepad", "… and what is the weather in london"); a story "about salt
+ *      and pepper" still gets none (review finding on PR #19)
  */
 
 import * as fs from 'fs';
@@ -68,6 +71,21 @@ t = tools('search the web for a story about the moon');
 ok('4. a search for a story: web_search offered', t.includes('web_search'), JSON.stringify(t));
 t = tools('what is the weather in london');
 ok('4. the weather: get_weather offered', t.includes('get_weather'), JSON.stringify(t));
+
+t = tools('tell me a joke and then close notepad');
+ok('6. a joke and then close notepad: the close tools', t.includes('control_app') || t.includes('control_window'), JSON.stringify(t));
+t = tools('tell me a story and what is the weather in london');
+ok('6. a story and the weather: get_weather', t.includes('get_weather'), JSON.stringify(t));
+t = tools('write a poem and take a screenshot');
+ok('6. a poem and a screenshot: a screenshot tool', t.some((n) => /screenshot|control_system/.test(n)), JSON.stringify(t));
+t = tools('tell me a joke and close chrome');
+ok('6. a joke and close chrome: the browser close tools', t.includes('control_browser'), JSON.stringify(t));
+t = tools('write a poem and then run the tests');
+ok('6. a poem and run the tests: a tool that runs them', t.includes('run_command') || t.includes('dev'), JSON.stringify(t));
+t = tools('tell me a story about salt and pepper');
+ok('6. a story about salt and pepper: no tools', t.length === 0, JSON.stringify(t));
+t = tools('write a poem about rain and wind');
+ok('6. a poem about rain and wind: no tools', t.length === 0, JSON.stringify(t));
 
 // End to end: a stand-in model that calls web_search whenever it is offered.
 const STORY = 'Once upon a time, the moon kept watch over a quiet sea, sir.';
