@@ -129,9 +129,15 @@ export function parseRetryDelayMs(text: string): number | undefined {
   return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
 }
 
+/** This attempt hit the request's own time limit (LLM_TIMEOUT), not a caller's cancel. */
+function isTimeoutError(err: Error): boolean {
+  const cause = (err as Error & { cause?: unknown }).cause;
+  return err.message.includes("LLM_TIMEOUT") || String(cause).includes("LLM_TIMEOUT");
+}
+
 function describeFetchError(err: Error): string {
   const cause = (err as Error & { cause?: unknown }).cause;
-  if (err.message.includes("LLM_TIMEOUT") || String(cause).includes("LLM_TIMEOUT")) return `timed out after ${LLM_TIMEOUT_MS}ms`;
+  if (isTimeoutError(err)) return `timed out after ${LLM_TIMEOUT_MS}ms`;
   return cause instanceof Error ? `${err.message}: ${cause.message}` : err.message;
 }
 
@@ -399,6 +405,11 @@ export class GroqProvider implements ILLMProvider {
         lastError = err instanceof Error ? err : new Error(String(err));
         // The caller cancelled: retrying would spend a request nobody wants.
         if (request.signal?.aborted) throw lastError;
+        // A fallback provider follows: it answers instead of a second wait.
+        if (request.failoverAvailable && isTimeoutError(lastError)) {
+          console.warn(`${TAG()} Attempt ${attempt + 1} failed (${describeFetchError(lastError)}); not retried: the fallback provider answers instead.`);
+          throw allAttemptsFailed(`${TAG()} Timed out (attempt ${attempt + 1} of ${MAX_ATTEMPTS}; not retried, a fallback provider follows)`, lastError);
+        }
         console.warn(`${TAG()} Attempt ${attempt + 1} failed (${describeFetchError(lastError)}).${attempt < MAX_ATTEMPTS - 1 ? " Retrying…" : ""}`);
         continue;
       }
