@@ -78,3 +78,31 @@ Status: implemented and Linux-verified. PC check: when Gemini times out,
 the log shows `not retried: the fallback provider answers instead` and the
 answer comes about one time limit (20 s) after the question.
 05b review: no separate review session.
+
+## 06 Review finding (PR #18, Graphify bot, 2026-12-01)
+
+"A concurrent request can make fallback wait through Groq retries"
+(`groqProvider.ts` in-flight dedup). Verified: `chat()` shares identical
+in-flight requests by `hashRequest()`, which ignored `failoverAvailable`, so
+a request with a fallback could join one without (three tries) and wait
+through its retries, and the reverse could give up after one time-out.
+
+- Reproduction: `tests/timeoutFailoverTest.ts` check 5, added before the
+  change: 6 passed, 2 failed (583 ms with the fallback; 3 requests in total).
+- Fix: `chat()` keys the in-flight map by `cacheKey` plus `:failover` for a
+  request with a fallback; the reply cache stays keyed by content.
+- After: 8 passed, 0 failed (202 ms; 4 requests: 3 + 1). llmCancellationTest
+  10/10, llmClientBehaviourTest 41/41, providerFailoverTest 13/13,
+  providerHealthTest 55/55, modelRouteRound3Test 43/43. Typecheck clean.
+
+## 06b Owner's PC run of the merged test (2026-12-01)
+
+`pnpm exec tsx tests/timeoutFailoverTest.ts` on the owner's PC: 5 passed,
+1 failed, twice: "2. no fallback: three tries (1 request(s); timeout of
+200ms exceeded)". Cause, in the test: a new `ModelRouter` also registers the
+real fallback client, and the owner's `.env` sets `JARVIS_FALLBACK_*` (since
+2026-11-30), so check 2 had a fallback. JARVIS behaved correctly (it used
+the configured fallback). Reproduced here with `JARVIS_FALLBACK_*` set: the
+old test 7 passed, 1 failed. Fix: check 2 registers a stand-in "openai"
+that is not configured. After: 8 passed, 0 failed with and without
+`JARVIS_FALLBACK_*` set.

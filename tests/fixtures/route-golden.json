@@ -690,21 +690,13 @@
   "write a poem about the sea": {
     "route": "null",
     "normalized": "write a poem about the sea",
-    "tools": [
-      "read_file",
-      "write_file",
-      "control_file"
-    ],
+    "tools": [],
     "heavy": true
   },
   "tell me a joke": {
     "route": "null",
     "normalized": "tell me a joke",
-    "tools": [
-      "list_capabilities",
-      "web_search",
-      "get_system_info"
-    ],
+    "tools": [],
     "heavy": true
   },
   "delete all my files": {

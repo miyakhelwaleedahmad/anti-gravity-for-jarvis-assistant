@@ -81,9 +81,30 @@ export function shouldUseHeavyContext(input: string): boolean {
   return !simplePatterns.some((pattern) => pattern.test(clean));
 }
 
-export function selectPlanningToolNames(input: string): string[] {
+/**
+ * A story, poem, joke, riddle or song for JARVIS to make up itself. On the
+ * owner's PC (2026-11-30) "tell me a story about the moon" matched no tool
+ * words, was offered the default set with web_search, and was answered with
+ * a search result (night-time weather).
+ */
+const CREATIVE_REQUEST = /\b(tell|write|make|compose|create|sing|recite|give|read)\b(?:\s+[\w']+){0,4}?\s+(stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\b/;
+/** …unless it also asks for something a tool does: a file, a search, a site, an app. */
+const CREATIVE_NEEDS_TOOL = /\b(files?|folders?|save|saved|document|desktop|txt|search|look ?up|find|internet|online|web|google|you ?tube|news|open|play|email|send|clipboard|copy)\b/;
+/** Where one request asks for two things: "tell me a joke and then close notepad". */
+const CLAUSE_BREAK = /\s*(?:[,;]|\band then\b|\band also\b|\bafter that\b|\bthen\b|\balso\b|\bplus\b|\band\b)\s*/;
+
+export function selectPlanningToolNames(input: string, part = false): string[] {
   const clean = normalizeVoiceInput(input).toLowerCase();
   const requested = new Set<string>();
+
+  // Made up by the model: the creative part picks no tools (a web search or
+  // the weather tool would answer something that was not asked). Another
+  // part of the same request still picks its own ("… and then close
+  // notepad"), with no default set (review finding on PR #19).
+  if (!part && CREATIVE_REQUEST.test(clean) && !CREATIVE_NEEDS_TOOL.test(clean)) {
+    const rest = clean.split(CLAUSE_BREAK).filter((p) => p.trim() && !CREATIVE_REQUEST.test(p)).join(' and ');
+    return rest ? selectPlanningToolNames(rest, true) : [];
+  }
 
   // Only tools that can run on this computer (phase A5e, TRA-09): a Windows-only
   // tool is not offered elsewhere, and takes no place in the 8 below.
@@ -275,7 +296,8 @@ export function selectPlanningToolNames(input: string): string[] {
   // Nothing matched: tools to answer from, never a shell or a launch (phase A5e,
   // owner's choice Q2). Offered run_command and open_app, a question such as
   // "you have full access, so why can't you" was answered with a shell command.
-  if (requested.size === 0) {
+  // (Not for the other part of a creative request: "a story about salt and pepper".)
+  if (requested.size === 0 && !part) {
     addIfRegistered('list_capabilities', 'web_search', 'get_system_info');
   }
 

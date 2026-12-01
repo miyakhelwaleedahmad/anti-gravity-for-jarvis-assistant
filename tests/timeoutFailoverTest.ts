@@ -13,6 +13,9 @@
  *   2. without a fallback: the primary is still tried three times
  *   3. a strict route (one named provider): still three tries
  *   4. a server error (503) with a fallback: unchanged (its retries are short)
+ *   5. the same question at the same time, once with and once without a
+ *      fallback: the one with a fallback is not joined to the other's retries
+ *      (review finding on PR #18: in-flight requests were shared by content only)
  */
 
 process.env['JARVIS_LLM_PROVIDER'] = 'groq';
@@ -76,6 +79,10 @@ console.log('\n=== A time-out goes to the fallback at once ===\n');
 {
   const router = new ModelRouter('groq');
   router.registerProvider('groq', new GroqProvider());
+  // A new router also has the real fallback client: on a PC whose .env sets
+  // JARVIS_FALLBACK_* it is configured, and this would not be "no fallback"
+  // (owner's PC, 2026-12-01). A stand-in that is not configured replaces it.
+  router.registerProvider('openai', { isConfigured: () => false, chat: async () => { throw new Error('not configured'); } } as any);
   fetches = 0; mode = 'hang';
   let err = '';
   try { await router.chat(req()); } catch (e) { err = (e as Error).message; }
@@ -100,6 +107,23 @@ console.log('\n=== A time-out goes to the fallback at once ===\n');
   fetches = 0; mode = '503';
   const res = await router.chat(req());
   ok('4. 503 with a fallback: three tries, then the fallback', fetches === 3 && res.content === 'answer from the backup', `${fetches} request(s)`);
+}
+
+{
+  const router = new ModelRouter('groq');
+  const spare = backup();
+  router.registerProvider('groq', new GroqProvider());
+  router.registerProvider('openai', spare);
+  fetches = 0; mode = 'hang';
+  const same = req();
+  const named = router.chat({ ...same }, 'groq').catch(() => 'failed');   // no fallback: three tries
+  await new Promise((r) => setTimeout(r, 20));
+  const t0 = Date.now();
+  const res = await router.chat({ ...same });                              // with a fallback
+  const ms = Date.now() - t0;
+  ok('5. with a fallback: answered after about one limit', res.content === 'answer from the backup' && ms < 500, `${ms} ms; ${res.content}`);
+  await named;
+  ok('5. the named one still tried three times', fetches === 4, `${fetches} request(s) in total (3 + 1)`);
 }
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);

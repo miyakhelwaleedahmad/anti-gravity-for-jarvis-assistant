@@ -309,8 +309,12 @@ export class GroqProvider implements ILLMProvider {
       return cached;
     }
 
-    // Phase 7: In-flight dedup — if an identical request is already pending, await it
-    const existing = this.state.inFlight.get(cacheKey);
+    // Phase 7: In-flight dedup — if an identical request is already pending, await it.
+    // A request with a fallback (one time-out, no retry) and one without (three
+    // tries) are not shared: either would wait on, or give up with, the other's
+    // retries (review finding on PR #18). The reply cache stays shared.
+    const flightKey = request.failoverAvailable ? `${cacheKey}:failover` : cacheKey;
+    const existing = this.state.inFlight.get(flightKey);
     if (existing) {
       console.log(`${TAG()} 🔄 Deduped in-flight request (${cacheKey})`);
       return GroqProvider.follow(existing, request.signal);
@@ -319,10 +323,10 @@ export class GroqProvider implements ILLMProvider {
     const shared = { controller: new AbortController(), waiting: 0, promise: undefined as unknown as Promise<ILLMResponse> };
     shared.promise = this._chatInternal({ ...request, signal: shared.controller.signal }, cacheKey);
     shared.promise.then(() => noteOk(), (err) => noteFail(err));
-    this.state.inFlight.set(cacheKey, shared);
+    this.state.inFlight.set(flightKey, shared);
     // `.finally()` would return a second promise that rejects with nobody
     // listening — an unhandled rejection on every failed call.
-    const clear = () => { if (this.state.inFlight.get(cacheKey) === shared) this.state.inFlight.delete(cacheKey); };
+    const clear = () => { if (this.state.inFlight.get(flightKey) === shared) this.state.inFlight.delete(flightKey); };
     shared.promise.then(clear, clear);
     return GroqProvider.follow(shared, request.signal);
   }

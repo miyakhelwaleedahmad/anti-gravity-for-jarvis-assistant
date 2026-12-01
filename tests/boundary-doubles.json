@@ -307,6 +307,12 @@
         "installFakeTts"
       ],
       "reason": "uses tests/fakeTts.ts: the real orchestrator.speak(), announce() and state machine run; only tts.py is replaced, by a stand-in that reports playback, so the order of what is said can be checked"
+    },
+    "tests/creativeRequestToolsTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "uses tests/fakeTts.ts: the real orchestrator.speak() and state machine run; only tts.py is replaced, by a stand-in that reports playback, so the spoken reply can be checked. The model and web_search's execute are stand-ins (no network)"
     }
   }
 }
