@@ -79,6 +79,10 @@ console.log('\n=== A time-out goes to the fallback at once ===\n');
 {
   const router = new ModelRouter('groq');
   router.registerProvider('groq', new GroqProvider());
+  // A new router also has the real fallback client: on a PC whose .env sets
+  // JARVIS_FALLBACK_* it is configured, and this would not be "no fallback"
+  // (owner's PC, 2026-12-01). A stand-in that is not configured replaces it.
+  router.registerProvider('openai', { isConfigured: () => false, chat: async () => { throw new Error('not configured'); } } as any);
   fetches = 0; mode = 'hang';
   let err = '';
   try { await router.chat(req()); } catch (e) { err = (e as Error).message; }
