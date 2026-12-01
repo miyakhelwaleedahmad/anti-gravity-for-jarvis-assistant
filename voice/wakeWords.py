@@ -50,6 +50,31 @@ FUZZY_THRESHOLD    = 80
 COMMAND_PREFIXES   = {"open", "launch", "start"}
 COMMAND_CONTEXT_SECONDS = 10
 
+# A command that stops on one of these words is unfinished: the owner paused
+# mid-sentence, and the listener (PAUSE_THRESHOLD of quiet) ended the phrase.
+# Owner's PC, 2026-12-01: "Jarvis tell me a story about" was sent at once, the
+# bridge paused capture, and "the moon" was dropped. Such a command waits for
+# the rest (JARVIS_WW_COMPLETION_WAIT_S, default 4 s; 0 = send at once).
+UNFINISHED_ENDINGS = {
+    "about", "of", "to", "for", "with", "the", "a", "an", "and", "or", "but",
+    "in", "on", "at", "from", "into", "by", "my", "your", "his", "her", "its",
+    "our", "their", "this", "that", "these", "those", "some", "is", "are",
+}
+
+
+def _completion_wait_s() -> float:
+    """How long an unfinished command waits for the rest (0 = not at all)."""
+    try:
+        value = float(os.environ.get("JARVIS_WW_COMPLETION_WAIT_S", "4"))
+    except ValueError:
+        return 4.0
+    return value if value >= 0 else 4.0
+
+
+def _looks_unfinished(command: str) -> bool:
+    words = command.lower().rstrip(",.!? ").split()
+    return bool(words) and words[-1] in UNFINISHED_ENDINGS
+
 # HIGH-6: Detect if pocketsphinx is available for offline fallback
 try:
     import pocketsphinx  # noqa: F401
@@ -262,6 +287,9 @@ class WakeWordDetector:
         self.active_until = 0.0
         self._context_duration = 0.0
         self._context_unused = False   # opened, and nothing said in it yet
+        # A command that stopped on an unfinished word, waiting for the rest.
+        self._unfinished = ""
+        self._unfinished_until = 0.0
 
     def _ws_open(self) -> bool:
         return self._ws is not None and getattr(self._ws, "open", True)
@@ -348,6 +376,20 @@ class WakeWordDetector:
             return
 
         matched, word = _is_wake_word(text)
+
+        # The rest of an unfinished command ("… about" + "the moon").
+        if self._unfinished and time.time() <= self._unfinished_until:
+            if not matched:
+                command = f"{self._unfinished} {text.strip()}"
+                self._unfinished = ""
+                log.info(f'Rest of the command: "{text.strip()}" → "{command}"')
+                await self._dispatch(command)
+                return
+            # A new "Jarvis …" sentence replaces the unfinished one.
+            log.info(f'A new wake sentence replaces the unfinished command "{self._unfinished}".')
+            self._unfinished = ""
+            self._last_wake_time = 0.0
+
         is_active = getattr(self, 'active_until', 0) > time.time()
 
         if is_active and not matched:
@@ -398,41 +440,60 @@ class WakeWordDetector:
                         command = after_wake
                     break
 
-            has_command = len(command.split()) >= 1 if command else False
-
             log.info(f'  full transcript: "{text}"')
-            log.info(f'  extracted command: "{command}" (has_command={has_command})')
+            log.info(f'  extracted command: "{command}" (has_command={bool(command.split())})')
 
-            # Send wake event FIRST — NodeBridge needs to transition state
-            await self._send_wake_event(has_command=has_command, partial_command="")
+            # Stopped on an unfinished word: keep listening for the rest.
+            wait = _completion_wait_s()
+            if wait > 0 and _looks_unfinished(command):
+                self._unfinished = command
+                self._unfinished_until = time.time() + wait
+                log.info(f'Command looks unfinished (ends with "{command.split()[-1]}"); waiting up to {wait:g}s for the rest.')
+                return
 
-            if has_command:
-                # ── COMPLETE inline command captured ──
-                # Send the FULL command text to NodeBridge as stt_result.
-                log.info(f'Wake word + inline command: "{command}"')
-                msg = json.dumps({
-                    "type": "stt_result",
-                    "payload": {"text": command}
-                })
-                log.info(f'> stt_result text="{command}"')
-                ws = self._ws
-                if ws is not None and self._ws_open():
-                    await ws.send(msg)
-
-                # COMMAND-SEG-FIX: Pause mic AFTER sending the command.
-                # Previously force_pause() was called BEFORE extraction,
-                # which could kill the audio stream mid-capture.
-                if self._capture_thread:
-                    self._capture_thread.force_pause()
-            else:
-                # ── Wake word only (no inline command) ──
-                # NodeBridge will send listen_start to STT for the user to speak.
-                # Pause mic to release it for STT's exclusive use.
-                log.info("Wake word only (no inline command) — STT listen_start will fire from NodeBridge.")
-                if self._capture_thread:
-                    self._capture_thread.force_pause()
+            await self._dispatch(command)
         else:
             log.debug(f'No wake word in: "{text}"')
+
+    async def _dispatch(self, command: str) -> None:
+        """Send a wake event and, with a command, the command itself; then free the mic."""
+        has_command = len(command.split()) >= 1 if command else False
+
+        # Send wake event FIRST — NodeBridge needs to transition state
+        await self._send_wake_event(has_command=has_command, partial_command="")
+
+        if has_command:
+            # ── COMPLETE inline command captured ──
+            # Send the FULL command text to NodeBridge as stt_result.
+            log.info(f'Wake word + inline command: "{command}"')
+            msg = json.dumps({
+                "type": "stt_result",
+                "payload": {"text": command}
+            })
+            log.info(f'> stt_result text="{command}"')
+            ws = self._ws
+            if ws is not None and self._ws_open():
+                await ws.send(msg)
+
+            # COMMAND-SEG-FIX: Pause mic AFTER sending the command.
+            # Previously force_pause() was called BEFORE extraction,
+            # which could kill the audio stream mid-capture.
+            if self._capture_thread:
+                self._capture_thread.force_pause()
+        else:
+            # ── Wake word only (no inline command) ──
+            # NodeBridge will send listen_start to STT for the user to speak.
+            # Pause mic to release it for STT's exclusive use.
+            log.info("Wake word only (no inline command) — STT listen_start will fire from NodeBridge.")
+            if self._capture_thread:
+                self._capture_thread.force_pause()
+
+    async def _flush_unfinished_if_due(self) -> None:
+        """No rest came within the wait: send the words heard as they are."""
+        if self._unfinished and time.time() > self._unfinished_until:
+            command, self._unfinished = self._unfinished, ""
+            log.info(f'No more words within the wait; sending "{command}" as it is.')
+            await self._dispatch(command)
 
     async def _consumer_loop(self) -> None:
         log.info("Consumer loop started.")
@@ -524,11 +585,18 @@ class WakeWordDetector:
     async def _buffer_flusher(self) -> None:
         while True:
             await asyncio.sleep(0.3)
+            await self._flush_unfinished_if_due()
             if hasattr(self, '_speech_buffer') and self._speech_buffer:
                 # PHASE1-WW-2: Reduced silence timeout 1.5s → 0.8s to match STT
                 # pause_threshold. Previously a 1.5s gap was required before the
                 # buffer would flush — causing commands to be delayed by 700ms.
-                if time.time() - getattr(self, '_last_speech_time', 0) > 0.8:
+                # A follow-up that stops on an unfinished word ("the story about")
+                # waits for the rest, as a wake-word command does (owner's PC,
+                # 2026-12-01 21:41:36).
+                quiet_needed = 0.8
+                if _looks_unfinished(" ".join(self._speech_buffer)):
+                    quiet_needed = max(quiet_needed, _completion_wait_s())
+                if time.time() - getattr(self, '_last_speech_time', 0) > quiet_needed:
                     final_text = " ".join(self._speech_buffer)
                     self._speech_buffer = []
                     ws = self._ws
