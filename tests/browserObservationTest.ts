@@ -299,9 +299,14 @@ try {
   ok('the tools take no script: only an optional tab', params.every((p) => p === 'tab'), params.join(',') || 'none');
 
   console.log('\n--- 8. Not this PC\'s DevTools address ---');
+  // Another port than Chrome's: closedPort was free when picked, but was
+  // given back, and startChromium() can be handed the same number (a full CI
+  // run, 2026-12-01: "Could not open tab X: Unexpected server response: 500").
+  let otherPort = closedPort;
+  while (otherPort === chrome.port) otherPort = await freePort();
   for (const [label, url] of [
     ['another host', 'ws://example.com:' + chrome.port + '/devtools/page/X'],
-    ['another port on this PC', `ws://127.0.0.1:${closedPort}/devtools/page/X`],
+    ['another port on this PC', `ws://127.0.0.1:${otherPort}/devtools/page/X`],
     ['a non-DevTools path', `ws://127.0.0.1:${chrome.port}/other`],
   ] as const) {
     let refused = '';
