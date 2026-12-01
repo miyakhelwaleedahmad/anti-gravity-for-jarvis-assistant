@@ -81,9 +81,23 @@ export function shouldUseHeavyContext(input: string): boolean {
   return !simplePatterns.some((pattern) => pattern.test(clean));
 }
 
+/**
+ * A story, poem, joke, riddle or song for JARVIS to make up itself. On the
+ * owner's PC (2026-11-30) "tell me a story about the moon" matched no tool
+ * words, was offered the default set with web_search, and was answered with
+ * a search result (night-time weather).
+ */
+const CREATIVE_REQUEST = /\b(tell|write|make|compose|create|sing|recite|give|read)\b(?:\s+[\w']+){0,4}?\s+(stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\b/;
+/** …unless it also asks for something a tool does: a file, a search, a site, an app. */
+const CREATIVE_NEEDS_TOOL = /\b(files?|folders?|save|saved|document|desktop|txt|search|look ?up|find|internet|online|web|google|you ?tube|news|open|play|email|send|clipboard|copy)\b/;
+
 export function selectPlanningToolNames(input: string): string[] {
   const clean = normalizeVoiceInput(input).toLowerCase();
   const requested = new Set<string>();
+
+  // Made up by the model: no tools to pick from (a web search or the weather
+  // tool would answer something that was not asked).
+  if (CREATIVE_REQUEST.test(clean) && !CREATIVE_NEEDS_TOOL.test(clean)) return [];
 
   // Only tools that can run on this computer (phase A5e, TRA-09): a Windows-only
   // tool is not offered elsewhere, and takes no place in the 8 below.
