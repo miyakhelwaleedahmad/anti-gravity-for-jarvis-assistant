@@ -64,6 +64,13 @@ export interface ILLMRequest {
    * Never sent to a provider.
    */
   exactModel?: boolean;
+  /**
+   * Set by the router when another provider will be asked if this one fails.
+   * The adapter then does not retry a time-out: the fallback answers sooner
+   * (owner's PC, 2026-11-30: three 20 s Gemini time-outs, then the fallback
+   * answered after 61 s). Never sent to a provider.
+   */
+  failoverAvailable?: boolean;
 }
 
 // ─── Response ─────────────────────────────────────────────────────────────────

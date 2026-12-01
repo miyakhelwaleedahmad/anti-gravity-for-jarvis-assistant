@@ -801,7 +801,11 @@ export class ModelRouter {
       if (opts.attempted) this.markAttempt(opts.attempted, name, provider, sent.model);
       tried++;
       try {
-        const response = await provider.chat(sent);
+        // Another provider follows in the order: a time-out is not retried here,
+        // the next one answers sooner (owner's PC, 2026-11-30: 61 s for three
+        // Gemini time-outs). The last provider keeps its retries.
+        const isLast = name === order[order.length - 1];
+        const response = await provider.chat(isLast ? sent : { ...sent, failoverAvailable: true });
         this.guardFor(name).noteSuccess(admitted.ticket);
         if (name !== order[0] || fromRoute) {
           // Visible on the dashboard too (bridge/llmStatus.ts), not only in the log; for a route's fallback, the
