@@ -88,8 +88,13 @@ export function shouldUseHeavyContext(input: string): boolean {
  * a search result (night-time weather).
  */
 const CREATIVE_REQUEST = /\b(tell|write|make|compose|create|sing|recite|give|read)\b(?:\s+[\w']+){0,4}?\s+(stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\b/;
-/** …unless it also asks for something a tool does: a file, a search, a site, an app. */
-const CREATIVE_NEEDS_TOOL = /\b(files?|folders?|save|saved|document|desktop|txt|search|look ?up|find|internet|online|web|google|you ?tube|news|open|play|email|send|clipboard|copy)\b/;
+/**
+ * …unless it also asks for something a tool does: save or send it, a file, a
+ * search, the web. Phrases, not single words: a story about a door that would
+ * not open, a poem about Google or kids who play is still only a story
+ * (second review finding on PR #19).
+ */
+const CREATIVE_NEEDS_TOOL = /\b(?:save|send|email|copy|paste|print)\s+(?:it|this|that|them)\b|\b(?:to|in|into|from|on)\s+(?:a |an |the |my )?(?:files?|folders?|documents?|desktop|clipboard|notepad)\b|\b[\w-]+\.(?:txt|md|docx?|pdf)\b|\bsearch (?:for|the|online|on|google)\b|\blook ?up\b|\b(?:on|from) (?:the )?(?:web|internet|google|you ?tube)\b|\bonline\b/;
 /** Where one request asks for two things: "tell me a joke and then close notepad". */
 const CLAUSE_BREAK = /\s*(?:[,;]|\band then\b|\band also\b|\bafter that\b|\bthen\b|\balso\b|\bplus\b|\band\b)\s*/;
 
