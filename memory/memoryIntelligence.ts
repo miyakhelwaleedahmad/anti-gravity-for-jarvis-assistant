@@ -112,7 +112,14 @@ const SPECIFIC = /^(?:this|that|these|those|your|it|them|the)\b/;
 /** Something the owner does with stories ("writing stories", "reading stories to my kids"), not the kind they want told. */
 const ACTIVITY = /^(?:writing|reading|telling|listening to|hearing|making|making up|creating|sharing|collecting)\b/;
 const CHANGED_TAIL = /\s+(?:any ?more|now|these days|nowadays|from now on|any longer)$/;
-const CLAUSES = /\s*(?:[,;]|\. |\band then\b|\bthen\b)\s*/;
+/** Words that start an action ("… and open notepad"): the preference ends before them (review finding on PR #23). */
+const ACTION_START = 'open|close|play|tell|write|start|launch|search|show|set|turn|send|make|give|read|run|stop|check|find|look|put|create|delete|remind|call|email|take|go|pause|mute|minimi[sz]e|maximi[sz]e';
+const CLAUSES = new RegExp(`\\s*(?:[,;]|\\.\\s|\\band then\\b|\\bthen\\b|\\band (?=(?:${ACTION_START})\\b))\\s*`);
+
+/** The parts of one request: a comma, "then", or "and" before an action. */
+export function splitClauses(text: string): string[] {
+  return String(text).split(CLAUSES).map((p) => p.trim()).filter(Boolean);
+}
 
 /** Lowercase, contractions spelled out, the wake word and end punctuation dropped. */
 function normalize(text: string): string {
@@ -221,7 +228,7 @@ export function detectMemory(text: string): MemoryIntent {
   t = t.replace(HEDGES, '').replace(/\s+/g, ' ').replace(/[,\s]+$/, '').trim();
   const candidates: MemoryCandidate[] = [];
   for (const domain of DOMAINS) {
-    for (const clause of t.split(CLAUSES).filter(Boolean)) {
+    for (const clause of splitClauses(t)) {
       const r = detectOne(clause, domain, false, unsure);
       // A question ("do you like stories?") is not a memory, except one about the owner's saved ones.
       if (question && r.op !== 'recall') return { op: 'none', reason: 'a question' };

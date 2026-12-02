@@ -160,7 +160,7 @@ JARVIS asks first, or does not do it at all:
 
 ## 06 Verification
 
-- `tests/memoryIntelligenceTest.ts`: 102 checks against temporary vaults. They
+- `tests/memoryIntelligenceTest.ts`: 109 checks against temporary vaults. They
   cover detection, store, update and history, recall, forget, manual edits,
   conflicts and duplicates, an unset or unreachable vault, retrieval
   (instruction, planning, search), the single store, and the tool, catalog,
@@ -177,6 +177,19 @@ JARVIS asks first, or does not do it at all:
       saved as tastes; they describe what the owner does, not a taste;
     - "I dont want any more horror stories" got the topic "more horror";
     - "do you remember my story preferences?" was not a recall.
+- Review finding on PR #23 (Graphify): a preference followed by an action
+  could block the action. Reproduced:
+  - "I like funny stories and open notepad" and "I like funny stories, open
+    notepad" were offered only `memory_brain`. The voice clean-up drops the
+    comma, and the note's topic became "funny and open notepad".
+  - "I love science fiction and play some music on youtube" missed the
+    preference.
+
+  Fix: one shared clause splitter (`splitClauses`), used by the detector and
+  the planner. It splits at a comma, "then", or "and" before an action word.
+  The planner splits the owner's words, not the cleaned-up text. With the old
+  code, 4 of the new checks failed (the `open_app` ones depend on the platform:
+  it is Windows-only); all 109 pass now.
 - Existing tests still pass: `secondBrainTest` 108/108,
   `secondBrainIntegrationTest` 50/50, `creativeRequestToolsTest` 21/21,
   `storyLengthTest` 27/27, `routeGoldenTest` 441/441,

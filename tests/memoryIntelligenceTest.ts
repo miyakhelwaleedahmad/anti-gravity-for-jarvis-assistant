@@ -97,6 +97,9 @@ console.log('\n--- 1. Detect: natural sentences ---');
   save('I dont want any more horror stories', 'story', 'dislike', 'horror');
   const two = d('I like funny and adventure stories');
   ok('"I like funny and adventure stories" → two likes', two?.op === 'save' && two.candidates?.length === 2 && two.candidates.map((c: any) => c.topic).join('|') === 'funny|adventure', JSON.stringify(two));
+  // A preference followed by an action: only the preference is the memory (review finding on PR #23).
+  save('I like funny stories and open notepad', 'story', 'like', 'funny', (c) => c.phrase === 'funny stories');
+  save('I love science fiction and play some music on youtube', 'creative', 'like', 'science fiction');
   const rec = d('What are my story preferences?');
   ok('"What are my story preferences?" → recall story', rec?.op === 'recall' && rec.subject === 'story', JSON.stringify(rec));
   const rec2 = d('what kind of stories do i like');
@@ -339,6 +342,15 @@ console.log('\n--- 10. memory_brain, catalog, verifier, planner ---');
     const t = selectPlanningToolNames(s);
     ok(`planner: "${s}" is offered memory_brain`, t.includes('memory_brain'), JSON.stringify(t));
   }
+  // …and the action still gets its tools (review finding on PR #23).
+  // The action's own tools are whatever this computer offers for it alone (open_app is Windows-only).
+  for (const [s, action] of [['I like funny stories and open notepad', 'open notepad'], ['I like funny stories, open notepad', 'open notepad'],
+    ['I love science fiction and play some music on youtube', 'play some music on youtube'], ['I like funny stories and play some music on youtube', 'play some music on youtube']] as const) {
+    const t = selectPlanningToolNames(s);
+    const own = selectPlanningToolNames(action, true);
+    ok(`planner: "${s}" → memory_brain and the action's own tools (${own.join(', ') || 'none here'})`, t.includes('memory_brain') && own.every((x) => t.includes(x)), JSON.stringify(t));
+  }
+  ok('…the action here has its own tools (the check above is not empty)', selectPlanningToolNames('play some music on youtube', true).includes('youtube_play'));
   const both = selectPlanningToolNames('I love science fiction, tell me a story');
   ok('planner: a preference with a story request: memory_brain, nothing else', JSON.stringify(both) === '["memory_brain"]', JSON.stringify(both));
   for (const s of ['tell me a story about the moon', "I'd like a funny story"]) {
