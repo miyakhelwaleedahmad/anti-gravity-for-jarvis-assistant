@@ -9,10 +9,21 @@
  * cut off with "I have printed the full details to the console". The owner
  * wants the length to follow the request: a full story, a small story, "in
  * ten sentences". Other replies keep the 3-sentence limit.
+ *
+ * The owner's saved likes and dislikes for that kind of piece (their Obsidian
+ * notes, memory/memoryIntelligence.ts) go with the instruction, as data.
  */
 
 import { normalizeVoiceInput } from './voiceInput.js';
 import { CREATIVE_REQUEST } from './planningToolSelection.js';
+import { preferenceContext } from '../memory/memoryIntelligence.js';
+
+/** Which saved preferences a piece uses: stories, poems or jokes. */
+function preferenceSubject(what: string): string {
+  if (/^(?:joke|riddle)$/.test(what)) return 'joke';
+  if (/^(?:poem|limerick|haiku|rhyme|song)$/.test(what)) return 'poem';
+  return 'story';
+}
 
 export interface CreativeLength {
   kind: 'short' | 'medium' | 'full' | 'sentences';
@@ -86,5 +97,10 @@ export function creativeLength(input: string): CreativeLength | null {
   const instruction =
     `The owner asked for a ${what}. Length: ${length}. It will be read aloud: write plain sentences only, ` +
     'with no title, headings, lists, separators or emphasis marks, and no offer of a sequel or a follow-up at the end.';
-  return { kind, ...(sentences ? { sentences } : {}), what, instruction, maxSpoken };
+  let prefs = '';
+  try { prefs = preferenceContext(preferenceSubject(what)); } catch { /* the notes are optional here */ }
+  const withPrefs = prefs
+    ? `${instruction} Follow the owner's saved preferences below where they fit; what was asked now comes first.\n${prefs}`
+    : instruction;
+  return { kind, ...(sentences ? { sentences } : {}), what, instruction: withPrefs, maxSpoken };
 }

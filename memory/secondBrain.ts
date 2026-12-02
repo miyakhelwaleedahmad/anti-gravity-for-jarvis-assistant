@@ -154,7 +154,7 @@ export interface BrainDeps {
 export class SecondBrain {
   readonly vault: Vault;
   private registry: Registry | null = null;
-  private searchCache = new Map<string, { mtime: number; title: string; terms: Map<string, number>; managed: boolean; category?: string }>();
+  private searchCache = new Map<string, { mtime: number; title: string; terms: Map<string, number>; managed: boolean; category?: string; status?: string }>();
   private listing: { vault: string; at: number; paths: string[] } | null = null;
   private now: () => number;
 
@@ -560,10 +560,12 @@ export class SecondBrain {
         if (!note) continue;
         const tf = new Map<string, number>();
         for (const t of terms(note.body)) tf.set(t, (tf.get(t) ?? 0) + 1);
-        entry = { mtime, title: path.basename(p, '.md'), terms: tf, managed: note.managed, ...(note.meta['category'] ? { category: String(note.meta['category']) } : {}) };
+        entry = { mtime, title: path.basename(p, '.md'), terms: tf, managed: note.managed, ...(note.meta['category'] ? { category: String(note.meta['category']) } : {}), ...(note.meta['status'] ? { status: String(note.meta['status']) } : {}) };
         this.searchCache.set(p, entry);
       }
       if (entry.title.endsWith(' Index') || entry.title.endsWith(' Template')) continue;
+      // A superseded or forgotten memory (memory/memoryIntelligence.ts) never reaches planning or a search.
+      if (entry.status === 'superseded' || entry.status === 'forgotten') continue;
       const titleTerms = termSet(entry.title);
       let score = 0;
       for (const t of q) score += Math.min(3, entry.terms.get(t) ?? 0) + (titleTerms.has(t) ? 2 : 0);

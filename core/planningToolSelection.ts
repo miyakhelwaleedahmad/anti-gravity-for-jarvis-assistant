@@ -15,6 +15,7 @@ import { toolRegistryV2 } from './toolRegistryV2.js';
 import { isEnableFullControlPhrase } from './fullControlPhrase.js';
 import { delegationFit, goalIntent } from './delegationRouting.js';
 import { normalizeVoiceInput } from './voiceInput.js';
+import { detectMemory, splitClauses } from '../memory/memoryIntelligence.js';
 
 const CAPABILITY_QUESTION =
   /\b(what|which) (tools|capabilities)\b|\bwhat can you do\b|\byour (tools|capabilities|abilities)\b|\blist (your |all )?(tools|capabilities)\b/;
@@ -101,6 +102,18 @@ const CLAUSE_BREAK = /\s*(?:[,;]|\band then\b|\band also\b|\bafter that\b|\bthen
 export function selectPlanningToolNames(input: string, part = false): string[] {
   const clean = normalizeVoiceInput(input).toLowerCase();
   const requested = new Set<string>();
+
+  // Something for JARVIS's memory in the owner's words ("I like funny stories",
+  // "what are my story preferences", "forget my story preferences"):
+  // memory_brain, whose learn action runs the memory lifecycle
+  // (memory/memoryIntelligence.ts). A story asked in the same breath is made up
+  // by the model; another part of the request still picks its own tools.
+  if (!part && detectMemory(input).op !== 'none' && toolRegistryV2.has('memory_brain') && !toolRegistryV2.unavailableBecause('memory_brain')) {
+    // Split the owner's words, not `clean`: the voice clean-up drops the commas (review finding on PR #23).
+    const rest = splitClauses(input.toLowerCase())
+      .filter((p) => detectMemory(p).op === 'none' && !CREATIVE_REQUEST.test(normalizeVoiceInput(p).toLowerCase())).join(' and ');
+    return ['memory_brain', ...(rest ? selectPlanningToolNames(rest, true) : [])].slice(0, 8);
+  }
 
   // Made up by the model: the creative part picks no tools (a web search or
   // the weather tool would answer something that was not asked). Another
