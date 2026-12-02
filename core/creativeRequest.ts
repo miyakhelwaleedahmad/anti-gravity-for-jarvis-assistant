@@ -31,8 +31,19 @@ const NUMBER_WORDS: Record<string, number> = {
   eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30,
 };
 const COUNT = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\s+(?:short\s+|long\s+)?(?:sentences?|lines?)\b/;
-const SHORT = /\b(short|shorter|quick|little|tiny|brief|small|mini)\b/;
-const FULL = /\b(full|long|longer|complete|whole|entire|detailed|big)\b/;
+const NOUN = "(?:stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)";
+/**
+ * A length word counts only when it is said of the story: next to it ("a short
+ * funny story"), "a long one", or "keep it short". In the subject it is not a
+ * length: "a story about a little girl" is a medium story (review finding on PR #22).
+ */
+const saidOfTheStory = (words: string): RegExp => new RegExp(
+  `\\b(?:${words})\\s+(?:[\\w'-]+\\s+){0,2}?${NOUN}\\b` +
+  `|\\b(?:${words})\\s+one\\b` +
+  `|\\b(?:keep|make)\\s+(?:it|this|that)\\s+(?:(?:really|very|quite|nice and)\\s+)?(?:${words})\\b`,
+);
+const SHORT = saidOfTheStory('short|shorter|quick|little|tiny|brief|small|mini');
+const FULL = saidOfTheStory('full|long|longer|complete|whole|entire|detailed|big');
 const SHORT_BY_NATURE = /^(joke|riddle|limerick|haiku|rhyme)$/;
 
 /** The length asked for, or null when the request is not a story, poem, joke …. */
@@ -52,6 +63,8 @@ export function creativeLength(input: string): CreativeLength | null {
   if (Number.isFinite(asked) && asked >= 1 && asked <= 40) {
     kind = 'sentences'; sentences = asked;
     length = `exactly ${asked} sentence${asked === 1 ? '' : 's'}`;
+    // + 2: the spoken count splits at every ". ", so "Mr. Moon" counts as two;
+    // at exactly `asked`, such a story loses its end to the console note.
     maxSpoken = asked + 2;
   } else if (SHORT.test(clean) || SHORT_BY_NATURE.test(what)) {
     kind = 'short'; length = 'short, about 2 to 4 sentences'; maxSpoken = 6;

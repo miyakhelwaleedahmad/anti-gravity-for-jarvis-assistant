@@ -15,6 +15,7 @@
  *   3. "a full story": all 12 sentences are spoken, no console note
  *   4. "a short story": spoken up to its limit
  *   5. not a story: still 3 sentences and the console note
+ *   6. "in 10 sentences" with "Mr." in one: all 10 still spoken
  */
 
 import * as fs from 'fs';
@@ -64,16 +65,27 @@ ok('1. no length said: medium', l?.kind === 'medium', JSON.stringify(l));
 l = lengthOf('tell me a joke');
 ok('1. a joke: short', l?.kind === 'short', JSON.stringify(l));
 ok('1. not a story: none', lengthOf('what is the capital of france') === null, JSON.stringify(lengthOf('what is the capital of france')));
+// A length word in the subject is not a length (review finding on PR #22).
+for (const s of ['tell me a story about a little girl', 'write a poem about a big storm', 'tell me a story about a long journey', 'tell me a story about a small town']) {
+  l = lengthOf(s);
+  ok(`1b. "${s}": medium`, l?.kind === 'medium', JSON.stringify(l?.kind));
+}
+// …but a length word next to the story, or said of it, still is.
+for (const [s, kind] of [['tell me a short funny story about a dog', 'short'], ['tell me a long bedtime story', 'full'], ['tell me a story about a dog and keep it short', 'short'], ['tell me a story about the sea, a long one', 'full'], ['tell me the whole story of the moon landing', 'full']] as const) {
+  l = lengthOf(s);
+  ok(`1c. "${s}": ${kind}`, l?.kind === kind, JSON.stringify(l?.kind));
+}
 
 // A stand-in model that answers with N numbered sentences and records what it was told.
 const sentences = (n: number) => Array.from({ length: n }, (_, i) => `Sentence number ${i + 1} of the answer.`).join(' ');
 let answerLength = 12;
+let answerText: string | null = null;
 let told: string[] = [];
 modelRouter.chat = async (req: any) => {
   told = (req.messages ?? []).filter((m: any) => m.role === 'system').map((m: any) => String(m.content));
-  return { content: sentences(answerLength) } as any;
+  return { content: answerText ?? sentences(answerLength) } as any;
 };
-modelRouter.streamChat = async function* () { yield sentences(answerLength); } as any;
+modelRouter.streamChat = async function* () { yield answerText ?? sentences(answerLength); } as any;
 
 const spoken: string[] = [];
 installFakeTts(orchestrator, nodeBridge, 5, spoken, true);
@@ -95,6 +107,14 @@ ok('4. a short story: more than 3, fewer than 12 spoken', n > 3 && n < 12, `${n}
 reply = await say('what is the capital of france', 6);
 const m = (reply.match(/Sentence number/g) ?? []).length;
 ok('5. not a story: 3 sentences and the console note', m === 3 && reply.includes(CONSOLE_NOTE), `${m} spoken`);
+
+// The spoken count splits at every ". ", so "Mr. Moon" counts as two. A story
+// of exactly the 10 sentences asked for is still spoken to the end; this is
+// why the spoken limit is the count asked for + 2 (review finding on PR #22).
+answerText = 'Mr. Moon woke up early. ' + sentences(9);
+reply = await say('tell me a story about the moon in 10 sentences', 0);
+answerText = null;
+ok('6. "in 10 sentences", one with "Mr.": all 10 spoken, no console note', /Sentence number 9 /.test(reply) && !reply.includes(CONSOLE_NOTE), reply.slice(-120));
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
 try { process.chdir(os.tmpdir()); fs.rmSync(workspace, { recursive: true, force: true }); } catch { /* best effort */ }

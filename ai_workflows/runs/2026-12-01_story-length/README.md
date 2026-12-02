@@ -80,3 +80,20 @@ connection went to Chrome instead of being refused. Confirmed by forcing
 `otherPort = chrome.port` in a copy of the test: the same failure, word for
 word. Fix (test only): check 8 uses a port that differs from Chrome's. After:
 43/43.
+
+## 06 Review findings on PR #22 (Graphify)
+
+1. **A length word in the subject set the length: real, fixed.** "a story
+   about a little girl" was short, "a poem about a big storm" full.
+   Reproduced: 4 new checks (1b: little girl, big storm, long journey,
+   small town) failed on 3548bd7. A length word now counts only when it is
+   said of the story: next to the noun with at most two words between
+   ("a short funny story", "a long bedtime story"), "a long one", or
+   "keep/make it short". The 5 checks in 1c keep those working. All 20
+   checks pass; creativeRequestToolsTest 21/21.
+2. **"in 10 sentences" can speak 12: kept, by design.** The spoken count
+   splits at every ". ", so "Mr. Moon" counts as two sentences. Check 6: a
+   10-sentence answer with "Mr." in it. With the suggested `maxSpoken =
+   asked` it fails (8 sentences spoken, then the console note: the story
+   loses its end, the problem this run fixes); with `asked + 2` all 10 are
+   spoken. A comment at the line says why. Replied on the review thread.
