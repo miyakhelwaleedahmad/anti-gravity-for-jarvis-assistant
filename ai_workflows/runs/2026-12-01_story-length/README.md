@@ -94,6 +94,6 @@ word. Fix (test only): check 8 uses a port that differs from Chrome's. After:
 2. **"in 10 sentences" can speak 12: kept, by design.** The spoken count
    splits at every ". ", so "Mr. Moon" counts as two sentences. Check 6: a
    10-sentence answer with "Mr." in it. With the suggested `maxSpoken =
-   asked` it fails (8 sentences spoken, then the console note: the story
+   asked` it fails (9 of the 10 sentences spoken, then the console note: the story
    loses its end, the problem this run fixes); with `asked + 2` all 10 are
    spoken. A comment at the line says why. Replied on the review thread.
