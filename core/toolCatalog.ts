@@ -322,6 +322,9 @@ export const TOOL_CATALOG: Readonly<Record<string, ToolMeta>> = {
       remember: { risk: 1, reversible: 'partial', effect: 'Writes or updates one JARVIS note in the best-fitting space.' },
       remember_preference: { risk: 1, reversible: 'partial', effect: 'Writes or updates one note in Preferences.' },
       create_space: { risk: 1, reversible: 'partial', effect: 'Creates a memory space: a folder, its index and template.' },
+      learn: { risk: 1, reversible: 'partial', effect: "Saves, updates or supersedes one of the owner's preferences as a JARVIS note in Preferences, from the owner's own words; the earlier note is kept." },
+      forget: { risk: 1, reversible: 'partial', effect: 'Marks JARVIS preference notes forgotten so they are no longer used; the notes stay in the vault, nothing is deleted.' },
+      recall: { risk: 0, reversible: 'yes', effect: "Reads the owner's saved preferences for a subject (read only)." },
     }),
   ingest_documents: {
     category: 'MEMORY', risk: 1, reversible: 'partial', external: 'none',

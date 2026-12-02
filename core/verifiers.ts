@@ -99,12 +99,23 @@ const verifySaveRelation: Verifier = async (args) => {
 /** memory_brain: a written note is really in the vault; reads and status need no check. */
 const verifyMemoryBrain: Verifier = async (args, output) => {
   const action = text(args, 'action');
-  let body: { success?: boolean; result?: { path?: string; status?: string }; folder?: string; created?: string[] } = {};
+  let body: { success?: boolean; result?: { path?: string; status?: string; notes?: Array<{ path: string; status: string }> }; folder?: string; created?: string[] } = {};
   try { body = JSON.parse(output); } catch { return unverifiable('the result was not JSON'); }
   if (!body.success) return failed('the action reported failure');
   const { secondBrain } = await import('../memory/secondBrain.js');
   const st = secondBrain.vault.state();
   if (!st.ok) return body.result?.status === 'queued' ? verified('queued in the outbox until the vault is back') : failed(st.detail);
+  // The memory lifecycle (memory/memoryIntelligence.ts): every note it says it wrote is in the vault with that status.
+  if (Array.isArray(body.result?.notes)) {
+    const notes = body.result.notes;
+    if (!notes.length) return verified('nothing was written; the notes were only read, or the owner was asked');
+    for (const n of notes) {
+      const note = secondBrain.vault.readAny(st.vault, n.path);
+      if (!note) return failed(`${n.path} is not in the vault`);
+      if (String(note.meta['status']) !== n.status) return failed(`${n.path} is ${String(note.meta['status'])}, not ${n.status}`);
+    }
+    return verified(`${notes.length} note${notes.length === 1 ? '' : 's'} in the vault as reported`);
+  }
   if (action === 'remember' || action === 'remember_preference') {
     const p = body.result?.path;
     return p && exists(path.join(st.vault, p)) ? verified(`${p} is in the vault`) : failed('the note is not in the vault');
