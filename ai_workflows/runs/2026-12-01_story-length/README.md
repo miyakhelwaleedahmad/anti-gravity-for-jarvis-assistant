@@ -97,3 +97,10 @@ word. Fix (test only): check 8 uses a port that differs from Chrome's. After:
    asked` it fails (9 of the 10 sentences spoken, then the console note: the story
    loses its end, the problem this run fixes); with `asked + 2` all 10 are
    spoken. A comment at the line says why. Replied on the review thread.
+3. **Some number words were not counts: real, fixed.** "thirteen",
+   "seventeen", "forty" fell back to a medium story, and "twenty five" was
+   read as 5. Reproduced: 5 of 6 new checks (1a) failed on a416bd5. Every
+   count from 1 to 40 is now read, in digits or words, including
+   "twenty-five", which normalizeVoiceInput turns into "twentyfive". Over
+   40 ("forty one", "50") stays a medium story, as before. 27/27 checks
+   pass; creativeRequestToolsTest 21/21.

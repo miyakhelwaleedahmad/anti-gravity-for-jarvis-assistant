@@ -26,11 +26,21 @@ export interface CreativeLength {
   maxSpoken: number;
 }
 
-const NUMBER_WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30,
-};
-const COUNT = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)\s+(?:short\s+|long\s+)?(?:sentences?|lines?)\b/;
+/**
+ * Number words up to forty: "thirteen", "twenty five", and "twenty-five",
+ * which normalizeVoiceInput turns into "twentyfive" (review finding on PR #22).
+ */
+const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const TEENS = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40 };
+function numberWord(words: string): number {
+  const tens = /^(twenty|thirty|forty)[\s-]*(\w*)$/.exec(words);
+  if (tens) return TENS[tens[1]!]! + (tens[2] ? UNITS.indexOf(tens[2]) + 1 : 0);
+  const teen = TEENS.indexOf(words);
+  return teen >= 0 ? 10 + teen : UNITS.indexOf(words) + 1;
+}
+const NUMBER = `(?:twenty|thirty|forty)(?:[\\s-]*(?:${UNITS.join('|')}))?|${TEENS.join('|')}|${UNITS.join('|')}`;
+const COUNT = new RegExp(`\\b(\\d{1,2}|${NUMBER})\\s+(?:short\\s+|long\\s+)?(?:sentences?|lines?)\\b`);
 const NOUN = "(?:stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)";
 /**
  * A length word counts only when it is said of the story: next to it ("a short
@@ -55,7 +65,7 @@ export function creativeLength(input: string): CreativeLength | null {
   const what = /^stor/.test(noun) ? 'story' : noun.replace(/s$/, '');
 
   const count = COUNT.exec(clean);
-  const asked = count ? (NUMBER_WORDS[count[1]!] ?? Number(count[1])) : NaN;
+  const asked = !count ? NaN : /^\d/.test(count[1]!) ? Number(count[1]) : numberWord(count[1]!);
   let kind: CreativeLength['kind'];
   let length: string;
   let maxSpoken: number;

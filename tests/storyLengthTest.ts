@@ -65,6 +65,11 @@ ok('1. no length said: medium', l?.kind === 'medium', JSON.stringify(l));
 l = lengthOf('tell me a joke');
 ok('1. a joke: short', l?.kind === 'short', JSON.stringify(l));
 ok('1. not a story: none', lengthOf('what is the capital of france') === null, JSON.stringify(lengthOf('what is the capital of france')));
+// Every count from 1 to 40, in digits or words (review finding on PR #22).
+for (const [s, n] of [['tell me a story in thirteen sentences', 13], ['tell me a story in twenty-five sentences', 25], ['tell me a story in twenty five sentences', 25], ['write a poem in forty lines', 40], ['tell me a story in seventeen sentences', 17], ['tell me a story in 3 sentences', 3]] as const) {
+  l = lengthOf(s);
+  ok(`1a. "${s}": ${n}`, l?.kind === 'sentences' && l?.sentences === n, JSON.stringify([l?.kind, l?.sentences]));
+}
 // A length word in the subject is not a length (review finding on PR #22).
 for (const s of ['tell me a story about a little girl', 'write a poem about a big storm', 'tell me a story about a long journey', 'tell me a story about a small town']) {
   l = lengthOf(s);
