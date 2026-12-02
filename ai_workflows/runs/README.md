@@ -67,3 +67,4 @@ runs/
 | 2026-12-01 | `2026-12-01_story-request-web-search/` | "Tell me a story about the moon" was offered web_search and answered with night-time weather; a story, poem or joke now gets no tools | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-12-01 | `2026-12-01_wake-command-cut-off/` | "Jarvis tell me a story about" was sent at once and "the moon" dropped; a command ending on an unfinished word now waits up to 4 s for the rest | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
 | 2026-12-01 | `2026-12-01_usage-line-served-model/` | The usage line named the asked model, not the fallback's; it now shows both | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
+| 2026-12-01 | `2026-12-01_story-length/` | A story was cut to 3 spoken sentences whatever was asked; a story, poem or joke is now written and spoken at the length asked for (short, medium, full or N sentences) | IMPLEMENTED, LINUX-VERIFIED (no separate review) |
