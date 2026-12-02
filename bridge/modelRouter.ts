@@ -704,7 +704,12 @@ export class ModelRouter {
       });
       // One line per call with its token counts ("?" when the provider gives none).
       const tok = (n: number | null | undefined) => (typeof n === "number" ? String(n) : "?");
-      console.log(`[LLM usage] ${provider} ${request.model ?? "(default model)"} ${request.category ?? "unspecified"}: ` +
+      // The model that answered, when it is not the one asked for: the fallback
+      // provider sends its own (owner's PC, 2026-12-01: "openai gemini-3.5-flash"
+      // for an answer from qwen/qwen3.8-27b).
+      const asked = request.model ?? "(default model)";
+      const model = response?.model && response.model !== request.model ? `${asked} → ${response.model}` : asked;
+      console.log(`[LLM usage] ${provider} ${model} ${request.category ?? "unspecified"}: ` +
         `${tok(response?.usage?.promptTokens)} in / ${tok(response?.usage?.completionTokens)} out tokens, ${Date.now() - started} ms${ok ? "" : ", failed"}${streamed ? ", streamed" : ""}`);
     } catch { /* the record is optional; the call is not */ }
   }
