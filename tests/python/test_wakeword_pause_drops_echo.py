@@ -365,7 +365,11 @@ expect_dropped("9.", q, decided, "no length")
 stop(cap)
 
 print("\n--- 10. The wake word's own pauses (_recognize) drop what was recorded meanwhile ---")
-for heard, what in (("jarvis open youtube", "inline command"), ("jarvis", "wake word only")):
+# "wake word only" with JARVIS_WW_WAKE_ALONE_WAIT_S=0: the hand-over to STT at
+# once, as before. With the default wait, a lone "jarvis" keeps listening for
+# the command instead (10b below; owner's PC, 2026-12-03 20:23:52).
+for heard, what in (("jarvis open youtube", "inline command"), ("jarvis", "wake word only (wait 0)")):
+    os.environ["JARVIS_WW_WAKE_ALONE_WAIT_S"] = "0"
     q, cap, det = start()
     det._ws = FakeWS([])
     begin_recording()                            # the owner's next words are being recorded
@@ -379,6 +383,33 @@ for heard, what in (("jarvis open youtube", "inline command"), ("jarvis", "wake 
     decided = finish(ended_on_silence("jarvis open youtube", 1.4))
     expect_dropped(f"10. {what}:", q, decided, "jarvis open youtube")
     stop(cap)
+    del os.environ["JARVIS_WW_WAKE_ALONE_WAIT_S"]
+HEARD["text"] = ""
+
+print("\n--- 10b. A lone wake word keeps the command being recorded; the hand-over to STT still drops what follows ---")
+q, cap, det = start()
+det._ws = FakeWS([])
+begin_recording()                                # the owner is still saying the command
+HEARD["text"] = "jarvis"
+before = cap._pause_count
+asyncio.run(det._recognize(object()))
+ok("10b. lone wake word: capture keeps listening", cap._pause_count == before and cap.is_listening is True,
+   f"pauses {before}->{cap._pause_count}, listening={cap.is_listening}")
+decided = finish(ended_on_silence("i cant sleep tell me a story", 1.4))
+expect_kept("10b.", q, decided, "i cant sleep tell me a story")
+labels(q)
+det._awaiting_command = True                     # nothing came after all: the wait ends
+det._unfinished_until = 0.0
+det._audio_queue = q
+asyncio.run(det._flush_unfinished_if_due())
+ok("10b. the wait ends: capture paused for STT", cap._pause_count == before + 1 and cap.is_listening is False,
+   f"pauses {before}->{cap._pause_count}, listening={cap.is_listening}")
+begin_recording()
+time.sleep(0.2)
+bridge(det, "resume")
+decided = finish(ended_on_silence("jarvis open youtube", 1.4))
+expect_dropped("10b. after the hand-over:", q, decided, "jarvis open youtube")
+stop(cap)
 HEARD["text"] = ""
 
 print("\n--- 11. The pause race: a pause between the loop's check and listen() ---")
@@ -477,10 +508,10 @@ got = thread_for()._speech_began(NoLength(), 100.0)
 ok("13. a recording whose length cannot be read gives None", got is None, str(got))
 wakeWords.PHRASE_TIME_LIMIT = saved_limit
 
-print("\n--- 14. Every scripted recording in checks 1-11 actually began ---")
+print("\n--- 14. Every scripted recording in checks 1-11 (10b included) actually began ---")
 # 1: 1, 2: 3, 3: 1, 4: 2, 5: 2, 6: 1, 7: 1, 8: 2, 9: 1, 10: 2, 11: 1.
-ok("14. listen() started exactly 17 scripted recordings, each within 2 s",
-   len(SETUP) == 17 and all(SETUP), f"{sum(SETUP)} began of {len(SETUP)} scripted")
+ok("14. listen() started exactly 19 scripted recordings (17, and 2 in 10b), each within 2 s",
+   len(SETUP) == 19 and all(SETUP), f"{sum(SETUP)} began of {len(SETUP)} scripted")
 
 print("\n--- 15. A pause half-done when listen() returns: nothing is queued (B5) ---")
 # force_pause() stops listening first and counts the pause second. If listen()

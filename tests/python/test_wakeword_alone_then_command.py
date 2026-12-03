@@ -10,8 +10,10 @@ heard nothing for 5 s and the owner had to say it all again.
 
   1. "Jarvis" while the next phrase is still being recognised: nothing is sent
      yet; the phrase comes → one wake event with the command
-  2. "Jarvis" with nothing pending: the wake word is sent alone at once, the
-     mic is freed for STT (as before)
+  2. "Jarvis" with nothing recorded yet (the command still being said, owner's
+     PC 20:23:52): the wake listener keeps listening up to
+     JARVIS_WW_WAKE_ALONE_WAIT_S (default 6 s) and takes the next phrase as
+     the command; nothing said → the wake word alone, STT listens; 0 = as before
   3. "Jarvis", the pending phrase turns out to be nothing (noise): the wake
      word is sent alone once nothing is pending (as before)
   4. the two phrases recognised in the other order (the command is quicker):
@@ -145,16 +147,34 @@ hear(det, "I can't sleep tell me a story")
 ok("1. …the phrase is the command", det._ws.commands() == ["I can't sleep tell me a story"], json.dumps(det._ws.commands()))
 ok("1. …one wake event, with a command; the mic is paused once", len(det._ws.wakes()) == 1 and has_command(det._ws.wakes()[0]) and det._capture_thread.paused == 1, json.dumps(det._ws.wakes()))
 
-# 2. Nothing pending: as before.
+# 2. Nothing recorded yet (owner's PC, 2026-12-03 20:23:52: the command was still
+#    being said when "Jarvis" was handled). The wake listener keeps listening.
 det = detector()
 hear(det, "Jarvis")
-ok("2. 'Jarvis' with nothing pending: sent alone at once, mic freed for STT", len(det._ws.wakes()) == 1 and not has_command(det._ws.wakes()[0]) and det._ws.commands() == [] and det._capture_thread.paused == 1, json.dumps(det._ws.sent))
+ok("2. 'Jarvis' with nothing recorded yet: nothing sent, the mic stays with the wake listener", det._ws.sent == [] and det._capture_thread.paused == 0, json.dumps(det._ws.sent))
+hear(det, "I can't sleep tell me a story")
+ok("2. …the command said a moment later is the command", det._ws.commands() == ["I can't sleep tell me a story"] and len(det._ws.wakes()) == 1 and has_command(det._ws.wakes()[0]), json.dumps(det._ws.sent))
+
+det = detector()
+hear(det, "Jarvis")
+flush(det)                                  # the listener's loop, before the wait is over
+ok("2. still within the wait: nothing sent", det._ws.sent == [], json.dumps(det._ws.sent))
+det._unfinished_until = time.time() - 0.1   # the wait is over, nothing was said
+flush(det)
+ok("2. nothing said within the wait: the wake word goes alone, the mic is freed for STT", len(det._ws.wakes()) == 1 and not has_command(det._ws.wakes()[0]) and det._ws.commands() == [] and det._capture_thread.paused == 1, json.dumps(det._ws.sent))
+
+os.environ["JARVIS_WW_WAKE_ALONE_WAIT_S"] = "0"
+det = detector()
+hear(det, "Jarvis")
+ok("2. JARVIS_WW_WAKE_ALONE_WAIT_S=0: sent alone at once, as before", len(det._ws.wakes()) == 1 and not has_command(det._ws.wakes()[0]) and det._capture_thread.paused == 1, json.dumps(det._ws.sent))
+del os.environ["JARVIS_WW_WAKE_ALONE_WAIT_S"]
 
 # 3. The pending phrase is nothing.
 det = detector()
 det._recognizing = 1
 hear(det, "Jarvis")
 det._recognizing = 0                      # Google STT understood nothing
+det._unfinished_until = time.time() - 0.1  # and the wait is over
 flush(det)
 ok("3. the pending phrase was noise: the wake word is sent alone", len(det._ws.wakes()) == 1 and not has_command(det._ws.wakes()[0]) and det._ws.commands() == [], json.dumps(det._ws.sent))
 
@@ -163,9 +183,11 @@ det = detector()
 consume(det, [Clip("Jarvis", 0.4), Clip("I can't sleep tell me a story", 0.0)])
 ok("4. out of order: one command, in the order said", det._ws.commands() == ["I can't sleep tell me a story"] and len(det._ws.wakes()) == 1, json.dumps(det._ws.sent))
 
-# 4b. Through the loop, the second phrase is noise.
+# 4b. Through the loop, the second phrase is noise (a 0.5 s wait here).
+os.environ["JARVIS_WW_WAKE_ALONE_WAIT_S"] = "0.5"
 det = detector()
 consume(det, [Clip("Jarvis", 0.0), Clip(None, 0.3)], seconds=1.5)
+del os.environ["JARVIS_WW_WAKE_ALONE_WAIT_S"]
 ok("4. through the loop, noise after 'Jarvis': the wake word alone", len(det._ws.wakes()) == 1 and not has_command(det._ws.wakes()[0]) and det._ws.commands() == [], json.dumps(det._ws.sent))
 
 # 5. The pending phrase is a new wake sentence.
