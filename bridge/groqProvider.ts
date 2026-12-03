@@ -20,7 +20,7 @@ import { AdaptiveLruCache } from "../core/adaptiveRamManager.js";
 import { llmStatus } from "./llmStatus.js";
 import { pipelineRegistry, LLM_PIPELINE } from "../self_healing/pipelineRegistry.js";
 import crypto from "crypto";
-import { LLM_MAX_ATTEMPTS, llmTimeoutMs } from '../config/llmTiming.js';
+import { LLM_MAX_ATTEMPTS, llmTimeoutMs, llmFailoverTimeoutMs } from '../config/llmTiming.js';
 import { healthLedger, LEDGER_PIPELINES } from '../monitoring/healthLedger.js';
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -30,6 +30,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 // Server-error retries use a minimal 100ms to avoid tight-spin; all other paths are 0.
 const RETRY_DELAY_MS = 100; // server-error only
 const LLM_TIMEOUT_MS = llmTimeoutMs();
+/** With a fallback provider after this one: a shorter limit, so the fallback answers sooner (owner's PC, 2026-12-03). */
+const LLM_FAILOVER_TIMEOUT_MS = llmFailoverTimeoutMs();
 
 /**
  * Model IDs are sent exactly as configured. Groq IDs may contain a slash
@@ -39,9 +41,9 @@ function sanitizeModel(name: string): string {
   return name.trim();
 }
 
-function createRequestSignal(parentSignal?: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
+function createRequestSignal(parentSignal?: AbortSignal, timeoutMs: number = LLM_TIMEOUT_MS): { signal: AbortSignal; cleanup: () => void } {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(new Error("LLM_TIMEOUT")), LLM_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(new Error(`LLM_TIMEOUT after ${timeoutMs}ms`)), timeoutMs);
   const onAbort = () => controller.abort(parentSignal?.reason ?? new Error("LLM_ABORTED"));
 
   if (parentSignal) {
@@ -137,7 +139,10 @@ function isTimeoutError(err: Error): boolean {
 
 function describeFetchError(err: Error): string {
   const cause = (err as Error & { cause?: unknown }).cause;
-  if (isTimeoutError(err)) return `timed out after ${LLM_TIMEOUT_MS}ms`;
+  if (isTimeoutError(err)) {
+    const ms = /LLM_TIMEOUT after (\d+)ms/.exec(`${err.message} ${String(cause)}`)?.[1];
+    return `timed out after ${ms ?? LLM_TIMEOUT_MS}ms`;
+  }
   return cause instanceof Error ? `${err.message}: ${cause.message}` : err.message;
 }
 
@@ -373,8 +378,8 @@ export class GroqProvider implements ILLMProvider {
     return body;
   }
 
-  private post(body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
-    const requestSignal = createRequestSignal(signal);
+  private post(body: Record<string, unknown>, signal?: AbortSignal, timeoutMs: number = LLM_TIMEOUT_MS): Promise<Response> {
+    const requestSignal = createRequestSignal(signal, timeoutMs);
     return fetch(`${llmConfig.baseURL}/chat/completions`, {
       method: "POST",
       headers: {
@@ -404,7 +409,7 @@ export class GroqProvider implements ILLMProvider {
 
       let response: Response;
       try {
-        response = await this.post(body, request.signal);
+        response = await this.post(body, request.signal, request.failoverAvailable ? LLM_FAILOVER_TIMEOUT_MS : LLM_TIMEOUT_MS);
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
         // The caller cancelled: retrying would spend a request nobody wants.

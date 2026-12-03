@@ -19,6 +19,20 @@ export function llmTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   return Number.isFinite(v) && v > 0 ? v : 10_000;
 }
 
+/**
+ * One attempt's limit when another provider answers if it fails
+ * (JARVIS_LLM_FAILOVER_TIMEOUT_MS, default 10 s; never longer than the normal
+ * limit; 0 = off, the normal limit). On the owner's PC (2026-12-03) Gemini
+ * had its full 20 s before the backup answered: 29 s in all.
+ */
+export function llmFailoverTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const normal = llmTimeoutMs(env);
+  const raw = env['JARVIS_LLM_FAILOVER_TIMEOUT_MS'];
+  const v = raw === undefined || raw.trim() === '' ? 10_000 : Number(raw);
+  if (v === 0) return normal;
+  return Math.min(normal, Number.isFinite(v) && v > 0 ? v : 10_000);
+}
+
 /** Every attempt of one request, plus a short margin. */
 export function llmRequestBudgetMs(env: NodeJS.ProcessEnv = process.env): number {
   return llmTimeoutMs(env) * LLM_MAX_ATTEMPTS + 2_000;
