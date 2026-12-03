@@ -295,6 +295,9 @@ class WakeWordDetector:
         # A command that stopped on an unfinished word, waiting for the rest.
         self._unfinished = ""
         self._unfinished_until = 0.0
+        # A lone "Jarvis" waiting for the phrase already recorded after it
+        # (owner's PC, 2026-12-03: that phrase was the command, and was dropped).
+        self._awaiting_command = False
         # Recognitions in flight: a phrase that may be the rest of a command.
         self._recognizing = 0
         # Capture order: texts are handled in the order the phrases were recorded.
@@ -427,16 +430,18 @@ class WakeWordDetector:
         # The rest of an unfinished command ("… about" + "the moon"). Held until
         # it comes or the flush below gives up, even past the wait: Google STT
         # takes 1–3 s, so the rest's text can arrive after the wait ends.
-        if self._unfinished:
+        if self._unfinished or self._awaiting_command:
             if not matched:
-                command = f"{self._unfinished} {text.strip()}"
+                command = f"{self._unfinished} {text.strip()}".strip()
                 self._unfinished = ""
+                self._awaiting_command = False
                 log.info(f'Rest of the command: "{text.strip()}" → "{command}"')
                 await self._dispatch(command)
                 return
             # A new "Jarvis …" sentence replaces the unfinished one.
             log.info(f'A new wake sentence replaces the unfinished command "{self._unfinished}".')
             self._unfinished = ""
+            self._awaiting_command = False
             self._last_wake_time = 0.0
 
         is_active = getattr(self, 'active_until', 0) > time.time()
@@ -492,6 +497,15 @@ class WakeWordDetector:
             log.info(f'  full transcript: "{text}"')
             log.info(f'  extracted command: "{command}" (has_command={bool(command.split())})')
 
+            # "Jarvis" alone, and the next phrase is already recorded: that
+            # phrase is the command. Held only while it is pending (the flush
+            # below sends the wake word alone if it turns out to be nothing).
+            if not command.split() and self._phrase_pending():
+                self._awaiting_command = True
+                self._unfinished_until = time.time()
+                log.info('Wake word alone, and the next phrase is already recorded: waiting for it as the command.')
+                return
+
             # Stopped on an unfinished word: keep listening for the rest.
             wait = _completion_wait_s()
             if wait > 0 and _looks_unfinished(command):
@@ -544,14 +558,18 @@ class WakeWordDetector:
         (it may be the rest), up to UNFINISHED_HARD_LIMIT_S past the wait.
         """
         now = time.time()
-        if not self._unfinished or now <= self._unfinished_until:
+        if not (self._unfinished or self._awaiting_command) or now < self._unfinished_until:
             return
-        pending_audio = self._recognizing > 0 or not self._audio_queue.empty() or bool(self._done)
-        if pending_audio and now <= self._unfinished_until + UNFINISHED_HARD_LIMIT_S:
+        if self._phrase_pending() and now <= self._unfinished_until + UNFINISHED_HARD_LIMIT_S:
             return
         command, self._unfinished = self._unfinished, ""
-        log.info(f'No more words within the wait; sending "{command}" as it is.')
+        self._awaiting_command = False
+        log.info(f'No more words within the wait; sending "{command}" as it is.' if command else 'No command came after the wake word; STT listens for it.')
         await self._dispatch(command)
+
+    def _phrase_pending(self) -> bool:
+        """A phrase recorded and not handled yet: queued, being recognised, or waiting its turn."""
+        return self._recognizing > 0 or not self._audio_queue.empty() or bool(self._done)
 
     async def _consumer_loop(self) -> None:
         log.info("Consumer loop started.")
