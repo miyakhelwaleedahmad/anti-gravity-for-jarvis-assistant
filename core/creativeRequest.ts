@@ -17,6 +17,69 @@
 import { normalizeVoiceInput } from './voiceInput.js';
 import { CREATIVE_REQUEST } from './planningToolSelection.js';
 import { preferenceContext } from '../memory/memoryIntelligence.js';
+import { memoryManager } from '../memory/memoryManager.js';
+
+// ─── mood and situation (step 3 of the owner's story plan, 2026-12-01) ───────
+
+/** How the owner says they are: "I'm (so|really|…) <word>", "I feel …", "feeling …". */
+const SELF = String.raw`(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\s+)*`;
+const MOODS: { kind: string; cue: RegExp; guidance: string }[] = [
+  { kind: 'low', cue: new RegExp(String.raw`\b${SELF}(?:sad|down|low|upset|lonely|blue|heartbroken|depressed|unhappy|miserable|hurt)\b|\b(?:i had|i've had|i have had|had)\s+(?:a\s+|such a\s+)?(?:(?:really|very|pretty|so)\s+)?(?:bad|rough|hard|terrible|awful|tough|horrible)\s+day\b|\bcheer me up\b`),
+    guidance: 'they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness' },
+  { kind: 'stressed', cue: new RegExp(String.raw`\b${SELF}(?:stressed|anxious|worried|nervous|overwhelmed|tense|under pressure)\b`),
+    guidance: 'they seem stressed: make it calm and reassuring, at a slow pace, with a peaceful ending' },
+  { kind: 'sleep', cue: new RegExp(String.raw`\b(?:cannot|can not|can't|cant)\s+sleep\b|\b${SELF}(?:tired|exhausted|sleepy|worn out)\b|\bbedtime\b|\bbefore (?:i go to )?(?:bed|sleep)\b|\bgoing to (?:bed|sleep)\b|\bhelp me (?:fall asleep|sleep)\b`),
+    guidance: 'it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end' },
+  { kind: 'bored', cue: new RegExp(String.raw`\b${SELF}bored\b`),
+    guidance: 'they are bored: make it lively and surprising, with a twist' },
+  { kind: 'happy', cue: new RegExp(String.raw`\b${SELF}(?:happy|great|excited|cheerful|in a good mood)\b|\b(?:had|having) (?:a )?(?:great|good|wonderful) day\b`),
+    guidance: 'they are in a good mood: make it upbeat and fun' },
+  { kind: 'frustrated', cue: new RegExp(String.raw`\b${SELF}(?:angry|annoyed|frustrated|mad|irritated|furious)\b`),
+    guidance: 'they seem frustrated: make it light and funny, without heavy conflict' },
+  { kind: 'children', cue: /\b(?:for|to) (?:my |the |our )?(?:kids|children|son|daughter|child|toddler|little ones?|baby)\b/,
+    guidance: 'it is for children: simple words, kind characters, nothing frightening' },
+  // The owner's own situation ("I'm driving", "I'm in the car"), not a subject ("a story about driving lessons").
+  { kind: 'driving', cue: /\b(?:i'm|i am|im|while i'm|while i am|while)\s+(?:driving|in the car|on the road)\b|\bon my (?:commute|drive)\b/,
+    guidance: 'they are driving: easy to follow by ear, simple and clear, nothing that needs close attention' },
+];
+/** "not sad", "don't feel tired": a cue just after a negation does not count. */
+const NEGATED = /\b(?:not|never|no longer|n't|dont|do not)\s+(?:\w+\s+){0,2}$/;
+/** How long something the owner said still sets the mood. */
+const RECENT_MS = 20 * 60_000;
+
+export interface StoryMood { kinds: string[]; guidance: string; said: string }
+
+function cuesIn(text: string): string[] {
+  const t = text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  return MOODS.filter((m) => {
+    const re = new RegExp(m.cue.source, 'g');
+    for (let hit = re.exec(t); hit; hit = re.exec(t)) if (!NEGATED.test(t.slice(0, hit.index))) return true;
+    return false;
+  }).map((m) => m.kind);
+}
+
+/**
+ * The owner's mood or situation for a story: from the request itself, or else
+ * from the latest thing they said in the last 20 minutes (their words only,
+ * never JARVIS's). Temporary: nothing is saved.
+ */
+export function moodOf(input: string, recent: { role: string; content: string; timestamp: number }[] = recentTurns(), now = Date.now()): StoryMood | null {
+  let kinds = cuesIn(input);
+  let said = input;
+  if (!kinds.length) {
+    const latest = recent.filter((m) => m.role === 'user' && now - m.timestamp <= RECENT_MS && m.content.trim() !== input.trim()).reverse()
+      .find((m) => cuesIn(m.content).length);
+    if (latest) { kinds = cuesIn(latest.content); said = latest.content; }
+  }
+  if (!kinds.length) return null;
+  const guidance = kinds.map((k) => MOODS.find((m) => m.kind === k)!.guidance).join('; ');
+  return { kinds, guidance, said: said.trim().slice(0, 160) };
+}
+
+/** The last few conversation turns, when the memory is up (it is optional here). */
+function recentTurns(): { role: string; content: string; timestamp: number }[] {
+  try { return memoryManager.getShortTerm(8); } catch { return []; }
+}
 
 /** Which saved preferences a piece uses: stories, poems or jokes. */
 function preferenceSubject(what: string): string {
@@ -94,9 +157,11 @@ export function creativeLength(input: string): CreativeLength | null {
   } else {
     kind = 'medium'; length = 'medium, about 5 to 8 sentences'; maxSpoken = 10;
   }
-  const instruction =
+  let instruction =
     `The owner asked for a ${what}. Length: ${length}. It will be read aloud: write plain sentences only, ` +
     'with no title, headings, lists, separators or emphasis marks, and no offer of a sequel or a follow-up at the end.';
+  const mood = moodOf(input);
+  if (mood) instruction += ` The owner's mood or situation: ${mood.guidance} (they said "${mood.said.replace(/"/g, "'")}").`;
   let prefs = '';
   try { prefs = preferenceContext(preferenceSubject(what)); } catch { /* the notes are optional here */ }
   const withPrefs = prefs
