@@ -172,6 +172,8 @@ export class PersistentPSSession {
   // The first query compiles the C# helper; on a busy PC (models loading at
   // startup) that took longer than the old 6 s allowance.
   private _firstQueryDone = false;
+  /** The session's first query (the warm-up): its id and when it was sent. */
+  private warmup: { id: string; sentAt: number } | null = null;
 
   constructor(
     private readonly exe = 'powershell',
@@ -180,6 +182,14 @@ export class PersistentPSSession {
     private readonly queryTimeoutMs = 4_000,
     /** A slow query still unfinished after this long means PowerShell is stuck. */
     private readonly staleLimitMs = 30_000,
+    /**
+     * The same for the session's first query, which starts PowerShell and
+     * compiles the helper. On the owner's PC at a cold start (2026-12-04) it
+     * took longer than 30 s while Whisper and the memory model loaded; the
+     * session was killed and restarted, and the new one had to start and
+     * compile again under the same load.
+     */
+    private readonly warmupStaleLimitMs = 120_000,
   ) {}
 
   start(): void {
@@ -204,6 +214,7 @@ export class PersistentPSSession {
       this.buffer = '';
       this.stale.clear();
       this._firstQueryDone = false;
+      this.warmup = null;
 
       this.proc.stdout?.on('data', (chunk: Buffer) => {
         this.buffer += chunk.toString();
@@ -220,6 +231,13 @@ export class PersistentPSSession {
             resolve(text);
           } else {
             this.stale.delete(id); // late output of a query that timed out
+          }
+          if (this.warmup?.id === id) {
+            const seconds = ((Date.now() - this.warmup.sentAt) / 1000).toFixed(1);
+            this.warmup = null;
+            if (Number(seconds) * 1000 > this.firstQueryTimeoutMs) {
+              console.log(`[windowsState] PowerShell finished its first window query after ${seconds}s (it starts PowerShell and compiles a helper once); later queries are quick.`);
+            }
           }
         }
       });
@@ -302,8 +320,10 @@ export class PersistentPSSession {
     }
     if (this.stale.size > 0) {
       const oldest = Math.min(...this.stale.values());
-      if (Date.now() - oldest > this.staleLimitMs) {
-        console.warn(`[windowsState] PowerShell has not finished a query in ${this.staleLimitMs / 1000}s — restarting the session.`);
+      // The warm-up may take longer before PowerShell counts as stuck.
+      const limit = this.warmup && this.stale.has(this.warmup.id) ? Math.max(this.staleLimitMs, this.warmupStaleLimitMs) : this.staleLimitMs;
+      if (Date.now() - oldest > limit) {
+        console.warn(`[windowsState] PowerShell has not finished a query in ${limit / 1000}s — restarting the session.`);
         this.proc?.kill('SIGTERM'); // the exit handler restarts it
       }
       return Promise.reject(new PSBusyError('PS session still finishing a slow query'));
@@ -311,6 +331,7 @@ export class PersistentPSSession {
 
     const id = String(++this.seq);
     const effectiveTimeout = timeoutMs ?? (this._firstQueryDone ? this.queryTimeoutMs : this.firstQueryTimeoutMs);
+    if (!this._firstQueryDone) this.warmup = { id, sentAt: Date.now() };
     this._firstQueryDone = true;
 
     return new Promise<string>((resolve, reject) => {
@@ -318,7 +339,9 @@ export class PersistentPSSession {
         if (this.current?.id !== id) return;
         this.current = null;
         this.stale.set(id, Date.now());
-        reject(new Error(`PS query timed out after ${effectiveTimeout}ms`));
+        reject(new Error(this.warmup?.id === id
+          ? `PS query timed out after ${effectiveTimeout}ms (the first query: PowerShell is still starting; it is left to finish)`
+          : `PS query timed out after ${effectiveTimeout}ms`));
       }, effectiveTimeout);
       this.current = { id, resolve, reject, timer };
       this.proc!.stdin!.write(framedQuery(command, id), 'utf8');
