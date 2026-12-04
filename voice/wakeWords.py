@@ -71,6 +71,20 @@ def _completion_wait_s() -> float:
     return value if value >= 0 else 4.0
 
 
+def _wake_alone_wait_s() -> float:
+    """
+    How long the wake listener keeps listening for the command after a lone
+    "Jarvis" before the mic goes to STT (0 = at once, unless a phrase is already
+    recorded). Owner's PC, 2026-12-03 20:23:52: the command was still being said
+    when "Jarvis" was handled; the hand-over dropped it and STT heard nothing.
+    """
+    try:
+        value = float(os.environ.get("JARVIS_WW_WAKE_ALONE_WAIT_S", "6"))
+    except ValueError:
+        return 6.0
+    return value if value >= 0 else 6.0
+
+
 # The longest an unfinished command waits past its wait for a phrase that is
 # still being recorded or turned into text (review finding on PR #21).
 UNFINISHED_HARD_LIMIT_S = 10.0
@@ -439,7 +453,8 @@ class WakeWordDetector:
                 await self._dispatch(command)
                 return
             # A new "Jarvis …" sentence replaces the unfinished one.
-            log.info(f'A new wake sentence replaces the unfinished command "{self._unfinished}".')
+            log.info(f'A new wake sentence replaces the unfinished command "{self._unfinished}".' if self._unfinished
+                     else 'A new wake sentence: the lone wake word before it is not sent.')
             self._unfinished = ""
             self._awaiting_command = False
             self._last_wake_time = 0.0
@@ -500,10 +515,15 @@ class WakeWordDetector:
             # "Jarvis" alone, and the next phrase is already recorded: that
             # phrase is the command. Held only while it is pending (the flush
             # below sends the wake word alone if it turns out to be nothing).
-            if not command.split() and self._phrase_pending():
+            # "Jarvis" alone: the wake listener keeps listening for the command
+            # (it may still be being said), and takes the next phrase as it.
+            # The flush below hands the mic to STT if nothing comes.
+            wait_alone = _wake_alone_wait_s()
+            if not command.split() and (wait_alone > 0 or self._phrase_pending()):
                 self._awaiting_command = True
-                self._unfinished_until = time.time()
-                log.info('Wake word alone, and the next phrase is already recorded: waiting for it as the command.')
+                self._unfinished_until = time.time() + wait_alone
+                log.info(f'Wake word alone: listening up to {wait_alone:g}s for the command.' if wait_alone > 0
+                         else 'Wake word alone, and the next phrase is already recorded: waiting for it as the command.')
                 return
 
             # Stopped on an unfinished word: keep listening for the rest.
