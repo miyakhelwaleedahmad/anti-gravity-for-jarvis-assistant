@@ -74,3 +74,29 @@
   - No check was changed.
 - Windows: the fix's check 1 passed on Windows CI. The corrected test is
   checked there by this PR's next CI run.
+
+## 05 Owner's PC (2026-12-04, after PR #31)
+
+- Run directly (`pnpm exec tsx tests/devStopPortLagTest.ts`), every check was
+  refused. On the owner's PC the temp folder is under `AppData`, which JARVIS
+  treats as a system folder on purpose.
+  - The test runner (`tests/runAll.ts`) moves the tests' temp folder to
+    `%USERPROFILE%\.jarvis-test-tmp` for exactly this. Run through it
+    (`--only=…`):
+    - `vectorDeleteQueueTest` passed;
+    - `forgetReachesVaultTest` passed;
+    - `devStopPortLagTest` passed section 2 (the port never closes: reported
+      after 2.9 s).
+- Section 1 failed: "the server stopped at once (exit code 1)".
+  - The stand-in server connected to its helper at once.
+  - The test waited at most 5 s for the helper to start, and a cold `node`
+    start on the owner's PC took longer.
+  - Third correction to the test:
+    - the stand-in server retries the connection every 0.2 s;
+    - the test waits up to 30 s for the helper.
+  - Linux after it:
+    - 3 runs pass;
+    - a copy whose helper starts 6 s late passes 5/5;
+    - with the old `tools/devTools.ts`, 2 checks still fail.
+  - No check was changed.
+
