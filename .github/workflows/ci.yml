@@ -152,6 +152,8 @@ jobs:
         run: python tests/python/test_tts_retry_delay.py
       - name: The first TTS phrase gets time for the first connection
         run: python tests/python/test_tts_first_phrase.py
+      - name: A long TTS reply gets time to be synthesised
+        run: python tests/python/test_tts_long_text.py
       - name: TTS audio device failure (VOICE-004)
         run: python tests/python/test_tts_audio_device.py
       - name: Offline TTS fallback when edge-tts fails (VOICE-003)
