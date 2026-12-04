@@ -71,6 +71,15 @@ TTS_EDGE_RETRY_TIMEOUT  = float(os.environ.get("JARVIS_TTS_EDGE_RETRY_TIMEOUT", 
 # while the other services load. At TTS_EDGE_TIMEOUT that attempt is not
 # cancelled but given up to this long in total (2026-11-30).
 TTS_EDGE_FIRST_TIMEOUT  = float(os.environ.get("JARVIS_TTS_EDGE_FIRST_TIMEOUT", "10.0"))
+# edge-tts returns the audio for the whole text at once, so a long text needs
+# longer: a 6-sentence story (about 650 characters) timed out at 5 s and 4 s
+# on the owner's PC and was read by the offline voice (2026-12-04). An attempt
+# at the normal limit is not cancelled but given this much more for every 100
+# characters beyond the first TTS_EDGE_LONG_FROM_CHARS, up to
+# TTS_EDGE_LONG_MAX in total. 0 per 100 characters turns it off.
+TTS_EDGE_LONG_FROM_CHARS = max(0, int(os.environ.get("JARVIS_TTS_EDGE_LONG_FROM_CHARS", "150")))
+TTS_EDGE_S_PER_100_CHARS = max(0.0, float(os.environ.get("JARVIS_TTS_EDGE_S_PER_100_CHARS", "2.0")))
+TTS_EDGE_LONG_MAX        = float(os.environ.get("JARVIS_TTS_EDGE_LONG_MAX", "30"))
 
 TTS_POLL_INTERVAL = float(os.environ.get("JARVIS_TTS_POLL_INTERVAL", "0.02"))
 # After the audio device fails to open, how long before a later phrase tries it again (VOICE-004).
@@ -408,11 +417,21 @@ class TTSEngine:
                     await self._send_speaking_end("queue_empty", force=True)
                 self._interrupt_flag = False
 
+    @staticmethod
+    def _long_text_limit(text: str, base: float) -> float:
+        """An attempt's limit for this text: base, plus time for a long text (2026-12-04)."""
+        beyond = len(text.strip()) - TTS_EDGE_LONG_FROM_CHARS
+        if beyond <= 0 or TTS_EDGE_S_PER_100_CHARS <= 0:
+            return base
+        return max(base, min(base + beyond / 100 * TTS_EDGE_S_PER_100_CHARS, TTS_EDGE_LONG_MAX))
+
     async def _synthesize_with_retry(self, text: str) -> bool:
         """
         Phase 4: Attempt edge-tts synthesis with a 2-attempt retry strategy.
         First attempt: TTS_EDGE_TIMEOUT (5s default).
         Second attempt: TTS_EDGE_RETRY_TIMEOUT (4s default) — faster failure on retry.
+        A long text, and the first phrase of a run, may run past that limit
+        (JARVIS is told the speech needs the extra time).
         Returns True if synthesis succeeded, False if all attempts failed.
         """
         import edge_tts
@@ -438,24 +457,34 @@ class TTSEngine:
 
             first_phrase = attempt == 1 and self._edge_first_phrase
             self._edge_first_phrase = False
+            long_limit = self._long_text_limit(text, timeout)
+            first_limit = TTS_EDGE_FIRST_TIMEOUT if first_phrase else timeout
+            started = time.monotonic()
             try:
                 try:
                     await asyncio.wait_for(asyncio.shield(synth_task), timeout=timeout)
                 except asyncio.TimeoutError:
-                    if not first_phrase or TTS_EDGE_FIRST_TIMEOUT <= timeout:
+                    limit = max(long_limit, first_limit)
+                    if limit <= timeout:
                         raise
-                    # The first connection of the run: keep this attempt and
-                    # tell JARVIS the speech needs the extra time.
-                    extra = TTS_EDGE_FIRST_TIMEOUT - timeout
-                    log.info(f"First phrase: edge-tts still working after {timeout}s; waiting up to {TTS_EDGE_FIRST_TIMEOUT}s in total.")
+                    # The first connection of the run, or a long text: keep
+                    # this attempt and tell JARVIS the speech needs the extra time.
+                    extra = limit - timeout
+                    if long_limit >= first_limit:
+                        reason = "synthesis_long_text"
+                        log.info(f"Long text ({len(text.strip())} characters): edge-tts still working after {timeout}s; "
+                                 f"waiting up to {limit:.1f}s in total.")
+                    else:
+                        reason = "synthesis_first_phrase"
+                        log.info(f"First phrase: edge-tts still working after {timeout}s; waiting up to {limit}s in total.")
                     await self._send_lifecycle_event(
-                        "speaking_delay", "synthesis_first_phrase", {"extra_ms": int(round(extra * 1000))},
+                        "speaking_delay", reason, {"extra_ms": int(round(extra * 1000))},
                     )
-                    timeout = TTS_EDGE_FIRST_TIMEOUT
+                    timeout = limit
                     await asyncio.wait_for(asyncio.shield(synth_task), timeout=extra)
                 self._current_synth_task = None
                 if _has_audio(self._tmp_path):
-                    log.info(f"Synthesis OK on attempt {attempt} ({timeout}s timeout).")
+                    log.info(f"Synthesis OK on attempt {attempt} in {time.monotonic() - started:.1f}s (limit {timeout:.1f}s).")
                     return True  # success
                 # VOICE-003: an empty file is no audio; it used to count as spoken.
                 log.error(f"edge-tts wrote no audio on attempt {attempt}.")
@@ -467,7 +496,7 @@ class TTSEngine:
                 self._current_synth_task = None
                 log.warning(
                     f"TTS synthesis timeout on attempt {attempt}/{2} "
-                    f"({timeout}s). {'Retrying...' if attempt == 1 else 'Giving up.'}"
+                    f"({timeout:.1f}s). {'Retrying...' if attempt == 1 else 'Giving up.'}"
                 )
                 if attempt == 1:
                     # JARVIS armed its speaking watchdog when it sent the text,
