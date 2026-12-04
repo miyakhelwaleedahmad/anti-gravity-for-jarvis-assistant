@@ -94,14 +94,20 @@ async function project(name: string, lagMs: number): Promise<string> {
   `);
   fs.writeFileSync(path.join(dir, 'server.js'), `
     const net = require('net');
-    const conn = net.connect(${control}, '127.0.0.1', () => conn.write(String(process.env.PORT)));
-    conn.once('data', () => console.log('ready on http://localhost:' + process.env.PORT));
+    // The helper may still be starting (a cold node start on a slow PC took
+    // longer than 5 s on the owner's PC): try again until it answers.
+    const connect = () => {
+      const conn = net.connect(${control}, '127.0.0.1', () => conn.write(String(process.env.PORT)));
+      conn.once('data', () => console.log('ready on http://localhost:' + process.env.PORT));
+      conn.once('error', () => setTimeout(connect, 200));
+    };
+    connect();
     setInterval(() => {}, 1000);
   `);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', private: true, scripts: { dev: 'node server.js' } }, null, 2));
   const helper = spawn(process.execPath, [path.join(dir, 'holder.js'), String(control), String(lagMs)], { stdio: 'ignore' });
   helpers.push(helper);
-  for (let i = 0; i < 50 && !(await portOpen(control)); i++) await new Promise((r) => setTimeout(r, 100));
+  for (let i = 0; i < 300 && !(await portOpen(control)); i++) await new Promise((r) => setTimeout(r, 100));
   return dir;
 }
 const cleanup = () => { for (const h of helpers) { try { h.kill('SIGKILL'); } catch { /* gone */ } } };
