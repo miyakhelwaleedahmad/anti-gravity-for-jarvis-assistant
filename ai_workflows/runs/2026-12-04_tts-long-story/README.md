@@ -77,7 +77,10 @@ read by the offline voice. Speech ended about a minute later.
   - `test_tts_windows_voice` skips on Linux (Windows CI job).
 - Typecheck clean. Full CI (Linux, `tests/runAll.ts --ci`): 285 passed,
   0 failed, 9 skipped (Windows, Redis or a live API).
-- Not yet tested on the owner's PC: a story spoken in the normal voice.
+- Owner's PC, 2026-12-04 12:20: a 775-character story. `Long text (775
+  characters): edge-tts still working after 5.0s; waiting up to 17.5s in
+  total.`, then `Synthesis OK on attempt 1 in 6.6s (limit 17.5s).` It was
+  spoken in the normal voice; before the fix it would have timed out at 5 s.
 
 ## 06 Limitations
 

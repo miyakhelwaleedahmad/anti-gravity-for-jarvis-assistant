@@ -66,3 +66,21 @@ the measurement and the owner's approval.
 - Typecheck clean. Full CI (Linux, `tests/runAll.ts --ci`): 286 passed,
   0 failed, 9 skipped (Windows, Redis or a live API). The new test is counted.
 - Not yet run on the owner's PC against Gemini.
+
+## 05 Result on the owner's PC (2026-12-04, about 12:20 local time)
+
+- `scripts/llmStoryTiming.ts 2`, run twice (before and after JARVIS):
+  - `gemini-3.5-flash`: done after 1.9–3.3 s;
+  - `gemini-3.5-flash-lite`: done after 2.2–6.0 s;
+  - no thinking tokens were reported, and every run finished with `stop`.
+- JARVIS itself, at the same time, with its full request:
+  `[LLM usage] gemini gemini-3.5-flash planning: 2120 in / 171 out tokens, 3987 ms`.
+  The story was spoken 4.4 s after the request.
+- The three timeouts were in the morning (about 09:30 and 10:40 local time).
+  At midday JARVIS's own request was as quick as the script's.
+
+**Conclusion:** JARVIS's request is not the cause. Gemini was slow at those
+times, and the failover worked as designed: the backup answered after 10 s.
+No code change is made. A shorter failover limit would save a few seconds
+on a slow morning, but Gemini's normal time reached 6 s here and 8.6 s once,
+so it would also cut off good answers. Kept at 10 s.
