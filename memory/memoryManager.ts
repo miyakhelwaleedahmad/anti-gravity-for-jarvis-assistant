@@ -263,10 +263,12 @@ export class MemoryManager {
     if (isStartupGrace) {
       const supervisor = await this.getSupervisor();
       if (supervisor && !supervisor.isStartupReady()) {
-        throw new Error(
+        const err = new Error(
           'Vector API not ready yet (startup synchronisation gate). ' +
           'The supervisor will notify when the service is healthy.'
         );
+        (err as any).notReady = true;
+        throw err;
       }
     }
 
@@ -412,8 +414,46 @@ export class MemoryManager {
       console.log(`[Memory] Vector deleted: "${text.slice(0, 60)}" (remaining: ${res?.remaining ?? '?'})`);
       return 'deleted';
     } catch (err) {
+      // Still starting (owner's PC, 2026-12-03: the start-up tidy-up's
+      // removals failed and were never retried, so removed facts stayed in the
+      // index). Queued, and done when the supervisor reports the service up.
+      if ((err as { notReady?: boolean })?.notReady) {
+        if (this.pendingVectorDeletes.size === 0) {
+          console.log('[Memory] Vector service still starting: removals from its index are queued until it is up.');
+        }
+        this.pendingVectorDeletes.add(text);
+        return 'queued: the vector service is still starting; removed from the index when it is up';
+      }
       console.error(`[Memory] deleteVector failed: ${err}`);
       return `not reachable: ${String(err instanceof Error ? err.message : err).slice(0, 120)}`;
+    }
+  }
+
+  /** Index removals asked for while the vector service was starting. */
+  private pendingVectorDeletes = new Set<string>();
+  private flushingVectorDeletes = false;
+
+  /**
+   * Done when the service is up. A text that is a fact again by then (saved
+   * again) keeps its vector. One that hits a still-starting service again
+   * is queued again.
+   */
+  private async flushPendingVectorDeletes(): Promise<void> {
+    if (this.flushingVectorDeletes || this.pendingVectorDeletes.size === 0) return;
+    this.flushingVectorDeletes = true;
+    try {
+      const texts = [...this.pendingVectorDeletes];
+      this.pendingVectorDeletes.clear();
+      let removed = 0;
+      let kept = 0;
+      for (const text of texts) {
+        if (this.db.data.longTerm.some((f) => f.fact === text)) { kept++; continue; }
+        if ((await this.deleteVectorReported(text)) === 'deleted') removed++;
+      }
+      console.log(`[Memory] Vector service is up: removed ${removed} of ${texts.length} queued fact(s) from its index` +
+        (kept ? ` (${kept} kept: saved again)` : '') + '.');
+    } finally {
+      this.flushingVectorDeletes = false;
     }
   }
 
@@ -513,10 +553,14 @@ export class MemoryManager {
 
   /**
    * Called by the supervisor on every healthy check: closes the circuit
-   * breaker and runs a re-sync that was deferred while the service loaded.
+   * breaker, runs a re-sync that was deferred while the service loaded, and
+   * does the index removals queued meanwhile.
    */
   public onVectorServiceHealthy(): void {
     this.resetVectorCircuit();
+    if (this.initialized && this.pendingVectorDeletes.size > 0) {
+      this.flushPendingVectorDeletes().catch((err) => console.warn(`[Memory] Queued index removals failed: ${err}`));
+    }
     if (this.vectorRebuildPending && this.initialized) {
       this.vectorRebuildPending = false;
       console.log('[Memory] Vector service is up — running the deferred re-sync.');

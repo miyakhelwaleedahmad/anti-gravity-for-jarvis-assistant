@@ -255,6 +255,27 @@ function killTree(pid: number): Promise<void> {
   });
 }
 
+/**
+ * How long a stopped server's port may take to close. On Windows the npm/cmd
+ * wrapper ends a moment before the node process under it, and a port checked
+ * once, at once, was still open: a stop that worked was reported as failed
+ * (Windows CI, 2026-12-03: "process 7676 (port 64528): stopped, port still open").
+ */
+function portCloseMs(): number {
+  const ms = Number(process.env['JARVIS_DEV_PORT_CLOSE_MS'] ?? '5000');
+  return Number.isFinite(ms) && ms >= 0 ? ms : 5000;
+}
+
+/** True once nothing answers on the port; false if it still does after `ms`. */
+async function portClosedWithin(port: number, ms: number): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    if (!(await portOpen(port))) return true;
+    if (Date.now() >= deadline) return false;
+    await sleep(100);
+  }
+}
+
 async function stopAndWait(pid: number): Promise<boolean> {
   await killTree(pid);
   for (let i = 0; i < 30 && alive(pid); i++) await sleep(100);
@@ -350,7 +371,7 @@ async function stopServer(pidArg: unknown, projectArg: unknown): Promise<Record<
     const server = servers.get(pid);
     if (server) server.stopping = true;
     const stopped = await stopAndWait(pid);
-    const portClosed = server?.port ? !(await portOpen(server.port)) : true;
+    const portClosed = server?.port ? await portClosedWithin(server.port, stopped ? portCloseMs() : 0) : true;
     if (stopped) servers.delete(pid);
     allStopped &&= stopped && portClosed;
     results.push(`process ${pid}${server?.port ? ` (port ${server.port})` : ''}: ${stopped ? 'stopped' : 'still running'}${server?.port ? `, port ${portClosed ? 'closed' : 'still open'}` : ''}`);

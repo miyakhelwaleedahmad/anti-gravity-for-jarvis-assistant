@@ -377,6 +377,35 @@ export class SecondBrain {
     return { status: 'saved', category: newCategory ?? c.category.id, path: `${BRAIN_ROOT}/${finalRel}`, reason: c.reason, ...(newCategory ? { newCategory } : {}) };
   }
 
+  /**
+   * forget_memory removed a fact from the fact store and the search index, but
+   * its copy filed here (ingestFact) stayed, and planning reads the vault, so
+   * a forgotten fact could still reach the model. The JARVIS note holding it
+   * is marked `status: forgotten` (search skips it), with a history line; it
+   * is kept, as every "forget" here is: the owner deletes for good in
+   * Obsidian. The owner's own notes are never changed.
+   */
+  forgetMemory(fact: string): { status: 'forgotten' | 'none' | 'not_configured' | 'unavailable'; paths: string[]; detail?: string } {
+    const st = this.vault.state();
+    if (!st.ok) return { status: st.reason === 'not_configured' ? 'not_configured' : 'unavailable', paths: [], detail: st.detail };
+    const text = redact(fact.trim());
+    if (!text) return { status: 'none', paths: [] };
+    const id = contentId('mem', terms(text).sort().join(' ') || text.toLowerCase());
+    const paths: string[] = [];
+    for (const p of this.vault.listNotes(st.vault, BRAIN_ROOT)) {
+      const n = this.vault.readAny(st.vault, p);
+      if (!n?.managed || n.meta['jarvis_kind'] !== 'memory' || n.meta['status'] === 'forgotten') continue;
+      if (n.meta['jarvis_id'] !== id && !n.body.split('\n').some((l) => l.trim() === text)) continue;
+      const at = new Date(this.now()).toISOString();
+      this.vault.writeManaged(st.vault, p.slice(BRAIN_ROOT.length + 1), String(n.meta['jarvis_id']), { ...n.meta, status: 'forgotten', updated: at },
+        `${n.body.trimEnd()}\n- ${at}: forgotten at the owner's request (delete this note in Obsidian to remove it for good)\n`);
+      this.op('forgotten', p);
+      paths.push(p);
+    }
+    if (paths.length) { try { this.initialize(); } catch { /* the indexes are refreshed on the next run */ } }
+    return { status: paths.length ? 'forgotten' : 'none', paths };
+  }
+
   private freePath(v: string, rel: string): string {
     if (!this.vault.exists(v, rel)) return rel;
     for (let i = 2; i < 100; i++) {
