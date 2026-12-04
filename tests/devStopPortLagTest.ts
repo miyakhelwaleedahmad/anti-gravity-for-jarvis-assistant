@@ -71,15 +71,16 @@ function project(name: string, lagMs: number): string {
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'holder.js'), `
     const http = require('http');
-    const parent = Number(process.argv[2]);
     const server = http.createServer((req, res) => res.end('hi')).listen(Number(process.env.PORT), '127.0.0.1', () => console.log('ready on http://localhost:' + process.env.PORT));
-    const watch = setInterval(() => {
-      try { process.kill(parent, 0); } catch { clearInterval(watch); setTimeout(() => process.exit(0), ${lagMs}); }
-    }, 50);
+    // The server holds this pipe open; it closes the moment the server dies.
+    // (Polling the server's pid failed under load: a dead process can stay a
+    // zombie for seconds, and kill(pid, 0) still succeeds on it.)
+    process.stdin.on('data', () => {});
+    process.stdin.on('close', () => setTimeout(() => process.exit(0), ${lagMs}));
   `);
   fs.writeFileSync(path.join(dir, 'server.js'), `
     const { spawn } = require('child_process');
-    const holder = spawn(process.execPath, [require('path').join(__dirname, 'holder.js'), String(process.pid)], { detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
+    const holder = spawn(process.execPath, [require('path').join(__dirname, 'holder.js'), String(process.pid)], { detached: true, stdio: ['pipe', 'pipe', 'inherit'] });
     require('fs').writeFileSync(require('path').join(__dirname, 'holder.pid'), String(holder.pid));
     holder.stdout.pipe(process.stdout);
     setInterval(() => {}, 1000);

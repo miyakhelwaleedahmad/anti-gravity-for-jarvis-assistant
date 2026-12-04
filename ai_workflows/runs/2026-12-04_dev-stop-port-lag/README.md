@@ -47,4 +47,15 @@
   - `errorRecoveryTest` 18/18
 - Typecheck clean. Full CI (Linux, `tests/runAll.ts --ci`, with the
   vector-delete-queue fix): 290 passed, 0 failed, 9 skipped.
+- Correction to the test, found in a later full CI run on Linux. Check 1
+  failed once under load, with the fix in place: "stopped, port still open".
+  - The stand-in helper noticed the server's exit by polling its pid. A dead
+    process can stay a zombie for seconds, and `kill(pid, 0)` still succeeds
+    on it, so the helper held the port past the limit.
+  - It now notices the exit when the pipe the server holds open closes.
+  - After the correction:
+    - 3 runs pass;
+    - 4 runs at the same time pass;
+    - with the old `tools/devTools.ts`, 2 checks still fail.
+  - No check was changed.
 - Not yet run on Windows.
