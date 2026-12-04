@@ -8,6 +8,7 @@
 import type { AgentTool } from '../toolRegistryV2.js';
 import { graphMemory } from '../../memory/graphMemory.js';
 import { factOrigin, memoryManager } from '../../memory/memoryManager.js';
+import { secondBrain } from '../../memory/secondBrain.js';
 import { hasSecret } from '../../security/redactor.js';
 import { relationFact } from '../verifiers.js';
 import { approvalGate } from '../../security/approvalGate.js';
@@ -369,14 +370,31 @@ export const forgetMemoryTool: AgentTool = {
     if ('tooMany' in r) return JSON.stringify({ success: false, error: `${r.tooMany} facts match; use more specific words or an id from search_memory.` });
     if (!r.removed.length) return JSON.stringify({ success: false, error: 'Nothing in memory matches that.' });
     const indexed = r.vectorIndex.every((v) => v === 'deleted');
+    // Its copy in the Obsidian second brain too: planning reads the vault.
+    const vault = r.removed.map((f) => {
+      try {
+        const v = secondBrain.forgetMemory(f.fact);
+        return v.status === 'forgotten' ? `marked forgotten: ${v.paths.join(', ')}`
+          : v.status === 'none' ? 'no note'
+          : v.status === 'not_configured' ? 'not configured'
+          : `not reachable: ${String(v.detail ?? '').slice(0, 120)}`;
+      } catch (err) {
+        return `not reachable: ${String(err instanceof Error ? err.message : err).slice(0, 120)}`;
+      }
+    });
+    const marked = vault.filter((v) => v.startsWith('marked forgotten')).length;
+    const unreached = vault.find((v) => v.startsWith('not reachable'));
+    const vaultNote = marked ? ` Its copy in the Obsidian vault is marked forgotten (${marked} note${marked === 1 ? '' : 's'}; delete it there to remove it for good).`
+      : unreached ? ` The Obsidian vault could not be reached (${unreached.slice('not reachable: '.length)}), so a copy there is not marked yet.` : '';
     return JSON.stringify({
       success: true,
       removed: r.removed,
       factStore: 'deleted',
       vectorIndex: r.vectorIndex,
-      message: indexed
+      vault,
+      message: (indexed
         ? `Forgotten: ${r.removed.length} fact(s), from the fact store and the search index.`
-        : `Removed ${r.removed.length} fact(s) from the fact store, but the search index could not be updated (${r.vectorIndex.find((v) => v !== 'deleted')}); it may still find them until it is cleared.`,
+        : `Removed ${r.removed.length} fact(s) from the fact store, but the search index could not be updated (${r.vectorIndex.find((v) => v !== 'deleted')}); it may still find them until it is cleared.`) + vaultNote,
     });
   },
 };
