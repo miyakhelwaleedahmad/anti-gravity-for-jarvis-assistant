@@ -7,6 +7,9 @@
  * the orchestrator re-exports it.
  */
 
+const CREATIVE_NOUN = 'stor(?:y|ies)|jokes?|poems?|riddles?|tales?|limericks?|rhymes?|songs?';
+const TELL_ME_MISHEARD = new RegExp(`\\b(?:10|ten)\\s+(?:mi|me|ma)\\s+(?:(a|an|the|some)\\s+)?((?:[a-z]+\\s+){0,2}?)(${CREATIVE_NOUN})\\b`, 'g');
+
 export function normalizeVoiceInput(text: string): string {
   if (!text) return "";
 
@@ -25,6 +28,13 @@ export function normalizeVoiceInput(text: string): string {
   // Strip remaining hyphens
   // A dot stays only between letters or digits ("github.com", "2.5", phase A3).
   result = result.replace(/[^a-z0-9\s.]/g, '').replace(/(?<![a-z0-9])\.|\.(?![a-z0-9])/g, '').replace(/\s+/g, ' ').trim();
+
+  // Whisper heard "tell me a story" as "10 mi story" (owner's PC, 2026-12-03),
+  // and the request was not taken as a story. "10 / ten mi / me / ma" is read
+  // as "tell me" only just before a story, joke, poem …, so a distance ("10 mi
+  // away") is left alone.
+  result = result.replace(TELL_ME_MISHEARD, (_m, article: string | undefined, words: string, noun: string) =>
+    `tell me ${article ? `${article} ` : /s$/.test(noun) ? '' : 'a '}${words}${noun}`);
 
   // 3. Strip wake word prefixes
   const wakePrefixes = ['hey jarvis', 'jarvis'];
