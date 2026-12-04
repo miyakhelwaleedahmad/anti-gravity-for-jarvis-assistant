@@ -16,14 +16,16 @@
  *   2. The port never closes: still reported as failed, after the limit, not
  *      at once and not never.
  *
- * The lag is reproduced with a helper process outside the server's process
- * group, which holds the port for a while after the server has gone.
+ * The lag is reproduced with a helper process, started by the test outside
+ * the server's process tree, which holds the port for a while after the
+ * server has gone.
  */
 
 import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
+import { spawn, type ChildProcess } from 'child_process';
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-dev-port-lag-')));
 const workspace = path.join(base, 'jarvis');
@@ -64,44 +66,63 @@ const freePort = async () => {
   return port;
 };
 
-// A project whose "dev" server hands its port to a helper in its own process
-// group; the helper keeps it LAG_MS after the server is gone.
-function project(name: string, lagMs: number): string {
+// The port lag, on every OS: a helper started by THIS test (so it is outside
+// the server's process tree: on Windows JARVIS stops a server with
+// `taskkill /T`, which took a helper the server had started with it) holds the
+// server's port. The server keeps a control connection to the helper open; the
+// helper notices the server's death when that connection closes (polling the
+// server's pid failed on Linux under load: a dead process can stay a zombie),
+// then keeps the port LAG_MS longer.
+const helpers: ChildProcess[] = [];
+async function project(name: string, lagMs: number): Promise<string> {
   const dir = path.join(projects, name);
   fs.mkdirSync(dir);
+  const control = await freePort();
   fs.writeFileSync(path.join(dir, 'holder.js'), `
     const http = require('http');
-    const server = http.createServer((req, res) => res.end('hi')).listen(Number(process.env.PORT), '127.0.0.1', () => console.log('ready on http://localhost:' + process.env.PORT));
-    // The server holds this pipe open; it closes the moment the server dies.
-    // (Polling the server's pid failed under load: a dead process can stay a
-    // zombie for seconds, and kill(pid, 0) still succeeds on it.)
-    process.stdin.on('data', () => {});
-    process.stdin.on('close', () => setTimeout(() => process.exit(0), ${lagMs}));
+    const net = require('net');
+    const [control, lag] = process.argv.slice(2).map(Number);
+    net.createServer((conn) => {
+      // The server says which port to hold; the helper listens, then answers.
+      conn.once('data', (d) => {
+        const port = Number(String(d).trim());
+        http.createServer((req, res) => res.end('hi')).listen(port, '127.0.0.1', () => conn.write('ok'));
+      });
+      conn.on('error', () => {});
+      conn.on('close', () => setTimeout(() => process.exit(0), lag));
+    }).listen(control, '127.0.0.1');
   `);
   fs.writeFileSync(path.join(dir, 'server.js'), `
-    const { spawn } = require('child_process');
-    const holder = spawn(process.execPath, [require('path').join(__dirname, 'holder.js'), String(process.pid)], { detached: true, stdio: ['pipe', 'pipe', 'inherit'] });
-    require('fs').writeFileSync(require('path').join(__dirname, 'holder.pid'), String(holder.pid));
-    holder.stdout.pipe(process.stdout);
+    const net = require('net');
+    const conn = net.connect(${control}, '127.0.0.1', () => conn.write(String(process.env.PORT)));
+    conn.once('data', () => console.log('ready on http://localhost:' + process.env.PORT));
     setInterval(() => {}, 1000);
   `);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', private: true, scripts: { dev: 'node server.js' } }, null, 2));
+  const helper = spawn(process.execPath, [path.join(dir, 'holder.js'), String(control), String(lagMs)], { stdio: 'ignore' });
+  helpers.push(helper);
+  for (let i = 0; i < 50 && !(await portOpen(control)); i++) await new Promise((r) => setTimeout(r, 100));
   return dir;
 }
-const cleanup = (dir: string) => { try { process.kill(Number(fs.readFileSync(path.join(dir, 'holder.pid'), 'utf8')), 'SIGKILL'); } catch { /* gone */ } };
+const cleanup = () => { for (const h of helpers) { try { h.kill('SIGKILL'); } catch { /* gone */ } } };
+const portOpen = (port: number) => new Promise<boolean>((resolve) => {
+  const s = net.connect(port, '127.0.0.1');
+  s.once('connect', () => { s.destroy(); resolve(true); });
+  s.once('error', () => resolve(false));
+});
 
 console.log('\n=== Stopping a dev server whose port closes a moment late ===\n');
 
 console.log('--- 1. The port closes 0.8 s after the process ---');
-const lagging = project('lagging', 800);
+const lagging = await project('lagging', 800);
 let r = await run('dev', { action: 'start_server', project: lagging, script: 'dev', port: await freePort() });
 ok('1. the server started', r.success && r.verification?.status === 'verified', r.verification?.evidence ?? r.output.slice(0, 200));
 r = await run('dev', { action: 'stop_server', project: lagging });
 ok('1. the stop is verified: process stopped, port closed', r.success && r.verification?.status === 'verified' && /stopped, port closed/.test(r.verification?.evidence ?? ''), r.verification?.evidence ?? r.output.slice(0, 200));
-cleanup(lagging);
+
 
 console.log('\n--- 2. The port never closes ---');
-const stuck = project('stuck', 600_000);
+const stuck = await project('stuck', 600_000);
 r = await run('dev', { action: 'start_server', project: stuck, script: 'dev', port: await freePort() });
 ok('2. the server started', r.success, r.verification?.evidence ?? r.output.slice(0, 200));
 const t0 = Date.now();
@@ -109,7 +130,7 @@ r = await run('dev', { action: 'stop_server', project: stuck });
 const took = Date.now() - t0;
 ok('2. still reported as failed: port still open', !r.success && /port still open/.test(r.output + (r.verification?.evidence ?? '')), (r.verification?.evidence ?? r.output).slice(0, 200));
 ok('2. after waiting for the port (2.5 s here), not for ever', took >= 2_400 && took < 15_000, `${took} ms`);
-cleanup(stuck);
+cleanup();
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
 process.exit(failed > 0 ? 1 : 0);

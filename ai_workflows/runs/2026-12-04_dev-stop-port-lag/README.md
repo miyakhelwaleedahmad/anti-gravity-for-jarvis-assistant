@@ -58,4 +58,19 @@
     - 4 runs at the same time pass;
     - with the old `tools/devTools.ts`, 2 checks still fail.
   - No check was changed.
-- Not yet run on Windows.
+- Second correction to the test, from Windows CI on PR #31. Check 2 ("the
+  port never closes") failed there: "stopped, port closed" after 62 ms.
+  - On Windows JARVIS stops a server with `taskkill /T`, which also killed
+    the helper the server had started. The lag never happened.
+  - The helper is now started by the test itself, outside the server's
+    process tree.
+  - The server keeps a control connection to it, and the helper notices the
+    server's death when that connection closes.
+  - On Linux after this correction:
+    - 3 runs pass;
+    - 4 runs at the same time pass;
+    - with the old `tools/devTools.ts`, 2 checks still fail;
+    - no helper is left running.
+  - No check was changed.
+- Windows: the fix's check 1 passed on Windows CI. The corrected test is
+  checked there by this PR's next CI run.
