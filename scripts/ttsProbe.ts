@@ -9,7 +9,7 @@
  *
  * It costs a little: six short sentences. Run it only after the owner agrees.
  * Uses the voice, style and ZDR settings from .env (config/ttsConfig.ts) and
- * the key from OPENROUTER_API_KEY or JARVIS_JEV_API_KEY. The key is never
+ * the key from JARVIS_TTS_API_KEY, OPENROUTER_API_KEY or JARVIS_JEV_API_KEY. The key is never
  * printed. JARVIS does not need to run, and nothing in JARVIS changes.
  *
  *   npx tsx scripts/ttsProbe.ts                 files in %USERPROFILE%\jarvis-tts-samples
@@ -17,6 +17,7 @@
  */
 
 import 'dotenv/config';
+import * as dotenv from 'dotenv';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -35,19 +36,23 @@ const TIERS: GeminiTtsTier[] = ['flash-lite', 'flash'];
 const env = { ...process.env, JARVIS_TTS_GEMINI: 'on' };
 const cfg = ttsConfig(env);
 if (!cfg.apiKey) {
-  console.error('No OpenRouter key: put it in .env as OPENROUTER_API_KEY=... (or JARVIS_JEV_API_KEY) and run this again.');
+  console.error('No OpenRouter key: put it in .env as JARVIS_TTS_API_KEY=... and run this again.');
   process.exit(1);
 }
 if (cfg.voiceProblem) console.warn(`Note: ${cfg.voiceProblem}.`);
 const outDir = process.argv[2] || path.join(os.homedir(), 'jarvis-tts-samples');
 fs.mkdirSync(outDir, { recursive: true });
-console.log(`Gemini TTS listening test: voice ${cfg.voice}, ZDR ${cfg.zdr ? 'on' : 'off'}, time limit ${cfg.timeoutMs} ms, key from ${cfg.keySource}.`);
+// dotenv never overrides a variable Windows already has, so say where the key came from.
+let inDotEnv = false;
+try { inDotEnv = cfg.keySource in dotenv.parse(fs.readFileSync('.env')); } catch { /* no .env */ }
+console.log(`Gemini TTS listening test: voice ${cfg.voice}, ZDR ${cfg.zdr ? 'on' : 'off'}, time limit ${cfg.timeoutMs} ms, key from ${cfg.keySource}${inDotEnv ? ' in .env' : ' (set outside .env, e.g. in Windows)'}.`);
 console.log(`Style: ${cfg.style}`);
 console.log(`Files: ${outDir}\n`);
 
 interface Row { tier: GeminiTtsTier; lang: string; ok: boolean; ms: number; seconds?: number; kb?: number; file?: string; reason?: string; id?: string; cost?: number }
 const rows: Row[] = [];
-for (const tier of TIERS) {
+let accountProblem = false;
+probe: for (const tier of TIERS) {
   for (const s of SAMPLES) {
     const r = await synthesizeGemini(s.text, tier, { ...cfg, timeoutMs: Math.max(cfg.timeoutMs, 20_000) }, { env });
     if (r.ok) {
@@ -58,7 +63,8 @@ for (const tier of TIERS) {
     } else {
       rows.push({ tier, lang: s.name, ok: false, ms: r.latencyMs, reason: `${r.reason}: ${r.detail}` });
       console.log(`${tier.padEnd(10)} ${s.name.padEnd(7)} FAILED after ${r.latencyMs} ms: ${r.reason} (${r.detail})`);
-      if (r.scope === 'account') { console.log('\nAn account problem (key or credit): stopping here.'); break; }
+      // The same key serves both models: stop everything, not just this model.
+      if (r.scope === 'account') { accountProblem = true; console.log('\nAn account problem (key or credit): stopping here.'); break probe; }
     }
   }
 }
@@ -86,5 +92,6 @@ for (const tier of TIERS) {
   console.log(`  ${tier === 'flash' ? 'Gemini Flash     ' : 'Gemini Flash-Lite'}: ${good.length}/${mine.length} made, average ${avg} ms`
     + `, cost ${costKnown ? `$${cost.toFixed(6)} for ${good.length} sentences` : 'not reported yet'}.`);
 }
-console.log('\nNow listen to the WAV files (double-click them). For each language and model, note: pronunciation, how natural it sounds, speed, pauses, clarity.');
+if (rows.some((r) => r.ok)) console.log('\nNow listen to the WAV files (double-click them). For each language and model, note: pronunciation, how natural it sounds, speed, pauses, clarity.');
+else if (accountProblem) console.log(`\nNo audio made. The key in ${cfg.keySource} belongs to an OpenRouter account without credit or is wrong. Add credit to that account (openrouter.ai, Settings, Credits), or put a key of an account with credit in .env as JARVIS_TTS_API_KEY=..., then run this again.`);
 process.exit(rows.some((r) => r.ok) ? 0 : 1);

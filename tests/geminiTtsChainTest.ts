@@ -37,7 +37,7 @@ process.chdir(work);
 
 const { ttsConfig, describeTtsConfig } = await import('../config/ttsConfig.js');
 const { synthesizeGemini, wavFromPcm, checkWav, resetTtsGuards } = await import('../core/tts/openRouterTts.js');
-const { GeminiTtsChain } = await import('../core/tts/ttsChain.js');
+const { GeminiTtsChain, describeTtsStatus, geminiEngineName } = await import('../core/tts/ttsChain.js');
 
 let passed = 0;
 let failed = 0;
@@ -60,7 +60,14 @@ console.log('--- 1. Settings ---');
   const jev = ttsConfig({ JARVIS_TTS_GEMINI: 'on', JARVIS_JEV_API_KEY: KEY });
   ok('1. the key from JARVIS_JEV_API_KEY when OPENROUTER_API_KEY is empty', jev.enabled && jev.keySource === 'JARVIS_JEV_API_KEY' && jev.apiKey === KEY);
   const own = ttsConfig({ JARVIS_TTS_GEMINI: 'on', JARVIS_JEV_API_KEY: 'sk-or-v1-other', OPENROUTER_API_KEY: KEY });
-  ok('1. OPENROUTER_API_KEY comes first', own.keySource === 'OPENROUTER_API_KEY' && own.apiKey === KEY);
+  ok('1. OPENROUTER_API_KEY comes before JARVIS_JEV_API_KEY', own.keySource === 'OPENROUTER_API_KEY' && own.apiKey === KEY);
+  // The owner's PC: OPENROUTER_API_KEY is set in Windows (an account without
+  // credit) and wins over .env, so the voice needs a key of its own.
+  const voiceKey = ttsConfig({ JARVIS_TTS_GEMINI: 'on', JARVIS_TTS_API_KEY: KEY, OPENROUTER_API_KEY: 'sk-or-v1-windows', JARVIS_JEV_API_KEY: 'sk-or-v1-other' });
+  ok('1. JARVIS_TTS_API_KEY comes first of all', voiceKey.enabled && voiceKey.keySource === 'JARVIS_TTS_API_KEY' && voiceKey.apiKey === KEY, voiceKey.keySource);
+  const { looksSecret } = await import('../system/childEnv.js');
+  ok('1. the voice key counts as a secret, so it never reaches the Python voice services (SEC-101)', looksSecret('JARVIS_TTS_API_KEY'));
+  ok('1. …and the description names it, never the key', /key from JARVIS_TTS_API_KEY/.test(describeTtsConfig(voiceKey)) && !describeTtsConfig(voiceKey).includes(KEY));
   ok('1. economy (default): Flash-Lite, then Flash', JSON.stringify(jev.order) === '["flash-lite","flash"]' && jev.mode === 'economy', JSON.stringify(jev.order));
   const q = ttsConfig({ JARVIS_TTS_GEMINI: 'on', OPENROUTER_API_KEY: KEY, JARVIS_TTS_MODE: 'quality' });
   ok('1. quality: Flash, then Flash-Lite', JSON.stringify(q.order) === '["flash","flash-lite"]', JSON.stringify(q.order));
@@ -272,6 +279,26 @@ for (const what of ['auth', 'payment'] as const) {
   const json = JSON.stringify(s);
   ok('3. the status: last model, fallback count, failure counts; no key, no sentence', s.lastUsed === 'flash' && s.fallbacks === 1 && s.tiers['flash-lite'].failed.bad_audio === 1
     && !json.includes(KEY) && !json.includes('meeting'), json.slice(0, 200));
+}
+{
+  const { chain, advance } = chainWith({ 'flash-lite': 'timeout' });
+  ok('3. willTry: both models before any failure', chain.willTry() === 2);
+  await chain.speak(SENTENCE);
+  ok('3. willTry: one while Flash-Lite cools down', chain.willTry() === 1);
+  advance(301_000);
+  ok('3. willTry: both again after the interval', chain.willTry() === 2);
+  const line = describeTtsStatus(chain.status());
+  ok('3. the status line: mode, next model, counts, average time, fallbacks; no key, no sentence',
+    /economy/.test(line) && /next Flash-Lite/.test(line) && /Flash 1\/1 \(700 ms avg\)/.test(line) && /1 fallback,/.test(line) && !line.includes(KEY) && !line.includes('meeting'), line);
+  ok('3. the status: audio seconds made per model', chain.status().tiers.flash.audioS === 1, JSON.stringify(chain.status().tiers.flash));
+}
+{
+  const { chain } = chainWith({ 'flash-lite': 'payment' });
+  await chain.speak(SENTENCE);
+  ok('3. willTry: none while paused, and the line says so', chain.willTry() === 0 && /paused/.test(describeTtsStatus(chain.status())), describeTtsStatus(chain.status()));
+  const off = chainWith({}, { JARVIS_TTS_GEMINI: 'off' }).chain;
+  ok('3. willTry: none when off, and the line says so', off.willTry() === 0 && describeTtsStatus(off.status()) === 'Gemini voice off');
+  ok('3. the names tts.py reports fit the dashboard', geminiEngineName('flash-lite') === 'gemini-lite' && geminiEngineName('flash') === 'gemini-flash');
 }
 
 server.close();
