@@ -86,7 +86,19 @@ OpenAI-compatible backup), the model router, and all protected files.
 - Full CI (Linux, `tests/runAll.ts --ci`): 292 passed, 0 failed, 9 skipped
   (the same 9 as before: they need Windows, Redis, a live key or pwsh).
 
-## 05 What is left
+## 05 Windows CI on PR #33
+
+- The `windows` job failed twice (first run and its one re-run) on the voice
+  step `test_tts_windows_voice.py`: Windows' built-in voice took over 20 s
+  on GitHub's machine, past `JARVIS_TTS_FALLBACK_TIMEOUT` (20 s). On the
+  re-run the WAV was complete (284664 bytes).
+- The same commit passed that step in 8 s in the PR's other CI run, and `main`
+  passed it in 6 s. This PR changes no voice file.
+- Fix, approved by the owner (`.github/` is protected): that one CI step gets
+  `JARVIS_TTS_FALLBACK_TIMEOUT: '60'`. The step still checks that the voice
+  reports success and writes a WAV with audio. JARVIS keeps its 20 s default.
+
+## 06 What is left
 
 - Not yet tested: a real call to OpenRouter. That needs the owner's key and is
   done with `scripts/jevProbe.ts` on the PC after the merge.

@@ -87,6 +87,11 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
       - name: Windows offline voice writes audio (VOICE-003)
+        env:
+          # This step checks that audio is written, not how fast GitHub's
+          # machine is: there the voice took 6-8 s on some runs and over 20 s
+          # on others (PR #33). JARVIS itself keeps its 20 s default.
+          JARVIS_TTS_FALLBACK_TIMEOUT: '60'
         run: python tests/python/test_tts_windows_voice.py
       - name: Test (Windows)
         env:
