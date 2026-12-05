@@ -92,6 +92,23 @@ function list(text: unknown): string[] {
   return String(text ?? '').split(/\s*(?:;|\n)\s*/).map((s) => s.trim()).filter(Boolean);
 }
 
+/**
+ * "… Success criteria: a; b" written inside the objective, split off (owner's
+ * PC, 2026-12-05). The deterministic goal route passed the whole typed
+ * sentence as the objective, so the goal had no criterion to judge and a wrong
+ * result was still marked done. Undefined when there is no marker, or nothing
+ * on either side of it.
+ */
+export function criteriaInObjective(objective: string): { objective: string; criteria: string[] } | undefined {
+  // Only as its own sentence ("…one. Success criteria: …", "… — Success criteria - …", a new line)
+  // and followed by ":", a dash, "are" or "is": "write the success criteria for my project" is an objective.
+  const m = /^([\s\S]*?(?:[.!?;—–-]|\n))\s*success criteri(?:a|on)\s*(?:[:\-–—]|\b(?:are|is)\b)\s*([\s\S]*)$/i.exec(objective);
+  if (!m) return undefined;
+  const before = m[1]!.replace(/[\s.,;:—–-]+$/, '').trim();
+  const criteria = list(m[2]).map((c) => c.replace(/[\s.]+$/, '')).filter(Boolean);
+  return before && criteria.length ? { objective: before, criteria } : undefined;
+}
+
 /** The goal a word refers to: an id, "latest", or words of its title. Managed goals only. */
 export function findGoal(ref: unknown): Goal | undefined {
   const goals = goalManager.listGoals({ kinds: ['temporary', 'permanent', 'recurring'] });
@@ -223,12 +240,19 @@ export const goalCreateTool: AgentTool = {
       deadline = parseWhen(String(args['deadline']));
       if (!deadline) return JSON.stringify({ success: false, error: `"${String(args['deadline'])}" is not a time I can read` });
     }
+    // Criteria written inside the objective count when none are given separately.
+    let objective = String(args['objective'] ?? '');
+    let successCriteria = list(args['success_criteria']);
+    if (!successCriteria.length) {
+      const split = criteriaInObjective(objective);
+      if (split) ({ objective, criteria: successCriteria } = split);
+    }
     try {
       const { goal } = await goalManager.createManagedGoal({
         kind,
-        objective: String(args['objective'] ?? ''),
+        objective,
         ...(args['title'] ? { title: String(args['title']) } : {}),
-        successCriteria: list(args['success_criteria']),
+        successCriteria,
         milestones: list(args['milestones']),
         ...(schedule ? { schedule } : {}),
         ...(typeof args['priority'] === 'number' ? { priority: args['priority'] } : {}),
