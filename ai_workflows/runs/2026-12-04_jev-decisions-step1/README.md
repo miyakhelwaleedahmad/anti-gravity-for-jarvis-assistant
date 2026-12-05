@@ -119,6 +119,14 @@ OpenAI-compatible backup), the model router, and all protected files.
 
 ## 06 What is left
 
-- Not yet tested: a real call to OpenRouter. That needs the owner's key and is
-  done with `scripts/jevProbe.ts` on the PC after the merge.
-- Step 2: not started.
+- Owner's PC, after the merge (2026-12-05):
+  - `tests/runAll.ts --only=jevClientTest`: passed.
+  - `scripts/jevProbe.ts` with the owner's key: 5 of 5 answered, all five
+    sentences classified correctly. Latency min 600 ms, median 809 ms, max
+    1383 ms (the first call, which also opens the connection). About 480
+    input tokens and $0.00002 a decision; total $0.00010034. Output tokens
+    are not charged. Every answer came from provider TypeSafe, model
+    `typesafe/jev-1.13-20260917`, with ZDR on.
+  - Score answers are not whole numbers (for example 1.78 on 0–2): an
+    expected value. The client accepts any number in 0..N-1.
+- Step 2: see `2026-12-05_jev-goal-judge/`.
