@@ -123,3 +123,25 @@
   - Tests for no repeated speech, no overlap, and STT and the wake word still
     working.
   - Control Center status.
+
+## 06 Follow-up: the first run on the owner's PC
+
+- **Result.** OpenRouter answered `402 Insufficient credits. This account
+  never purchased credits.` for both keys on the PC. No audio was made and
+  nothing was charged. The Jev judge works because it uses a free model; the
+  Gemini voice models are paid. The owner will add credit later.
+- **Found.** The owner's `OPENROUTER_API_KEY` is set in Windows, not in
+  `.env`. dotenv never overrides a variable that is already set, so that key
+  wins over `.env`.
+- **Bug fixed in `scripts/ttsProbe.ts`.**
+  - After an account error it stopped only the current model and then sent
+    one request for the other model. Reproduced against a stand-in server
+    that answers 402: 2 requests. After the fix: 1 request, then it stops.
+  - The first line now says whether the key came from `.env` or from outside
+    it (for example Windows).
+  - When no audio was made because of an account error, it ends with what to
+    fix instead of "now listen to the files".
+  - A run against a stand-in server that returns audio is unchanged: 6 files,
+    cost added up, exit code 0.
+- Typecheck clean. Full CI (Linux): 297 passed, 0 failed, 9 skipped (the
+  usual 9).
