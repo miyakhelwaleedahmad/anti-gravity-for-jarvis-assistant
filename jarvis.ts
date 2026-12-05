@@ -30,7 +30,7 @@ import { orchestrator, normalizeVoiceInput }    from './core/orchestrator.js';
 import { brainLoop }       from './core/brainLoop.js';
 import { conversationBus } from './core/conversationBus.js';
 import { agentStateMachine, AgentState, speechStartMovesState, tryTransition } from './core/agentStateMachine.js';
-import { endListening as endListeningSession } from './core/listenSession.js';
+import { endListening as endListeningSession, resumeWakeWordWhenFree } from './core/listenSession.js';
 import { evaluateEcho }    from './core/voiceEchoFilter.js';
 import { voiceWhileBusy }  from './core/deterministicRoutes.js';
 import { mergePendingVoiceContinuation, shouldUseContinuationContext, accumulateContinuationFragment } from './core/voiceContinuation.js';
@@ -787,12 +787,25 @@ async function startJarvis() {
       nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'pause' } });
     });
 
+    // The wake word is resumed only when STT is not recording (owner's PC,
+    // 2026-12-05: both listeners heard one sentence and it was answered twice).
+    const wakeResumeDeps = (afterResume?: () => void) => ({
+      micOwner: () => _micOwner as string,
+      sttListening: () => isSttListening,
+      sttSince: () => _micOwnerSince,
+      resume: () => {
+        nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
+        afterResume?.();
+      },
+      log: (m: string) => console.log(m),
+      schedule: (fn: () => void, ms: number) => { setTimeout(fn, ms).unref?.(); },
+    });
+
     conversationBus.on('speaking:end', () => {
       console.log('[JARVIS] 🔉 TTS Finished — Resuming mic.');
       // Phase 4: Release mic so WakeWord can take it back
       releaseMic(MicOwner.WAKE_WORD, 'tts_speaking_end');
-      nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
-      takeMic(MicOwner.WAKE_WORD, 'wakeword_resume');
+      resumeWakeWordWhenFree('tts_speaking_end', wakeResumeDeps(() => takeMic(MicOwner.WAKE_WORD, 'wakeword_resume')));
       drainVoiceInputQueue();
     });
 
@@ -808,8 +821,8 @@ async function startJarvis() {
         // BUG-4: in IDLE nobody listens through STT; a mic STT still holds is stale
         // (the owner's log: "WAKE_WORD tried to take mic but it is owned by STT").
         if (_micOwner === MicOwner.STT && !isSttListening) releaseMic(MicOwner.STT, 'idle_guard');
-        // Safety guard: ensure mic is resumed when system enters IDLE
-        nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
+        // Safety guard: ensure mic is resumed when system enters IDLE (not while STT records).
+        resumeWakeWordWhenFree('idle_guard', wakeResumeDeps());
         drainVoiceInputQueue();
       }
     });

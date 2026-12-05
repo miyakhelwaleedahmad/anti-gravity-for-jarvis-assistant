@@ -183,5 +183,7 @@ jobs:
         run: python tests/python/test_wakeword_unfinished_command.py
       - name: A command said right after a lone "Jarvis" is the command
         run: python tests/python/test_wakeword_alone_then_command.py
+      - name: A follow-up waits for the rest of the sentence still being recognised
+        run: python tests/python/test_wakeword_followup_in_flight.py
       - name: STT energy gate looks at frames, not the whole clip (VOICE-009)
         run: python tests/python/test_stt_vad_gate.py

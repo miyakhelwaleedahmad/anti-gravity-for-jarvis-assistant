@@ -692,7 +692,14 @@ class WakeWordDetector:
                 quiet_needed = 0.8
                 if _looks_unfinished(" ".join(self._speech_buffer)):
                     quiet_needed = max(quiet_needed, _completion_wait_s())
-                if time.time() - getattr(self, '_last_speech_time', 0) > quiet_needed:
+                quiet = time.time() - getattr(self, '_last_speech_time', 0)
+                # The rest of the sentence may still be with Google STT (1–3 s a
+                # phrase): wait for it, up to the hard limit (owner's PC,
+                # 2026-12-05 12:52:41: "…give the price" was sent and "in
+                # Pakistani rupees" became its own command).
+                if quiet > quiet_needed and self._phrase_pending() and quiet <= quiet_needed + UNFINISHED_HARD_LIMIT_S:
+                    continue
+                if quiet > quiet_needed:
                     final_text = " ".join(self._speech_buffer)
                     self._speech_buffer = []
                     ws = self._ws
