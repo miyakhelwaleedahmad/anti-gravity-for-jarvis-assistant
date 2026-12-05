@@ -89,6 +89,8 @@ export interface RememberResult {
   path?: string;
   reason: string;
   newCategory?: string;
+  /** The note this one replaces: the owner's fact changed ("not vegetarian" → "vegetarian"). */
+  replaced?: string;
 }
 
 const INITIAL: Omit<Category, 'createdAt' | 'origin'>[] = [
@@ -112,6 +114,43 @@ export function terms(text: string): string[] {
 }
 
 function termSet(text: string): Set<string> { return new Set(terms(text)); }
+
+/**
+ * Whether a fact is said the other way round: "not", "no", "never", "n't",
+ * "dislike", "hate" (an odd number of them). terms() drops "not", "no" and
+ * "like" as stop words, so "I am not vegetarian" and "I am vegetarian" have
+ * the same content words; this tells them apart.
+ */
+const NEGATION = /\b(?:not|no|never|nor|cannot|without|dislikes?|disliked|hates?|hated)\b|n['\u2019]t\b/gi;
+export function negative(text: string): boolean {
+  return ((String(text).match(NEGATION) ?? []).length % 2) === 1;
+}
+
+/** Words about how the owner feels or that it changed, not what the fact is about. */
+const STANCE_WORDS = new Set(['anymore', 'longer', 'nowadays', 'actually', 'still', 'stopped', 'started',
+  'dislike', 'dislikes', 'disliked', 'hate', 'hates', 'hated', 'love', 'loves', 'loved', 'enjoy', 'enjoys', 'prefer', 'prefers']);
+function topicSet(text: string): Set<string> { return new Set(terms(text).filter((w) => !STANCE_WORDS.has(w))); }
+
+/** A memory note's id: its content words, and "not" when it is said the other way round. */
+function memoryId(text: string): string {
+  const base = terms(text).sort().join(' ') || text.toLowerCase();
+  return contentId('mem', negative(text) ? `${base} |not` : base);
+}
+/** The id notes had before the polarity was part of it (still in the owner's vault). */
+function legacyMemoryId(text: string): string {
+  return contentId('mem', terms(text).sort().join(' ') || text.toLowerCase());
+}
+
+/** The fact a memory note holds: the lines under its title, before evidence, history and links. */
+function noteFact(body: string): string {
+  const out: string[] = [];
+  for (const line of body.split('\n')) {
+    if (line.startsWith('# ')) continue;
+    if (line.startsWith('**Evidence') || line.startsWith('## ')) break;
+    if (line.trim()) out.push(line.trim());
+  }
+  return out.join(' ');
+}
 
 function jaccard(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
@@ -338,7 +377,7 @@ export class SecondBrain {
     const st = this.vault.state();
     if (!st.ok && st.reason === 'not_configured') return { status: 'skipped', reason: st.detail };
     const c = this.classify({ text, title, ...(input.type ? { type: input.type } : {}) });
-    const id = contentId('mem', terms(text).sort().join(' ') || text.toLowerCase());
+    const id = memoryId(text);
     const rel = `${c.category.folder}/${title}.md`;
     const meta: NoteMeta = {
       jarvis_kind: 'memory', category: c.category.id, type: input.type ?? c.category.type,
@@ -346,7 +385,7 @@ export class SecondBrain {
       ...(input.tags?.length ? { tags: input.tags.map((t) => safeName(t, 30)) } : {}),
       moves: 0,
     };
-    const body = [`# ${title}`, '', text, '', ...(input.evidence ? ['**Evidence:** ' + redact(input.evidence), ''] : []), '## History', '', `- ${meta.created}: saved in ${c.category.title} (${c.reason})`, ''].join('\n');
+    let body = [`# ${title}`, '', text, '', ...(input.evidence ? ['**Evidence:** ' + redact(input.evidence), ''] : []), '## History', '', `- ${meta.created}: saved in ${c.category.title} (${c.reason})`, ''].join('\n');
     if (!st.ok) {
       this.vault.queue({ op: 'write', path: rel, content: body, meta, id });
       this.op('queued', `${rel}: ${st.detail}`);
@@ -354,7 +393,9 @@ export class SecondBrain {
     }
     if (this.reg().vault !== st.vault) this.initialize();
     // A note already kept (same id anywhere, or nearly the same words in the target space or the inbox) is updated.
-    const dup = this.findDuplicate(st.vault, id, text, [c.category.folder, this.category('inbox')!.folder]);
+    // One that says the opposite about the same thing is replaced: the owner's fact changed.
+    const kept = this.findKept(st.vault, id, text, [c.category.folder, this.category('inbox')!.folder]);
+    const dup = kept.same;
     if (dup) {
       const note = this.vault.readAny(st.vault, dup)!;
       const rel2 = dup.slice(BRAIN_ROOT.length + 1);
@@ -364,6 +405,11 @@ export class SecondBrain {
       return { status: 'updated', category: String(note.meta['category']), path: dup, reason: 'an equivalent note exists; it was updated instead of duplicated' };
     }
     const finalRel = this.freePath(st.vault, rel);
+    const replaced = kept.opposite ? this.supersede(st.vault, kept.opposite, path.basename(finalRel, '.md'), text) : undefined;
+    if (replaced) {
+      meta['supersedes'] = path.basename(replaced, '.md');
+      body = body.trimEnd() + `\n- ${meta.created}: replaces [[${path.basename(replaced, '.md')}]] (the owner's fact changed)\n`;
+    }
     const related = this.search(text, 3).filter((h) => h.path !== `${BRAIN_ROOT}/${finalRel}`).map((h) => `[[${path.basename(h.path, '.md')}]]`);
     const fullBody = related.length ? `${body}\n## Related\n\n${related.map((r) => `- ${r}`).join('\n')}\n` : body;
     this.vault.writeManaged(st.vault, finalRel, id, meta, fullBody);
@@ -374,7 +420,26 @@ export class SecondBrain {
     this.saveRegistry();
     this.writeCategoryFiles(st.vault, this.category(c.category.id)!);
     this.writeMainIndex(st.vault);
-    return { status: 'saved', category: newCategory ?? c.category.id, path: `${BRAIN_ROOT}/${finalRel}`, reason: c.reason, ...(newCategory ? { newCategory } : {}) };
+    return {
+      status: 'saved', category: newCategory ?? c.category.id, path: `${BRAIN_ROOT}/${finalRel}`, reason: c.reason,
+      ...(newCategory ? { newCategory } : {}), ...(replaced ? { replaced } : {}),
+    };
+  }
+
+  /**
+   * Marks a kept memory note superseded by a newer one that says the
+   * opposite, with a link and a history line. Nothing is deleted. The path
+   * replaced, or undefined when it could not be marked.
+   */
+  private supersede(v: string, notePath: string, newTitle: string, said: string): string | undefined {
+    const note = this.vault.readAny(v, notePath);
+    if (!note?.managed) return undefined;
+    const at = new Date(this.now()).toISOString();
+    this.vault.writeManaged(v, notePath.slice(BRAIN_ROOT.length + 1), String(note.meta['jarvis_id']),
+      { ...note.meta, status: 'superseded', superseded_by: newTitle, updated: at },
+      `${note.body.trimEnd()}\n- ${at}: superseded by [[${newTitle}]]: the owner said "${redact(said).slice(0, 200)}"\n`);
+    this.op('superseded', notePath);
+    return notePath;
   }
 
   /**
@@ -390,12 +455,14 @@ export class SecondBrain {
     if (!st.ok) return { status: st.reason === 'not_configured' ? 'not_configured' : 'unavailable', paths: [], detail: st.detail };
     const text = redact(fact.trim());
     if (!text) return { status: 'none', paths: [] };
-    const id = contentId('mem', terms(text).sort().join(' ') || text.toLowerCase());
+    const ids = [memoryId(text), legacyMemoryId(text)];
     const paths: string[] = [];
     for (const p of this.vault.listNotes(st.vault, BRAIN_ROOT)) {
       const n = this.vault.readAny(st.vault, p);
       if (!n?.managed || n.meta['jarvis_kind'] !== 'memory' || n.meta['status'] === 'forgotten') continue;
-      if (n.meta['jarvis_id'] !== id && !n.body.split('\n').some((l) => l.trim() === text)) continue;
+      // By id only when it says it the same way round: forgetting "I am vegetarian" keeps "I am not vegetarian".
+      const byId = ids.includes(String(n.meta['jarvis_id'])) && negative(noteFact(n.body)) === negative(text);
+      if (!byId && !n.body.split('\n').some((l) => l.trim() === text)) continue;
       const at = new Date(this.now()).toISOString();
       this.vault.writeManaged(st.vault, p.slice(BRAIN_ROOT.length + 1), String(n.meta['jarvis_id']), { ...n.meta, status: 'forgotten', updated: at },
         `${n.body.trimEnd()}\n- ${at}: forgotten at the owner's request (delete this note in Obsidian to remove it for good)\n`);
@@ -415,15 +482,34 @@ export class SecondBrain {
     throw new Error(`no free name for ${rel}`);
   }
 
-  private findDuplicate(v: string, id: string, text: string, folders: string[]): string | undefined {
+  /**
+   * The kept memory notes a new fact meets. `same`: it says the same thing
+   * (same id anywhere, or nearly the same words in the given folders): update
+   * it. `opposite`: the same subject said the other way round ("not
+   * vegetarian" / "vegetarian", "dislike" / "like"): the owner's fact
+   * changed, so the new note replaces it. Superseded and forgotten notes are
+   * retired: never updated or replaced again.
+   */
+  private findKept(v: string, id: string, text: string, folders: string[]): { same?: string; opposite?: string } {
     const words = termSet(text);
+    const topic = topicSet(text);
+    const neg = negative(text);
+    const ids = [id, legacyMemoryId(text)];
+    let same: string | undefined;
+    let opposite: string | undefined;
     for (const p of this.vault.listNotes(v, BRAIN_ROOT)) {
       const n = this.vault.readAny(v, p);
       if (!n?.managed || n.meta['jarvis_kind'] !== 'memory') continue;
-      if (n.meta['jarvis_id'] === id) return p;
-      if (folders.some((f) => p.startsWith(`${BRAIN_ROOT}/${f}/`)) && jaccard(words, termSet(n.body)) >= 0.8) return p;
+      if (n.meta['status'] === 'superseded' || n.meta['status'] === 'forgotten') continue;
+      const fact = noteFact(n.body);
+      const byId = ids.includes(String(n.meta['jarvis_id']));
+      if (negative(fact) === neg) {
+        if (!same && (byId || (folders.some((f) => p.startsWith(`${BRAIN_ROOT}/${f}/`)) && jaccard(words, termSet(n.body)) >= 0.8))) same = p;
+      } else if (!opposite && (byId || (topic.size > 0 && jaccard(topic, topicSet(fact)) >= 0.8))) {
+        opposite = p;
+      }
     }
-    return undefined;
+    return same ? { same } : opposite ? { opposite } : {};
   }
 
   // ─── discover, create, merge, organize ──────────────────────────────────────

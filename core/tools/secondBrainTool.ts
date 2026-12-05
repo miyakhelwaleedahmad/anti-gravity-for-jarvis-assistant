@@ -139,7 +139,7 @@ export async function runMemoryBrain(action: string, value: string): Promise<Res
       if (action === 'remember_preference' && detectMemory(value).op !== 'none') return fromLearn(action, memoryIntelligence().learn(value, { explicit: true }));
       const r = secondBrain.remember({ text: value, explicit: true, source: 'owner', ...(action === 'remember_preference' ? { type: 'preference' } : {}) });
       const space = r.category ? secondBrain.category(r.category)?.title ?? r.category : '';
-      const msg = r.status === 'saved' ? `Noted in ${space}, sir.${r.newCategory ? ` I started a new memory space for it: ${r.newCategory}.` : ''}`
+      const msg = r.status === 'saved' ? `Noted in ${space}, sir.${r.replaced ? ' It replaces what I had noted before.' : ''}${r.newCategory ? ` I started a new memory space for it: ${r.newCategory}.` : ''}`
         : r.status === 'updated' ? `I already had that, sir; I updated the note in ${space}.`
         : r.status === 'queued' ? `My vault is not reachable, sir, so I queued it; it is filed when the vault is back.`
         : `I did not keep that, sir: ${r.reason}.`;
