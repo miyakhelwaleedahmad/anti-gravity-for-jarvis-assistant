@@ -16,7 +16,7 @@
 import { GoalRuntime, type GoalRuntimeEvent } from './goalRuntime.js';
 import { AgentGoalExecutor } from './goalExecutor.js';
 import { ModelGoalPlanner } from './goalPlanner.js';
-import { modelJudge } from './goalVerifier.js';
+import { jevFirstJudge, modelJudge } from './goalVerifier.js';
 import { goalManager } from './goalManager.js';
 import { goalControlHooks } from './goalTools.js';
 import { goalLearning } from './goalLearning.js';
@@ -27,7 +27,8 @@ export function goalRuntime(): GoalRuntime {
   runtime ??= new GoalRuntime({
     executor: new AgentGoalExecutor(),
     planner: new ModelGoalPlanner(),
-    judge: modelJudge(),
+    // Jev first when JARVIS_JEV_ENABLED (off by default), the review model otherwise (Phase 2 step 2).
+    judge: jevFirstJudge(modelJudge()),
     learning: goalLearning.hooks(),
     maintenance: async () => {
       // Facts not used for a while lose importance (memoryManager.decayMemory is idempotent).

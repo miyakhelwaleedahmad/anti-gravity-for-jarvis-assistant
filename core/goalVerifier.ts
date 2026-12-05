@@ -145,6 +145,64 @@ function failureReason(reason: string): string {
   return redact(reason).replace(/\s+/g, ' ').trim().slice(0, 240) || 'model unavailable';
 }
 
+/**
+ * Jev first, then the review model (Phase 2 step 2, owner-approved option A,
+ * 2026-12-05). Jev 1.13 (core/decisions/jevClient.ts) is a yes/no decision
+ * model: one call took 0.6–1.4 s and cost about $0.00002 on the owner's PC
+ * (scripts/jevProbe.ts), where the review model is a full model call.
+ *
+ *   - Jev off (JARVIS_JEV_ENABLED, the default), or a review model the owner
+ *     configured (JARVIS_MODEL_REVIEW): the fallback judges, as before.
+ *   - Jev sure (≥ `sure` met, or ≤ 1 − `sure`; default 0.8): its verdict, with
+ *     a reason that says it was Jev and how sure (Jev writes no reason).
+ *   - Jev unsure, refusing, failing or throwing: the fallback judges, as
+ *     before, with its own reason and failure reason.
+ */
+export function jevFirstJudge(
+  fallback: Judge,
+  opts: {
+    decide?: (input: import('./decisions/jevClient.js').JevInput) => Promise<import('./decisions/jevClient.js').JevResult>;
+    env?: Record<string, string | undefined>;
+    sure?: number;
+  } = {},
+): Judge {
+  const sure = opts.sure ?? 0.8;
+  return async (input) => {
+    const env = opts.env ?? process.env;
+    const { jevConfig } = await import('../config/jevConfig.js');
+    if (!jevConfig(env).enabled) return fallback(input);
+    const { routeFor } = await import('../bridge/modelCategories.js');
+    if (routeFor('review', env).source === 'config') return fallback(input);
+    let note: string;
+    try {
+      let decide = opts.decide;
+      if (!decide) {
+        const { jevClient } = await import('./decisions/jevClient.js');
+        decide = (i) => jevClient.decide(i);
+      }
+      const r = await decide({
+        state: { objective: input.objective, criterion: input.criterion, evidence: input.evidence || '(none)' },
+        questions: {
+          met: {
+            type: 'noul',
+            instructions: 'Using only the evidence given, was the criterion met for the objective? If the evidence does not show it, it was not met.',
+            criteria: { true: 'The evidence shows the criterion was met.', false: 'The evidence does not show the criterion was met, or shows it was not.' },
+          },
+        },
+      });
+      const a = r.ok ? r.answers['met'] : undefined;
+      const pct = (p: number) => `${Math.round(p * 100)}%`;
+      if (a?.type === 'noul' && a.noul >= sure) return { met: true, reason: `Jev judged it met, ${pct(a.noul)} sure (a yes/no decision; Jev writes no reason).` };
+      if (a?.type === 'noul' && 1 - a.noul >= sure) return { met: false, reason: `Jev judged it not met, ${pct(1 - a.noul)} sure (a yes/no decision; Jev writes no reason).` };
+      note = a?.type === 'noul' ? `was unsure (${pct(a.noul)} met)` : r.ok ? 'refused' : `failed (${r.reason})`;
+    } catch (err) {
+      note = `failed (${failureReason(err instanceof Error ? err.message : String(err)).slice(0, 80)})`;
+    }
+    console.log(`[GoalJudge] Jev ${note}; asking the review model.`);
+    return fallback(input);
+  };
+}
+
 /** A judge that asks the model; undefined when the model fails or answers out of form (the reason goes to onFailure). */
 export function modelJudge(chat?: (req: { messages: { role: 'system' | 'user'; content: string }[]; temperature?: number; max_tokens?: number }) => Promise<{ content: string }>): Judge {
   return async ({ objective, criterion, evidence, onFailure }) => {
