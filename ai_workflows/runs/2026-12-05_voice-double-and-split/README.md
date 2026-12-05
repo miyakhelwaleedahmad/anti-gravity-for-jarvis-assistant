@@ -99,3 +99,27 @@
   command).
 - `.github/workflows/ci.yml` (protected, owner-approved 2026-12-05): the new
   Python test is a step of the `python-checks` job.
+
+## 06 Owner's PC after PR #36 (2026-12-05 15:10) and a second change
+
+- Test 1 ("Hi Jarvis" during the greeting, then a question):
+  - `STT is still listening; the wake word resumes when it is done`
+    appeared for both `tts_speaking_end` and `idle_guard`, so the change
+    worked.
+  - The wake-word listener still heard the question while STT recorded it
+    (15:10:55). The idle handler in `jarvis.ts` opened the follow-up window
+    (`context_active`), and `wakeWords.py` `_activate_context_capture` turns
+    the capture on.
+  - Only one answer came, because STT's Google fallback failed on its copy.
+    Had it worked, the question would have been answered twice again.
+- Change (`jarvis.ts`, same purpose as the approved change):
+  - `core/listenSession.ts`: new `sttRecording()`, used by
+    `resumeWakeWordWhenFree` too.
+  - `jarvis.ts`: the idle handler does not open the follow-up window while
+    STT records.
+- `tests/sttWakeOverlapTest.ts`, section 7: 6 more checks.
+  - Before the change, 2 failed.
+  - After it, all 29 passed.
+- Full CI (Linux, `tests/runAll.ts --ci`): 295 passed, 0 failed, 9 skipped.
+  Typecheck clean.
+- Test 2 (a follow-up sentence with a pause) was not tried on the PC yet.

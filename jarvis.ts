@@ -30,7 +30,7 @@ import { orchestrator, normalizeVoiceInput }    from './core/orchestrator.js';
 import { brainLoop }       from './core/brainLoop.js';
 import { conversationBus } from './core/conversationBus.js';
 import { agentStateMachine, AgentState, speechStartMovesState, tryTransition } from './core/agentStateMachine.js';
-import { endListening as endListeningSession, resumeWakeWordWhenFree } from './core/listenSession.js';
+import { endListening as endListeningSession, resumeWakeWordWhenFree, sttRecording } from './core/listenSession.js';
 import { evaluateEcho }    from './core/voiceEchoFilter.js';
 import { voiceWhileBusy }  from './core/deterministicRoutes.js';
 import { mergePendingVoiceContinuation, shouldUseContinuationContext, accumulateContinuationFragment } from './core/voiceContinuation.js';
@@ -766,7 +766,12 @@ async function startJarvis() {
         agentStateMachine.transition(AgentState.IDLE);
       }
       const followUp = followUpSeconds();
-      if (followUp > 0) {
+      // The follow-up window turns the wake-word capture on (wakeWords.py
+      // _activate_context_capture): not while STT records (owner's PC,
+      // 2026-12-05 15:10:47: the wake word heard the sentence STT was recording).
+      if (followUp > 0 && sttRecording({ micOwner: _micOwner, sttListening: isSttListening, sttSince: _micOwnerSince })) {
+        console.log('[JARVIS] STT is still listening; no follow-up window for the wake word now.');
+      } else if (followUp > 0) {
         console.log(`[JARVIS] ⏱️  Context active for follow-ups (${followUp}s)...`);
         nodeBridge.sendToRole('wakeword', {
           type: 'command',

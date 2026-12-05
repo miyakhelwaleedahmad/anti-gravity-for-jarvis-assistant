@@ -49,6 +49,15 @@ export function sttSessionMaxMs(env: Record<string, string | undefined> = proces
   return Number.isFinite(v) && v >= 1_000 ? Math.floor(v) : 45_000;
 }
 
+/**
+ * STT is recording now: it holds the mic, is listening, and the session is
+ * younger than the longest one (an older one is a crashed session, not a
+ * recording).
+ */
+export function sttRecording(s: { micOwner: string; sttListening: boolean; sttSince: number; now?: number }, env: Record<string, string | undefined> = process.env): boolean {
+  return s.micOwner === 'STT' && s.sttListening && (s.now ?? Date.now()) - s.sttSince < sttSessionMaxMs(env);
+}
+
 export interface WakeResumeDeps {
   micOwner(): string;
   sttListening(): boolean;
@@ -71,7 +80,7 @@ export interface WakeResumeDeps {
  */
 export function resumeWakeWordWhenFree(why: string, deps: WakeResumeDeps, env: Record<string, string | undefined> = process.env): void {
   const now = deps.now?.() ?? Date.now();
-  const recording = deps.micOwner() === 'STT' && deps.sttListening();
+  const recording = sttRecording({ micOwner: deps.micOwner(), sttListening: deps.sttListening(), sttSince: deps.sttSince(), now }, env);
   const left = recording ? sttSessionMaxMs(env) - (now - deps.sttSince()) : 0;
   if (left <= 0) {
     deps.resume();
