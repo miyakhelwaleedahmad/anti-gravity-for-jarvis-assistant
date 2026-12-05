@@ -27,8 +27,12 @@
  *   JARVIS_TTS_ZDR                 Zero Data Retention endpoints only (default true)
  *   JARVIS_TTS_GEMINI_TIMEOUT_MS   one request's time limit (default 8000)
  *   JARVIS_TTS_RECOVERY_S          after a model fails, skip it this long (default 300)
- *   OPENROUTER_API_KEY             the key; when empty, JARVIS_JEV_API_KEY (the same
- *                                  OpenRouter key) is used. Never logged.
+ *   JARVIS_TTS_API_KEY             the voice's own OpenRouter key; when empty,
+ *                                  OPENROUTER_API_KEY, then JARVIS_JEV_API_KEY. Never
+ *                                  logged. A Windows variable wins over .env (dotenv
+ *                                  does not override), and the owner's PC has an
+ *                                  OPENROUTER_API_KEY for an account without credit:
+ *                                  a name Windows does not set keeps .env in charge.
  */
 
 export type GeminiTtsTier = 'flash-lite' | 'flash';
@@ -60,7 +64,7 @@ export interface TtsConfig {
   models: Record<GeminiTtsTier, string>;
   apiKey: string;
   /** Which setting gave the key (never the key itself). */
-  keySource: 'OPENROUTER_API_KEY' | 'JARVIS_JEV_API_KEY' | 'none';
+  keySource: 'JARVIS_TTS_API_KEY' | 'OPENROUTER_API_KEY' | 'JARVIS_JEV_API_KEY' | 'none';
   baseURL: string;
   voice: string;
   /** Set when JARVIS_TTS_GEMINI_VOICE named a voice the models do not list. */
@@ -86,10 +90,11 @@ export function ttsConfig(env: Record<string, string | undefined> = process.env)
   let order = preferred.filter((t) => !off(env[t === 'flash' ? 'JARVIS_TTS_GEMINI_FLASH' : 'JARVIS_TTS_GEMINI_FLASH_LITE']));
   if (!failover) order = order.slice(0, 1);
 
+  const voiceKey = (env['JARVIS_TTS_API_KEY'] ?? '').trim();
   const ownKey = (env['OPENROUTER_API_KEY'] ?? '').trim();
   const jevKey = (env['JARVIS_JEV_API_KEY'] ?? '').trim();
-  const apiKey = ownKey || jevKey;
-  const keySource: TtsConfig['keySource'] = ownKey ? 'OPENROUTER_API_KEY' : jevKey ? 'JARVIS_JEV_API_KEY' : 'none';
+  const apiKey = voiceKey || ownKey || jevKey;
+  const keySource: TtsConfig['keySource'] = voiceKey ? 'JARVIS_TTS_API_KEY' : ownKey ? 'OPENROUTER_API_KEY' : jevKey ? 'JARVIS_JEV_API_KEY' : 'none';
 
   const askedVoice = (env['JARVIS_TTS_GEMINI_VOICE'] ?? '').trim();
   const known = GEMINI_TTS_VOICES.find((v) => v.toLowerCase() === askedVoice.toLowerCase());
@@ -97,7 +102,7 @@ export function ttsConfig(env: Record<string, string | undefined> = process.env)
 
   const switchedOn = on(env['JARVIS_TTS_GEMINI']);
   const offReason = !switchedOn ? 'JARVIS_TTS_GEMINI is not "on"'
-    : !apiKey ? 'no OpenRouter key (OPENROUTER_API_KEY or JARVIS_JEV_API_KEY)'
+    : !apiKey ? 'no OpenRouter key (JARVIS_TTS_API_KEY, OPENROUTER_API_KEY or JARVIS_JEV_API_KEY)'
       : !order.length ? 'both Gemini models are turned off'
         : undefined;
 

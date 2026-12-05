@@ -9,7 +9,7 @@
  *
  * It costs a little: six short sentences. Run it only after the owner agrees.
  * Uses the voice, style and ZDR settings from .env (config/ttsConfig.ts) and
- * the key from OPENROUTER_API_KEY or JARVIS_JEV_API_KEY. The key is never
+ * the key from JARVIS_TTS_API_KEY, OPENROUTER_API_KEY or JARVIS_JEV_API_KEY. The key is never
  * printed. JARVIS does not need to run, and nothing in JARVIS changes.
  *
  *   npx tsx scripts/ttsProbe.ts                 files in %USERPROFILE%\jarvis-tts-samples
@@ -36,7 +36,7 @@ const TIERS: GeminiTtsTier[] = ['flash-lite', 'flash'];
 const env = { ...process.env, JARVIS_TTS_GEMINI: 'on' };
 const cfg = ttsConfig(env);
 if (!cfg.apiKey) {
-  console.error('No OpenRouter key: put it in .env as OPENROUTER_API_KEY=... (or JARVIS_JEV_API_KEY) and run this again.');
+  console.error('No OpenRouter key: put it in .env as JARVIS_TTS_API_KEY=... and run this again.');
   process.exit(1);
 }
 if (cfg.voiceProblem) console.warn(`Note: ${cfg.voiceProblem}.`);
@@ -93,5 +93,5 @@ for (const tier of TIERS) {
     + `, cost ${costKnown ? `$${cost.toFixed(6)} for ${good.length} sentences` : 'not reported yet'}.`);
 }
 if (rows.some((r) => r.ok)) console.log('\nNow listen to the WAV files (double-click them). For each language and model, note: pronunciation, how natural it sounds, speed, pauses, clarity.');
-else if (accountProblem) console.log('\nNo audio made. Fix the key or the credit on the OpenRouter account (openrouter.ai, Settings, Credits), then run this again.');
+else if (accountProblem) console.log(`\nNo audio made. The key in ${cfg.keySource} belongs to an OpenRouter account without credit or is wrong. Add credit to that account (openrouter.ai, Settings, Credits), or put a key of an account with credit in .env as JARVIS_TTS_API_KEY=..., then run this again.`);
 process.exit(rows.some((r) => r.ok) ? 0 : 1);

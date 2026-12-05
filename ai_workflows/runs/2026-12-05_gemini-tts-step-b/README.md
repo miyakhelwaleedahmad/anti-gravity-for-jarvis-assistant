@@ -113,3 +113,29 @@
      first.
 - Wake word and STT are untouched by this change. On the PC, check that the
   wake word still works while Gemini speaks.
+
+## 06 Follow-up: the voice's own key (owner: "do all the setup")
+
+- **Why.** The owner's PC has `OPENROUTER_API_KEY` set in Windows, for an
+  account without credit. dotenv never overrides a variable that is already
+  set, so a key in `.env` under that name would never be used.
+- **Change.** `config/ttsConfig.ts` reads `JARVIS_TTS_API_KEY` first, then
+  `OPENROUTER_API_KEY`, then `JARVIS_JEV_API_KEY`. Windows does not set that
+  name, so the key in `.env` is used.
+  - The listening test's messages name it.
+  - `.env.example` shows it instead of `OPENROUTER_API_KEY`.
+- **Checked.**
+  - New checks failed first (the key came from `OPENROUTER_API_KEY`), then
+    passed. `tests/geminiTtsChainTest.ts`: 65 checks.
+  - The name counts as a secret (`looksSecret`), so `voiceServiceEnv()` keeps
+    it from the Python voice services. Run once: given `JARVIS_TTS_API_KEY`,
+    `JARVIS_TTS_MODE` and `JARVIS_TTS_GEMINI`, only the last two are passed
+    on.
+  - Typecheck clean. Full CI (Linux): 298 passed, 0 failed, 9 skipped.
+- **The owner's setup.**
+  1. `JARVIS_TTS_GEMINI=on` in `.env` now. Until there is credit, the first
+     reply after each start waits for a 402 (1 to 6 s on the PC on
+     2026-12-05). Gemini then pauses for the run, the health line says so,
+     and edge-tts speaks as before.
+  2. With credit: `JARVIS_TTS_API_KEY=<a key of that account>` in `.env`,
+     the listening test, then a JARVIS restart.

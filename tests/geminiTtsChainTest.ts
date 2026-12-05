@@ -60,7 +60,14 @@ console.log('--- 1. Settings ---');
   const jev = ttsConfig({ JARVIS_TTS_GEMINI: 'on', JARVIS_JEV_API_KEY: KEY });
   ok('1. the key from JARVIS_JEV_API_KEY when OPENROUTER_API_KEY is empty', jev.enabled && jev.keySource === 'JARVIS_JEV_API_KEY' && jev.apiKey === KEY);
   const own = ttsConfig({ JARVIS_TTS_GEMINI: 'on', JARVIS_JEV_API_KEY: 'sk-or-v1-other', OPENROUTER_API_KEY: KEY });
-  ok('1. OPENROUTER_API_KEY comes first', own.keySource === 'OPENROUTER_API_KEY' && own.apiKey === KEY);
+  ok('1. OPENROUTER_API_KEY comes before JARVIS_JEV_API_KEY', own.keySource === 'OPENROUTER_API_KEY' && own.apiKey === KEY);
+  // The owner's PC: OPENROUTER_API_KEY is set in Windows (an account without
+  // credit) and wins over .env, so the voice needs a key of its own.
+  const voiceKey = ttsConfig({ JARVIS_TTS_GEMINI: 'on', JARVIS_TTS_API_KEY: KEY, OPENROUTER_API_KEY: 'sk-or-v1-windows', JARVIS_JEV_API_KEY: 'sk-or-v1-other' });
+  ok('1. JARVIS_TTS_API_KEY comes first of all', voiceKey.enabled && voiceKey.keySource === 'JARVIS_TTS_API_KEY' && voiceKey.apiKey === KEY, voiceKey.keySource);
+  const { looksSecret } = await import('../system/childEnv.js');
+  ok('1. the voice key counts as a secret, so it never reaches the Python voice services (SEC-101)', looksSecret('JARVIS_TTS_API_KEY'));
+  ok('1. …and the description names it, never the key', /key from JARVIS_TTS_API_KEY/.test(describeTtsConfig(voiceKey)) && !describeTtsConfig(voiceKey).includes(KEY));
   ok('1. economy (default): Flash-Lite, then Flash', JSON.stringify(jev.order) === '["flash-lite","flash"]' && jev.mode === 'economy', JSON.stringify(jev.order));
   const q = ttsConfig({ JARVIS_TTS_GEMINI: 'on', OPENROUTER_API_KEY: KEY, JARVIS_TTS_MODE: 'quality' });
   ok('1. quality: Flash, then Flash-Lite', JSON.stringify(q.order) === '["flash","flash-lite"]', JSON.stringify(q.order));
