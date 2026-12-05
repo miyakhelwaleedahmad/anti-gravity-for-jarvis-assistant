@@ -172,9 +172,23 @@ async def cached_scenario():
 asyncio.run(cached_scenario())
 ok("the cached copy was tried first (local_files_only=True)", calls[:1] == [{"local_files_only": True}], str(calls))
 ok("and nothing else was needed", len(calls) == 1, f"{len(calls)} construction(s)")
+# The check is for vectorMemory.py using Pydantic v1 names (min_items, …):
+# Pydantic's own deprecation warnings, or any deprecation raised from
+# vectorMemory.py. A library's own deprecation inside its code is not ours:
+# fastapi 0.165 imports opentelemetry._logs, deprecated in opentelemetry-api
+# 1.46 (python-checks CI, 2026-12-05). It is still shown in the detail.
+def _deprecation(w):
+    return "Deprecat" in type(w.message).__name__ or "deprecated" in str(w.message)
+
+
+def _pydantic_or_ours(w):
+    src = str(w.filename).replace("\\", "/")
+    return "Pydantic" in type(w.message).__name__ or "/pydantic/" in src or src.endswith("/vectorMemory.py")
+
+
 ok("importing emits no Pydantic deprecation warnings",
-   not any("Deprecated" in type(w.message).__name__ or "deprecated" in str(w.message) for w in import_warnings),
-   "; ".join(str(w.message)[:60] for w in import_warnings))
+   not any(_deprecation(w) and _pydantic_or_ours(w) for w in import_warnings),
+   "; ".join(f"{str(w.message)[:60]} ({os.path.basename(str(w.filename))})" for w in import_warnings))
 ok("per-request HTTP logging from the HF client is silenced", logging.getLogger("httpx").level >= logging.WARNING)
 
 print("\n--- Batch size limits (Pydantic v2 names) ---")
