@@ -380,7 +380,9 @@ export const webResearchAgent: AgentBehavior = {
   async run(ctx) {
     const question = questionOf(ctx);
     const terms = keywords(question);
-    const queries = dedupe([`${terms.join(' ')} open source`, `${terms.join(' ')} comparison`]);
+    // "open source" only for a code question (owner's PC, 2026-12-05: "note-taking apps
+    // open source" pulled GitHub-style results into a question about apps).
+    const queries = dedupe([isCodeQuestion(question) ? `${terms.join(' ')} open source` : terms.join(' '), `${terms.join(' ')} comparison`]);
     const limitations: string[] = [];
     let sources = 0;
     for (const query of queries) {
@@ -495,17 +497,39 @@ export const architectureResearchAgent: AgentBehavior = {
 
 interface Part { role: string; task: string }
 
+/** A question about software projects, libraries and the like: GitHub research helps. */
+export function isCodeQuestion(question: string): boolean {
+  return /github|repo|project|librar|framework|open[- ]source|package|sdk|tool/.test(question.toLowerCase());
+}
+
+/** A code question that asks how something fits JARVIS: the architecture judge helps. */
+export function asksJarvisFit(question: string): boolean {
+  return isCodeQuestion(question)
+    && /\bjarvis\b|\bintegrat|\bfits?\b|\barchitecture\b|for giving|for adding|use in|my assistant/.test(question.toLowerCase());
+}
+
 export function rulePlan(question: string): Part[] {
-  const q = question.toLowerCase();
   const terms = keywords(question).join(' ') || question;
-  const code = /github|repo|project|librar|framework|open[- ]source|package|sdk|tool/.test(q);
   const parts: Part[] = [];
-  if (code) parts.push({ role: RESEARCH_ROLES.github, task: `Find and rank GitHub projects: ${terms}` });
+  if (isCodeQuestion(question)) parts.push({ role: RESEARCH_ROLES.github, task: `Find and rank GitHub projects: ${terms}` });
   parts.push({ role: RESEARCH_ROLES.web, task: `Search the web for articles and comparisons: ${terms}` });
-  if (code && /jarvis|integrat|fit|architecture|for giving|for adding|use in|my assistant/.test(q)) {
-    parts.push({ role: RESEARCH_ROLES.architecture, task: `Judge each candidate's fit with JARVIS: ${terms}` });
-  }
+  if (asksJarvisFit(question)) parts.push({ role: RESEARCH_ROLES.architecture, task: `Judge each candidate's fit with JARVIS: ${terms}` });
   return parts;
+}
+
+/**
+ * The parts a question may use, whoever planned them (owner's PC, 2026-12-05:
+ * the model gave "find the three best free note-taking apps for Windows" a
+ * GitHub agent and a JARVIS-fit judge, and the answer was GitHub projects).
+ * GitHub only for a code question, the fit judge only when fit is asked; web
+ * research when nothing else is left.
+ */
+export function allowedParts(question: string, parts: Part[]): Part[] {
+  const kept = parts.filter((p) => (p.role !== RESEARCH_ROLES.github || isCodeQuestion(question))
+    && (p.role !== RESEARCH_ROLES.architecture || asksJarvisFit(question)));
+  if (kept.length) return kept;
+  const terms = keywords(question).join(' ') || question;
+  return [{ role: RESEARCH_ROLES.web, task: `Search the web for articles and comparisons: ${terms}` }];
 }
 
 const CHILD_CAPABILITIES: Record<string, string[]> = {
@@ -536,7 +560,7 @@ export const researchSpecialist: AgentBehavior = {
         .map((p) => ({ role: String(p['role']), task: String(p['task']).trim().slice(0, 200) }));
       return ok.length ? ok.filter((p, i, a) => a.findIndex((x) => x.role === p.role) === i) : undefined;
     }, () => rulePlan(question));
-    const parts = plan.value;
+    const parts = allowedParts(question, plan.value);
     const limitations: string[] = plan.note ? [`Planning: ${plan.note}.`] : [];
 
     // The architecture judgement follows the GitHub part live, so it runs only with it.
@@ -649,23 +673,36 @@ export const researchSpecialist: AgentBehavior = {
     const unresolved = ctx.workspace.conflicts().filter((c) => c.status !== 'resolved').length;
     const confidence = clamp01(mean(results.filter((r) => r.status === 'COMPLETED').map((r) => r.confidence)) * (1 - 0.1 * unresolved));
 
+    // The answer answers the request: projects only for a code question with
+    // candidates, fit with JARVIS only when it was asked (owner's PC,
+    // 2026-12-05: "As JARVIS, an AI assistant, … would fit well" about note apps).
+    const webFindings = ctx.workspace.findings({ tag: 'web' }).slice(0, 6).map((f) => f.text);
+    const aboutProjects = top.length > 0;
+    const fitAsked = asksJarvisFit(question);
+    const synthSystem = aboutProjects
+      ? `Write JARVIS's final answer to the research request: the top projects in order, why each, ${fitAsked ? 'how it would fit JARVIS, ' : ''}and what is uncertain. `
+        + 'Use only the data given. Plain sentences, no markdown headings. JSON: {"answer":"...","nextActions":["..."]}'
+      : 'Write JARVIS\'s final answer to the request from the web evidence: answer exactly what was asked (names, a recommendation and reasons when asked), and say what is uncertain. '
+        + 'Do not talk about JARVIS, software projects or repositories unless the request does. Use only the data given. Plain sentences, no markdown headings. JSON: {"answer":"...","nextActions":["..."]}';
     const synth = await askJson(ctx, {
-      system: 'Write JARVIS\'s final answer to the research request: the top projects in order, why each, how it would fit JARVIS, and what is uncertain. '
-        + 'Use only the data given. Plain sentences, no markdown headings. JSON: {"answer":"...","nextActions":["..."]}',
-      user: `Request: ${question}\nCandidates (ranked): ${JSON.stringify(top.map((t) => ({ name: t.fullName, url: t.url, score: t.final, licence: t.license, language: t.language, stars: t.stars, reasons: t.reasons.slice(0, 4), fit: t.fitNotes })))}\n`
-        + `Web evidence: ${untrusted('web-results', ctx.workspace.findings({ tag: 'web' }).slice(0, 6).map((f) => f.text).join('\n'), 2_000)}\n`
+      system: synthSystem,
+      user: `Request: ${question}\n`
+        + (aboutProjects ? `Candidates (ranked): ${JSON.stringify(top.map((t) => ({ name: t.fullName, url: t.url, score: t.final, licence: t.license, language: t.language, stars: t.stars, reasons: t.reasons.slice(0, 4), ...(fitAsked ? { fit: t.fitNotes } : {}) })))}\n` : '')
+        + `Web evidence: ${untrusted('web-results', webFindings.join('\n'), 2_000)}\n`
         + `Limitations: ${dedupe(limitations).slice(0, 8).join(' | ')}`,
       maxTokens: 700,
     }, (v) => {
       const o = v as Record<string, unknown> | undefined;
       return o && typeof o['answer'] === 'string' && o['answer'].trim()
-        ? { answer: String(o['answer']).trim(), nextActions: Array.isArray(o['nextActions']) ? (o['nextActions'] as unknown[]).map(String).slice(0, 4) : nextActions }
+        ? { answer: String(o['answer']).trim(), nextActions: Array.isArray(o['nextActions']) ? (o['nextActions'] as unknown[]).map(String).slice(0, 4) : (aboutProjects || isCodeQuestion(question) ? nextActions : []) }
         : undefined;
     }, () => ({
-      answer: top.length
-        ? `The best matches for "${question}" are: ${top.map((t, i) => `${i + 1}. ${t.fullName} (${t.url}) — score ${t.final}; ${t.reasons.slice(0, 3).join(', ')}; fit: ${t.fitNotes.slice(0, 2).join(', ')}`).join(' ')}`
-        : `I could not find GitHub projects for "${question}".`,
-      nextActions,
+      answer: aboutProjects
+        ? `The best matches for "${question}" are: ${top.map((t, i) => `${i + 1}. ${t.fullName} (${t.url}) — score ${t.final}; ${t.reasons.slice(0, 3).join(', ')}${fitAsked ? `; fit: ${t.fitNotes.slice(0, 2).join(', ')}` : ''}`).join(' ')}`
+        : webFindings.length
+          ? `From the web: ${webFindings.slice(0, 3).join(' ')}`
+          : isCodeQuestion(question) ? `I could not find GitHub projects for "${question}".` : `I could not find anything about "${question}".`,
+      nextActions: aboutProjects || isCodeQuestion(question) ? nextActions : [],
     }));
     if (synth.note) limitations.push(`Final answer: ${synth.note}.`);
     ctx.workspace.setFinalSynthesis(synth.value.answer, confidence, ctx.agent.agentId);
