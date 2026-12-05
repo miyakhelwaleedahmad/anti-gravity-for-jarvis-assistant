@@ -23,6 +23,11 @@
  *   5. JARVIS_STT_SESSION_MAX_MS: honoured; an unusable value gives 45 s.
  *   6. jarvis.ts: speaking:end and the IDLE guard use it; neither sends the
  *      wake word an unconditional resume any more.
+ *   7. The owner's PC after the fix (15:10:47): the follow-up window
+ *      (context_active, sent when JARVIS goes idle) also turns the wake-word
+ *      capture on (wakeWords.py _activate_context_capture), so the wake word
+ *      still heard the sentence STT was recording. sttRecording() says when
+ *      STT records, and jarvis.ts does not open the window then.
  */
 
 import * as fs from 'fs';
@@ -41,7 +46,26 @@ const resumeWakeWordWhenFree = mod['resumeWakeWordWhenFree'] as undefined | ((wh
 const sttSessionMaxMs = mod['sttSessionMaxMs'] as undefined | ((env?: Record<string, string | undefined>) => number);
 ok('resumeWakeWordWhenFree and sttSessionMaxMs are exported', typeof resumeWakeWordWhenFree === 'function' && typeof sttSessionMaxMs === 'function');
 if (typeof resumeWakeWordWhenFree !== 'function' || typeof sttSessionMaxMs !== 'function') {
-  console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
+  console.log('\n--- 7. The follow-up window waits too ---');
+{
+  const sttRecording = mod['sttRecording'] as undefined | ((s: { micOwner: string; sttListening: boolean; sttSince: number; now?: number }, env?: Record<string, string | undefined>) => boolean);
+  ok('7. sttRecording is exported', typeof sttRecording === 'function');
+  if (typeof sttRecording === 'function') {
+    ok('7. STT recording for 2 s: recording', sttRecording({ micOwner: 'STT', sttListening: true, sttSince: 1_000_000 - 2_000, now: 1_000_000 }, {}) === true);
+    ok('7. past the longest session: not counted as recording', sttRecording({ micOwner: 'STT', sttListening: true, sttSince: 1_000_000 - 60_000, now: 1_000_000 }, {}) === false);
+    ok('7. mic STT but not listening: not recording', sttRecording({ micOwner: 'STT', sttListening: false, sttSince: 1_000_000, now: 1_000_000 }, {}) === false);
+    ok('7. mic free: not recording', sttRecording({ micOwner: 'NONE', sttListening: true, sttSince: 1_000_000, now: 1_000_000 }, {}) === false);
+  }
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'jarvis.ts'), 'utf8');
+  const i = src.indexOf("conversationBus.on('idle'");
+  const j = i >= 0 ? src.indexOf('// ── Voice Loop Part 5', i) : -1;
+  const idleHandler = i >= 0 && j > i ? src.slice(i, j) : '';
+  const guard = idleHandler.search(/sttRecording\(/);
+  const send = idleHandler.search(/action: 'context_active'/);
+  ok('7. the idle handler checks sttRecording before it opens the follow-up window', guard >= 0 && send > guard, idleHandler.slice(0, 160));
+}
+
+console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(1);
 }
 
@@ -127,6 +151,25 @@ console.log('\n--- 6. jarvis.ts ---');
   ok('6. speaking:end sends no unconditional resume', !!speakingEnd && !directResume.test(speakingEnd));
   ok('6. the IDLE guard uses resumeWakeWordWhenFree', /resumeWakeWordWhenFree\(/.test(idle), idle.slice(0, 120));
   ok('6. the IDLE guard sends no unconditional resume', !!idle && !directResume.test(idle));
+}
+
+console.log('\n--- 7. The follow-up window waits too ---');
+{
+  const sttRecording = mod['sttRecording'] as undefined | ((s: { micOwner: string; sttListening: boolean; sttSince: number; now?: number }, env?: Record<string, string | undefined>) => boolean);
+  ok('7. sttRecording is exported', typeof sttRecording === 'function');
+  if (typeof sttRecording === 'function') {
+    ok('7. STT recording for 2 s: recording', sttRecording({ micOwner: 'STT', sttListening: true, sttSince: 1_000_000 - 2_000, now: 1_000_000 }, {}) === true);
+    ok('7. past the longest session: not counted as recording', sttRecording({ micOwner: 'STT', sttListening: true, sttSince: 1_000_000 - 60_000, now: 1_000_000 }, {}) === false);
+    ok('7. mic STT but not listening: not recording', sttRecording({ micOwner: 'STT', sttListening: false, sttSince: 1_000_000, now: 1_000_000 }, {}) === false);
+    ok('7. mic free: not recording', sttRecording({ micOwner: 'NONE', sttListening: true, sttSince: 1_000_000, now: 1_000_000 }, {}) === false);
+  }
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'jarvis.ts'), 'utf8');
+  const i = src.indexOf("conversationBus.on('idle'");
+  const j = i >= 0 ? src.indexOf('// ── Voice Loop Part 5', i) : -1;
+  const idleHandler = i >= 0 && j > i ? src.slice(i, j) : '';
+  const guard = idleHandler.search(/sttRecording\(/);
+  const send = idleHandler.search(/action: 'context_active'/);
+  ok('7. the idle handler checks sttRecording before it opens the follow-up window', guard >= 0 && send > guard, idleHandler.slice(0, 160));
 }
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
