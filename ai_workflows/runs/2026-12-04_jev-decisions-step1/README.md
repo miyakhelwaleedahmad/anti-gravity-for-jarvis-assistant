@@ -98,6 +98,25 @@ OpenAI-compatible backup), the model router, and all protected files.
   `JARVIS_TTS_FALLBACK_TIMEOUT: '60'`. The step still checks that the voice
   reports success and writes a WAV with audio. JARVIS keeps its 20 s default.
 
+## 05b python-checks CI on PR #33 (2026-12-05)
+
+- `test_vector_service_startup.py` failed one check, "importing emits no
+  Pydantic deprecation warnings": `The opentelemetry._logs module is
+  deprecated since version 1.46.0`.
+- Cause: CI installs the newest `fastapi` (0.165.1), whose
+  `fastapi/telemetry/_api.py` imports `opentelemetry._logs`, deprecated in
+  `opentelemetry-api` 1.46. The check matched any warning text containing
+  "deprecated", so a library's own deprecation failed it. Reproduced here
+  with the same packages. Not caused by JARVIS code.
+- The check was written (2026-10-31) for `vectorMemory.py` using Pydantic v1
+  names (`min_items`). It now counts Pydantic's deprecation warnings and any
+  deprecation raised from `vectorMemory.py`. Others are still shown in the
+  detail.
+- Proof it still catches its bug: with `min_items`/`max_items` put back into
+  `vectorMemory.py`, the check fails with the newest packages and with the
+  older ones. With the file as it is, all 20 `python-checks` test files pass
+  with the newest packages.
+
 ## 06 What is left
 
 - Not yet tested: a real call to OpenRouter. That needs the owner's key and is
