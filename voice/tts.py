@@ -140,6 +140,40 @@ def _has_audio(path: str) -> bool:
         return False
 
 
+# Gemini TTS (Step B): JARVIS's Node side makes the audio with Gemini through
+# OpenRouter (the key stays out of Python, SEC-101) and sends the file's path
+# with the text. Only a file in JARVIS's own folder, named as JARVIS names it,
+# is played and removed; anything else is ignored and the text is spoken as
+# before (edge-tts, then the offline voice).
+GEMINI_AUDIO_DIR_NAME = "jarvis-gemini-tts"
+_GEMINI_AUDIO_NAME = re.compile(r"tts-\d{1,10}-\d{1,9}\.wav")
+
+
+def _gemini_audio(path: str) -> str:
+    """The path of a Gemini audio file JARVIS made, or "" when it is not one."""
+    if not path or not isinstance(path, str):
+        return ""
+    try:
+        real = os.path.realpath(path)
+    except (OSError, ValueError):
+        return ""
+    if os.path.basename(os.path.dirname(real)) != GEMINI_AUDIO_DIR_NAME:
+        return ""
+    if not _GEMINI_AUDIO_NAME.fullmatch(os.path.basename(real)) or os.path.islink(path):
+        return ""
+    return real if os.path.isfile(real) and _has_audio(real) else ""
+
+
+def _remove_gemini_audio(path: str) -> None:
+    """Removes a Gemini audio file once it is played or no longer wanted."""
+    real = _gemini_audio(path)
+    if real:
+        try:
+            os.remove(real)
+        except OSError:
+            pass
+
+
 def _speak_windows_sapi(text: str, path: str) -> bool:
     try:
         r = subprocess.run(
@@ -397,13 +431,13 @@ class TTSEngine:
         log.info("Started TTS processing queue worker.")
         while self.running:
             item = await self.audio_queue.get()
-            text, req_id = item if isinstance(item, tuple) else (item, "")
+            text, req_id, audio, engine = (tuple(item) + ("", "", ""))[:4] if isinstance(item, tuple) else (item, "", "", "")
             if req_id:
                 self._turn_ids.append(req_id)
             self._interrupt_flag = False
             self._end_sent_for_current_item = False
             try:
-                self._current_speak_task = asyncio.create_task(self.speak(text))
+                self._current_speak_task = asyncio.create_task(self.speak(text, audio, engine))
                 await self._current_speak_task
             except asyncio.CancelledError:
                 log.info("TTS current speak task CancelledError caught in worker.")
@@ -573,8 +607,23 @@ class TTSEngine:
                 log.error(f"Offline voice {name} failed: {exc}")
         return ""
 
-    async def speak(self, text: str) -> None:
-        """Convert text to speech and play back with reliable interrupt handling."""
+    async def speak(self, text: str, audio: str = "", engine: str = "") -> None:
+        """Convert text to speech and play back with reliable interrupt handling.
+
+        `audio`: a Gemini audio file JARVIS made for this text (Step B). It is
+        played instead of making audio here, and removed afterwards. An
+        unusable one is ignored and the text is spoken as before.
+        """
+        given = _gemini_audio(audio) if audio else ""
+        if audio and not given:
+            log.warning("The Gemini audio given is not one of JARVIS's files; speaking the text with edge-tts instead.")
+        try:
+            await self._speak(text, given, engine)
+        finally:
+            if given:
+                _remove_gemini_audio(given)
+
+    async def _speak(self, text: str, given: str, engine: str) -> None:
         if not text.strip():
             return
 
@@ -596,12 +645,16 @@ class TTSEngine:
             if self._interrupt_flag:
                 return
 
-            if time.time() < self._edge_skip_until:
+            if given:
+                success = True    # Gemini made it (JARVIS's Node side): play it as it is
+                play_path, voice = given, (engine or "gemini")[:40]
+            elif time.time() < self._edge_skip_until:
                 success = False   # edge-tts is being skipped (BUG-5); straight to the offline voice
+                play_path, voice = self._tmp_path, ""
             else:
                 success = await self._synthesize_with_retry(text)
                 self._note_edge_result(success)
-            play_path, voice = self._tmp_path, ""
+                play_path, voice = self._tmp_path, ""
             if not success and not self._interrupt_flag:
                 voice = await self._synthesize_fallback(text)
                 success = bool(voice)
@@ -626,7 +679,7 @@ class TTSEngine:
                     self._pygame.mixer.music.stop()
                     break
                 await asyncio.sleep(TTS_POLL_INTERVAL)
-            self._note_outcome("interrupted" if self._interrupt_flag else "played", f"fallback: {voice}" if voice else "")
+            self._note_outcome("interrupted" if self._interrupt_flag else "played", f"fallback: {voice}" if voice and not given else "")
             if not self._interrupt_flag:
                 self._turn_engine = voice or "edge-tts"
 
@@ -706,9 +759,13 @@ class TTSEngine:
                             if msg_type == "tts":
                                 text = msg.get("payload", {}).get("text", "")
                                 req_id = str(msg.get("payload", {}).get("id", "") or "")
+                                audio = str(msg.get("payload", {}).get("audio", "") or "")
+                                engine = str(msg.get("payload", {}).get("engine", "") or "")
                                 if text:
-                                    await self.audio_queue.put((text, req_id) if req_id else text)
+                                    await self.audio_queue.put((text, req_id, audio, engine) if audio else (text, req_id) if req_id else text)
                                     log.info(f"Queued: {text[:30]}…")
+                                elif audio:
+                                    _remove_gemini_audio(audio)
 
                             elif msg_type == "tts_stop" or (
                                 msg_type == "command"
@@ -720,8 +777,10 @@ class TTSEngine:
                                 # Clear the pending queue
                                 while not self.audio_queue.empty():
                                     try:
-                                        self.audio_queue.get_nowait()
+                                        dropped = self.audio_queue.get_nowait()
                                         self.audio_queue.task_done()
+                                        if isinstance(dropped, tuple) and len(dropped) >= 3:
+                                            _remove_gemini_audio(dropped[2])
                                     except Exception:
                                         pass
 

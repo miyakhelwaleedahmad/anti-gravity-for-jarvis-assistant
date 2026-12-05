@@ -30,7 +30,12 @@ export type ChainResult =
 
 type Synth = (text: string, tier: GeminiTtsTier, cfg: TtsConfig, opts: { signal?: AbortSignal; env?: Record<string, string | undefined> }) => Promise<TtsResult>;
 
-interface TierStats { tries: number; ok: number; failed: Partial<Record<TtsFailure, number>>; skipUntil: number; lastReason?: TtsFailure }
+interface TierStats { tries: number; ok: number; failed: Partial<Record<TtsFailure, number>>; skipUntil: number; lastReason?: TtsFailure; okMs: number; audioS: number }
+
+/** The name tts.py reports for audio a Gemini model made (short: the dashboard shows "TTS (<name>)" in 18 characters). */
+export function geminiEngineName(tier: GeminiTtsTier): string {
+  return tier === 'flash' ? 'gemini-flash' : 'gemini-lite';
+}
 
 export interface TtsChainStatus {
   config: string;
@@ -45,7 +50,7 @@ export interface TtsChainStatus {
   /** Sentences no Gemini model voiced (left to edge-tts / the offline voice). */
   handedOn: number;
   paused?: string;
-  tiers: Record<GeminiTtsTier, { tries: number; ok: number; failed: Partial<Record<TtsFailure, number>>; coolingDownForS: number; lastReason?: TtsFailure }>;
+  tiers: Record<GeminiTtsTier, { tries: number; ok: number; failed: Partial<Record<TtsFailure, number>>; coolingDownForS: number; lastReason?: TtsFailure; avgMs?: number; audioS: number }>;
 }
 
 export class GeminiTtsChain {
@@ -53,8 +58,8 @@ export class GeminiTtsChain {
   private readonly synth: Synth;
   private readonly now: () => number;
   private stats: Record<GeminiTtsTier, TierStats> = {
-    'flash-lite': { tries: 0, ok: 0, failed: {}, skipUntil: 0 },
-    flash: { tries: 0, ok: 0, failed: {}, skipUntil: 0 },
+    'flash-lite': { tries: 0, ok: 0, failed: {}, skipUntil: 0, okMs: 0, audioS: 0 },
+    flash: { tries: 0, ok: 0, failed: {}, skipUntil: 0, okMs: 0, audioS: 0 },
   };
   private paused: string | undefined;
   private fallbacks = 0;
@@ -75,6 +80,15 @@ export class GeminiTtsChain {
     return cfg.order.filter((tier) => this.stats[tier].skipUntil <= t);
   }
 
+  /**
+   * How many Gemini models the next sentence would try (0: off, paused, or
+   * every model cooling down). The caller allows this many time limits.
+   */
+  willTry(): number {
+    const cfg = this.config();
+    return cfg.enabled && !this.paused ? this.plan(cfg).length : 0;
+  }
+
   async speak(text: string, opts: { signal?: AbortSignal } = {}): Promise<ChainResult> {
     const cfg = this.config();
     const attempts: ChainAttempt[] = [];
@@ -92,6 +106,8 @@ export class GeminiTtsChain {
       attempts.push({ tier, model: r.model, ok: r.ok, ...(r.ok ? {} : { reason: r.reason }), latencyMs: r.latencyMs });
       if (r.ok) {
         s.ok++;
+        s.okMs += r.latencyMs;
+        s.audioS += r.seconds;
         s.skipUntil = 0;
         delete s.lastReason;
         // A fallback: the configured primary was not the one that spoke.
@@ -121,7 +137,12 @@ export class GeminiTtsChain {
     const plan = cfg.enabled && !this.paused ? this.plan(cfg) : [];
     const tier = (k: GeminiTtsTier) => {
       const s = this.stats[k];
-      return { tries: s.tries, ok: s.ok, failed: { ...s.failed }, coolingDownForS: Math.max(0, Math.ceil((s.skipUntil - t) / 1000)), ...(s.lastReason ? { lastReason: s.lastReason } : {}) };
+      return {
+        tries: s.tries, ok: s.ok, failed: { ...s.failed }, coolingDownForS: Math.max(0, Math.ceil((s.skipUntil - t) / 1000)),
+        ...(s.lastReason ? { lastReason: s.lastReason } : {}),
+        ...(s.ok ? { avgMs: Math.round(s.okMs / s.ok) } : {}),
+        audioS: Math.round(s.audioS * 10) / 10,
+      };
     };
     return {
       config: describeTtsConfig(cfg),
@@ -136,6 +157,24 @@ export class GeminiTtsChain {
       tiers: { 'flash-lite': tier('flash-lite'), flash: tier('flash') },
     };
   }
+}
+
+/**
+ * One line for the health report and the Control Center: whether Gemini
+ * speaks, which model is next, what each model voiced, and failures. No text,
+ * no key. Cost is on OpenRouter's Activity page (the reply does not carry it).
+ */
+export function describeTtsStatus(st: TtsChainStatus): string {
+  if (!st.enabled) return 'Gemini voice off';
+  const name = (t: GeminiTtsTier) => (t === 'flash' ? 'Flash' : 'Flash-Lite');
+  if (st.paused) return `Gemini voice paused (${st.paused.slice(0, 80)}); edge-tts speaks`;
+  const parts = st.order.map((t) => {
+    const x = st.tiers[t];
+    const fails = Object.values(x.failed).reduce((a, b) => a + (b ?? 0), 0);
+    return `${name(t)} ${x.ok}/${x.tries}${x.avgMs !== undefined ? ` (${x.avgMs} ms avg)` : ''}${fails ? `, last failure ${x.lastReason}` : ''}${x.coolingDownForS ? `, skipped ${x.coolingDownForS} s more` : ''}`;
+  });
+  const next = st.next ? `next ${name(st.next)}` : 'every model cooling down';
+  return `Gemini voice ${st.mode}, ${next}; ${parts.join('; ')}; ${st.fallbacks} fallback${st.fallbacks === 1 ? '' : 's'}, ${st.handedOn} handed to edge-tts`;
 }
 
 /** The chain JARVIS uses (settings from the environment). */

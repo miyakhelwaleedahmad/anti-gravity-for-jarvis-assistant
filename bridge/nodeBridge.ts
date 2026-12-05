@@ -11,6 +11,16 @@ import { createHash, timingSafeEqual } from "crypto";
 import { assertLoopbackBind } from "../security/remoteAccess.js";
 import { healthLedger, LEDGER_PIPELINES } from "../monitoring/healthLedger.js";
 import { stripMarkdown } from "../core/spokenText.js";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { geminiTtsChain, geminiEngineName } from "../core/tts/ttsChain.js";
+
+/**
+ * Where Gemini audio waits for tts.py (Step B). tts.py plays and removes only
+ * files here, named tts-<pid>-<n>.wav.
+ */
+export const GEMINI_AUDIO_DIR = path.join(os.tmpdir(), "jarvis-gemini-tts");
 
 const LOCALHOST_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const BRIDGE_DEV_MODE = process.env.JARVIS_BRIDGE_DEV_MODE === "true";
@@ -167,6 +177,16 @@ export class NodeBridge {
    */
   private _stoppedIds = new Set<string>();
   private _speechSeq = 0;
+  /**
+   * Gemini TTS (Step B): replies whose audio Gemini is making through
+   * OpenRouter, one at a time and in order, each sent to tts.py with its
+   * audio when ready. A stop aborts the one being made and drops the rest
+   * (`_geminiGen` changes).
+   */
+  private _geminiQueue: Promise<void> = Promise.resolve();
+  private _geminiWaiting = 0;
+  private _geminiGen = 0;
+  private _geminiAbort = new AbortController();
 
   // Bridge-level event emitter for internal events (client_connected, etc.)
   // Kept separate from the message-handler Map to avoid TypeScript conflicts.
@@ -217,6 +237,7 @@ export class NodeBridge {
       console.log('[NodeBridge] start() ignored — already started on existing singleton');
       return;
     }
+    this.removeOldGeminiAudio();
 
     if (!LOCALHOST_HOSTS.has(pythonBridgeConfig.host)) {
       throw new Error(`[NodeBridge] Refusing to bind WebSocket bridge to non-localhost host: ${pythonBridgeConfig.host}`);
@@ -560,12 +581,84 @@ export class NodeBridge {
   }
 
   private sendTts(ws: WebSocket, text: string): void {
+    this.sendTtsMessage(ws, text, this.registerTts());
+  }
+
+  /** A new reply id, in flight from now: the speaking turn waits for it. */
+  private registerTts(): string {
     const id = `tts-${++this._speechSeq}`;
     this._inFlight.set(id, Date.now());
-    ws.send(JSON.stringify({ type: "tts", payload: { text, id } } satisfies BridgeMessage), (err) => {
+    return id;
+  }
+
+  private sendTtsMessage(ws: WebSocket, text: string, id: string, gemini?: { audio: string; engine: string }): void {
+    ws.send(JSON.stringify({ type: "tts", payload: { text, id, ...(gemini ?? {}) } } satisfies BridgeMessage), (err) => {
       // The socket closed under the send: the close handler ends the turn.
       if (err) console.warn(`[NodeBridge] TTS send failed: ${err.message}`);
     });
+  }
+
+  /**
+   * Sends a reply to tts.py. With the Gemini voice on (config/ttsConfig.ts),
+   * the audio is made first through OpenRouter (core/tts/ttsChain.ts: the
+   * primary model, then the secondary) and sent with the text; tts.py plays
+   * it. When Gemini makes none, tts.py speaks the text as before (edge-tts,
+   * then the offline voice), so each reply is spoken once, by one voice.
+   * Replies stay in order: one waiting for Gemini holds back those after it,
+   * so a sentence never overtakes or overlaps another. The key stays here,
+   * out of the Python services (SEC-101).
+   */
+  private deliverTts(ws: WebSocket, text: string): void {
+    if (geminiTtsChain.willTry() === 0 && this._geminiWaiting === 0) {
+      this.sendTts(ws, text);
+      return;
+    }
+    const id = this.registerTts();
+    const gen = this._geminiGen;
+    const signal = this._geminiAbort.signal;
+    this._geminiWaiting++;
+    this._geminiQueue = this._geminiQueue.then(async () => {
+      // Stopped, or given up on by the watchdog, while waiting its turn.
+      if (gen !== this._geminiGen || !this._inFlight.has(id)) return;
+      let gemini: { audio: string; engine: string } | undefined;
+      const tries = geminiTtsChain.willTry();
+      if (tries > 0) {
+        // Making the audio is not speech: allow each model's time limit.
+        agentStateMachine.noteSpeechDelayed(tries * geminiTtsChain.config().timeoutMs, "gemini_synthesis");
+        conversationBus.noteSpeechQueued();
+        const r = await geminiTtsChain.speak(text, { signal });
+        if (r.ok) {
+          const file = path.join(GEMINI_AUDIO_DIR, `tts-${process.pid}-${id.slice(4)}.wav`);
+          try {
+            await fs.promises.mkdir(GEMINI_AUDIO_DIR, { recursive: true });
+            await fs.promises.writeFile(file, r.wav);
+            gemini = { audio: file, engine: geminiEngineName(r.tier) };
+          } catch (err) {
+            console.warn(`[NodeBridge] Gemini audio could not be saved (${err instanceof Error ? err.message : String(err)}); tts.py speaks the text.`);
+          }
+        }
+      }
+      const client = this.readyClients.get("tts");
+      if (gen !== this._geminiGen || !this._inFlight.has(id) || !client || client.readyState !== WebSocket.OPEN) {
+        if (gemini) await fs.promises.rm(gemini.audio, { force: true }).catch(() => undefined);
+        return;
+      }
+      this.sendTtsMessage(client, text, id, gemini);
+    }).catch((err) => {
+      console.warn(`[NodeBridge] Gemini voice error: ${err instanceof Error ? err.message : String(err)}`);
+    }).finally(() => { this._geminiWaiting--; });
+  }
+
+  /** Gemini audio left by an earlier run that stopped before tts.py played it. */
+  private removeOldGeminiAudio(): void {
+    try {
+      const cutoff = Date.now() - 10 * 60_000;
+      for (const name of fs.readdirSync(GEMINI_AUDIO_DIR)) {
+        if (!/^tts-\d+-\d+\.wav$/.test(name)) continue;
+        const file = path.join(GEMINI_AUDIO_DIR, name);
+        try { if (fs.statSync(file).mtimeMs < cutoff) fs.rmSync(file, { force: true }); } catch { /* gone */ }
+      }
+    } catch { /* no folder yet */ }
   }
 
   /** Ends the speaking turn: the same path as tts.py's speaking_end. */
@@ -643,6 +736,10 @@ export class NodeBridge {
     if (role === 'tts' && msg.type === 'command' && msg.payload?.action === 'stop') {
       console.log('[NodeBridge] 🛑 Stop command for TTS received. Clearing pendingTTS queue.');
       this.pendingTTS = [];
+      // Gemini audio still being made for these replies is not wanted any more.
+      this._geminiGen++;
+      this._geminiAbort.abort();
+      this._geminiAbort = new AbortController();
       this._lastQueuedTts = "";
       if (this._inFlight.size > 0) {
         for (const id of this._inFlight.keys()) this._stoppedIds.add(id);
@@ -730,7 +827,7 @@ export class NodeBridge {
 
     console.log(`[NodeBridge] → [tts] speak`);
     // Health is recorded from what tts.py reports back (speaking_end), not here.
-    this.sendTts(ttsClient, cleanText);
+    this.deliverTts(ttsClient, cleanText);
   }
 
   /**

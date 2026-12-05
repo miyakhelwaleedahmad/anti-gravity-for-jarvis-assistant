@@ -285,6 +285,10 @@ class HealthManager {
     try {
       const { nodeBridge, isSpeechFailure } = await import('../bridge/nodeBridge.js');
       const readyRoles = nodeBridge.getReadyClients();
+      // The Gemini voice (Step B): mode, next model, counts, failures. No key, no text.
+      const { geminiTtsChain, describeTtsStatus } = await import('../core/tts/ttsChain.js');
+      const geminiStatus = geminiTtsChain.status();
+      const geminiNote = geminiStatus.enabled ? `; ${describeTtsStatus(geminiStatus)}` : '';
       
       const results: ServiceHealth[] = [];
       const expectedServices = ['stt', 'tts', 'wakeword'];
@@ -302,7 +306,7 @@ class HealthManager {
           const what = svc === 'tts' && heard && isSpeechFailure(heard.outcome)
             ? `the last reply was not played: ${heard.outcome.replace(/_/g, ' ')}${heard.detail ? ` (${heard.detail.slice(0, 80)})` : ''}`
             : effect.detail;
-          results.push({ name: displayName, status: 'degraded', detail: `connected, but ${what}`, checkedAt: Date.now() });
+          results.push({ name: displayName, status: 'degraded', detail: `connected, but ${what}${svc === 'tts' ? geminiNote : ''}`, checkedAt: Date.now() });
         } else if (isReady && (effect.state === 'unknown' || effect.state === 'stale')) {
           // Connected, but nothing proves it works yet (or not recently).
           results.push({ name: displayName, status: 'unknown', detail: `connected; ${effect.state === 'unknown' ? 'not verified yet' : effect.detail}`, checkedAt: Date.now() });
@@ -312,7 +316,7 @@ class HealthManager {
           results.push({
             name: displayName,
             status: 'online',
-            detail: `connected via bridge; ${effect.detail}${last}`,
+            detail: `connected via bridge; ${effect.detail}${last}${svc === 'tts' ? geminiNote : ''}`,
             checkedAt: Date.now()
           });
         } else {
