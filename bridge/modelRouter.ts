@@ -775,6 +775,7 @@ export class ModelRouter {
     let tried = 0;
     let waitedOnce = false;
     const started = Date.now();
+    let attemptStarted = started;
 
     for (const name of order) {
       const provider = this.providers.get(name);
@@ -785,6 +786,15 @@ export class ModelRouter {
       const sent = withModel(request, modelFor(name, request.model));
       // This routed call already sent this pair, or the provider failed provider-wide (M3, M-2).
       if (opts.attempted && !this.mayAttempt(opts.attempted, name, provider, sent.model)) continue;
+      // It timed out just now and a configured backup follows in the order: the backup answers
+      // straight away instead of a second wait (bridge/providerGuard.ts, JARVIS_LLM_SLOW_*).
+      const isLastInOrder = name === order[order.length - 1];
+      const slowMs = isLastInOrder ? 0 : this.guardFor(name).slowForMs();
+      if (slowMs > 0) {
+        console.log(`[ModelRouter] ${name} timed out recently; skipped for ${Math.ceil(slowMs / 1000)} s more, the backup answers.`);
+        lastError = new Error(`${name} skipped: it timed out recently`);
+        continue;
+      }
       if (opts.waitEach && !(opts.waitEach.skipFirst && !waitedOnce)) {
         opts.waitEach.pause?.();
         try {
@@ -810,6 +820,7 @@ export class ModelRouter {
         // the next one answers sooner (owner's PC, 2026-11-30: 61 s for three
         // Gemini time-outs). The last provider keeps its retries.
         const isLast = name === order[order.length - 1];
+        attemptStarted = Date.now();
         const response = await provider.chat(isLast ? sent : { ...sent, failoverAvailable: true });
         this.guardFor(name).noteSuccess(admitted.ticket);
         if (name !== order[0] || fromRoute) {
@@ -832,6 +843,9 @@ export class ModelRouter {
         if (request.signal?.aborted) throw err;
         if (name !== order[order.length - 1]) {
           console.warn(`[ModelRouter] Provider "${name}" failed (${(err as Error)?.message}); trying next.`);
+          // This provider's own failure, in the usage log: before, only the backup's answer was
+          // there, so the owner's log showed 1 Gemini time-out where there were 17.
+          this.noteUsage(sent, name, attemptStarted, false, false, false, undefined, err);
         }
       }
     }

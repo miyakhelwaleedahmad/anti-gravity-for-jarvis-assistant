@@ -29,6 +29,14 @@
  * the provider is never blocked for ever.
  * Settings are read on each check, so a change in the environment applies to
  * the next call.
+ *
+ * Slow provider (separate from the breaker): after JARVIS_LLM_SLOW_AFTER
+ * time-outs in a row (default 1), slowForMs() says to skip this provider for
+ * JARVIS_LLM_SLOW_COOLDOWN_S (default 180; 0 = off) when another provider can
+ * answer; the router decides that. An answer ends it; a time-out after it
+ * starts it again. The owner's usage log (2026-11-30 to 2026-12-06): Gemini's
+ * time-outs came in bursts of 2 to 4 within 3 minutes, and each request in a
+ * burst waited the full time limit on Gemini again before the backup answered.
  */
 
 import { classifyLLMError } from './llmStatus.js';
@@ -72,6 +80,9 @@ export class ProviderGuard {
   private trialId = 0;
   private nextTicket = 1;
   private calls: number[] = [];
+  /** Time-outs in a row (an answer resets it), and until when the provider counts as slow. */
+  private consecutiveTimeouts = 0;
+  private slowUntil = 0;
 
   constructor(
     readonly name: string,
@@ -135,7 +146,24 @@ export class ProviderGuard {
     this.trialId = 0;
   }
 
+  /** How long this provider still counts as slow (0: not slow). The router skips it while a backup can answer. */
+  slowForMs(): number {
+    return Math.max(0, this.slowUntil - this.now());
+  }
+
+  private noteTimeout(): void {
+    this.consecutiveTimeouts++;
+    const after = intSetting(this.env, 'JARVIS_LLM_SLOW_AFTER', 1, 1, 1_000);
+    const cooldownMs = intSetting(this.env, 'JARVIS_LLM_SLOW_COOLDOWN_S', 180, 0, 24 * 3600) * 1000;
+    if (cooldownMs > 0 && this.consecutiveTimeouts >= after) {
+      this.slowUntil = this.now() + cooldownMs;
+      console.warn(`[ProviderGuard] ${this.name}: ${this.consecutiveTimeouts} time-out(s) in a row; a backup answers instead for ${Math.round(cooldownMs / 1000)} s.`);
+    }
+  }
+
   noteSuccess(_ticket?: GuardTicket): void {
+    this.consecutiveTimeouts = 0;
+    this.slowUntil = 0;
     this.consecutiveRateLimits = 0;
     this.openUntil = 0;
     this.trial = false;
@@ -149,6 +177,7 @@ export class ProviderGuard {
 
   noteFailure(err: unknown, ticket?: GuardTicket): void {
     const kind = classifyLLMError(err).kind;
+    if (kind === 'timeout') this.noteTimeout();
     if (kind !== 'rate_limit') {
       // Not about quota (the count stays). Only the trial's own failure frees its lease.
       if (kind === 'aborted') this.noteCancelled(ticket);
