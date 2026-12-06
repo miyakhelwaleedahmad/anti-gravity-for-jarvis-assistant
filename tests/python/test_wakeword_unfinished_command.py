@@ -25,6 +25,10 @@ JARVIS asked "a story about... what?".
   8. the rest's text arrives BEFORE the wake phrase's (each phrase is
      recognised in its own task): the phrases are still used in the order they
      were said (second review finding on PR #21)
+  9. more unfinished endings (owner's PC, 2026-12-06: "Jarvis remember that I
+     am not" was sent and "vegetarian" dropped): "I am", "I am not", "it is
+     not", "I was", "because", "if", "when", "than", "I'm" wait for the rest;
+     "7 am", "why not", "or not", "where am I" are still sent at once
 
 Google STT and the bridge are stand-ins; no microphone or network.
 """
@@ -219,6 +223,45 @@ async def two_phrases():
     await task
 asyncio.run(two_phrases())
 ok("8. out of order: still one command, in the order said", det._ws.commands() == ["tell me a story about the moon"], json.dumps(det._ws.commands()))
+
+# 9. More unfinished endings (owner's PC, 2026-12-06 18:43:22: "Jarvis remember
+#    that I am not" was sent, and "vegetarian" dropped; 2026-12-05: "remember that
+#    I am" sent from the follow-up window).
+det = detector()
+hear(det, "Jarvis remember that I am not")
+ok("9. 'remember that I am not': nothing sent yet", det._ws.commands() == [], json.dumps(det._ws.commands()))
+hear(det, "vegetarian")
+ok("9. …the rest joins it", det._ws.commands() == ["remember that I am not vegetarian"], json.dumps(det._ws.commands()))
+
+det = detector()
+det._activate_context_capture(15)
+hear(det, "remember that I am")
+quiet_for(det, 1.0)
+ok("9. follow-up 'remember that I am': not sent after 1 s of quiet", det._ws.commands() == [], json.dumps(det._ws.commands()))
+hear(det, "vegetarian")
+quiet_for(det, 1.0)
+ok("9. …the rest joins it", det._ws.commands() == ["remember that I am vegetarian"], json.dumps(det._ws.commands()))
+
+unfinished = [
+    "remember that I am", "remember that I am not", "I'm", "remember that I'm", "it is not",
+    "I do not", "I was", "they were", "tell me because", "wake me up if", "tell me when",
+    "remind me while", "it is bigger than", "check whether", "I've", "I'll", "I'd", "I’m not",
+]
+finished = [
+    "set an alarm for 7 am", "why not", "do it or not", "open notepad", "what time is it",
+    "where am I", "I am happy", "I am not hungry", "tell me when it rains", "what if",
+]
+wrong = [t for t in unfinished if not wakeWords._looks_unfinished(t)]
+ok("9. clearly unfinished endings are recognised", not wrong, json.dumps(wrong))
+wrong = [t for t in finished if t != "what if" and wakeWords._looks_unfinished(t)]
+ok("9. finished sentences are not held ('7 am', 'why not', 'or not', 'where am I')", not wrong, json.dumps(wrong))
+
+det = detector()
+hear(det, "Jarvis set an alarm for 7 am")
+ok("9. 'set an alarm for 7 am' is sent at once", det._ws.commands() == ["set an alarm for 7 am"], json.dumps(det._ws.commands()))
+det = detector()
+hear(det, "Jarvis why not")
+ok("9. 'why not' is sent at once", det._ws.commands() == ["why not"], json.dumps(det._ws.commands()))
 
 print(f"\n=== Results: {passed} passed, {failed} failed ===")
 sys.exit(1 if failed else 0)

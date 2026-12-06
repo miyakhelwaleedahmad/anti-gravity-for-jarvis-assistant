@@ -59,6 +59,20 @@ UNFINISHED_ENDINGS = {
     "about", "of", "to", "for", "with", "the", "a", "an", "and", "or", "but",
     "in", "on", "at", "from", "into", "by", "my", "your", "his", "her", "its",
     "our", "their", "this", "that", "these", "those", "some", "is", "are",
+    # Owner's PC, 2026-12-06: "Jarvis remember that I am not" was sent and
+    # "vegetarian" dropped. A sentence never ends on these.
+    "because", "if", "when", "while", "unless", "than", "whether",
+    "i'm", "im", "i've", "i'll", "i'd",
+}
+
+# Unfinished only after certain words: "I am" (not "7 am"), "I am not" / "it
+# is not" (not "why not", "or not"), "I was" / "they were".
+UNFINISHED_AFTER = {
+    "am": {"i"},
+    "not": {"am", "is", "are", "was", "were", "do", "does", "did", "will", "would",
+            "can", "could", "should", "have", "has", "had", "i'm", "im"},
+    "was": {"i", "he", "she", "it", "we", "they", "you"},
+    "were": {"i", "he", "she", "it", "we", "they", "you"},
 }
 
 
@@ -91,8 +105,14 @@ UNFINISHED_HARD_LIMIT_S = 10.0
 
 
 def _looks_unfinished(command: str) -> bool:
-    words = command.lower().rstrip(",.!? ").split()
-    return bool(words) and words[-1] in UNFINISHED_ENDINGS
+    words = command.lower().replace("\u2019", "'").rstrip(",.!? ").split()
+    if not words:
+        return False
+    last = words[-1]
+    if last in UNFINISHED_ENDINGS:
+        return True
+    before = UNFINISHED_AFTER.get(last)
+    return bool(before) and len(words) > 1 and words[-2] in before
 
 # HIGH-6: Detect if pocketsphinx is available for offline fallback
 try:
