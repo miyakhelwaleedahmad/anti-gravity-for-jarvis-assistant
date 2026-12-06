@@ -36,6 +36,7 @@ import { voiceWhileBusy }  from './core/deterministicRoutes.js';
 import { mergePendingVoiceContinuation, shouldUseContinuationContext, accumulateContinuationFragment } from './core/voiceContinuation.js';
 import { queuedCommandMaxAgeMs, DROPPED_COMMAND_NOTICE, followUpSeconds, visionEnabled } from './core/voiceSettings.js';
 import { answerListenSeconds, wakeWordDuringApproval } from './core/voiceApprovalListen.js';
+import { followUpRejection } from './core/followUpFilter.js';
 
 // Compat shim — unchanged API surface
 import { systemController, SystemState } from './core/stateShim.js';
@@ -621,10 +622,22 @@ async function startJarvis() {
       // Checked before the echo filter: the request itself says "approve or
       // confirm", so the filter would drop the user's answer as an echo; the
       // gate ignores what it hears while JARVIS is still asking.
-      if (approvalGate.offerVoiceAnswer(rawText)) {
+      // Said without the wake word (the follow-up window; wakeWords.py labels it): anyone in the room.
+      const viaFollowUp = (msg.payload as any)?.via === 'follow_up';
+      if (approvalGate.offerVoiceAnswer(rawText, { followUp: viaFollowUp })) {
         sttJsLog('STT_APPROVAL_ANSWER', rawText, 'taken as the answer to the pending approval');
         nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
         return;
+      }
+      // An extra safeguard for the English-only local voice (core/followUpFilter.ts).
+      if (viaFollowUp) {
+        const notACommand = followUpRejection(rawText);
+        if (notACommand) {
+          console.log(`[JARVIS] Follow-up ignored: "${rawText.slice(0, 60)}" — ${notACommand}.`);
+          sttJsLog('STT_FOLLOWUP_IGNORED', rawText, notACommand);
+          nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
+          return;
+        }
       }
 
       // Voice Input Normalization (Requirement 2)

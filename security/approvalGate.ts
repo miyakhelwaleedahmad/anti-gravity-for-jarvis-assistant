@@ -275,7 +275,7 @@ export class ApprovalGate {
    * its own voice; anything other than an answer denies the request and is
    * left to run as a command.
    */
-  offerVoiceAnswer(text: string): boolean {
+  offerVoiceAnswer(text: string, opts: { followUp?: boolean } = {}): boolean {
     const p = this.pending;
     const kind = classifyVoiceAnswer(text);
     if (!p?.voice) {
@@ -293,6 +293,13 @@ export class ApprovalGate {
     if (kind === 'other') {
       const heard = words(text);
       if (heard && words(spokenApprovalRequest(p.request)).includes(heard)) return false; // the request, heard back
+      // Heard without the wake word (the follow-up window): it may be anyone in the room. Only
+      // an answer counts; anything else neither denies the request nor runs as a command. It used
+      // to do both (owner's PC, 2026-12-06: speech nearby reached JARVIS without "Jarvis").
+      if (opts.followUp) {
+        console.log(`[ApprovalGate] "${text.slice(0, 60)}" heard without "Jarvis" while waiting for an answer: not an answer, ignored.`);
+        return true;
+      }
       p.settle(`${VOICE_PREFIX}${text}`);
       return false;
     }

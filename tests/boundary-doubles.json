@@ -246,6 +246,12 @@
       ],
       "reason": "uses tests/fakeTts.ts: the real orchestrator.speak() and state machine run; only tts.py is replaced, by a stand-in that reports playback"
     },
+    "tests/followUpFilterTest.ts": {
+      "replaces": [
+        "speakToClients"
+      ],
+      "reason": "the approval question plays for 200 ms by setting playback times, so the gate's answer window opens at a known moment and follow-up answers can be offered; the real speaker path is tested by realTtsHandoffTest"
+    },
     "tests/voiceApprovalListenTest.ts": {
       "replaces": [
         "speakToClients"
