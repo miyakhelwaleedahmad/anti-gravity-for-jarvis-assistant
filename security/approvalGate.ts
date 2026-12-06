@@ -152,6 +152,25 @@ export class ApprovalGate {
   private turn: Promise<void> = Promise.resolve();
   private consoleAttached = false;
   private history: ApprovalDecision[] = [];
+  /** Told when JARVIS has finished asking aloud and listens for the spoken answer (jarvis.ts). */
+  private answerWindowListeners: Array<(w: { from: number; until: number }) => void> = [];
+
+  /**
+   * Called when a spoken request has been asked and its answer time starts.
+   * jarvis.ts has the wake-word listener forward speech without "Jarvis" until
+   * it ends: JARVIS is not idle then, so no follow-up window was open and a
+   * spoken "approve" was dropped (owner's PC, 2026-12-06).
+   */
+  onVoiceAnswerWindow(fn: (w: { from: number; until: number }) => void): void {
+    this.answerWindowListeners.push(fn);
+  }
+
+  /** The spoken-answer window of the request on display, while it is open (not while JARVIS still asks). */
+  voiceAnswerWindow(): { from: number; until: number } | undefined {
+    const p = this.pending;
+    if (!p?.voice || !Number.isFinite(p.expiresAt) || Date.now() > p.expiresAt) return undefined;
+    return { from: p.listeningFrom, until: p.expiresAt };
+  }
 
   /**
    * The CLI loop owns stdin and hands typed lines to `offerConsoleAnswer`.
@@ -525,6 +544,8 @@ export class ApprovalGate {
     }
     if (!pending.isSettled()) {
       pending.startClock(timeoutMs, Math.max(Date.now(), nodeBridge.ttsEndedMs + ECHO_TAIL_MS));
+      const w = this.voiceAnswerWindow();
+      if (w) for (const fn of this.answerWindowListeners) { try { fn(w); } catch { /* a listener's fault is not the request's */ } }
     }
 
     const answer = await pending.answer;

@@ -35,6 +35,7 @@ import { evaluateEcho }    from './core/voiceEchoFilter.js';
 import { voiceWhileBusy }  from './core/deterministicRoutes.js';
 import { mergePendingVoiceContinuation, shouldUseContinuationContext, accumulateContinuationFragment } from './core/voiceContinuation.js';
 import { queuedCommandMaxAgeMs, DROPPED_COMMAND_NOTICE, followUpSeconds, visionEnabled } from './core/voiceSettings.js';
+import { answerListenSeconds, wakeWordDuringApproval } from './core/voiceApprovalListen.js';
 
 // Compat shim — unchanged API surface
 import { systemController, SystemState } from './core/stateShim.js';
@@ -496,7 +497,19 @@ async function startJarvis() {
 
         // Phase 4: WakeWord is releasing mic; STT will take ownership
         releaseMic(MicOwner.WAKE_WORD, 'wake_word_detected');
-        
+
+        // While an approval waits for a spoken answer, "Jarvis" starts the answer: it used to
+        // interrupt the task and cancel the approval (owner's PC, 2026-12-05).
+        if (wakeWordDuringApproval(!!hasCommand, {
+          window: () => approvalGate.voiceAnswerWindow(),
+          startListening: () => {
+            isSttListening = true;
+            takeMic(MicOwner.STT, 'approval_answer');
+            if (!nodeBridge.sendListenStart()) activateWakeWordContinuation('stt_not_ready_for_approval');
+          },
+          log: (m) => console.log(m),
+        })) return;
+
         const cur = agentStateMachine.currentState;
         const isSpeaking = conversationBus.isSpeaking || cur === AgentState.SPEAKING;
         const BUSY_STATES: AgentState[] = [
@@ -574,6 +587,15 @@ async function startJarvis() {
       const reason = String((msg.payload as any)?.reason ?? 'no_speech').slice(0, 60);
       console.log(`[JARVIS] STT heard nothing to transcribe (${reason}); back to the wake word.`);
       endListening(`stt_${reason}`);
+    });
+
+    // A spoken approval: once JARVIS has finished asking, the wake-word listener forwards what
+    // is said without "Jarvis" until the answer time ends. Only an idle JARVIS opened that window,
+    // so "approve" was heard, dropped, and the request timed out (owner's PC, 2026-12-06).
+    approvalGate.onVoiceAnswerWindow((w) => {
+      const seconds = answerListenSeconds(w);
+      console.log(`[JARVIS] Listening ${seconds}s for the answer to the approval (no wake word needed).`);
+      nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'context_active', duration: seconds } });
     });
 
     // ── Voice Loop Part 2: STT result → orchestrator → TTS ─────────────────
