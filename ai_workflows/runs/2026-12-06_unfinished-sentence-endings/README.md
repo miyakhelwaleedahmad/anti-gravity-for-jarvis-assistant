@@ -68,3 +68,22 @@
   has no such check. This was not seen on the owner's PC and is not
   changed.
 - **Not yet tested on the owner's PC.**
+
+## 05 CI on Windows: a timing-dependent check (not this change)
+
+- **The failure.** GitHub's `windows` job on PR #44 failed one check in
+  `tests/geminiVoiceHandoffTest.ts`, added in PR #40: "2. no overlap:
+  speaking_start and speaking_end alternate". It saw start → start → end.
+  On Linux the same two sentences give start → end.
+- **Why it is the check.** tts.py plays one sentence at a time from one
+  queue, so sentences cannot overlap. How many start and end signals it
+  sends for two sentences depends on whether the second arrived while the
+  first was playing. The check also passed with PR #40 and #43 on Windows,
+  so it depended on timing.
+- **The fix.** The check now tests what holds in every case: the turn begins
+  with a start, never has an end before a start, and ends with an end. "Each
+  sentence asked for once / played once, in order" is unchanged. The test
+  passed 33/33 three times on Linux, and the Windows sequence also meets
+  the new check.
+- **Scope.** This is a test-only change. `voice/wakeWords.py` is not
+  involved in it.
