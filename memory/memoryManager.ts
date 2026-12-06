@@ -26,6 +26,7 @@ import * as readline from "readline";
 import { graphMemory } from "./graphMemory.js";
 import { redact } from "../security/redactor.js";
 import { vectorHeaders } from "./vectorAuth.js";
+import { negative, sameSubjectOpposite } from './factPolarity.js';
 import {
   initRedis,
   cacheVectorResult,
@@ -719,6 +720,22 @@ export class MemoryManager {
       version: 1,
     };
 
+    // The same subject said the other way round replaces the older fact ("User IS_NOT vegetarian"
+    // → "User IS vegetarian"). Before, the search index found the old one more than 95 % similar
+    // and dropped the new one as a duplicate: the change was lost (owner's PC, 2026-12-06).
+    // A fact from outside (research, the web) never replaces one the owner said.
+    const newOrigin = fastEntry.origin;
+    const replaced = this.db.data.longTerm.filter((f) => sameSubjectOpposite(f.fact, cleanFact)
+      && !(newOrigin === 'external' && factOrigin(f) === 'user'));
+    if (replaced.length) {
+      const gone = new Set(replaced.map((f) => f.id));
+      this.db.data.longTerm = this.db.data.longTerm.filter((f) => !gone.has(f.id));
+      for (const old of replaced) {
+        console.log(`[Memory] "${cleanFact.slice(0, 80)}" replaces the earlier "${old.fact.slice(0, 80)}" (the fact changed).`);
+        this.deleteVector(old.fact).catch((err) => console.warn(`[Memory] Replaced fact: vector delete failed: ${err}`));
+      }
+    }
+
     this.db.data.longTerm.push(fastEntry);
 
     if (this.db.data.longTerm.length > memoryConfig.maxLongTermItems) {
@@ -859,7 +876,9 @@ export class MemoryManager {
       try {
         const similar = await this.searchVector(entry.fact, 1);
         const match = similar[0];
-        if (match && match.score > 0.95 && match.text !== entry.fact) {
+        // Only a fact said the same way round is a duplicate: "IS" and "IS_NOT" are very similar
+        // to the search index, and merging them kept the old fact and dropped the new one.
+        if (match && match.score > 0.95 && match.text !== entry.fact && negative(match.text) === negative(entry.fact)) {
           const existingFact = this.db.data.longTerm.find(f => f.fact === match.text);
           const newFact = this.db.data.longTerm.find(f => f.id === entry.id);
           if (existingFact && newFact) {

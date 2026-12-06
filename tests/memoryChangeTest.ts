@@ -103,6 +103,11 @@ const e1 = say('I dislike green tea.');
 const e2 = say('I like green tea.');
 ok('4. "dislike" → "like": replaced, not updated', e2.status === 'saved' && e2.replaced === e1.path, JSON.stringify(e2));
 
+// 4b. save_relation's wording: "User IS_NOT …" then "User IS …".
+const r1 = sb.remember({ text: 'User IS_NOT vegan', explicit: true, source: 'relation', type: 'knowledge' });
+const r2 = sb.remember({ text: 'User IS vegan', explicit: true, source: 'relation', type: 'knowledge' });
+ok('4. save_relation\'s IS_NOT → IS: replaced, not updated', r2.status === 'saved' && !!r1.path && r2.replaced === r1.path, JSON.stringify([r1, r2]));
+
 // 5. A note saved before this fix: its id was made from the content words only.
 const f1 = say('I am not a morning person.');
 if (f1.path) {

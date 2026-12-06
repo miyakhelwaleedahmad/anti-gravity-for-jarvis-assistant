@@ -39,6 +39,7 @@ import { dataRoot, getWorkspaceRoot } from '../core/workspaceRoot.js';
 import { redact, hasSecret } from '../security/redactor.js';
 import { untrusted } from '../security/untrustedText.js';
 import { Vault, contentId, safeName, BRAIN_ROOT, type Note, type NoteMeta, type OutboxEntry } from './vault.js';
+import { terms, negative, topicSet, jaccard } from './factPolarity.js';
 
 export const BRAIN_SCHEMA = 1;
 
@@ -106,30 +107,9 @@ const INITIAL: Omit<Category, 'createdAt' | 'origin'>[] = [
   { id: 'templates', title: 'Templates', folder: '09 Templates', type: 'system', description: 'Note templates for each space.', keywords: [], system: true },
 ];
 
-const STOP = new Set(('the a an and or but if then than that this these those with without for from into onto over under about after before when while where what which who whom whose why how is are was were be been being have has had do does did can could should would will shall may might must not no yes you your yours i me my mine we our ours they them their it its he she his her him on in at by of to as so very just also more most less least some any each every all both either neither such only own same other another much many few lot lots really thing things there here again once note notes remember please jarvis sir okay today yesterday tomorrow time make made get got use used using want need like').split(' '));
-
-/** Content words of a text, lowercased (≥ 4 letters, no stop words). */
-export function terms(text: string): string[] {
-  return (String(text).toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) ?? []).filter((w) => !STOP.has(w));
-}
+export { terms };
 
 function termSet(text: string): Set<string> { return new Set(terms(text)); }
-
-/**
- * Whether a fact is said the other way round: "not", "no", "never", "n't",
- * "dislike", "hate" (an odd number of them). terms() drops "not", "no" and
- * "like" as stop words, so "I am not vegetarian" and "I am vegetarian" have
- * the same content words; this tells them apart.
- */
-const NEGATION = /\b(?:not|no|never|nor|cannot|without|dislikes?|disliked|hates?|hated)\b|n['\u2019]t\b/gi;
-export function negative(text: string): boolean {
-  return ((String(text).match(NEGATION) ?? []).length % 2) === 1;
-}
-
-/** Words about how the owner feels or that it changed, not what the fact is about. */
-const STANCE_WORDS = new Set(['anymore', 'longer', 'nowadays', 'actually', 'still', 'stopped', 'started',
-  'dislike', 'dislikes', 'disliked', 'hate', 'hates', 'hated', 'love', 'loves', 'loved', 'enjoy', 'enjoys', 'prefer', 'prefers']);
-function topicSet(text: string): Set<string> { return new Set(terms(text).filter((w) => !STANCE_WORDS.has(w))); }
 
 /** A memory note's id: its content words, and "not" when it is said the other way round. */
 function memoryId(text: string): string {
@@ -150,13 +130,6 @@ function noteFact(body: string): string {
     if (line.trim()) out.push(line.trim());
   }
   return out.join(' ');
-}
-
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (!a.size || !b.size) return 0;
-  let inter = 0;
-  for (const x of a) if (b.has(x)) inter++;
-  return inter / (a.size + b.size - inter);
 }
 
 /** Shared share of the smaller set: two spaces whose keywords mostly coincide are redundant. */
