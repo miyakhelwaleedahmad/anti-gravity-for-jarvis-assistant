@@ -8,12 +8,14 @@ otherwise skips the audio chunk gracefully without crashing or freezing.
 
 from __future__ import annotations
 
+import array
 import asyncio
 import json
 import logging
 import math
 import os
 import queue
+import sys
 import threading
 import time
 from typing import Optional, Any
@@ -102,6 +104,61 @@ def _wake_alone_wait_s() -> float:
 # The longest an unfinished command waits past its wait for a phrase that is
 # still being recorded or turned into text (review finding on PR #21).
 UNFINISHED_HARD_LIMIT_S = 10.0
+
+
+def _followup_max_s() -> float:
+    """
+    The longest a follow-up window stays open, counted from when it opened
+    (JARVIS_FOLLOWUP_MAX_S, default 30). Each phrase heard in it extended it,
+    so talk or a TV nearby kept it open for good (owner's PC, 2026-12-06: "the
+    tranco mein" from the room became a web search).
+    """
+    try:
+        value = float(os.environ.get("JARVIS_FOLLOWUP_MAX_S", "30"))
+    except ValueError:
+        return 30.0
+    return value if value > 0 else 30.0
+
+
+def _followup_min_level() -> float:
+    """
+    Follow-ups quieter than this share of the owner's last "Jarvis" phrase
+    are ignored (JARVIS_FOLLOWUP_MIN_LEVEL, 0..1; default 0 = off). The level
+    is logged for every follow-up, so a value can be chosen from real numbers:
+    English STT cannot tell the owner's English from a TV's, but a voice
+    across the room is quieter at the microphone than the owner's.
+    """
+    try:
+        value = float(os.environ.get("JARVIS_FOLLOWUP_MIN_LEVEL", "0"))
+    except ValueError:
+        return 0.0
+    return min(1.0, max(0.0, value))
+
+
+def _speech_level(audio: Any) -> Optional[float]:
+    """
+    How loud a phrase is: the mean RMS of its loudest quarter of 20 ms frames
+    (16 kHz, 16-bit), so pauses do not lower it. None when the audio cannot
+    be read. Python's array module only: no new package.
+    """
+    try:
+        raw = audio.get_raw_data(convert_rate=16000, convert_width=2)
+    except Exception:
+        return None
+    samples = array.array("h")
+    samples.frombytes(raw[: len(raw) - len(raw) % 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    frame = 320
+    levels = []
+    for i in range(0, len(samples) - frame + 1, frame):
+        chunk = samples[i:i + frame]
+        levels.append(math.sqrt(sum(x * x for x in chunk) / frame))
+    if not levels:
+        return None
+    levels.sort(reverse=True)
+    top = levels[: max(1, len(levels) // 4)]
+    return sum(top) / len(top)
 
 
 def _looks_unfinished(command: str) -> bool:
@@ -338,6 +395,11 @@ class WakeWordDetector:
         self._seq_issued = 0
         self._next_seq = 0
         self._done: dict = {}
+        # Each phrase's loudness, by capture number; the owner's last "Jarvis" phrase.
+        self._levels: dict = {}
+        self._owner_level: Optional[float] = None
+        # When the follow-up window opened (its cap counts from here).
+        self._context_opened_at = 0.0
         self._draining = False
 
     def _ws_open(self) -> bool:
@@ -364,6 +426,7 @@ class WakeWordDetector:
 
     def _activate_context_capture(self, duration: int = COMMAND_CONTEXT_SECONDS) -> None:
         self.active_until = time.time() + duration
+        self._context_opened_at = time.time()
         self._context_duration = float(duration)
         self._context_unused = True
         self._speech_buffer = []
@@ -380,6 +443,7 @@ class WakeWordDetector:
         """
         if self._context_unused and self._context_duration:
             self.active_until = time.time() + self._context_duration
+            self._context_opened_at = time.time()
             log.info(f"Follow-up window reopened for {self._context_duration:.0f}s (counted from the end of the reply).")
 
     def _take_seq(self) -> int:
@@ -400,6 +464,7 @@ class WakeWordDetector:
         self._recognizing += 1
         text: Optional[str] = None
         try:
+            self._levels[seq] = await asyncio.to_thread(_speech_level, audio)
             text = await self._transcribe(audio)
         finally:
             self._done[seq] = text
@@ -410,9 +475,10 @@ class WakeWordDetector:
         try:
             while self._next_seq in self._done:
                 ready = self._done.pop(self._next_seq)
+                level = self._levels.pop(self._next_seq, None)
                 self._next_seq += 1
                 if ready is not None:
-                    await self._handle_text(ready)
+                    await self._handle_text(ready, level)
         finally:
             self._draining = False
 
@@ -457,7 +523,13 @@ class WakeWordDetector:
 
         return text
 
-    async def _handle_text(self, text: str) -> None:
+    def _level_share(self, level: Optional[float]) -> Optional[float]:
+        """A phrase's loudness as a share of the owner's last "Jarvis" phrase, if both are known."""
+        if level is None or not self._owner_level:
+            return None
+        return level / self._owner_level
+
+    async def _handle_text(self, text: str, level: Optional[float] = None) -> None:
         """What a recognised phrase means: a wake word, a follow-up, the rest of a command."""
         matched, word = _is_wake_word(text)
 
@@ -482,15 +554,23 @@ class WakeWordDetector:
         is_active = getattr(self, 'active_until', 0) > time.time()
 
         if is_active and not matched:
-            log.info(f"Context chunk: '{text}'")
+            share = self._level_share(level)
+            minimum = _followup_min_level()
+            if share is not None and minimum > 0 and share < minimum:
+                log.info(f"Ignored follow-up (too quiet: {share:.0%} of your last \"Jarvis\", needs {minimum:.0%}; "
+                         f"say \"Jarvis\" first if it was you): '{text}'")
+                return
+            log.info(f"Context chunk: '{text}'" + (f" (level {share:.0%} of your last \"Jarvis\")" if share is not None else ""))
             if not hasattr(self, '_speech_buffer'):
                 self._speech_buffer = []
             self._speech_buffer.append(text.strip())
             self._last_speech_time = time.time()
-            # Conversation mode: while the owner keeps talking, the window stays open.
+            # Conversation mode: while the owner keeps talking, the window stays open,
+            # but only up to the cap from when it opened: talk nearby kept it open for good.
             self._context_unused = False
             if self._context_duration:
-                self.active_until = max(self.active_until, time.time() + self._context_duration)
+                cap_at = self._context_opened_at + max(_followup_max_s(), self._context_duration)
+                self.active_until = min(max(self.active_until, time.time() + self._context_duration), cap_at)
             return
 
         if not matched and self._context_duration:
@@ -506,6 +586,9 @@ class WakeWordDetector:
 
             log.info(f'🚀 Wake word matched: "{word}" in "{text}"')
             self._last_wake_time = now
+            # The owner's voice at the microphone: follow-ups are compared with it.
+            if level is not None:
+                self._owner_level = level
             self._context_unused = False   # a new command: the old follow-up window is used up
 
             # ── COMMAND-SEG-FIX: Extract the COMPLETE command after the wake word ──
@@ -726,9 +809,10 @@ class WakeWordDetector:
                     if final_text.strip() and ws is not None and self._ws_open():
                         log.info(f"Flushing buffered context command: '{final_text}'")
                         try:
+                            # Labelled: said without the wake word, so it may be anyone in the room.
                             await ws.send(json.dumps({
                                 "type": "stt_result",
-                                "payload": {"text": final_text.strip()}
+                                "payload": {"text": final_text.strip(), "via": "follow_up"}
                             }))
                         except Exception:
                             pass
