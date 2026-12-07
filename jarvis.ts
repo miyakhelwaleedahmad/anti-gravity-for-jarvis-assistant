@@ -16,6 +16,7 @@
 import 'dotenv/config';
 import { wireExecutionTracing } from './monitoring/traceWiring.js';
 import { startIssueRecording } from './core/issueStore.js';
+import { hasNoWords } from './core/cliInput.js';
 import { healthLedger } from './monitoring/healthLedger.js';
 import { configValidator } from './config/configValidator.js';
 import { llmConfig } from './config/llmconfig.js';
@@ -927,6 +928,12 @@ function startCLI() {
 
     const input = line.trim();
     if (!input) { rl.prompt(); return; }
+    // Only symbols (a stray "\" went to the model on the owner's PC, 2026-12-07).
+    if (hasNoWords(input)) {
+      console.log(`[JARVIS] Ignored: no words in "${input.slice(0, 40)}".`);
+      rl.prompt();
+      return;
+    }
 
     if (input.toLowerCase() === 'exit' || input.toLowerCase() === 'quit') {
       await shutdown();
