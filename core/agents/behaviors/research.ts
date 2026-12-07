@@ -497,9 +497,20 @@ export const architectureResearchAgent: AgentBehavior = {
 
 interface Part { role: string; task: string }
 
-/** A question about software projects, libraries and the like: GitHub research helps. */
+/**
+ * A question about software projects, libraries and the like: GitHub research helps.
+ * Whole words only: matching letters anywhere sent "weather report" (repo), "best
+ * tools for taking notes" and "holiday package" to GitHub (owner-approved rule,
+ * 2026-12-07). Some words count on their own; tool, package, project and plugin
+ * only with a code word in the same question.
+ */
+const CODE_ON_ITS_OWN = /\b(?:github|gitlab|repos?|repositor(?:y|ies)|open[- ]source|sdks?|npm|pypi|apis?|source code|librar(?:y|ies)|frameworks?)\b/;
+const CODE_WITH_CONTEXT = /\b(?:tools?|toolkits?|packages?|projects?|plugins?)\b/;
+const CODE_CONTEXT = /\b(?:code|coding|programming|programmers?|developers?|software|python|javascript|typescript|node\.?js|rust|golang|java|react|cli|command[- ]line|git|docker|linux|devtools|machine learning|deep learning|computer vision|face recognition|speech recognition|text[- ]to[- ]speech|speech[- ]to[- ]text|tts|stt|llms?|jarvis)\b|(?:^|[\s(])(?:c\+\+|c#)(?=$|[\s,.?!)])/;
+
 export function isCodeQuestion(question: string): boolean {
-  return /github|repo|project|librar|framework|open[- ]source|package|sdk|tool/.test(question.toLowerCase());
+  const q = question.toLowerCase();
+  return CODE_ON_ITS_OWN.test(q) || (CODE_WITH_CONTEXT.test(q) && CODE_CONTEXT.test(q));
 }
 
 /** A code question that asks how something fits JARVIS: the architecture judge helps. */
