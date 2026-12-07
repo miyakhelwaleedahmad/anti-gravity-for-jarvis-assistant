@@ -60,8 +60,23 @@ export interface RankedRepo extends RepoCandidate {
   integration?: string;
 }
 
+/**
+ * The question without a research command at its start (owner-approved,
+ * 2026-12-07). "research the best tool for taking notes" searched the web for
+ * "research tool taking notes" and was answered for researchers. Only the start
+ * changes: "best research tools" and "researchers" keep the word, and a request
+ * that is only the command stays as it is. Applied where the Research Agent
+ * reads the request, and where a sub-agent's work (also when the Research Agent
+ * does it itself) reads it.
+ */
+const RESEARCH_COMMAND = /^\s*(?:please\s+)?(?:research(?:\s+(?:on|about|into))?|do\s+(?:some\s+)?research\s+(?:on|about|into))\s+/i;
+export function researchQuestion(text: string): string {
+  const rest = text.replace(RESEARCH_COMMAND, '').trim();
+  return rest ? rest : text;
+}
+
 function questionOf(ctx: AgentContext): string {
-  return String(ctx.input['question'] ?? ctx.rootRequest ?? ctx.task.description);
+  return researchQuestion(String(ctx.input['question'] ?? ctx.rootRequest ?? ctx.task.description));
 }
 
 function dedupe(items: string[]): string[] {
@@ -551,7 +566,7 @@ const CHILD_CAPABILITIES: Record<string, string[]> = {
 
 export const researchSpecialist: AgentBehavior = {
   async run(ctx) {
-    const question = ctx.task.description;
+    const question = researchQuestion(ctx.task.description);
     // Current events need dated news, not GitHub projects (behaviors/news.ts).
     if (isCurrentEvents(question)) return currentEventsResearch(ctx, question);
     const allowed = Object.keys(CHILD_CAPABILITIES);
