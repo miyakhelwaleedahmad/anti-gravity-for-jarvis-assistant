@@ -89,6 +89,11 @@ TTS_FALLBACK_TIMEOUT = float(os.environ.get("JARVIS_TTS_FALLBACK_TIMEOUT", "20")
 # BUG-5: after edge-tts is refused (HTTP 403) or fails twice running, it is
 # skipped for this long instead of costing ~4 s on every sentence.
 TTS_EDGE_SKIP_S = max(0.0, float(os.environ.get("JARVIS_TTS_EDGE_SKIP_S", "600")))
+# An offline voice that froze (hit TTS_FALLBACK_TIMEOUT) is skipped for this
+# long; the next voice speaks straight away (0 = off). Owner's PC, 2026-12-07:
+# pyttsx3 hung for its full 20 s, and the next phrase would have started a new
+# pyttsx3 (12.8 s) that could hang again.
+TTS_OFFLINE_SKIP_S = max(0.0, float(os.environ.get("JARVIS_TTS_OFFLINE_SKIP_S", "600")))
 
 # Phase 4: Base acoustic settling gap (ms). Actual gap = base + 15ms×words, capped at max.
 TTS_POST_PLAY_BASE_MS = float(os.environ.get("JARVIS_TTS_POST_PLAY_BASE_MS", "100"))
@@ -174,13 +179,19 @@ def _remove_gemini_audio(path: str) -> None:
             pass
 
 
+class _VoiceFroze(Exception):
+    """An offline voice hit its time limit: frozen, not merely failed."""
+
+
 def _speak_windows_sapi(text: str, path: str) -> bool:
     try:
         r = subprocess.run(
             _sapi_command(text, path), capture_output=True, timeout=TTS_FALLBACK_TIMEOUT,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except subprocess.TimeoutExpired:
+        raise _VoiceFroze(f"no audio within {TTS_FALLBACK_TIMEOUT:.0f}s")
+    except OSError as exc:
         log.error(f"Windows voice fallback failed: {exc}")
         return False
     if r.returncode != 0:
@@ -242,16 +253,19 @@ class _WarmPyttsx3:
 
     def speak(self, text: str, path: str, timeout: float) -> bool:
         self.start()
-        if not self._ready.wait(timeout) or self._failed:
+        if not self._ready.wait(timeout):
+            with self._lock:
+                self._thread = None   # still starting; a fresh engine next time
+            raise _VoiceFroze(f"did not start within {timeout:.0f}s")
+        if self._failed:
             return False
         done, result = threading.Event(), []
         jobs = self._jobs
         jobs.put((text, path, done, result))
         if not done.wait(timeout):
-            log.error(f"pyttsx3 took longer than {timeout:.0f}s; a fresh engine is started for the next phrase.")
             with self._lock:
                 self._thread = None   # the stuck thread is a daemon; it is left behind
-            return False
+            raise _VoiceFroze(f"took longer than {timeout:.0f}s; a fresh engine is started when it is next used")
         return bool(result and result[0])
 
 
@@ -330,6 +344,8 @@ class TTSEngine:
         self._edge_failures = 0
         self._edge_forbidden = False
         self._edge_skip_until = 0.0
+        # An offline voice that froze: skipped until this time (epoch s), by name.
+        self._offline_skip_until: dict = {}
         # The first edge-tts phrase of a run may take TTS_EDGE_FIRST_TIMEOUT.
         self._edge_first_phrase = True
         if self._fallback_engines:
@@ -589,6 +605,10 @@ class TTSEngine:
         for name, fn in self._fallback_engines:
             if self._interrupt_flag:
                 return ""
+            left = self._offline_skip_until.get(name, 0.0) - time.time()
+            if left > 0:
+                log.info(f"Offline voice {name} froze recently; skipped for {left:.0f}s more.")
+                continue
             try:
                 os.remove(self._fallback_path)
             except OSError:
@@ -598,11 +618,23 @@ class TTSEngine:
             await self._send_lifecycle_event(
                 "speaking_delay", "synthesis_fallback", {"extra_ms": int(TTS_FALLBACK_TIMEOUT * 1000)},
             )
+            started = time.monotonic()
             try:
                 if await asyncio.to_thread(fn, text, self._fallback_path):
                     if _has_audio(self._fallback_path):
+                        # Its time, so a shorter limit can be chosen from real numbers.
+                        log.info(f"Offline voice {name} wrote {len(text.strip())} characters in {time.monotonic() - started:.1f}s.")
+                        self._offline_skip_until.pop(name, None)
                         return name
                     log.error(f"Offline voice {name} reported success but wrote no audio.")
+                else:
+                    log.error(f"Offline voice {name} gave no audio after {time.monotonic() - started:.1f}s.")
+            except _VoiceFroze as exc:
+                if TTS_OFFLINE_SKIP_S > 0:
+                    self._offline_skip_until[name] = time.time() + TTS_OFFLINE_SKIP_S
+                    log.error(f"Offline voice {name} froze ({exc}); it is skipped for {TTS_OFFLINE_SKIP_S / 60:.0f} min.")
+                else:
+                    log.error(f"Offline voice {name} froze ({exc}).")
             except Exception as exc:
                 log.error(f"Offline voice {name} failed: {exc}")
         return ""
