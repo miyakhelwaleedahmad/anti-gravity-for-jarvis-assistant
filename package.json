@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit",
     "verify:windows": "tsx scripts/verifyWindows.ts",
     "check:brain": "tsx scripts/checkBrain.ts",
+    "usage": "tsx scripts/showUsage.ts",
     "backup": "tsx backup.ts"
   },
   "dependencies": {
