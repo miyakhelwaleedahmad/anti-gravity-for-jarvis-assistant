@@ -171,6 +171,22 @@ def _looks_unfinished(command: str) -> bool:
     before = UNFINISHED_AFTER.get(last)
     return bool(before) and len(words) > 1 and words[-2] in before
 
+
+# An answer said before the wake word ("approved Jarvis", owner's PC,
+# 2026-12-05/06): with nothing after the wake word, a single answer word before
+# it is the command (owner-approved, 2026-12-07). Other words before the wake
+# word are not used, so talk nearby is not sent as a command.
+ANSWER_BEFORE_WAKE = {
+    "approve", "approved", "confirm", "confirmed", "yes",
+    "no", "deny", "denied", "cancel", "stop",
+}
+
+
+def _answer_before_wake(before: str) -> str:
+    """The answer word said just before the wake word, or ""."""
+    word = before.strip().strip(",.!? ")
+    return word if word.lower() in ANSWER_BEFORE_WAKE else ""
+
 # HIGH-6: Detect if pocketsphinx is available for offline fallback
 try:
     import pocketsphinx  # noqa: F401
@@ -610,6 +626,8 @@ class WakeWordDetector:
                     after_wake = after_wake.lstrip(",.!? ")
                     if after_wake:
                         command = after_wake
+                    else:
+                        command = _answer_before_wake(text[:wake_idx])
                     break
 
             log.info(f'  full transcript: "{text}"')
