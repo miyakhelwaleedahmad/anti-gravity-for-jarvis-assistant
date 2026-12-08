@@ -139,10 +139,15 @@ core/issueStore.ts                 ← Runtime failure record (data/repairs/issu
 core/repairRun.ts                  ← Bounded runtime repair attempts and their outcomes
 core/codeRepair.ts                 ← Code-repair proposals; refuses approval not typed at the console
 core/worktreeExecutor.ts           ← Runs a proposed repair in its own git worktree, never the checkout
+self_healing/repairExecutor.ts     ← Runs recovery actions: blocked commands, allowed packages, .venv only
+self_healing/recoveryPlanner.ts    ← Decides the recovery action for each kind of service failure
+self_healing/selfHealingManager.ts ← Starts and restarts the voice services; the crash limit
 ```
 
 **Why protected:** These decide what counts as broken, resolved or repaired,
 and gate changes to JARVIS's own code. See `_config/SELF_HEALING_OWNERSHIP.md`.
+The three `self_healing/` files hold the self-healing safety rules; code
+repair may not change them (Phase 4 step 2, R3, owner-approved 2026-12-08).
 
 ---
 

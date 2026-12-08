@@ -58,9 +58,12 @@ const ACTIVE_RUN: RunStatus[] = ['PLANNED', 'REPAIRING', 'VERIFYING', 'AWAITING_
 
 /** What a run does about one issue. */
 export type RepairPlan =
-  | { kind: 'restart'; label: 'TTS' | 'STT' | 'WakeWord'; role: 'tts' | 'stt' | 'wakeword'; pipeline: LedgerPipeline; verify: 'probe' | 'evidence' }
+  | { kind: 'restart'; label: 'TTS' | 'STT' | 'WakeWord'; role: 'tts' | 'stt' | 'wakeword'; pipeline: LedgerPipeline; verify: 'probe' | 'evidence'; recurring?: Recurring }
   | { kind: 'blocked'; reason: string }
   | { kind: 'skip'; reason: string };
+
+/** An issue that came back after being fixed at least JARVIS_REPAIR_RECURRENCE_LIMIT times (R1). */
+export interface Recurring { count: number; lastError: string }
 
 export interface RunAttempt {
   n: number;
@@ -85,6 +88,8 @@ export interface RepairRunRecord {
   items: CheckItem[];
   summary: string;
   blockedReason?: string;
+  /** Services whose issue keeps coming back after restarts (R1). */
+  recurring?: { label: string; count: number; lastError: string }[];
   history: { at: string; from: RunStatus | null; to: RunStatus; reason: string }[];
 }
 
@@ -112,6 +117,27 @@ function envInt(name: string, fallback: number, min: number, max: number): numbe
   return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : fallback;
 }
 
+/**
+ * R1 (owner-approved 2026-12-08): an issue that came back after being fixed
+ * this many times (default 3) is still restarted, so the voice keeps working,
+ * but restarts are not holding: the plan, the report and the issue say a
+ * deeper cause is likely. Nothing new runs on its own.
+ */
+function recurrenceLimit(): number {
+  return envInt('JARVIS_REPAIR_RECURRENCE_LIMIT', 3, 1, 100);
+}
+
+function withRecurrence(issue: Issue, plan: Extract<RepairPlan, { kind: 'restart' }>): RepairPlan {
+  if (issue.recurrenceCount < recurrenceLimit()) return plan;
+  return { ...plan, recurring: { count: issue.recurrenceCount, lastError: redact(issue.summary).slice(0, 120) } };
+}
+
+/** What to say about a service whose issue keeps coming back. */
+function recurringSentence(label: string, r: Recurring): string {
+  return `${labelName(label)} has come back ${r.count} times after being fixed, so restarts are not holding and a deeper cause is likely (last error: ${r.lastError})`;
+}
+const RECURRING_ADVICE = 'Say "propose a code repair" if it points at JARVIS\'s code, or check this PC';
+
 /** What a run may do about an issue: one allow-listed runtime action, or why not. */
 export function planFor(issue: Issue): RepairPlan {
   const c = issue.component.toLowerCase();
@@ -126,9 +152,9 @@ export function planFor(issue: Issue): RepairPlan {
   if (issue.category === 'environment') {
     return { kind: 'blocked', reason: `something is missing on this machine (${issue.summary.slice(0, 120)}); it needs installing or connecting by you` };
   }
-  if (p === 'brain_to_tts' || c === 'service:tts') return { kind: 'restart', label: 'TTS', role: 'tts', pipeline: 'brain_to_tts', verify: 'probe' };
-  if (p === 'stt_to_brain' || c === 'service:stt') return { kind: 'restart', label: 'STT', role: 'stt', pipeline: 'stt_to_brain', verify: 'evidence' };
-  if (p === 'wake_to_stt' || c === 'service:wakeword') return { kind: 'restart', label: 'WakeWord', role: 'wakeword', pipeline: 'wake_to_stt', verify: 'evidence' };
+  if (p === 'brain_to_tts' || c === 'service:tts') return withRecurrence(issue, { kind: 'restart', label: 'TTS', role: 'tts', pipeline: 'brain_to_tts', verify: 'probe' });
+  if (p === 'stt_to_brain' || c === 'service:stt') return withRecurrence(issue, { kind: 'restart', label: 'STT', role: 'stt', pipeline: 'stt_to_brain', verify: 'evidence' });
+  if (p === 'wake_to_stt' || c === 'service:wakeword') return withRecurrence(issue, { kind: 'restart', label: 'WakeWord', role: 'wakeword', pipeline: 'wake_to_stt', verify: 'evidence' });
   if (p === 'brain_to_llm' || issue.category === 'external') {
     return { kind: 'blocked', reason: `the language model or another outside service failed (${issue.summary.slice(0, 120)}); check the API key, quota and network — JARVIS cannot repair that itself` };
   }
@@ -244,6 +270,15 @@ export class RepairRunner {
     const parts: string[] = [];
     if (labels.length) parts.push(`Healing, sir: restarting ${labels.map(labelName).join(' and ')}, then checking that ${labels.length === 1 ? 'it works' : 'they work'}.`);
     else parts.push('Nothing here can be repaired at runtime, sir.');
+    const recurring = new Map<string, Recurring>();
+    for (const r of restarts) {
+      const plan = r.plan as Extract<RepairPlan, { kind: 'restart' }>;
+      if (plan.recurring && (recurring.get(plan.label)?.count ?? -1) < plan.recurring.count) recurring.set(plan.label, plan.recurring);
+    }
+    if (recurring.size) {
+      run.recurring = [...recurring].map(([label, r]) => ({ label, ...r }));
+      parts.push(`Note: ${[...recurring].map(([label, r]) => recurringSentence(label, r)).join('; ')}. ${RECURRING_ADVICE}.`);
+    }
     if (blocked.length) parts.push(`${blocked.length} issue${blocked.length === 1 ? ' needs' : 's need'} you: ${blocked.map((b) => b.issue.component).join(', ')}. Say "why can't you fix it" for the reasons.`);
     this.save(run);
 
@@ -302,6 +337,9 @@ export class RepairRunner {
     if (run && blocked.length) {
       return `From the last repair, sir: ${blocked.map((b) => `${b.name}: ${b.detail}`).join('. ')}.`;
     }
+    if (run?.recurring?.length) {
+      return `Sir, ${run.recurring.map((r) => recurringSentence(r.label, r)).join('; ')}. ${RECURRING_ADVICE}.`;
+    }
     const open = this.store.active().map((i) => ({ i, p: planFor(i) })).filter((x) => x.p.kind !== 'restart');
     if (open.length) return `Sir, ${open.map(({ i, p }) => `${i.component}: ${(p as { reason: string }).reason}`).join('. ')}.`;
     if (run) return `The last repair (${run.runId}) is ${run.status.toLowerCase()}: ${run.summary}`;
@@ -316,6 +354,8 @@ export class RepairRunner {
     const byLabel = new Map<string, { plan: Extract<RepairPlan, { kind: 'restart' }>; issues: Issue[] }>();
     for (const w of work) {
       const g = byLabel.get(w.plan.label) ?? { plan: w.plan, issues: [] };
+      // The group reports the most recurring of its issues (R1).
+      if (w.plan.recurring && (g.plan.recurring?.count ?? -1) < w.plan.recurring.count) g.plan = w.plan;
       g.issues.push(w.issue);
       byLabel.set(w.plan.label, g);
     }
@@ -323,7 +363,7 @@ export class RepairRunner {
     const outcomes: RunStatus[] = [];
 
     for (const { plan, issues } of byLabel.values()) {
-      for (const issue of issues) this.toRepairing(issue, run.runId);
+      for (const issue of issues) this.toRepairing(issue, run.runId, plan.recurring && recurringSentence(plan.label, plan.recurring));
       let lastCause: string | undefined;
       let ended: RunStatus | undefined;
       const done = run.attempts.filter((a) => a.label === plan.label).length;
@@ -363,7 +403,7 @@ export class RepairRunner {
           attempt.result = 'waiting';
           for (const i of issues) {
             const cur = this.store.get(i.issueId);
-            if (cur && cur.status === 'REPAIRING') this.store.transition(cur.issueId, 'VERIFYING', 'restarted and reconnected; waiting for a real outcome', { nextAction: `speak to JARVIS: the issue closes when ${ledgerLabel(plan.pipeline)} works again` });
+            if (cur && cur.status === 'REPAIRING') this.store.transition(cur.issueId, 'VERIFYING', 'restarted and reconnected; waiting for a real outcome', { nextAction: `speak to JARVIS: the issue closes when ${ledgerLabel(plan.pipeline)} works again${plan.recurring ? `. ${recurringSentence(plan.label, plan.recurring)}. ${RECURRING_ADVICE}` : ''}` });
           }
           this.itemFor(run, plan, issues, 'NOT_VERIFIED', check.evidence);
           ended = 'WAITING_FOR_EVIDENCE';
@@ -450,15 +490,20 @@ export class RepairRunner {
   private itemFor(run: RepairRunRecord, plan: Extract<RepairPlan, { kind: 'restart' }>, issues: Issue[], state: CheckItem['state'], detail: string): void {
     const name = `${labelName(plan.label)} (${issues.map((i) => i.issueId).join(', ')})`;
     run.items = run.items.filter((i) => i.name !== name);
-    run.items.push({ name, state, detail: redact(detail).slice(0, 300) });
+    // A recurring issue says so first, so the 300-character limit never cuts it (R1).
+    const r = plan.recurring;
+    const full = r ? `came back ${r.count} times after being fixed; restarts are not holding, a deeper cause is likely (last error: ${r.lastError}). ${detail}` : detail;
+    run.items.push({ name, state, detail: redact(full).slice(0, 300) });
   }
 
-  private toRepairing(issue: Issue, runId: string): void {
+  private toRepairing(issue: Issue, runId: string, recurring?: string): void {
     const cur = this.store.get(issue.issueId);
     if (!cur || !isActive(cur)) return;
     if (cur.status === 'VERIFYING') this.store.transition(cur.issueId, 'OPEN', 'a new repair run starts');
     const s = this.store.get(cur.issueId)!.status;
-    if (s === 'OPEN' || s === 'REOPENED' || s === 'DIAGNOSING' || s === 'BLOCKED') this.store.transition(cur.issueId, 'REPAIR_PLANNED', 'restart planned', { runId });
+    if (s === 'OPEN' || s === 'REOPENED' || s === 'DIAGNOSING' || s === 'BLOCKED') {
+      this.store.transition(cur.issueId, 'REPAIR_PLANNED', recurring ? `restart planned; ${recurring}` : 'restart planned', { runId, ...(recurring ? { nextAction: `${recurring}. ${RECURRING_ADVICE}` } : {}) });
+    }
     if (this.store.get(cur.issueId)!.status === 'REPAIR_PLANNED') this.store.transition(cur.issueId, 'REPAIRING', 'restarting the service', { runId });
   }
 
@@ -540,7 +585,10 @@ export function spokenResult(run: RepairRunRecord): string {
     : run.status === 'NOTHING_TO_REPAIR' ? 'Nothing to repair, sir.'
     : run.status === 'BLOCKED' ? 'I could not repair everything, sir.'
     : 'The repair did not work, sir.';
-  return `${head} ${lines.join('. ')}${lines.length ? '.' : ''}`.trim();
+  const again = run.recurring?.length
+    ? ` ${run.recurring.map((r) => labelName(r.label)).join(' and ')} keeps coming back after restarts, so a deeper cause is likely; say "why can't you fix it" for details.`
+    : '';
+  return `${head} ${lines.join('. ')}${lines.length ? '.' : ''}${again}`.trim();
 }
 
 function sleep(ms: number): Promise<void> {

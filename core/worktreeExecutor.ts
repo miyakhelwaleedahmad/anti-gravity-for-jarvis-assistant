@@ -129,6 +129,7 @@ export const PROTECTED_RUNTIME_PATHS: readonly string[] = [
   'memory/unifiedContextBuilder.ts', 'memory/graphMemory.ts',
   'core/toolExecutionSandbox.ts', 'core/commandSafety.ts',
   'core/issueStore.ts', 'core/repairRun.ts', 'core/codeRepair.ts', 'core/worktreeExecutor.ts',
+  'self_healing/repairExecutor.ts', 'self_healing/recoveryPlanner.ts', 'self_healing/selfHealingManager.ts',
   'core/agents/',
   'memory/secondBrain.ts', 'memory/vault.ts', 'core/obsidianMirror.ts',
   'control/pcControlKernel.ts',
