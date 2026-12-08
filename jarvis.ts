@@ -17,6 +17,7 @@ import 'dotenv/config';
 import { wireExecutionTracing } from './monitoring/traceWiring.js';
 import { startIssueRecording } from './core/issueStore.js';
 import { hasNoWords } from './core/cliInput.js';
+import { handleSelfHealCommand } from './core/selfHealCommands.js';
 import { healthLedger } from './monitoring/healthLedger.js';
 import { configValidator } from './config/configValidator.js';
 import { llmConfig } from './config/llmconfig.js';
@@ -661,6 +662,18 @@ async function startJarvis() {
         return;
       }
 
+      // Self-healing commands (core/selfHealCommands.ts, Phase 4 step 3): "self-heal status", "turn off idle
+      // healing", … A mode switch from the follow-up window (no "Jarvis") changes nothing.
+      const heal = handleSelfHealCommand(text, { source: 'voice', viaWake: !viaFollowUp });
+      if (heal) {
+        console.log(`[JARVIS] ${heal.text}`);
+        sttJsLog('STT_SELF_HEAL_COMMAND', text, 'self-healing command');
+        nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
+        nodeBridge.speakToClients(heal.spoken);
+        heal.settled?.then((report) => console.log(`[JARVIS] ${report}`)).catch(() => { /* the repair runner logs its own failure */ });
+        return;
+      }
+
       // Drop low-value fragment (under 2 words unless they match action verbs, stop triggers, or registered aliases)
       const cleanInput = text.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
       const words = cleanInput.split(/\s+/).filter(Boolean);
@@ -969,6 +982,16 @@ function startCLI() {
     if (input.toLowerCase() === 'tools') {
       const { toolRegistryV2 } = await import('./core/toolRegistryV2.js');
       console.log('[JARVIS] Registered tools:', toolRegistryV2.names().join(', '));
+      rl.prompt();
+      return;
+    }
+
+    // Self-healing commands (core/selfHealCommands.ts, Phase 4 step 3): self-heal status | now | issues | history |
+    // idle on/off | conversation on/off, and plain phrasings. "heal yourself" still goes to the orchestrator.
+    const heal = handleSelfHealCommand(input, { source: 'cli', viaWake: true });
+    if (heal) {
+      console.log(`[JARVIS] ${heal.text}`);
+      heal.settled?.then((report) => { console.log(`[JARVIS] ${report}`); rl.prompt(); }).catch(() => { /* the repair runner logs its own failure */ });
       rl.prompt();
       return;
     }

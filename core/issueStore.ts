@@ -78,6 +78,8 @@ const MAX_CLOSED_ISSUES = 1000;
 const ROTATE_BYTES = 2 * 1024 * 1024;
 const KEEP_ROTATED = 10;
 const MESSAGE_CAP = 500;
+/** At most this many related issues, causes, notes and attempts are kept per issue. */
+const MAX_ANALYSIS = 10;
 
 export interface OccurrenceInput {
   /** Which part of JARVIS: "tool:open_app", "service:tts", "brain_to_llm", "orchestrator", … */
@@ -113,6 +115,36 @@ export interface Occurrence {
   /** Redacted, at most 500 characters. */
   message: string;
   source: SourceLocation;
+}
+
+/** Another issue that may be connected to this one, and why (core/issueRelations.ts). */
+export interface RelatedIssue {
+  issueId: string;
+  /** The evidence: same request, same source file, failed within N minutes, same component, … */
+  reasons: string[];
+  /** The other issue is closed: it happened before and was fixed (how is in the reasons). */
+  resolved?: boolean;
+}
+
+/** A possible common cause of several issues: a hypothesis with its evidence, never a fact. */
+export interface CommonCause {
+  cause: string;
+  confidence: 'low' | 'medium' | 'high';
+  evidence: string[];
+  issueIds: string[];
+}
+
+/** One of the owner's notes (or a JARVIS lesson) that may help; read only, never changed. */
+export interface NoteHit { path: string; title: string }
+
+/** An earlier repair run that worked on the issue (from core/repairRun.ts). */
+export interface AttemptSummary { runId: string; at: string; result: string; detail: string }
+
+export interface Analysis {
+  related: RelatedIssue[];
+  causes: CommonCause[];
+  notes: NoteHit[];
+  attempts: AttemptSummary[];
 }
 
 export interface Verification {
@@ -151,6 +183,12 @@ export interface Issue {
     hypotheses: string[];
     confidence: 'none' | 'low' | 'medium' | 'high';
     reproduced: 'yes' | 'no' | 'not_tried';
+    /** Filled by an investigation (setAnalysis); replaced, never appended, on the next one. */
+    related?: RelatedIssue[];
+    causes?: CommonCause[];
+    notes?: NoteHit[];
+    attempts?: AttemptSummary[];
+    analyzedAt?: string;
   };
   environment: { platform: string; node: string; commit: string };
   /** RepairRun ids that worked on this issue (core/repairRun.ts). */
@@ -368,6 +406,29 @@ export class IssueStore {
     const issue = this.require(issueId);
     const list = kind === 'fact' ? issue.diagnosis.facts : issue.diagnosis.hypotheses;
     list.push(redact(text).slice(0, MESSAGE_CAP));
+    this.markDirty(issueId);
+    return issue;
+  }
+
+  /**
+   * Save an investigation (Phase 4 step 3): related issues, possible common
+   * causes, notes that may help and earlier repair attempts, in the diagnosis.
+   * A new investigation replaces the previous one (nothing piles up). The
+   * diagnosis confidence becomes the strongest cause's; a cause stays a
+   * possible cause and never becomes a fact. Text is redacted and bounded.
+   */
+  setAnalysis(issueId: string, a: Analysis, at = Date.now()): Issue {
+    const issue = this.require(issueId);
+    const clip = (t: string, n = 300) => redact(String(t ?? '')).slice(0, n);
+    const dx = issue.diagnosis;
+    dx.related = (a.related ?? []).slice(0, MAX_ANALYSIS).map((r) => ({ issueId: r.issueId, reasons: r.reasons.slice(0, 6).map((x) => clip(x)), ...(r.resolved ? { resolved: true } : {}) }));
+    dx.causes = (a.causes ?? []).slice(0, MAX_ANALYSIS).map((c) => ({ cause: clip(c.cause), confidence: c.confidence, evidence: c.evidence.slice(0, 8).map((x) => clip(x)), issueIds: c.issueIds.slice(0, 20) }));
+    dx.notes = (a.notes ?? []).slice(0, MAX_ANALYSIS).map((n) => ({ path: clip(n.path, 240), title: clip(n.title, 120) }));
+    dx.attempts = (a.attempts ?? []).slice(0, MAX_ANALYSIS).map((t) => ({ runId: clip(t.runId, 60), at: clip(t.at, 40), result: clip(t.result, 40), detail: clip(t.detail) }));
+    dx.analyzedAt = new Date(at).toISOString();
+    const rank = { none: 0, low: 1, medium: 2, high: 3 } as const;
+    const strongest = dx.causes.reduce<'none' | 'low' | 'medium' | 'high'>((best, c) => (rank[c.confidence] > rank[best] ? c.confidence : best), 'none');
+    if (strongest !== 'none') dx.confidence = strongest;
     this.markDirty(issueId);
     return issue;
   }
