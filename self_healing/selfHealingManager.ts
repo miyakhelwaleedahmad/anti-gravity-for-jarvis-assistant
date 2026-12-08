@@ -71,7 +71,9 @@ interface ManagedProcess {
   name: string;
   script: string;
   proc: ChildProcess | null;
-  restarts: number;          // HIGH-4: sole restart counter lives here
+  restarts: number;          // HIGH-4: sole restart counter lives here (all restarts this run)
+  /** When each counted restart happened (ms), for the crash window (R2). */
+  restartTimes?: number[];
   disabledAt?: Date;
   /** The automatic restart waiting to start, if any (SH-1). */
   pendingRestart?: ReturnType<typeof setTimeout>;
@@ -88,6 +90,8 @@ export class SelfHealingManager extends EventEmitter {
   private intendedStops = new WeakSet<ChildProcess>();
   private readonly MAX_RESTARTS = 3;
   private readonly RESTART_BACKOFF_MS = 3_000;
+  /** The clock (a stand-in in tests). */
+  private now: () => number = () => Date.now();
   /** How long the watchdog's and the file watcher's restarts wait for the old copy to exit. */
   private stopTimeoutMs = 10_000;
 
@@ -221,8 +225,9 @@ export class SelfHealingManager extends EventEmitter {
     if (!this.countRestart(label, entry)) return;
 
     // Phase 8: use policy-driven backoff if provided, else default exponential
-    const delay = delayMs ?? (this.RESTART_BACKOFF_MS * entry.restarts);
-    console.warn(`[SelfHeal] Scheduling restart of ${label} in ${delay}ms (attempt ${entry.restarts}/${this.MAX_RESTARTS})…`);
+    const recent = this.recentRestarts(entry);
+    const delay = delayMs ?? (this.RESTART_BACKOFF_MS * recent);
+    console.warn(`[SelfHeal] Scheduling restart of ${label} in ${delay}ms (attempt ${recent}/${this.MAX_RESTARTS})…`);
     entry.pendingRestart = setTimeout(() => {
       entry.pendingRestart = undefined;
       if (entry.replacing || this.isRunning(entry.proc)) {
@@ -233,17 +238,42 @@ export class SelfHealingManager extends EventEmitter {
     }, delay);
   }
 
-  /** Counts one restart; false when that trips the circuit breaker (the service is then disabled). */
+  /**
+   * The crash window (R2, owner-approved 2026-12-08): only restarts within the
+   * last JARVIS_SELFHEAL_RESTART_WINDOW_MIN minutes (default 30) count towards
+   * the limit. Before, the count never went down, so three crashes hours apart
+   * switched a service off for the rest of the run.
+   */
+  private restartWindowMs(): number {
+    const min = Number(process.env['JARVIS_SELFHEAL_RESTART_WINDOW_MIN']);
+    return (Number.isFinite(min) && min >= 1 && min <= 1440 ? min : 30) * 60_000;
+  }
+
+  /** Counted restarts within the window (older ones are dropped). */
+  private recentRestarts(entry: ManagedProcess): number {
+    const since = this.now() - this.restartWindowMs();
+    entry.restartTimes = (entry.restartTimes ?? []).filter((t) => t > since);
+    return entry.restartTimes.length;
+  }
+
+  /**
+   * Counts one restart; false when that trips the circuit breaker (the service
+   * is then disabled): three restarts within the window are allowed, the
+   * fourth crash within it switches the service off.
+   */
   private countRestart(label: string, entry: ManagedProcess): boolean {
     entry.restarts += 1;  // HIGH-4: count incremented only here
+    entry.restartTimes = [...(entry.restartTimes ?? []), this.now()];
+    const recent = this.recentRestarts(entry);
 
-    if (entry.restarts > this.MAX_RESTARTS) {
+    if (recent > this.MAX_RESTARTS) {
+      const minutes = Math.round(this.restartWindowMs() / 60_000);
       entry.disabledAt = new Date();
       repairExecutor.circuitBreak(label);
       // Phase 8: record circuit break in analytics + alert
-      failureAnalytics.record(label, 'circuit_break', `Disabled after ${entry.restarts} restarts`);
-      alertManager.critical(label, `Module "${label}" circuit-broken after ${entry.restarts} crashes`, 'SelfHealingManager');
-      console.error(`[SelfHeal] 🔴 Circuit breaker: ${label} crashed ${entry.restarts} times. DISABLED.`);
+      failureAnalytics.record(label, 'circuit_break', `Disabled after ${recent} restarts within ${minutes} min`);
+      alertManager.critical(label, `Module "${label}" circuit-broken after ${recent} crashes within ${minutes} min`, 'SelfHealingManager');
+      console.error(`[SelfHeal] 🔴 Circuit breaker: ${label} crashed ${recent} times within ${minutes} min. DISABLED.`);
       nodeBridge.speakToClients(`Sir, my ${label} module has failed repeatedly and has been disabled.`);
       return false;
     }
@@ -339,7 +369,7 @@ export class SelfHealingManager extends EventEmitter {
     const entry = [...this.processes.values()].find(
       (p) => p.name.toLowerCase() === failure.module.toLowerCase()
     );
-    const currentRestarts = entry?.restarts ?? 0;
+    const currentRestarts = entry ? this.recentRestarts(entry) : 0;
 
     const plan = planRecovery(failure, currentRestarts + 1, this.MAX_RESTARTS);
 
