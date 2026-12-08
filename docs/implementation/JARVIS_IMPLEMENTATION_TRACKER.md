@@ -33,14 +33,14 @@ COMPLETE needs implementation **and** test evidence **and** the approvals; a PC-
 | Phase | Status | Gate |
 |---|---|---|
 | 0 Read-only audit | COMPLETE | approved by the owner 2026-11-15 |
-| 1A Gateway foundation | VERIFYING | implemented and tested on Linux; waits for the owner's review, the independent review (05b) and the owner's PC check. Run: `ai_workflows/runs/2026-11-15_phase1a-model-gateway/` |
-| 1B Providers (Gemini, OpenAI research, Claude routes) | BLOCKED | waits for 1A implemented, tested and reviewed (owner condition), and docs verification (MM-004) |
-| 2 Decisions and arbitration | NOT_STARTED | — |
-| 3 Claude software engineering | NOT_STARTED | — |
+| 1A Gateway foundation | COMPLETE | merged (`040cd5e`); reviews in `ai_workflows/runs/2026-11-15_phase1a-model-gateway/`; in daily use on the owner's PC (Gemini calls in `data/usage/model_usage.jsonl`, 2026-11-30 to 2026-12-06). Updated 2026-12-07 |
+| 1B Providers (Gemini, OpenAI research, Claude routes) | BLOCKED | 1A is done; still waits for the docs verification (MM-004). No run record or commit for 1B was found on 2026-12-07. Gemini is in use through its OpenAI-compatible endpoint (Phase 1A routing), which is not the 1B work |
+| 2 Decisions and arbitration | VERIFYING | step 1, the Jev 1.13 client (PR #33, `ai_workflows/runs/2026-12-04_jev-decisions-step1/`; PC probe 2026-12-05: 5/5 answered, median 0.8 s); step 2, Jev first as the goal judge (PR #34, `2026-12-05_jev-goal-judge/`). Waits for the owner's PC check of the goal judge (`JARVIS_JEV_ENABLED=true`). Arbitration between models' answers: not planned yet |
+| 3 Claude software engineering | VERIFYING | G0-09 (code repair refuses protected files: `3bdc962`, `6c29ed0`, PR #7), G0-10 and G0-11 (small edits, an honest "fails before": `e3d4568`, PR #9). The rest of the phase's scope was not re-checked on 2026-12-07 |
 | 4 Self-healing improvements | NOT_STARTED | — |
 | 5 Camera and vision | NOT_STARTED | needs the PC hardware readings first |
 | 6 Adaptive infographics | NOT_STARTED | — |
-| 7 Observability | NOT_STARTED | — |
+| 7 Observability | IMPLEMENTING | usage report `pnpm usage` (`monitoring/usageReport.ts`, 2026-12-07); the ledger itself since Phase 1A |
 | 8 System verification on the PC | NOT_STARTED | — |
 
 ## Problems found at Gate 0 (IDs used by the tasks below)
@@ -111,16 +111,16 @@ Each task's problem, root cause, before/after behaviour, files, tests and risks 
 | MM-1A-22 | Retry policy kept as implemented (same provider again only after a model-specific failure; route time-out, auth, network, rate limit, server, unrecognised and refusals are provider-wide) | owner decision 2026-11-15 | `.env.example` | COMPLETE | `modelRouteRound3Test`, `reviewRound3FixesTest` | documented in `.env.example` |
 | MM-1A-20 | Review fixes M1, M3, L1, L4, L5, L6, N1 (configured coding agent, empty answer); doc fixes L2, L3, N2 | review round 3 | ★`core/agents/behaviors/toolLoop.ts`, ★`bridge/modelRouter.ts`, `bridge/modelCategories.ts`, `bridge/providerGuard.ts` (comment), `.env.example` | VERIFYING | new `reviewRound3FixesTest` | FAIL before (4 passed, 13 failed; N1: 17 passed, 3 failed) → PASS (`evidence/round3-review-fixes/`); follow-up review `INDEPENDENT_REVIEW_ROUND3_FIXES.md`: APPROVE WITH CONDITIONS; N1 fix not re-reviewed |
 
-**Proposals waiting for the owner (not done; protected or outside the M1–M3 approval):**
+**Proposals (statuses updated 2026-12-07; none is waiting for the owner now):**
 
 | ID | Proposal | File(s) | Status |
 |---|---|---|---|
 | MM-1A-P1 | QA never ends COMPLETED without its model (exact diff in `REVIEW_HANDOVER.md` §5) | ★`core/agents/behaviors/toolLoop.ts` | APPROVED, implemented as MM-1A-18 |
-| MM-1A-P2 | goalVerifier keeps the review's failure reason in the check's evidence | `core/goalVerifier.ts:132-158` | READY_FOR_APPROVAL |
+| MM-1A-P2 | goalVerifier keeps the review's failure reason in the check's evidence | `core/goalVerifier.ts:132-158` | COMPLETE: `8a74e75` (PR #2), `ai_workflows/runs/2026-11-24_p2-goal-verifier-reason/` |
 | MM-1A-P3 | Strict in-adapter model routing: exact model on strict routes (no Gemini/Groq fast-model swap or cooldown start, no reuse of a non-strict cached reply, no Claude server-side fallbacks); adapters return the reported model; the router accepts a strict reply only when the reported identity matches (fail closed); strict routes not streamed; a strict route that would be sent as another model is refused | ★`bridge/groqProvider.ts`, ★`bridge/anthropicProvider.ts`, `bridge/openaiProvider.ts`, `bridge/llmTypes.ts`, ★`bridge/modelRouter.ts` | VERIFYING: `strictModelIdentityTest`, `claudePrimaryStrictTest`, `gapReviewFixesTest` (fail-before on c4ac909 and on the pre-fix tree; `evidence/gap-closure/`, `evidence/gap-review-fixes/`). Live provider model strings: PC check |
 | MM-1A-P4 | Independent QA enforcement: `JARVIS_QA_REQUIRE_INDEPENDENT` (true / false / unset = required when QA has its own setting); fail closed before any model call and after a reply that reports no model or one of coding's; identities compared (alias and dated id); `data.independence`; QA wording | ★`core/agents/behaviors/toolLoop.ts`, ★`bridge/modelRouter.ts`, `bridge/modelCategories.ts`, ★`core/agents/specialists.ts` | VERIFYING: `independentQaTest`, `gapReviewFixesTest` |
-| MM-1A-P5 | Router follow-ups L5 (dashboard text), L6 (refuse document/audio parts), L8 (refusal records on streams), L9 (time limit on routed streams) | ★`bridge/modelRouter.ts` | READY_FOR_APPROVAL |
-| MM-1A-P6 | Add `bridge/modelCategories.ts`, `bridge/providerGuard.ts`, `bridge/usageLedger.ts` to `RUNTIME_PROTECTED_FILES.md`; code repair's `FORBIDDEN_PATHS` (G0-09, Phase 3) | docs, Phase 3 | READY_FOR_APPROVAL |
+| MM-1A-P5 | Router follow-ups L5 (dashboard text), L6 (refuse document/audio parts), L8 (refusal records on streams), L9 (time limit on routed streams) | ★`bridge/modelRouter.ts` | COMPLETE: L5, L8, L9 `f3ac628`, `19fa44b` (PR #6); L6 `e8baf32` (PR #8) |
+| MM-1A-P6 | Add `bridge/modelCategories.ts`, `bridge/providerGuard.ts`, `bridge/usageLedger.ts` to `RUNTIME_PROTECTED_FILES.md`; code repair's `FORBIDDEN_PATHS` (G0-09, Phase 3) | docs, Phase 3 | COMPLETE: the three files are listed in `ai_workflows/_config/RUNTIME_PROTECTED_FILES.md`; `FORBIDDEN_PATHS` `3bdc962`, `6c29ed0` (PR #7) |
 | MM-1A-P8 | Helpers of a configured coding_agent / qa_agent inherit its strict route (owner decision 2026-11-15); implemented as MM-1A-21 | ★`core/agents/behaviors/toolLoop.ts`, `bridge/modelCategories.ts`, `bridge/llmTypes.ts`, ★`bridge/modelRouter.ts` | APPROVED, implemented as MM-1A-21 |
 | MM-1A-P9 | Research-path inheritance: the research flow keeps its workers; on a strict coding lineage every model call uses the coding model, `askJson` never falls back to rules, model failures and used-up budgets fail the parent, failed model workers are not retried | ★`core/agents/behaviors/common.ts`, ★`core/agents/behaviors/research.ts`, ★`core/agents/agentManager.ts`, ★`core/agents/agentContextApi.ts` | VERIFYING: `lineageInheritanceTest`, `gapReviewFixesTest` (L3) |
 | MM-1A-N1N2 | N1: inheritance by lineage from the registry, never task input (the input key is gone). N2: `possibleTargets` lists every model an agent can be answered by, failover included | ★`core/agents/agentManager.ts`, ★`core/agents/agentContextApi.ts`, ★`core/agents/behaviors/toolLoop.ts`, `bridge/modelCategories.ts`, ★`bridge/modelRouter.ts` | VERIFYING: `lineageInheritanceTest`, `independentQaTest` |
@@ -134,7 +134,7 @@ Each task's problem, root cause, before/after behaviour, files, tests and risks 
 | OpenAI research | NOT FOUND (generic Chat Completions fallback only; Responses API is Phase 1B) |
 | Claude coding / review | code repair (`JARVIS_MODEL_CODING` / `REVIEW`, strict) and agents (`JARVIS_MODEL_AGENT_CODING_AGENT` / `QA_AGENT`, strict; helpers inherit) since Phase 1A; no live call made |
 | Independent QA | Enforced when required (`JARVIS_QA_REQUIRE_INDEPENDENT`; unset = when QA has its own setting) since the gap closure; a coding helper's own setting is counted (MM-1A-24); identity compared by key (the forms listed in `.env.example` fold, including gateway `vendor/` and Anthropic-style Bedrock ids; a Vertex `-vN@date` after a word and other vendors' Bedrock versions do not; floating aliases are unknown); live identity strings: PC check |
-| Decision provider (Jev) | NOT FOUND; first-party API not verified |
+| Decision provider (Jev) | Jev 1.13 through OpenRouter's Decisions API (`core/decisions/jevClient.ts`), off by default (`JARVIS_JEV_ENABLED`). Verified on the owner's PC with `scripts/jevProbe.ts` (2026-12-05). Used only as the goal judge (Phase 2 step 2); that use is not yet checked on the PC |
 
 ## Vision and camera status
 
@@ -149,9 +149,7 @@ Three levels exist in code (`core/repairRun.ts`, `core/codeRepair.ts`); Phase 4 
 - G0-09 … G0-13 belong to later phases. G0-15 needs the owner's PC.
 - Accepted (documented): L2, a non-rate-limit error does not reset the breaker count (the Gemini/Groq client's own rule). L3, synchronous ledger I/O, measured on Linux at 6.5 ms for the first read of a full 2 MB file and 0.011 ms per append; still to be measured cold on the owner's hard disk.
 - 1A follow-ups (not regressions):
-  - An explicit route time limit is not applied to streamed routes (MM-1A-P5).
-  - `AnthropicProvider.lastStreamUsage` is per instance, so two concurrent Claude streams can swap token counts (pre-existing).
-  - Usage records are not yet shown anywhere (Phase 7).
+  - Fixed: an explicit route time limit on streamed routes (MM-1A-P5, `f3ac628`); each Claude stream keeps its own token counts (`000c077`, PR #11); usage records are shown by `pnpm usage` (Phase 7, 2026-12-07).
 
 ## Owner decisions and approvals
 
@@ -166,6 +164,7 @@ Three levels exist in code (`core/repairRun.ts`, `core/codeRepair.ts`); Phase 4 
 | 2026-11-15 | Phase 1A not approved for commit yet. Helpers inherit the configured coding/QA model (else no split); independence enforcement and the verify.ts issue: proposals only; keep the conservative retry policy; a fresh review after the last change; FINAL_APPROVAL_REPORT.md | (summary, not a quote) |
 | 2026-11-16 | Gate 1 for the gap closure approved: P3, P4, P7, P9, N1, N2; decisions D1–D5 (`GAP_CLOSURE_PLAN.md`) | "I approve proceeding with the six approved gap closures." |
 | 2026-11-16 | Low-finding closure plan approved ("Approve plan"); D-1: an inconclusive verification pauses the goal for review | approval prompt |
+| 2026-12-07 | Tracker brought up to date (earlier the owner had asked for it not to be updated); usage report for Phase 7 | "approve all and push it" |
 | 2026-11-15 | Standing rules: no test weakening, no broad rewrites, no unneeded dependencies or paid services, local-first, keep approval gate and self-healing security, code repair never edits protected files without approval, `main` untouched, no commit/push/merge without approval, no 1B before 1A is implemented, tested and reviewed | "Additional requirements" |
 
 ## Final acceptance criteria
