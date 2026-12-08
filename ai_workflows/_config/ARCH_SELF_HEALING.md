@@ -10,7 +10,7 @@
 
 | File | Role |
 |---|---|
-| `selfHealingManager.ts` | Single entry point: launches and restarts the Python services, backoff, circuit break at 3 |
+| `selfHealingManager.ts` | Single entry point: launches and restarts the Python services, backoff; three restarts are allowed, and the fourth crash within 30 minutes switches the service off (`JARVIS_SELFHEAL_RESTART_WINDOW_MIN`); crashes further apart do not add up |
 | `failureDetector.ts` | Watches Python child processes and WebSocket events |
 | `failureClassifier.ts` | Classifies raw errors (shares `core/failureSignature.ts`) |
 | `recoveryPlanner.ts` → `repairExecutor.ts` | Decide and run the recovery action |
