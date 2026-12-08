@@ -22,6 +22,9 @@
  *   honest            a failed write is reported as failed, never as synced
  *
  * The issue store (core/issueStore.ts) is the authority; a note is a mirror.
+ * Since Phase 4 step 3 a note also shows the issue's latest investigation:
+ * related errors linked, possible causes with confidence and evidence, links
+ * to the owner's notes that may help (read, never written), earlier repairs.
  */
 
 import * as fs from 'fs';
@@ -119,6 +122,7 @@ export function renderNote(issue: Issue): string {
     ...issue.diagnosis.facts.map((f) => `- Fact: ${f}`),
     ...issue.diagnosis.hypotheses.map((h) => `- Hypothesis: ${h}`),
     '',
+    ...investigation(issue),
     '## Recent occurrences',
     '',
     '| Time | Correlation | Location | Message |',
@@ -134,6 +138,43 @@ export function renderNote(issue: Issue): string {
     '',
   ];
   return redact(lines.join('\n'));
+}
+
+/** Text safe inside an Obsidian link: no brackets, bar or line break. */
+function linkText(s: string): string {
+  return String(s).replace(/[[\]|\r\n]/g, ' ').trim();
+}
+
+/**
+ * The latest investigation (Phase 4 step 3; core/selfHealService.ts): related
+ * errors as links to their notes, possible causes with confidence and
+ * evidence, the owner's notes that may help (links only; those notes are
+ * never written), and earlier repair attempts. Nothing when never investigated.
+ */
+function investigation(issue: Issue): string[] {
+  const d = issue.diagnosis;
+  if (!d.analyzedAt) return [];
+  const out = [`_Investigated ${d.analyzedAt}._`, ''];
+  out.push('## Related errors', '');
+  if (d.related?.length) out.push(...d.related.map((r) => `- [[${r.issueId}]]${r.resolved ? ' (fixed before)' : ''}: ${r.reasons.join('; ')}`));
+  else out.push('- None found.');
+  out.push('', '## Possible common causes', '');
+  if (d.causes?.length) {
+    for (const c of d.causes) {
+      out.push(`- **${c.confidence} confidence:** ${c.cause}${c.issueIds.length > 1 ? ` (${c.issueIds.filter((id) => id !== issue.issueId).map((id) => `[[${id}]]`).join(', ')})` : ''}`);
+      out.push(`  - Evidence: ${c.evidence.join('; ')}`);
+    }
+  } else {
+    out.push('- None found: no evidence links this error to others.');
+  }
+  out.push('', '## Notes that may help', '');
+  if (d.notes?.length) out.push(...d.notes.map((n) => `- [[${linkText(n.path.replace(/\.md$/i, ''))}|${linkText(n.title)}]]`));
+  else out.push('- None found in the vault.');
+  out.push('', '## Previous repair attempts', '');
+  if (d.attempts?.length) out.push(...d.attempts.map((t) => `- ${t.runId} (${t.at}): ${t.result}. ${t.detail}`));
+  else out.push('- None.');
+  out.push('');
+  return out;
 }
 
 function writeAtomic(file: string, text: string): void {
