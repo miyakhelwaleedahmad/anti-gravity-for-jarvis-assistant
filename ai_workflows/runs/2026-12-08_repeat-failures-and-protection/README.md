@@ -46,12 +46,26 @@ files stay allowed. The owner can still change them, with approval.
   `selfCheckTest` 77, all passing. After: the same.
 - New `tests/repairRecurrenceTest.ts` (stand-in store, ledger and restarts):
   8 passed, 8 failed before (the passes are the unchanged controls); 16 passed
-  after.
+  after (20 with the review checks below).
 - Deliberate-bug checks, each caught: recurrence never marked (7 fail); marked
   only above the limit (7); a recurring issue no longer restarted (9);
   `repairExecutor.ts` left off the protected list (1 here, and 2 in
   `protectedPathsP6Test`).
 - Typecheck clean; full CI suite: 309 passed, 0 failed, 9 skipped (Windows-only or live tests).
+
+## Review of PR #54 (Graphify bot), both fixed
+
+- **P2: the reported "last error" was the first error.** An issue's
+  `summary` is set when it is created. The note now uses the latest
+  occurrence's message (redacted, first line).
+- **P3: the warning was copied to other issues.** Issues restarted together
+  (one service) shared the most recurring plan, so a fresh issue got the
+  recurring one's warning in its next action and history. Each issue now
+  carries only its own warning; the run's report item and reply still name the
+  most recurring one.
+- Checks added first and seen failing (18 passed, 2 failed), then 20 passed.
+  The existing tests unchanged: `repairRunTest` 82, `protectedPathsP6Test` 43,
+  `codeRepairTest` 43, `issueStoreTest` 81, `selfCheckTest` 77.
 
 ## What is left
 

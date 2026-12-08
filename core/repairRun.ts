@@ -129,7 +129,9 @@ function recurrenceLimit(): number {
 
 function withRecurrence(issue: Issue, plan: Extract<RepairPlan, { kind: 'restart' }>): RepairPlan {
   if (issue.recurrenceCount < recurrenceLimit()) return plan;
-  return { ...plan, recurring: { count: issue.recurrenceCount, lastError: redact(issue.summary).slice(0, 120) } };
+  // The latest occurrence's error: the summary is the first one's (Graphify review of PR #54, P2).
+  const last = issue.recent[issue.recent.length - 1]?.message ?? issue.summary;
+  return { ...plan, recurring: { count: issue.recurrenceCount, lastError: redact(String(last).split('\n')[0] ?? '').slice(0, 120) } };
 }
 
 /** What to say about a service whose issue keeps coming back. */
@@ -352,6 +354,10 @@ export class RepairRunner {
     if (!this.deps.connected || !this.deps.speakProbe) await ensureBridge();
     const deadline = Date.parse(run.startedAt) + run.budget.maxMinutes * 60_000;
     const byLabel = new Map<string, { plan: Extract<RepairPlan, { kind: 'restart' }>; issues: Issue[] }>();
+    // Each issue's own recurrence: the warning goes only on the issue that keeps coming back,
+    // not on every issue restarted with it (Graphify review of PR #54, P3).
+    const own = new Map<string, Recurring | undefined>(work.map((w) => [w.issue.issueId, w.plan.recurring]));
+    const ownSentence = (issueId: string, label: string) => { const r = own.get(issueId); return r && recurringSentence(label, r); };
     for (const w of work) {
       const g = byLabel.get(w.plan.label) ?? { plan: w.plan, issues: [] };
       // The group reports the most recurring of its issues (R1).
@@ -363,7 +369,7 @@ export class RepairRunner {
     const outcomes: RunStatus[] = [];
 
     for (const { plan, issues } of byLabel.values()) {
-      for (const issue of issues) this.toRepairing(issue, run.runId, plan.recurring && recurringSentence(plan.label, plan.recurring));
+      for (const issue of issues) this.toRepairing(issue, run.runId, ownSentence(issue.issueId, plan.label));
       let lastCause: string | undefined;
       let ended: RunStatus | undefined;
       const done = run.attempts.filter((a) => a.label === plan.label).length;
@@ -403,7 +409,8 @@ export class RepairRunner {
           attempt.result = 'waiting';
           for (const i of issues) {
             const cur = this.store.get(i.issueId);
-            if (cur && cur.status === 'REPAIRING') this.store.transition(cur.issueId, 'VERIFYING', 'restarted and reconnected; waiting for a real outcome', { nextAction: `speak to JARVIS: the issue closes when ${ledgerLabel(plan.pipeline)} works again${plan.recurring ? `. ${recurringSentence(plan.label, plan.recurring)}. ${RECURRING_ADVICE}` : ''}` });
+            const again = ownSentence(i.issueId, plan.label);
+            if (cur && cur.status === 'REPAIRING') this.store.transition(cur.issueId, 'VERIFYING', 'restarted and reconnected; waiting for a real outcome', { nextAction: `speak to JARVIS: the issue closes when ${ledgerLabel(plan.pipeline)} works again${again ? `. ${again}. ${RECURRING_ADVICE}` : ''}` });
           }
           this.itemFor(run, plan, issues, 'NOT_VERIFIED', check.evidence);
           ended = 'WAITING_FOR_EVIDENCE';

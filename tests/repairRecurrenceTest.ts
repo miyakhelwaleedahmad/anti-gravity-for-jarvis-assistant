@@ -71,13 +71,16 @@ function world() {
   return { store, ledger, runner, restarts, notes };
 }
 
-/** A speech-recognition failure that was fixed and came back `times` times (the ledger's success resolves it). */
+/**
+ * A speech-recognition failure that was fixed and came back `times` times (the ledger's success resolves it).
+ * The first occurrence exits with code 1, the later ones with code 2: one issue (numbers are not part of the
+ * signature), and the latest error is the one to report (Graphify review of PR #54, P2).
+ */
 function recurring(w: ReturnType<typeof world>, times: number) {
-  const msg = 'Process exited with code 1 (stt.py)';
-  let issue = w.store.recordOccurrence({ component: 'service:stt', pipeline: 'stt_to_brain', message: msg }).issue;
+  let issue = w.store.recordOccurrence({ component: 'service:stt', pipeline: 'stt_to_brain', message: 'Process exited with code 1 (stt.py)' }).issue;
   for (let i = 0; i < times; i++) {
     w.ledger.record('stt_to_brain', true, 'a transcript was produced');
-    issue = w.store.recordOccurrence({ component: 'service:stt', pipeline: 'stt_to_brain', message: msg }).issue;
+    issue = w.store.recordOccurrence({ component: 'service:stt', pipeline: 'stt_to_brain', message: 'Process exited with code 2 (stt.py)' }).issue;
   }
   return w.store.get(issue.issueId)!;
 }
@@ -97,11 +100,27 @@ console.log('\n=== R1: a failure that keeps coming back ===\n');
   const run = await settled;
   ok('4. nothing new runs on its own: one restart, as before', w.restarts.join() === 'STT', w.restarts.join());
   const item = run.items.find((i) => /speech recognition/.test(i.name));
-  ok('2. the report item says it, with the last error', !!item && /came back 3 times/.test(item.detail) && /restarts are not holding/.test(item.detail) && /exited with code 1/.test(item.detail), item?.detail);
+  ok('2. the report item says it, with the last error (the latest occurrence, not the first)', !!item && /came back 3 times/.test(item.detail) && /restarts are not holding/.test(item.detail) && /exited with code 2/.test(item.detail) && !/code 1/.test(item.detail), item?.detail);
   ok('2. the spoken result says it, without over-claiming', /keeps coming back/.test(spokenResult(run)) && !overclaims(spokenResult(run)), spokenResult(run));
   ok('2. "why can\'t you fix it" explains it', /restarts are not holding/.test(w.runner.explainBlock()), w.runner.explainBlock());
   const after = w.store.get(issue.issueId)!;
   ok('2. the issue\'s next action says it (shown in its Obsidian note)', /restarts are not holding/.test(after.nextAction ?? '') && /propose a code repair/.test(after.nextAction ?? ''), after.nextAction);
+}
+
+// 2: two speech-recognition issues repaired together, only one recurring: the warning stays on its own issue
+// (Graphify review of PR #54, P3).
+{
+  const w = world();
+  const rec = recurring(w, 3);
+  const fresh = w.store.recordOccurrence({ component: 'stt_to_brain', pipeline: 'stt_to_brain', message: 'speech recognition stream stalled' }).issue;
+  ok('(setup) two open speech-recognition issues, one recurring', rec.issueId !== fresh.issueId && fresh.recurrenceCount === 0, `${rec.issueId} ${fresh.issueId}`);
+  const { settled } = w.runner.start('all', 'cli');
+  await settled;
+  const recAfter = w.store.get(rec.issueId)!;
+  const freshAfter = w.store.get(fresh.issueId)!;
+  ok('2. the recurring issue carries the warning', /restarts are not holding/.test(recAfter.nextAction ?? ''), recAfter.nextAction);
+  ok('2. …the other issue, repaired in the same run, does not', !/not holding/.test(freshAfter.nextAction ?? '') && !freshAfter.history.some((h) => /not holding/.test(h.reason)), freshAfter.nextAction);
+  ok('2. one restart for both, as before', w.restarts.join() === 'STT', w.restarts.join());
 }
 
 // 3: below the limit, and other kinds.
