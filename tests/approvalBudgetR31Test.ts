@@ -784,42 +784,71 @@ try {
     const child = path.join(workspace, 's1-child.mts');
     fs.writeFileSync(child, `
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// A busy machine (GitHub's Windows runner, 2026-12-07 and 2026-12-08): the process gets no time for a while.
+const busy = process.argv[4]?.endsWith('-busy');
+const block = (ms: number) => { if (!busy) return; const end = performance.now() + ms; while (performance.now() < end) { /* busy */ } };
 const { approvalGate } = await import(process.argv[2]);
 const { buildApprovalRequest } = await import(process.argv[3]);
 approvalGate.attachConsole();
 const r: Record<string, unknown> = {};
-if (process.argv[4] === 'withdrawal') {
+if (process.argv[4]?.startsWith('withdrawal')) {
   // T2: a real withdrawal (a tool call cancelled while its question is open), then the next question.
   const { toolExecutionSandbox } = await import(process.argv[5]);
   const ac = new AbortController();
   const call = toolExecutionSandbox.run({ name: 't2', riskLevel: 'high', async execute() { return String(await approvalGate.requestApproval('T2 withdrawn', 'The T2 withdrawn thing')); } }, {}, ac.signal);
   await sleep(100);
+  // The measured times (performance.now, ms): around the withdrawal, around the next question, at the measurement.
+  const t: Record<string, number> = {};
+  t.withdrawnFrom = performance.now();
   ac.abort();
   await call;
+  t.withdrawnBy = performance.now();
+  block(350);
+  t.askedFrom = performance.now();
   const next = approvalGate.requestApproval('T2 next', 'The T2 next thing');
+  while (!(approvalGate as any).pending) await sleep(1);
+  t.askedBy = performance.now();
   await sleep(100);
+  block(350);
   const p = (approvalGate as any).pending;
   r.open = approvalGate.pendingRequest()?.action === 'T2 next';
-  r.typedIn = p ? p.consoleFrom - Date.now() : 'none';
-  r.expiresIn = p ? p.expiresAt - Date.now() : 'none';
+  const nowWall = Date.now();
+  t.measured = performance.now();
+  r.typedIn = p ? p.consoleFrom - nowWall : 'none';
+  r.expiresIn = p ? p.expiresAt - nowWall : 'none';
+  r.t = t;
   r.staleTaken = approvalGate.offerConsoleAnswer('yes');
   r.stillOpen = approvalGate.pendingRequest()?.action === 'T2 next';
   r.decided = await Promise.race([next.then(() => true), sleep(50).then(() => false)]);
   console.log('S1RESULT ' + JSON.stringify(r));
   process.exit(0);
 }
+const t: Record<string, number> = {};
+t.plainFrom = performance.now();
 const plain = approvalGate.requestApproval('S1 plain', 'The S1 plain thing');
+while (!(approvalGate as any).pending) await sleep(1);
+t.plainBy = performance.now();
 await sleep(100);
+block(350);
 const p = (approvalGate as any).pending;
 r.open = !!approvalGate.pendingRequest();
-r.expiresIn = p ? p.expiresAt - Date.now() : 'none';
+let nowWall = Date.now();
+t.plainMeasured = performance.now();
+r.expiresIn = p ? p.expiresAt - nowWall : 'none';
 r.yesTaken = approvalGate.offerConsoleAnswer('yes');
 r.approved = await plain;
+t.goalFrom = performance.now();
 void approvalGate.requestApproval(buildApprovalRequest({ tool: 'test_s1_goal', action: 'close', target: 'the S1 goal thing', risk: 2, reason: 'test', source: 'cli', goal: { goalId: 'g-s1', goalTaskId: 't-s1', title: 'S1' } }));
+while (!(approvalGate as any).pending) await sleep(1);
+t.goalBy = performance.now();
 await sleep(100);
+block(350);
 const g = (approvalGate as any).pending;
-r.goalTypedIn = g ? g.consoleFrom - Date.now() : 'none';
-r.goalExpiresIn = g ? g.expiresAt - Date.now() : 'none';
+nowWall = Date.now();
+t.goalMeasured = performance.now();
+r.goalTypedIn = g ? g.consoleFrom - nowWall : 'none';
+r.goalExpiresIn = g ? g.expiresAt - nowWall : 'none';
+r.t = t;
 console.log('S1RESULT ' + JSON.stringify(r));
 process.exit(0);
 `);
@@ -839,29 +868,56 @@ process.exit(0);
     });
     const values: Array<string | undefined> = ['abc', '-5', 'NaN', 'Infinity', undefined, '2500'];
     const bigValues = ['60000', '60001', '1e7', '2147483647'];
-    const [results, bigResults] = await Promise.all([
+    // The same cases on a busy machine: the child is blocked 350 ms before each measurement (and before
+    // the question after a withdrawal), as GitHub's Windows runner was when T2 failed (2026-12-07, 2026-12-08).
+    const busyValues: Array<string | undefined> = [undefined, '2500'];
+    const busyBigValues = ['60000', '2147483647'];
+    const [results, bigResults, busyResults, busyBigResults] = await Promise.all([
       Promise.all(values.map((v) => runChild(v))),
       Promise.all(bigValues.map((v) => runChild(v, 'withdrawal'))),
+      Promise.all(busyValues.map((v) => runChild(v, 'goal-busy'))),
+      Promise.all(busyBigValues.map((v) => runChild(v, 'withdrawal-busy'))),
     ]);
     const between = (x: unknown, lo: number, hi: number) => typeof x === 'number' && x >= lo && x <= hi;
-    values.forEach((v, i) => {
-      const r = results[i]!;
+    /** Date.now() counts whole milliseconds; performance.now() does not: the two can differ by this much. */
+    const CLOCK_MS = 2;
+    const checkS1 = (v: string | undefined, r: Record<string, any>, busyNote: string) => {
       const grace = v === '2500' ? 2_500 : 1_500;
-      ok(`S1: started with JARVIS_APPROVAL_GRACE_MS=${v === undefined ? '(missing)' : v}: a question stays open with its 30 s deadline, a yes approves it, a goal question's grace is ${grace} ms`,
-        r.open === true && between(r.expiresIn, 29_700, 30_000) && r.yesTaken === true && r.approved === true
-          && between(r.goalTypedIn, grace - 300, grace) && between(r.goalExpiresIn, 29_700, 30_000),
-        JSON.stringify(r).slice(0, 160));
-    });
-    bigValues.forEach((v, i) => {
-      const r = bigResults[i]!;
+      // The time that really passed between asking and measuring, not a fixed allowance (owner-approved,
+      // 2026-12-08): a busy machine passed more than the 300 ms this allowed. On a fast machine the range is
+      // narrower than before. A question starts its clock between being asked and the measurement.
+      const t = r.t ?? {};
+      const plainLo = 30_000 - (t.plainMeasured - t.plainFrom) - CLOCK_MS;
+      const goalLo = grace - (t.goalMeasured - t.goalFrom) - CLOCK_MS;
+      const goalHi = grace - (t.goalMeasured - t.goalBy) + CLOCK_MS;
+      const goalDeadlineLo = 30_000 - (t.goalMeasured - t.goalFrom) - CLOCK_MS;
+      ok(`S1${busyNote}: started with JARVIS_APPROVAL_GRACE_MS=${v === undefined ? '(missing)' : v}: a question stays open with its 30 s deadline, a yes approves it, a goal question's grace is ${grace} ms`,
+        r.open === true && between(r.expiresIn, plainLo, 30_000 + CLOCK_MS) && r.yesTaken === true && r.approved === true
+          && between(r.goalTypedIn, goalLo, Math.min(grace, goalHi)) && between(r.goalExpiresIn, goalDeadlineLo, 30_000 + CLOCK_MS),
+        `${JSON.stringify({ ...r, t: undefined }).slice(0, 140)}; measured ${Math.round(t.goalMeasured - t.goalFrom)} ms`);
+    };
+    const checkT2 = (v: string, r: Record<string, any>, busyNote: string) => {
       const grace = v === '60000' ? 60_000 : 1_500;
       // 100 ms after the next question appears: typed answers count after the rest of the grace,
       // the deadline is 30 s + that rest, and a yes typed then is not taken (no timer overflow, no instant denial).
-      ok(`T2: started with JARVIS_APPROVAL_GRACE_MS=${v}, a question after a withdrawal: grace ${grace} ms, deadline 30 s + the grace, open, a "yes" at once not taken`,
-        r.open === true && between(r.typedIn, grace - 400, grace) && between(r.expiresIn, 30_000 + grace - 400, 30_000 + grace)
+      // The grace runs from the withdrawal. The time that really passed is measured (owner-approved,
+      // 2026-12-08), not allowed for with a fixed 400 ms that a busy machine went over. On a fast machine the
+      // range is narrower than before. The gate holds the rest of the grace to 0..grace.
+      const t = r.t ?? {};
+      const rest = (sinceWithdrawal: number) => Math.min(grace, Math.max(0, grace - sinceWithdrawal));
+      const typedLo = rest(t.askedBy - t.withdrawnFrom) - (t.measured - t.askedFrom) - CLOCK_MS;
+      const typedHi = rest(t.askedFrom - t.withdrawnBy) - (t.measured - t.askedBy) + CLOCK_MS;
+      const deadlineLo = 30_000 + rest(t.askedBy - t.withdrawnFrom) - (t.measured - t.askedFrom) - CLOCK_MS;
+      const deadlineHi = 30_000 + rest(t.askedFrom - t.withdrawnBy) + CLOCK_MS;
+      ok(`T2${busyNote}: started with JARVIS_APPROVAL_GRACE_MS=${v}, a question after a withdrawal: grace ${grace} ms, deadline 30 s + the grace, open, a "yes" at once not taken`,
+        r.open === true && between(r.typedIn, typedLo, Math.min(grace, typedHi)) && between(r.expiresIn, deadlineLo, Math.min(30_000 + grace, deadlineHi))
           && r.staleTaken === true && r.stillOpen === true && r.decided === false,
-        JSON.stringify(r).slice(0, 160));
-    });
+        `${JSON.stringify({ ...r, t: undefined }).slice(0, 140)}; measured ${Math.round(t.measured - t.withdrawnFrom)} ms since the withdrawal`);
+    };
+    values.forEach((v, i) => checkS1(v, results[i]!, ''));
+    bigValues.forEach((v, i) => checkT2(v, bigResults[i]!, ''));
+    busyValues.forEach((v, i) => checkS1(v, busyResults[i]!, ' (busy machine)'));
+    busyBigValues.forEach((v, i) => checkT2(v, busyBigResults[i]!, ' (busy machine)'));
   }
   /** A question inside a tool call, withdrawn by cancelling the call. The monotonic time of the withdrawal. */
   async function withdrawOne(name: string): Promise<number> {
