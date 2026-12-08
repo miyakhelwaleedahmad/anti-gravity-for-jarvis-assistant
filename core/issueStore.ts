@@ -414,7 +414,7 @@ export class IssueStore {
    * Save an investigation (Phase 4 step 3): related issues, possible common
    * causes, notes that may help and earlier repair attempts, in the diagnosis.
    * A new investigation replaces the previous one (nothing piles up). The
-   * diagnosis confidence becomes the strongest cause's; a cause stays a
+   * diagnosis confidence becomes the strongest cause's (none without one); a cause stays a
    * possible cause and never becomes a fact. Text is redacted and bounded.
    */
   setAnalysis(issueId: string, a: Analysis, at = Date.now()): Issue {
@@ -428,7 +428,8 @@ export class IssueStore {
     dx.analyzedAt = new Date(at).toISOString();
     const rank = { none: 0, low: 1, medium: 2, high: 3 } as const;
     const strongest = dx.causes.reduce<'none' | 'low' | 'medium' | 'high'>((best, c) => (rank[c.confidence] > rank[best] ? c.confidence : best), 'none');
-    if (strongest !== 'none') dx.confidence = strongest;
+    // Nothing else sets it: a later investigation that finds no cause sets it back to none (PR #55 review, P2).
+    dx.confidence = strongest;
     this.markDirty(issueId);
     return issue;
   }

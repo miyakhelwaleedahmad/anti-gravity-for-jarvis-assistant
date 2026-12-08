@@ -209,6 +209,10 @@ if (rel) {
     ok('4. related issues, causes, notes and attempts are saved in the diagnosis', dx.related?.some((r: any) => r.issueId === i2.issueId) && dx.causes?.length === causes.length && dx.notes?.[0]?.title === 'Internet drops' && dx.attempts?.[0]?.runId === 'run-20261207100500-0' && typeof dx.analyzedAt === 'string', JSON.stringify(dx).slice(0, 300));
     ok('4. a repeat replaces them: nothing duplicated', dx.related.length === analysis.related.length && dx.notes.length === 1 && dx.attempts.length === 1);
     ok('4. the diagnosis confidence is the strongest cause\'s, and causes are not facts', got.diagnosis.confidence === 'medium' && got.diagnosis.facts.length === 0, `${got.diagnosis.confidence} facts=${got.diagnosis.facts.length}`);
+    // Graphify review of PR #55, P2: a later investigation that finds no cause must not keep the old confidence.
+    store.setAnalysis(i1.issueId, { ...analysis, causes: [] });
+    ok('4. a later investigation with no cause: confidence back to none, no old cause kept', store.get(i1.issueId)!.diagnosis.confidence === 'none' && (store.get(i1.issueId)!.diagnosis as any).causes.length === 0, store.get(i1.issueId)!.diagnosis.confidence);
+    store.setAnalysis(i1.issueId, analysis);
     store.flush();
     const file2 = JSON.parse(fs.readFileSync(path.join(store.dir(), 'issues.json'), 'utf8'));
     const again = new IssueStore(store.dir()).get(i1.issueId)!;

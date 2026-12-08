@@ -108,7 +108,7 @@ runs in the repair runner, notes in the vault.
 
 ## Verification (Linux)
 
-- New `tests/issueRelationsTest.ts` (33 checks) and
+- New `tests/issueRelationsTest.ts` (33 checks; 34 with the review check below) and
   `tests/selfHealCommandsTest.ts` (41 checks). Both failed before the code
   existed (modules missing), and both pass now.
 - They cover:
@@ -151,3 +151,11 @@ runs in the repair runner, notes in the vault.
 - Step 4 (the idle and during-conversation modes, and queueing disruptive
   repairs until the owner is free) waits for approval. Until then the two
   switches are saved but do nothing.
+
+## Review of PR #55 (Graphify bot), fixed
+
+- **P2: an old confidence stayed after a later investigation found no cause.**
+  `setAnalysis()` raised `diagnosis.confidence` but never lowered it. Nothing
+  else sets that field, so each investigation now sets it from its own causes:
+  `none` without one.
+- Check added first and seen failing (33 passed, 1 failed), then 34 passed.
