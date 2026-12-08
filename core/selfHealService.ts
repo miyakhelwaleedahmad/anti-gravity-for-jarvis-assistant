@@ -11,8 +11,8 @@
  *                the last one, Obsidian
  *   setMode()    idle / conversation healing on or off, saved in
  *                data/repairs/self-heal-settings.json. Both are OFF by default
- *                and anything unreadable means off. They do not act yet (step
- *                4 builds them); switching one on says so.
+ *                and anything unreadable means off. They act through
+ *                core/selfHealScheduler.ts (step 4), which attaches itself here.
  *   issues()     the open issues with related issues and possible causes
  *   issue(id)    one issue in detail
  *   history()    earlier repair runs and recently resolved issues
@@ -88,6 +88,24 @@ export interface IssueView {
   causes: CommonCause[];
 }
 
+function envMinutes(name: string, fallback: number, min: number, max: number): number {
+  const n = Number(process.env[name]);
+  return (Number.isFinite(n) && n >= min && n <= max ? n : fallback) * 60_000;
+}
+/** Idle healing starts after this much quiet (JARVIS_SELFHEAL_IDLE_MIN, 1–240, default 3). */
+export function idleAfterMs(): number { return envMinutes('JARVIS_SELFHEAL_IDLE_MIN', 3, 1, 240); }
+/** …and runs at most this often (JARVIS_SELFHEAL_IDLE_GAP_MIN, 5–1440, default 30). */
+export function idleGapMs(): number { return envMinutes('JARVIS_SELFHEAL_IDLE_GAP_MIN', 30, 5, 1440); }
+const minutesText = (ms: number) => `${Math.round(ms / 60_000)} minute${Math.round(ms / 60_000) === 1 ? '' : 's'}`;
+
+/** What the scheduler (core/selfHealScheduler.ts) shares with this service. */
+export interface SchedulerHooks {
+  queued: () => { issueId: string; component: string; queuedAt: string }[];
+  /** Manual or scheduled healing started: the queue is being handled. */
+  onHeal: () => void;
+  onModeChange: (mode: HealMode, on: boolean) => void;
+}
+
 export interface RunView { runId: string; status: string; startedAt: string; finishedAt?: string; summary: string; issueIds: string[] }
 
 export interface Investigation {
@@ -127,7 +145,12 @@ function defaultNotes(query: string): NotesSearch {
 }
 
 export class SelfHealService {
+  private scheduler: SchedulerHooks | null = null;
+
   constructor(private readonly deps: SelfHealDeps = {}) {}
+
+  /** The scheduler attaches itself when it starts and detaches (null) when it stops. */
+  attachScheduler(hooks: SchedulerHooks | null): void { this.scheduler = hooks; }
 
   private get store(): IssueStore { return this.deps.store ?? defaultStore; }
   private get runner(): RepairRunner { return this.deps.runner ?? defaultRunner; }
@@ -173,9 +196,14 @@ export class SelfHealService {
       const now = this.readSettings();
       return { changed: false, idle: now.idle, conversation: now.conversation, text: `${name} could not be saved (${(err as Error).message}); it stays ${now[mode] ? 'on' : 'off'}, sir.` };
     }
+    try { this.scheduler?.onModeChange(mode, on); } catch { /* the scheduler logs its own problems */ }
+    const what = mode === 'idle'
+      ? `after ${minutesText(idleAfterMs())} without conversation, at most once every ${minutesText(idleGapMs())}, I look at new errors and make the permitted repairs (restarts of my own voice services only). I stop the moment you speak`
+      : 'while we talk I record errors and look up related ones at once; repairs that would interrupt you are queued until you finish (a minute of quiet)';
+    const notRunning = this.scheduler ? '' : ' The scheduler is not running in this JARVIS, so nothing acts until it starts.';
     const text = on
-      ? `${name} is now on, sir. The setting is saved; ${mode === 'idle' ? 'healing while you are away' : 'healing during a conversation'} itself is not built yet (the next step), so nothing runs on its own until then. Manual healing works as before.`
-      : `${name} is now off, sir. Saved.`;
+      ? `${name} is now on, sir. Saved: ${what}. Code is never changed without your typed approval.${notRunning}`
+      : `${name} is now off, sir. Saved.${mode === 'conversation' ? ' Queued repairs are dropped.' : ''}`;
     return { changed: true, idle: s.idle, conversation: s.conversation, text };
   }
 
@@ -183,7 +211,8 @@ export class SelfHealService {
 
   status(): {
     detection: 'always on'; recording: 'always on'; idle: boolean; conversation: boolean; manual: 'always available';
-    openIssues: number; running?: RunView; lastRun?: RunView; obsidian: string; text: string;
+    openIssues: number; queued: { issueId: string; component: string; queuedAt: string }[]; scheduler: 'running' | 'not running';
+    running?: RunView; lastRun?: RunView; obsidian: string; text: string;
   } {
     const s = this.settings();
     const open = this.store.active().length;
@@ -193,7 +222,11 @@ export class SelfHealService {
     const obsidian = vault.ok
       ? `issue notes in ${path.join(vault.vault, 'JARVIS', '01 Active Errors')}; your own notes are searched, never changed`
       : `off (${vault.detail})`;
-    const mode = (m: HealMode, on: boolean) => on ? 'on (saved; it acts from the next step, not built yet)' : `off (turn on: self-heal ${m} on)`;
+    const sched = this.scheduler;
+    const mode = (m: HealMode, on: boolean) => on
+      ? (sched ? (m === 'idle' ? `on (after ${minutesText(idleAfterMs())} of quiet, at most every ${minutesText(idleGapMs())})` : 'on (disruptive repairs wait until you finish)') : 'on, but the scheduler is not running, so it does not act')
+      : `off (turn on: self-heal ${m} on)`;
+    const queued = sched?.queued() ?? [];
     const text = [
       'Self-healing status:',
       '  Error detection: on (always)',
@@ -201,6 +234,7 @@ export class SelfHealService {
       `  Idle healing: ${mode('idle', s.idle)}`,
       `  Conversation healing: ${mode('conversation', s.conversation)}`,
       '  Manual healing: always available (self-heal now, or say "Jarvis, heal yourself now")',
+      `  Queued until you finish: ${queued.length}${queued.length ? ` (${queued.map((q) => q.issueId).join(', ')})` : ''}`,
       `  Open issues: ${open}${open ? ' (self-heal issues)' : ''}`,
       `  Repair now: ${running ? `${running.runId} ${running.status}` : 'none running'}`,
       `  Last repair: ${last ? `${last.runId} ${last.status}${last.finishedAt ? ` (${last.finishedAt})` : ''}: ${last.summary}` : 'none yet'}`,
@@ -208,7 +242,7 @@ export class SelfHealService {
     ].join('\n');
     return {
       detection: 'always on', recording: 'always on', idle: s.idle, conversation: s.conversation, manual: 'always available',
-      openIssues: open, ...(running ? { running: runView(running) } : {}), ...(last ? { lastRun: runView(last) } : {}), obsidian, text,
+      openIssues: open, queued, scheduler: sched ? 'running' : 'not running', ...(running ? { running: runView(running) } : {}), ...(last ? { lastRun: runView(last) } : {}), obsidian, text,
     };
   }
 
@@ -329,6 +363,7 @@ export class SelfHealService {
     investigation: Investigation; run: RepairRunRecord; reply: string; text: string; spoken: string; settled: Promise<string>;
   } {
     const pending = this.store.active();
+    try { this.scheduler?.onHeal(); } catch { /* the scheduler logs its own problems */ }
     const investigation = this.investigate(scope === 'last' ? pending.slice(0, 1) : pending);
     const { run, reply, settled } = this.runner.start(scope, source);
     const report = settled.then((r) => this.finalReport(r));
