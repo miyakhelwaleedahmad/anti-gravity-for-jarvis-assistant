@@ -37,7 +37,7 @@ COMPLETE needs implementation **and** test evidence **and** the approvals; a PC-
 | 1B Providers (Gemini, OpenAI research, Claude routes) | BLOCKED | 1A is done; still waits for the docs verification (MM-004). No run record or commit for 1B was found on 2026-12-07. Gemini is in use through its OpenAI-compatible endpoint (Phase 1A routing), which is not the 1B work |
 | 2 Decisions and arbitration | VERIFYING | step 1, the Jev 1.13 client (PR #33, `ai_workflows/runs/2026-12-04_jev-decisions-step1/`; PC probe 2026-12-05: 5/5 answered, median 0.8 s); step 2, Jev first as the goal judge (PR #34, `2026-12-05_jev-goal-judge/`). Waits for the owner's PC check of the goal judge (`JARVIS_JEV_ENABLED=true`). Arbitration between models' answers: not planned yet |
 | 3 Claude software engineering | VERIFYING | G0-09 (code repair refuses protected files: `3bdc962`, `6c29ed0`, PR #7), G0-10 and G0-11 (small edits, an honest "fails before": `e3d4568`, PR #9). The rest of the phase's scope was not re-checked on 2026-12-07 |
-| 4 Self-healing improvements | NOT_STARTED | — |
+| 4 Self-healing improvements | IMPLEMENTING | steps 1–4 merged: crash window (PR #52), repeat failures and protected safety files (PR #54), `self-heal` commands, related errors and Obsidian search (PR #55), idle and conversation healing (PR #56); fixes A, B, D from the owner's issue list (PR #57, open); C problem 1, interrupt() from REFLECTING/REPAIRING (this branch); C problem 2 waits for the issue dates from the owner's PC. Not yet checked on the PC beyond `self-heal status` and `self-heal issues` (2026-12-09). Updated 2026-12-09 |
 | 5 Camera and vision | NOT_STARTED | needs the PC hardware readings first |
 | 6 Adaptive infographics | NOT_STARTED | — |
 | 7 Observability | IMPLEMENTING | usage report `pnpm usage` (`monitoring/usageReport.ts`, 2026-12-07); the ledger itself since Phase 1A |
@@ -142,7 +142,7 @@ No camera code. Phase 5 starts with the PC hardware readings (Gate 0 report §20
 
 ## Self-healing status
 
-Three levels exist in code (`core/repairRun.ts`, `core/codeRepair.ts`); Phase 4 not started. No change is planned to the approval gate or self-healing security in Phase 1A.
+Three levels exist in code (`core/repairRun.ts`, `core/codeRepair.ts`). Phase 4 (from 2026-12-08) added the `self-heal` commands and the idle and conversation modes (both off by default), related errors with possible causes, and a read-only search of the owner's Obsidian notes; see the Phase 4 row above. The approval gate and code-repair safeguards are unchanged.
 
 ## Outstanding issues
 
