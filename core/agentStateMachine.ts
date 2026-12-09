@@ -163,30 +163,42 @@ export class AgentStateMachine extends EventEmitter {
    * settles, preserving serialisation without deadlock.
    */
   transition(newState: AgentState): boolean {
+    return this._request(newState, false);
+  }
+
+  /**
+   * transition(), and interrupt()'s emergency move. `emergency` is only ever
+   * true from interrupt(): it lets INTERRUPTED through from a state in
+   * INTERRUPTIBLE_STATES that the normal table does not list it for. Every
+   * other move, and every other caller, is checked against the table as before.
+   */
+  private _request(newState: AgentState, emergency: boolean): boolean {
     if (this._transitioning) {
       // Enqueue rather than drop — serialises re-entrant callers.
       this._transitionQueue.push(() => {
-        try { this.transition(newState); } catch { /* caller already threw */ }
+        try { this._request(newState, emergency); } catch { /* caller already threw */ }
       });
       return true; // optimistic — will be executed after current settles
     }
 
     this._transitioning = true;
     try {
-      return this._doTransition(newState);
+      return this._doTransition(newState, emergency);
     } finally {
       this._transitioning = false;
       this._drainQueue();
     }
   }
 
-  private _doTransition(newState: AgentState): boolean {
+  private _doTransition(newState: AgentState, emergency = false): boolean {
     const allowed = VALID_TRANSITIONS[this._state];
 
     // Idempotent — same-state is a no-op.
     if (this._state === newState) return true;
 
-    if (!allowed.includes(newState)) {
+    // interrupt()'s emergency move only: INTERRUPTED from an interruptible state.
+    const emergencyInterrupt = emergency && newState === AgentState.INTERRUPTED && INTERRUPTIBLE_STATES.has(this._state);
+    if (!allowed.includes(newState) && !emergencyInterrupt) {
       const errMsg =
         `[AgentStateMachine] ⛔ ILLEGAL TRANSITION REJECTED: ` +
         `${this._state} -> ${newState}. Allowed: [${allowed.join(', ')}]`;
@@ -409,8 +421,11 @@ export class AgentStateMachine extends EventEmitter {
 
     console.log(`[AgentStateMachine] 🛑 INTERRUPT TRIGGERED: ${prev} → INTERRUPTED`);
 
-    // Route through transition() so concurrency guard and queue are respected.
-    this.transition(AgentState.INTERRUPTED);
+    // Through the same queue and guard as transition(), as an emergency move:
+    // INTERRUPTIBLE_STATES promises an interrupt from REFLECTING and REPAIRING
+    // too, which the table does not list, and transition() threw there (C,
+    // owner's PC 2026-12-09: REFLECTING -> INTERRUPTED on a barge-in).
+    this._request(AgentState.INTERRUPTED, true);
   }
 
   // ── Safe Speaking Transition ──────────────────────────────────────────────────
