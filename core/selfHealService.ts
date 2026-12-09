@@ -323,6 +323,32 @@ export class SelfHealService {
     return { runs, resolved, text: lines.join('\n') };
   }
 
+  /**
+   * Close issues by hand (fix B, owner-approved 2026-12-09): CANCELLED with
+   * the reason "closed by you". Nothing is deleted; a closed issue that fails
+   * again is reopened by the issue store. An issue a running repair is working
+   * on is left alone.
+   */
+  close(ids: string[], source = 'cli'): { closed: string[]; text: string } {
+    const run = this.runner.active();
+    const closed: string[] = [];
+    const lines: string[] = [];
+    for (const id of ids) {
+      const issue = this.store.get(id);
+      if (!issue) { lines.push(`  ${id}: no issue with this id is recorded.`); continue; }
+      if (issue.status === 'RESOLVED' || issue.status === 'CANCELLED' || issue.status === 'DUPLICATE') { lines.push(`  ${id}: already closed (${issue.status}).`); continue; }
+      if (run?.issueIds.includes(id)) { lines.push(`  ${id}: a repair is working on it now (${run.runId}); wait for it, or say "stop healing" first.`); continue; }
+      try {
+        this.store.transition(id, 'CANCELLED', `closed by you (${source})`);
+        closed.push(id);
+        lines.push(`  ${id}: closed (${issue.component}). It reopens if it fails again.`);
+      } catch (err) {
+        lines.push(`  ${id}: could not be closed: ${(err as Error).message}`);
+      }
+    }
+    return { closed, text: [`Closed ${closed.length} of ${ids.length}, sir:`, ...lines].join('\n') };
+  }
+
   // ─── investigation and manual healing ───────────────────────────────────────
 
   private attemptsFor(issue: Issue): AttemptSummary[] {

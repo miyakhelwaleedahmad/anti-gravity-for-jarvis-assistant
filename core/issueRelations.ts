@@ -15,7 +15,13 @@
  *               network / outside-service outage  failures naming a network
  *                 error or time-out in different parts, within the window:
  *                 2 parts medium; 3 or more with a connection error high
- *               one defect in a file   2 issues medium, 3 or more high
+ *               one defect in a file   2 issues medium, 3 or more high; for
+ *                 a programming error (TypeError …) the file where it happened
+ *               a faulty call          an error raised by a check and called
+ *                 from another file is blamed on the caller (fix D,
+ *                 2026-12-09): one calling file, 2 issues medium, 3 high;
+ *                 several calling files: "either those calls or the check's
+ *                 rules are wrong", medium (never high: two explanations)
  *               restarts not holding   came back JARVIS_REPAIR_RECURRENCE_LIMIT
  *                 times: medium when earlier runs restarted it, low otherwise
  *               a missing program or package   2 or more: medium
@@ -64,6 +70,26 @@ function files(issue: Issue): Set<string> {
   add(issue.sourceLocation);
   for (const o of issue.recent) add(o.source);
   return out;
+}
+
+/**
+ * Where an error was raised and which other files called that code: the
+ * first frame in JARVIS's source, and the first later one in a different file
+ * (the stack frames kept with each occurrence). Undefined without a caller.
+ */
+function raisedByCheck(issue: Issue): { raiser: string; callers: Set<string> } | undefined {
+  let raiser: string | undefined;
+  const callers = new Set<string>();
+  for (const src of [...issue.recent.map((o) => o.source), issue.sourceLocation]) {
+    if (src.status !== 'KNOWN' || !src.file) continue;
+    const frames = (src.frames ?? []).filter((f) => f.inRepo);
+    const caller = frames.find((f) => f.file !== src.file);
+    if (!caller) continue;
+    if (raiser && raiser !== src.file) continue;
+    raiser = src.file;
+    callers.add(caller.file);
+  }
+  return raiser && callers.size ? { raiser, callers } : undefined;
 }
 
 function lastMessage(issue: Issue): string {
@@ -161,9 +187,38 @@ export function commonCauses(issues: Issue[], opts: { windowMs?: number; runs?: 
     });
   }
 
-  // One defect in one file.
+  // An error raised by a check (not a programming error) and called from elsewhere: the call is the likelier
+  // fault (fix D, owner-approved 2026-12-09: three refused state changes were blamed on the state machine itself).
+  const byRaiser = new Map<string, { issue: Issue; callers: Set<string> }[]>();
+  const blamedHere = new Set<string>();
+  for (const i of faults) {
+    if (i.category === 'code_defect') continue;
+    const r = raisedByCheck(i);
+    if (!r) continue;
+    byRaiser.set(r.raiser, [...(byRaiser.get(r.raiser) ?? []), { issue: i, callers: r.callers }]);
+  }
+  for (const [raiser, group] of byRaiser) {
+    if (group.length < 2) continue;
+    const callers = [...new Set(group.flatMap((g) => [...g.callers]))].sort();
+    for (const g of group) blamedHere.add(g.issue.issueId);
+    const one = callers.length === 1;
+    causes.push({
+      cause: one
+        ? `a faulty call in ${callers[0]}: it asks ${raiser} for something refused there (${group.length} errors raised in ${raiser}, all called from ${callers[0]})`
+        : `${raiser} refuses what several parts ask for (${callers.join(', ')}): either those calls or its rules are wrong`,
+      // Two explanations remain when several parts call it: never high.
+      confidence: one && group.length >= 3 ? 'high' : 'medium',
+      evidence: group.map((g) => `${g.issue.component}: raised in ${raiser}, called from ${[...g.callers].join(', ')}: ${short(lastMessage(g.issue))}`),
+      issueIds: group.map((g) => g.issue.issueId),
+    });
+  }
+
+  // One defect in one file (a programming error, or an error with no caller to blame).
   const byFile = new Map<string, Issue[]>();
-  for (const i of faults) for (const f of files(i)) byFile.set(f, [...(byFile.get(f) ?? []), i]);
+  for (const i of faults) {
+    if (blamedHere.has(i.issueId)) continue;
+    for (const f of files(i)) byFile.set(f, [...(byFile.get(f) ?? []), i]);
+  }
   for (const [file, group] of byFile) {
     if (group.length < 2) continue;
     causes.push({
