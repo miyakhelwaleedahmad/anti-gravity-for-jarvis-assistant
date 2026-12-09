@@ -21,7 +21,8 @@
  *
  * An issue is RESOLVED only with verification evidence: the failed effect was
  * observed working again (a ledger success for its pipeline, for a runtime or
- * external failure) or an explicit check passed. A suspected code defect is
+ * external failure; for a tool's issue, that tool running successfully again)
+ * or an explicit check passed. A suspected code defect is
  * never resolved by "it worked once since"; it needs a check.
  *
  * Obsidian is a human-readable mirror (core/obsidianMirror.ts), off unless
@@ -451,12 +452,35 @@ export class IssueStore {
     return resolved;
   }
 
+  /**
+   * A tool ran successfully again (fix B, owner-approved 2026-12-09): resolve
+   * that tool's open runtime / external / environment / unknown issues last
+   * seen before this success. One tool's success says nothing about another's;
+   * a suspected code defect still needs a check. Before this, a tool issue
+   * never closed (11 of the owner's 17 open issues on 2026-12-09).
+   */
+  noteToolOk(tool: string, at = Date.now()): Issue[] {
+    this.load();
+    const resolved: Issue[] = [];
+    for (const issue of this.issues.values()) {
+      if (issue.tool !== tool || !EFFECT_RESOLVABLE.includes(issue.status)) continue;
+      if (!EFFECT_CATEGORIES.includes(issue.category)) continue;
+      if (Date.parse(issue.lastSeen) > at) continue;
+      resolved.push(this.resolve(issue.issueId, { passed: true, evidence: `${tool} ran successfully again` }, at));
+    }
+    return resolved;
+  }
+
   /** Follow a health ledger: failures become occurrences, successes resolve what they prove. */
   attachLedger(ledger: HealthLedger): () => void {
     this.ledgerDetach?.();
     const onOutcome = (o: LedgerOutcome) => {
       try {
-        if (o.ok) this.noteEffectOk(o.pipeline, o.cause, o.at);
+        if (o.ok && o.pipeline === 'tool_execution') {
+          // The tool registry records a successful call as "<tool> ran" (core/toolRegistryV2.ts).
+          const tool = /^([\w.-]+) ran$/.exec(o.cause)?.[1];
+          if (tool) this.noteToolOk(tool, o.at);
+        } else if (o.ok) this.noteEffectOk(o.pipeline, o.cause, o.at);
         // Tool failures are recorded where they happen, with their stack.
         else if (o.pipeline !== 'tool_execution') {
           this.recordOccurrence({ component: o.pipeline, pipeline: o.pipeline, message: o.cause, at: o.at, ...(o.correlationId ? { correlationId: o.correlationId } : {}) });

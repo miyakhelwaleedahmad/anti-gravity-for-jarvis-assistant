@@ -83,6 +83,32 @@ interface ManagedProcess {
 
 // ─── SelfHealingManager ───────────────────────────────────────────────────────
 
+/**
+ * Windows' "closed by Ctrl+C" exit (STATUS_CONTROL_C_EXIT, 0xC000013A), also
+ * seen as a signed number. Ctrl+C in JARVIS's window reaches every service in
+ * it before JARVIS's own shutdown runs: that is not a crash (fix A, 2026-12-09;
+ * Vision was recorded as failing 5 times this way).
+ */
+export const CTRL_C_EXIT_CODES: ReadonlySet<number> = new Set([3221225786, -1073741510]);
+
+const ERROR_LINE = /traceback \(most recent call last\)|error:|exception:|critical:|failed to|oserror|valueerror|attributeerror|importerror|runtimeerror/i;
+/** A log line that only quotes speech: tts.py's "Queued: <sentence>" and "Speaking: <sentence>". */
+const QUOTED_SPEECH = /^\s*(?:\[[\w-]+\]\s*)*(?:Queued|Speaking):/i;
+
+/**
+ * Whether a chunk of a service's stderr shows a real error. Read line by
+ * line: a line quoting speech ("Queued: Failed to enable full control") is
+ * not one (fix A, 2026-12-09), the other lines are checked as before.
+ */
+export function stderrHasError(text: string): boolean {
+  return withoutQuotedSpeech(text).split(/\r?\n/).some((line) => ERROR_LINE.test(line));
+}
+
+/** The chunk without its quoted-speech lines: what is recorded, so an issue is named after its error. */
+export function withoutQuotedSpeech(text: string): string {
+  return String(text).split(/\r?\n/).filter((line) => !QUOTED_SPEECH.test(line)).join('\n');
+}
+
 export class SelfHealingManager extends EventEmitter {
   private static instance: SelfHealingManager;
   private processes = new Map<string, ManagedProcess>();
@@ -158,7 +184,15 @@ export class SelfHealingManager extends EventEmitter {
     });
 
     entry.proc = proc;
+    this.watchProcess(label, proc);
+  }
 
+  /**
+   * How a running service's output and exit are read: real errors are recorded
+   * (and a crash restarted); two false alarms are not (fix A, owner-approved
+   * 2026-12-09): a Ctrl+C exit, and a line that only quotes speech.
+   */
+  private watchProcess(label: string, proc: ChildProcess): void {
     proc.stdout?.on("data", (d: Buffer) =>
       process.stdout.write(`[${label}] ${d}`)
     );
@@ -167,10 +201,10 @@ export class SelfHealingManager extends EventEmitter {
       const text = d.toString();
       process.stderr.write(`[${label}] ${text}`);
 
-      // Only escalate genuine Python errors — not INFO/DEBUG log lines
-      const isRealError = /traceback \(most recent call last\)|error:|exception:|critical:|failed to|oserror|valueerror|attributeerror|importerror|runtimeerror/i.test(text);
-      if (isRealError) {
-        failureDetector.reportError(text, label.toLowerCase());
+      // Only escalate genuine Python errors — not INFO/DEBUG log lines, and not
+      // a line that only quotes what the service is about to say.
+      if (stderrHasError(text)) {
+        failureDetector.reportError(withoutQuotedSpeech(text).trim(), label.toLowerCase());
       }
     });
 
@@ -181,6 +215,10 @@ export class SelfHealingManager extends EventEmitter {
     proc.on("exit", (code) => {
       if (this.intendedStops.has(proc)) {
         console.log(`[SelfHeal] ${label} stopped for a requested restart (code ${code}).`);
+        return;
+      }
+      if (code !== null && CTRL_C_EXIT_CODES.has(code)) {
+        console.log(`[SelfHeal] ${label} was closed by Ctrl+C (code ${code}); not a crash, not restarted.`);
         return;
       }
       if (code !== 0 && code !== null) {

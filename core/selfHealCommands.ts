@@ -8,6 +8,7 @@
  *   self-heal status            self-heal now
  *   self-heal issues [<id>]     self-heal history
  *   self-heal idle on|off       self-heal conversation on|off
+ *   self-heal close <id> [<id> …]   (fix B, 2026-12-09)
  *
  * Also "self heal …" and "selfheal …" (the voice input drops the hyphen),
  * and plain phrasings: "turn on/off idle healing", "enable/disable
@@ -32,6 +33,7 @@ export type SelfHealCommand =
   | { kind: 'history' }
   | { kind: 'mode'; mode: HealMode; on: boolean }
   | { kind: 'always-on' }
+  | { kind: 'close'; ids: string[] }
   | { kind: 'help'; unknown?: string };
 
 export interface SelfHealReply {
@@ -83,6 +85,12 @@ export function parseSelfHealCommand(text: string): SelfHealCommand | undefined 
     const mode = /^(idle|conversation)\s+(on|off)$/.exec(rest);
     if (mode) return { kind: 'mode', mode: mode[1] as HealMode, on: mode[2] === 'on' };
     if (/^(?:error\s+)?(?:detection|recording)\s+(?:on|off)$/.test(rest)) return { kind: 'always-on' };
+    const close = /^close(?:\s+(.+))?$/.exec(rest);
+    if (close) {
+      const ids = (close[1] ?? '').split(/\s+/).filter(Boolean);
+      if (ids.length && ids.every((id) => ISSUE_ID.test(id))) return { kind: 'close', ids: [...new Set(ids)] };
+      return { kind: 'help', unknown: rest.slice(0, 40) };
+    }
     return { kind: 'help', unknown: rest.slice(0, 40) };
   }
   let m = MODE_ON_FIRST.exec(t);
@@ -104,6 +112,7 @@ const HELP = [
   '  self-heal now                    investigate and repair now (also: "Jarvis, heal yourself now")',
   '  self-heal issues [<id>]          the open issues, or one in detail',
   '  self-heal history                earlier repairs and their results',
+  '  self-heal close <id> [<id> …]    close issues you know are over (kept, not deleted; they reopen if they fail again)',
   '  self-heal idle on|off            healing while you are away (off by default)',
   '  self-heal conversation on|off    healing during a conversation (off by default)',
   'Error detection and recording are always on.',
@@ -132,6 +141,14 @@ export function handleSelfHealCommand(
     case 'always-on': {
       const t = 'Error detection and recording are always on, sir; they cannot be switched off.';
       return { text: t, spoken: t };
+    }
+    case 'close': {
+      if (ctx.source === 'voice' && !ctx.viaWake) {
+        const t = 'To close issues, say "Jarvis" first, sir. Nothing was changed.';
+        return { text: t, spoken: t };
+      }
+      const r = service.close(cmd.ids, ctx.source);
+      return { text: r.text, spoken: r.closed.length ? `${count(r.closed.length, 'issue')} closed, sir.` : 'Nothing was closed, sir; the reasons are in the console.' };
     }
     case 'mode': {
       if (ctx.source === 'voice' && !ctx.viaWake) {

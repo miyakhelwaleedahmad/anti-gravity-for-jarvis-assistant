@@ -18,6 +18,11 @@
  *      that do not hold (earlier repair runs), a missing program; refusals
  *      are never a fault; a single unrelated issue has none
  *   3. secrets in messages stay out of the evidence
+ *   (fix D, 2026-12-09) a deliberate refusal raised by a check is blamed on
+ *   the code that asked for it (the next frame), not on the check: one caller
+ *   gives "a faulty call in <caller>", several give "either those calls or
+ *   the check's rules are wrong" (medium, never high); a programming error
+ *   (TypeError …) is still blamed on the file where it happened
  *
  * core/issueStore.ts setAnalysis():
  *   4. saves related issues, causes, helpful notes and earlier attempts into
@@ -68,6 +73,13 @@ function thrown(name: string, message: string, file: string, line: number): Erro
   const e = new Error(message);
   e.name = name;
   e.stack = `${name}: ${message}\n    at work (${path.join(REPO_ROOT, file)}:${line}:7)`;
+  return e;
+}
+
+/** A deliberate refusal: thrown by a check in `raiser`, called from `caller`. */
+function refused(message: string, raiser: string, caller: string): Error {
+  const e = new Error(message);
+  e.stack = `Error: ${message}\n    at AgentStateMachine.transition (${path.join(REPO_ROOT, raiser)}:120:13)\n    at handle (${path.join(REPO_ROOT, caller)}:300:9)`;
   return e;
 }
 
@@ -144,6 +156,32 @@ if (rel) {
     !!defect && defect.confidence === 'medium' && defect.issueIds.includes(d1.issueId) && defect.issueIds.includes(d2.issueId) && defect.evidence.length >= 2, JSON.stringify(c3));
   file.recordOccurrence({ component: 'tool:goal_status', message: 'steps is not iterable', error: thrown('TypeError', 'steps is not iterable', 'core/goalPlanner.ts', 120), at: T0 + 2 * 86_400_000 });
   ok('2. three errors in the same file: high', commonCauses(file.active()).some((c) => /core\/goalPlanner\.ts/.test(c.cause) && c.confidence === 'high'));
+
+  // Fix D (owner-approved 2026-12-09): a deliberate refusal points at the code that asked, not at the check that refused.
+  // On the owner's PC three "ILLEGAL TRANSITION REJECTED" errors were blamed on core/agentStateMachine.ts (high), where
+  // the refusal is raised.
+  const ref = freshStore();
+  const msg = (from: string, to: string) => `Error: [AgentStateMachine] ILLEGAL TRANSITION REJECTED: ${from} -> ${to}. Allowed: [IDLE]`;
+  ref.recordOccurrence({ component: 'orchestrator', message: msg('LISTENING', 'PLANNING'), error: refused(msg('LISTENING', 'PLANNING'), 'core/agentStateMachine.ts', 'core/orchestrator.ts'), at: T0 });
+  ref.recordOccurrence({ component: 'orchestrator', message: msg('REFLECTING', 'PLANNING'), error: refused(msg('REFLECTING', 'PLANNING'), 'core/agentStateMachine.ts', 'core/orchestrator.ts'), at: T0 + 86_400_000 });
+  const cr = commonCauses(ref.active());
+  const call = cr.find((c) => /core\/orchestrator\.ts/.test(c.cause));
+  ok('2. refusals raised by a check, all asked for by one file: a faulty call there (medium), not a defect in the check',
+    !!call && call.confidence === 'medium' && /core\/agentStateMachine\.ts/.test(call.cause) && !cr.some((c) => /^a defect in core\/agentStateMachine\.ts/.test(c.cause)), JSON.stringify(cr));
+  ref.recordOccurrence({ component: 'service:websocket:message-handler', message: msg('REFLECTING', 'INTERRUPTED'), error: refused(msg('REFLECTING', 'INTERRUPTED'), 'core/agentStateMachine.ts', 'jarvis.ts'), at: T0 + 2 * 86_400_000 });
+  const cr3 = commonCauses(ref.active());
+  const either = cr3.find((c) => /core\/agentStateMachine\.ts/.test(c.cause));
+  ok('2. the same refusals asked for by two files: either those calls or the check\'s rules are wrong, medium (two explanations, never high)',
+    !!either && either.confidence === 'medium' && /core\/orchestrator\.ts/.test(either.cause) && /jarvis\.ts/.test(either.cause) && /either/.test(either.cause) && either.issueIds.length === 3, JSON.stringify(cr3));
+
+  // A programming error with a caller is still blamed on the file where it happened.
+  const prog = freshStore();
+  const typeErr = (m: string, line: number) => { const e = new TypeError(m); e.stack = `TypeError: ${m}\n    at plan (${path.join(REPO_ROOT, 'core/goalPlanner.ts')}:${line}:7)\n    at run (${path.join(REPO_ROOT, 'core/orchestrator.ts')}:50:3)`; return e; };
+  prog.recordOccurrence({ component: 'tool:goal', message: 'steps is not iterable', error: typeErr('steps is not iterable', 40), at: T0 });
+  prog.recordOccurrence({ component: 'orchestrator', message: 'plan.map is not a function', error: typeErr('plan.map is not a function', 90), at: T0 + 86_400_000 });
+  const cp = commonCauses(prog.active());
+  ok('2. programming errors (TypeError) called from elsewhere: still a defect where they happened, not a faulty call',
+    cp.some((c) => /^a defect in core\/goalPlanner\.ts/.test(c.cause)) && !cp.some((c) => /faulty call|refuses/.test(c.cause)), JSON.stringify(cp.map((c) => c.cause)));
 
   // Restarts that do not hold: earlier repair runs restarted it and it came back.
   const back = freshStore();
