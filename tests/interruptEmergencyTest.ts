@@ -15,7 +15,9 @@
  *   1. interrupt() from REFLECTING and from REPAIRING ends in INTERRUPTED,
  *      without throwing, and emits 'interrupted' once
  *   2. the table is unchanged: transition(INTERRUPTED) from REFLECTING or
- *      REPAIRING still throws; every other illegal move still throws;
+ *      REPAIRING still throws; every other illegal move still throws
+ *      (from REFLECTING: to EXECUTING and PLANNING; from REPAIRING: to
+ *      SPEAKING, added on the owner's request 2026-12-09);
  *      after the interrupt, INTERRUPTED -> PLANNING still throws
  *   3. interrupt() from a state that is not interruptible (IDLE) is still
  *      ignored; from the states that already worked it still works
@@ -75,6 +77,8 @@ walk(...TO_REFLECTING);
 ok('2. transition(INTERRUPTED) from REFLECTING still throws', /ILLEGAL TRANSITION/.test(attempt(() => sm.transition(S.INTERRUPTED))) && sm.currentState === S.REFLECTING);
 walk(...TO_REFLECTING, 'REPAIRING');
 ok('2. transition(INTERRUPTED) from REPAIRING still throws', /ILLEGAL TRANSITION/.test(attempt(() => sm.transition(S.INTERRUPTED))) && sm.currentState === S.REPAIRING);
+walk(...TO_REFLECTING, 'REPAIRING');
+ok('2. another illegal move from REPAIRING (to SPEAKING) still throws, and the state stays REPAIRING', /ILLEGAL TRANSITION/.test(attempt(() => sm.transition(S.SPEAKING))) && sm.currentState === S.REPAIRING, sm.currentState);
 walk(...TO_REFLECTING);
 ok('2. another illegal move from REFLECTING (to EXECUTING) still throws', /ILLEGAL TRANSITION/.test(attempt(() => sm.transition(S.EXECUTING))));
 ok('2. …and to PLANNING', /ILLEGAL TRANSITION/.test(attempt(() => sm.transition(S.PLANNING))));
