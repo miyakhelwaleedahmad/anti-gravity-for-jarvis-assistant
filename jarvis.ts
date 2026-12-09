@@ -314,6 +314,10 @@ async function startJarvis() {
     // 0c. Failures observed from here on are kept, deduplicated by signature, in
     // data/repairs (core/issueStore.ts); ledger successes resolve what they prove.
     startIssueRecording(healthLedger);
+    // Idle and during-conversation healing (core/selfHealScheduler.ts, Phase 4 step 4): both act only when the
+    // owner switches them on (self-heal idle on / self-heal conversation on); off by default.
+    void import('./core/selfHealScheduler.js').then(({ startSelfHealScheduler }) => startSelfHealScheduler())
+      .catch((err) => console.warn('[SelfHeal] ⚠️ the self-healing scheduler did not start:', (err as Error).message));
     // A repair that JARVIS's own restart interrupted waits for you (core/repairRun.ts).
     const { repairRunner } = await import('./core/repairRun.js');
     repairRunner.load();

@@ -16,8 +16,8 @@
  *      saved in data/repairs/self-heal-settings.json; a broken file means
  *      off; detection and recording are always on and cannot be switched off;
  *      by voice a switch counts only when said with "Jarvis" (not from the
- *      follow-up window); a switched-on mode says honestly that it does not
- *      act yet (step 4)
+ *      follow-up window); a switched-on mode says what it does, and that it
+ *      does not act while the scheduler is not running (step 4)
  *   3. `self-heal issues` / `issues <id>` / `history` / `status` show the
  *      issue store and the repair runs (no other store), as plain data a
  *      future UI can use
@@ -123,7 +123,8 @@ if (cmds && svc) {
     const on = handleSelfHealCommand('self-heal idle on', { source: 'cli', viaWake: true }, w.service)!;
     const saved = JSON.parse(fs.readFileSync(path.join(w.dir, 'self-heal-settings.json'), 'utf8'));
     ok('2. `self-heal idle on` is saved in self-heal-settings.json', saved.idle === true && saved.conversation === false && saved.schemaVersion === 1, JSON.stringify(saved));
-    ok('2. …and says honestly that idle healing does not act yet', /not built yet|next step|step 4/i.test(on.text) && /saved/i.test(on.text), on.text);
+    // Step 4 built the modes: the reply says what idle healing does, and (no scheduler in this test) that it is not running.
+    ok('2. …and says what idle healing does, and honestly that nothing acts while the scheduler is not running', /saved/i.test(on.text) && /3 minutes/.test(on.text) && /not running/i.test(on.text), on.text);
     const again = new svc.SelfHealService({ store: w.store, runner: w.runner, dir: w.dir });
     ok('2. the setting is read back by a new start', again.status().idle === true);
     handleSelfHealCommand('self-heal idle off', { source: 'cli', viaWake: true }, w.service);
