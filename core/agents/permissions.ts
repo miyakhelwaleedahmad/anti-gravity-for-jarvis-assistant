@@ -39,6 +39,8 @@ export const AGENT_DENIED_TOOLS: readonly string[] = [
   'delegate_task',
   'agent_status',
   'cancel_agent_task',
+  // Which model a specialist uses is the owner's choice (core/modelSelection.ts, 2026-12-10).
+  'model_settings',
 ];
 
 /** Single actions never given to an agent. */

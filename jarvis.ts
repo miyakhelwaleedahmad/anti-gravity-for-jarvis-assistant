@@ -18,6 +18,7 @@ import { wireExecutionTracing } from './monitoring/traceWiring.js';
 import { startIssueRecording } from './core/issueStore.js';
 import { hasNoWords } from './core/cliInput.js';
 import { handleSelfHealCommand } from './core/selfHealCommands.js';
+import { handleModelCommand } from './core/modelCommands.js';
 import { healthLedger } from './monitoring/healthLedger.js';
 import { configValidator } from './config/configValidator.js';
 import { llmConfig } from './config/llmconfig.js';
@@ -996,6 +997,15 @@ function startCLI() {
     if (heal) {
       console.log(`[JARVIS] ${heal.text}`);
       heal.settled?.then((report) => { console.log(`[JARVIS] ${report}`); rl.prompt(); }).catch(() => { /* the repair runner logs its own failure */ });
+      rl.prompt();
+      return;
+    }
+
+    // Model commands (core/modelCommands.ts, model selection Phase 1, owner-approved 2026-12-10):
+    // model status | list <specialist> | set <specialist> <model> | reset <specialist> | help.
+    const modelCmd = await handleModelCommand(input, { source: 'cli' });
+    if (modelCmd) {
+      console.log(`[JARVIS] ${modelCmd.text}`);
       rl.prompt();
       return;
     }

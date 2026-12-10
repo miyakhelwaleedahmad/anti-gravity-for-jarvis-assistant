@@ -96,6 +96,9 @@ data/repairs/
 # Model usage records (bridge/usageLedger.ts) — runtime data, never commit.
 data/usage/
 
+# The owner's model choices (core/modelSelection.ts) — runtime data, never commit.
+data/models/
+
 # Live runtime state is written ONLY under data/runtime/, which is ignored.
 #
 # data/goals.json, memory/taskHistory.json, memory/userMemory.json and
