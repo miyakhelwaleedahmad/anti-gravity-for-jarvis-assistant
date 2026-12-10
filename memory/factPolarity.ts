@@ -32,11 +32,14 @@ export function negative(text: string): boolean {
 
 /** Words about how the owner feels or that it changed, not what the fact is about. */
 const STANCE_WORDS = new Set(['anymore', 'longer', 'nowadays', 'actually', 'still', 'stopped', 'started',
-  'dislike', 'dislikes', 'disliked', 'hate', 'hates', 'hated', 'love', 'loves', 'loved', 'enjoy', 'enjoys', 'prefer', 'prefers']);
+  'likes', 'liked', 'dislike', 'dislikes', 'disliked', 'hate', 'hates', 'hated', 'love', 'loves', 'loved', 'enjoy', 'enjoys', 'prefer', 'prefers']);
 
-/** What a fact is about: its content words without the stance words. */
+/**
+ * What a fact is about: its content words without the stance words and the
+ * words that say which way round it is ("never", "doesn't" → "does").
+ */
 export function topicSet(text: string): Set<string> {
-  return new Set(terms(String(text).replace(/_/g, ' ')).filter((w) => !STANCE_WORDS.has(w)));
+  return new Set(terms(String(text).replace(/_/g, ' ').replace(NEGATION, ' ')).filter((w) => !STANCE_WORDS.has(w)));
 }
 
 export function jaccard(a: Set<string>, b: Set<string>): number {
