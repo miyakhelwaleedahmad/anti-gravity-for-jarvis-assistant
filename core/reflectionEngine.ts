@@ -32,6 +32,9 @@ import { isSkillStillLoading } from './skillLoader.js';
 import { failureSignature, type FailureSignature } from './failureSignature.js';
 import { OUTCOME_UNKNOWN_MARK, isOutcomeUnknown } from './outcomeUnknown.js';
 
+/** JARVIS's own Chrome was not running (perception/cdpClient.ts, perception/readTools.ts). */
+const CHROME_NOT_RUNNING_REPLY = "My own Chrome is not running, sir, so I couldn't do that. I only see the Chrome I open myself, not your everyday one.";
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type TaskOutcome = 'success' | 'partial' | 'failure';
@@ -810,6 +813,9 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
     const base = messages[failureClass] ?? messages.unknown;
     if (failureClass === 'abort_error') return base;
     const reason = (failedNodes[0]?.error ?? '').split('\n')[0]!.replace(/^Error:\s*/i, '').trim();
+    // Too long to say whole (port, path and setting), so it was dropped and only
+    // "One of my tools failed" was said (owner's PC, 2026-12-10).
+    if (/JARVIS's own Chrome is not running/.test(reason)) return CHROME_NOT_RUNNING_REPLY;
     return reason && reason.length <= 120 ? `${base} ${reason}` : base;
   }
 

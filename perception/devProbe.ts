@@ -21,9 +21,20 @@ export const DEFAULT_DEV_PORTS = [3000, 3001, 4200, 5000, 5173, 8000, 8080, 8081
  */
 export const NON_HTTP_PORTS: ReadonlySet<number> = new Set([1433, 3306, 5432, 6379, 11211, 27017]);
 
+/**
+ * JARVIS's own vector memory (memory/vectorMemory.py; memory/memoryManager.ts
+ * and memory/vectorMemorySupervisor.ts use 127.0.0.1:8000). It answers "/"
+ * with 401 because it needs JARVIS's token, so it was said as an unknown
+ * "local server" (owner's PC, 2026-12-10). It is recognised by its open
+ * /liveness answer, never by the port alone.
+ */
+export const JARVIS_VECTOR_PORT = 8000;
+
 export interface PortStatus {
   port: number;
   open: boolean;
+  /** One of JARVIS's own services, not a development server. */
+  jarvis?: 'memory service';
   http?: {
     status: number;
     server?: string;
@@ -99,24 +110,52 @@ export function httpInfo(port: number, timeoutMs = 1000): Promise<PortStatus['ht
   });
 }
 
-/** Every port in parallel; each takes at most ~1.3 s. */
-export async function scanDevPorts(ports = devPorts()): Promise<PortStatus[]> {
+/** Whether the port answers /liveness as JARVIS's vector memory does ({status: "alive", model_state}). */
+export function isJarvisVectorMemory(port: number, timeoutMs = 1000): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (yes: boolean) => { if (!settled) { settled = true; clearTimeout(timer); resolve(yes); } };
+    const req = http.get({ host: '127.0.0.1', port, path: '/liveness', headers: { 'User-Agent': 'JARVIS-devProbe' } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => { body += chunk; if (body.length > 4096) { req.destroy(); finish(false); } });
+      res.on('end', () => {
+        try {
+          const b = JSON.parse(body) as { status?: unknown; model_state?: unknown };
+          finish(res.statusCode === 200 && b.status === 'alive' && typeof b.model_state === 'string');
+        } catch { finish(false); }
+      });
+      res.on('error', () => finish(false));
+    });
+    const timer = setTimeout(() => { req.destroy(); finish(false); }, timeoutMs);
+    req.on('error', () => finish(false));
+  });
+}
+
+/**
+ * Every port in parallel; each takes at most ~1.3 s (~2.3 s for the vector
+ * memory's port, which is asked /liveness first).
+ */
+export async function scanDevPorts(ports = devPorts(), vectorPort = JARVIS_VECTOR_PORT): Promise<PortStatus[]> {
   return Promise.all(ports.map(async (port): Promise<PortStatus> => {
     if (!(await portOpen(port))) return { port, open: false };
     if (NON_HTTP_PORTS.has(port)) return { port, open: true };
+    if (port === vectorPort && await isJarvisVectorMemory(port)) return { port, open: true, jarvis: 'memory service' };
     const info = await httpInfo(port);
     return { port, open: true, ...(info ? { http: info } : {}) };
   }));
 }
 
-/** One spoken sentence about the servers that answered. */
+/** One spoken sentence about the servers that answered; JARVIS's own services are named apart. */
 export function describeServers(statuses: PortStatus[]): string {
-  const open = statuses.filter((s) => s.open);
+  const own = statuses.filter((s) => s.open && s.jarvis).map((s) => ` Port ${s.port} is my own ${s.jarvis}.`).join('');
+  const checked = statuses.filter((s) => !s.jarvis);
+  const open = checked.filter((s) => s.open);
   if (open.length === 0) {
-    return `No development server is running on the usual ports, sir (${statuses.map((s) => s.port).join(', ')}).`;
+    return `No development server is running on the usual ports, sir (${checked.map((s) => s.port).join(', ')}).${own}`;
   }
   const each = open.map((s) => (s.http
     ? `port ${s.port} answers ${s.http.status}`
     : NON_HTTP_PORTS.has(s.port) ? `port ${s.port} is open` : `port ${s.port} is open but does not answer HTTP`));
-  return `${open.length === 1 ? 'One local server is' : `${open.length} local servers are`} running, sir: ${each.join('; ')}.`;
+  return `${open.length === 1 ? 'One local server is' : `${open.length} local servers are`} running, sir: ${each.join('; ')}.${own}`;
 }
