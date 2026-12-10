@@ -389,7 +389,13 @@ export async function navigate(args: { action?: unknown; url?: unknown; tab?: un
       const problem = urlProblem(url);
       if (problem) throw new NotDone(problem);
     }
-    const target = await chooseTab(typeof args.tab === 'string' ? args.tab : undefined);
+    const tabQuery = typeof args.tab === 'string' ? args.tab : undefined;
+    // Opening an address with no tab named starts JARVIS's own Chrome when it
+    // is not running, as browser_tab "new" and open_app do (owner's PC,
+    // 2026-12-10). Back, forward, reload and a named tab need a page that
+    // exists, so they start nothing.
+    if (action === 'go' && !tabQuery) await jarvisChrome.ensure();
+    const target = await chooseTab(tabQuery);
     return inTurn(target.id, async () => {
       const before = await pageState(target);
       let wanted: (p: PageState) => boolean;
