@@ -35,11 +35,14 @@ export function parseModelCommand(text: string): ModelCommand | undefined {
   const verb = m[1]!.toLowerCase();
   const rest = (m[2] ?? '').trim();
   const [specialist = '', ...words] = rest.split(' ').filter(Boolean);
+  // Extra words after the specialist (two commands pasted on one line) are not
+  // "no specialist": say that list and reset take one, and what was read.
+  const oneOnly = (cmd: string) => ({ kind: 'help' as const, reason: `"model ${cmd}" takes one specialist; I read "${rest}". For example: model ${cmd} conversation.` });
   switch (verb) {
     case 'status': return rest ? undefined : { kind: 'status' };
     case 'help': return { kind: 'help' };
-    case 'list': return specialist ? { kind: 'list', specialist } : { kind: 'help', reason: 'Say which specialist: model list research.' };
-    case 'reset': return specialist && !words.length ? { kind: 'reset', specialist } : { kind: 'help', reason: 'Say which specialist: model reset research.' };
+    case 'list': return !specialist ? { kind: 'help', reason: 'Say which specialist: model list research.' } : words.length ? oneOnly('list') : { kind: 'list', specialist };
+    case 'reset': return !specialist ? { kind: 'help', reason: 'Say which specialist: model reset research.' } : words.length ? oneOnly('reset') : { kind: 'reset', specialist };
     default: // set
       return specialist && words.length ? { kind: 'set', specialist, model: words.join(' ') } : { kind: 'help', reason: 'Say the specialist and the model: model set research terra.' };
   }
