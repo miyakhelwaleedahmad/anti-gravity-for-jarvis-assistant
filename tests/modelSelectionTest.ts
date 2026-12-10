@@ -233,6 +233,16 @@ if (cmds && sel) {
     ok('6. other sentences starting with "model" go to the orchestrator', p('model trains near me') === undefined && p('model a 3d house for me') === undefined && p('modeling clay') === undefined);
     ok('6. "model set" without a model asks for one', p('model set conversation')?.kind === 'help');
 
+    // Extra words after the specialist (owner's PC, 2026-12-10: two commands pasted on one line)
+    // are not "no specialist": the reply says reset and list take one, and shows what was read.
+    const resetExtra = p('model reset conversationmodel reset conversation');
+    ok('6. "model reset" with extra words says it takes one specialist', resetExtra?.kind === 'help' && /takes one specialist/i.test(resetExtra.reason ?? '') && /conversationmodel reset conversation/.test(resetExtra.reason ?? '') && !/say which specialist/i.test(resetExtra.reason ?? ''), resetExtra?.kind === 'help' ? resetExtra.reason : JSON.stringify(resetExtra));
+    const listExtra = p('model list research and coding');
+    ok('6. "model list" with extra words says the same, instead of ignoring them', listExtra?.kind === 'help' && /takes one specialist/i.test(listExtra.reason ?? ''), listExtra?.kind === 'help' ? listExtra.reason : JSON.stringify(listExtra));
+    const resetNone = p('model reset');
+    ok('6. "model reset" alone still asks which specialist', resetNone?.kind === 'help' && /say which specialist/i.test(resetNone.reason ?? ''), resetNone?.kind === 'help' ? resetNone.reason : '');
+    ok('6. "model reset coding" and "model list research" are unchanged', p('model reset coding')?.kind === 'reset' && p('model list research')?.kind === 'list');
+
     const before = process.env['JARVIS_MODEL_CONVERSATION'];
     const r1 = await cmds.handleModelCommand('model set conversation flash', { source: 'cli' });
     ok('6. "model set conversation flash" changes it and says so', !!r1 && /gemini-3\.5-flash/.test(r1.text) && process.env['JARVIS_MODEL_CONVERSATION'] === 'gemini-3.5-flash', r1?.text.slice(0, 140));
