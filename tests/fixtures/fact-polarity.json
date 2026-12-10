@@ -1,0 +1,24 @@
+{
+  "_comment": "Which way round a fact is said. memory/factPolarity.ts negative() and memory/vectorMemory.py _is_negative() must agree on every line (tests/memoryOppositeFactsTest.ts, tests/python/test_vector_polarity.py).",
+  "cases": [
+    ["User IS_A Vegetarian", false],
+    ["User IS_NOT Vegetarian", true],
+    ["User IS vegetarian", false],
+    ["I am not vegetarian", true],
+    ["I am vegetarian", false],
+    ["I don't like spicy food", true],
+    ["I don’t like spicy food", true],
+    ["I like spicy food", false],
+    ["User DOES_NOT_LIKE coffee", true],
+    ["User LIKES coffee", false],
+    ["I never drink tea", true],
+    ["I cannot swim", true],
+    ["I dislike crowds", true],
+    ["He hates rain", true],
+    ["It is not not true", false],
+    ["no sugar in my tea", true],
+    ["Notebook is on the desk", false],
+    ["The knot is tight", false],
+    ["Nothing beats home", false]
+  ]
+}

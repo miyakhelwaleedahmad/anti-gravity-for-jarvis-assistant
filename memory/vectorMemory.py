@@ -32,6 +32,7 @@ import time
 import asyncio
 import hashlib
 import hmac
+import re
 import secrets
 import logging
 from contextlib import asynccontextmanager
@@ -78,6 +79,20 @@ REQUEST_TIMEOUT_S = float(os.environ.get("VECTOR_REQUEST_TIMEOUT", "30"))
 # ─── Dedup thresholds ────────────────────────────────────────────────────────
 EXACT_DEDUP_ENABLED  = os.environ.get("VECTOR_EXACT_DEDUP", "true").lower() == "true"
 NEAR_DEDUP_THRESHOLD = float(os.environ.get("VECTOR_NEAR_DEDUP_THRESHOLD", "0.97"))
+
+# ─── Which way round a fact is said (owner-approved 2026-12-10) ─────────────
+# An embedding model puts "User IS_A Vegetarian" and "User IS_NOT Vegetarian"
+# almost on top of each other (0.970 on the owner's PC), so the near-duplicate
+# guard refused a corrected fact and the scan dropped one of the pair. The same
+# rule as memory/factPolarity.ts negative(): an odd number of not, no, never,
+# nor, cannot, without, n't, dislike(s/d), hate(s/d); underscores count as
+# spaces (save_relation's IS_NOT). tests/fixtures/fact-polarity.json keeps the
+# two in step.
+_NEGATION_RE = re.compile(r"\b(?:not|no|never|nor|cannot|without|dislikes?|disliked|hates?|hated)\b|n['’]t\b", re.IGNORECASE)
+
+
+def _is_negative(text: str) -> bool:
+    return len(_NEGATION_RE.findall(str(text).replace("_", " "))) % 2 == 1
 
 # ─── Access token (SEC-18) ───────────────────────────────────────────────────
 # Any program on the PC, and any web page (a cross-site "simple" POST needs no
@@ -373,12 +388,21 @@ class VectorMemory:
         # 2. Compute embedding
         embedding: np.ndarray = model.encode(text, convert_to_numpy=True, normalize_embeddings=True)
 
-        # 3. Near-duplicate check (cosine similarity against existing store)
+        # 3. Near-duplicate check (cosine similarity against existing store).
+        # Only an entry said the same way round counts: a fact and its opposite
+        # are near-identical to the model but are not duplicates.
         if not skip_dedup and self._embeddings is not None and len(self._texts) > 0:
             scores = (self._embeddings @ embedding.reshape(-1, 1)).flatten()
-            max_score = float(scores.max())
-            if max_score >= NEAR_DEDUP_THRESHOLD:
-                idx = int(np.argmax(scores))
+            negative = _is_negative(text)
+            idx = -1
+            for i in np.argsort(scores)[::-1]:
+                if float(scores[int(i)]) < NEAR_DEDUP_THRESHOLD:
+                    break
+                if _is_negative(self._texts[int(i)]) == negative:
+                    idx = int(i)
+                    break
+            if idx >= 0:
+                max_score = float(scores[idx])
                 self.dup_rejected_near += 1
                 log.info(
                     f"Near-duplicate rejected (score={max_score:.3f}): "
@@ -499,7 +523,8 @@ class VectorMemory:
             for j in range(i + 1, n):
                 if not keep[j]:
                     continue
-                if float(sim_matrix[i, j]) >= threshold:
+                # A fact and its opposite are never duplicates (see _is_negative).
+                if float(sim_matrix[i, j]) >= threshold and _is_negative(self._texts[i]) == _is_negative(self._texts[j]):
                     # Remove the older one (lower index = older)
                     keep[i] = False
                     break
@@ -640,6 +665,13 @@ class VectorMemory:
         self._assert_aligned()
         log.info(f"Restored {len(texts)} vector(s) from {STORE_DIR}")
         return {"loaded": len(texts), "reason": "ok"}
+
+    # ── Entries (read only) ───────────────────────────────────────────────────
+
+    def entries(self) -> list[dict]:
+        """Every stored text with its fact id, for the fact list's clean-up of
+        stale opposites (memory/memoryManager.ts removeStaleOppositeVectors)."""
+        return [{"text": t, "fact_id": f} for t, f in zip(self._texts, self._fact_ids)]
 
     # ── Stats ─────────────────────────────────────────────────────────────────
 
@@ -844,6 +876,12 @@ async def api_dedup(req: DedupReq):
 @app.get("/stats")
 def api_stats():
     return _memory.stats()
+
+
+@app.get("/entries")
+def api_entries():
+    """Read only: each stored text and its fact id (token required, as every path but the probes)."""
+    return {"entries": _memory.entries(), "count": len(_memory._texts)}
 
 
 def _model_state() -> str:

@@ -125,11 +125,24 @@ export interface ForgetReport {
   vectorIndex: string[];
 }
 
+/**
+ * A fact that a newer one said the other way round replaced (owner, 2026-12-10):
+ * kept as history, never deleted, and not used as a current fact.
+ */
+export interface SupersededFact extends LongTermFact {
+  supersededAt: number;
+  /** The id of the newer fact that replaced it. */
+  supersededBy: string;
+  reason: string;
+}
+
 interface MemoryDB {
   shortTerm: MemoryEntry[];
   longTerm: LongTermFact[];
   sessionId: string;
   sessionSummary: string | null;
+  /** History of replaced facts, in the same file (no other database). */
+  superseded?: SupersededFact[];
 }
 
 // ─── Memory Manager ───────────────────────────────────────────────────────────
@@ -215,6 +228,9 @@ export class MemoryManager {
     this.db.data.longTerm ??= [];
     this.db.data.sessionId ??= this.generateId();
     this.db.data.sessionSummary ??= null;
+    this.db.data.superseded ??= [];
+    // Opposite pairs stored before 2026-12-06 (or by an older JARVIS): the newest is kept.
+    this.resolveStoredContradictions();
 
     this.shortTermBuffer = [...this.db.data.shortTerm];
     await this.db.write();
@@ -288,7 +304,7 @@ export class MemoryManager {
       }
     }
 
-    const isGet = action === 'stats' || action === 'health' || action === 'liveness';
+    const isGet = action === 'stats' || action === 'health' || action === 'liveness' || action === 'entries';
 
     let attempt = 0;
     while (attempt <= MAX_RETRIES) {
@@ -532,11 +548,14 @@ export class MemoryManager {
       // One at a time: the service encodes one text at a time anyway, and three
       // queued writes made a planning search wait behind them (BUG-16).
       await worker();
+      // Entries that say the opposite of a current fact, or are archived facts, leave the index.
+      const stale = await this.removeStaleOppositeVectors().catch((err) => ({ removed: 0, checked: 0, error: String(err) }));
+      if (stale.error) console.warn(`[Memory] Stale opposite entries not checked: ${stale.error}`);
       // Written to disk now, not after the next 10 writes (BUG-14: the next
       // start found no_store_on_disk and rebuilt everything again).
       let stored = '?';
       try {
-        if (embedded > 0) await this.vectorRequest('persist', {});
+        if (embedded > 0 || stale.removed > 0) await this.vectorRequest('persist', {});
         stored = String((await this.vectorRequest('stats', {}))?.count ?? '?');
       } catch (err) {
         console.warn(`[Memory] Vector store not saved after the rebuild: ${err instanceof Error ? err.message : err}`);
@@ -547,6 +566,75 @@ export class MemoryManager {
 
   private ensureInit(): void {
     if (!this.initialized) throw new Error("[Memory] Not initialized. Call init() first.");
+  }
+
+  // ─── Opposite facts (owner-approved 2026-12-10) ───────────────────────────
+  // A fact said the other way round about the same subject (factPolarity.ts
+  // sameSubjectOpposite) replaces the older one. The older one is kept in the
+  // superseded archive, in this same file: history is never deleted.
+
+  private archiveSuperseded(old: LongTermFact, by: LongTermFact, reason: string): void {
+    const archive = (this.db.data.superseded ??= []);
+    if (archive.some((f) => f.id === old.id)) return;
+    archive.push({ ...old, supersededAt: Date.now(), supersededBy: by.id, reason });
+  }
+
+  /**
+   * An opposite pair already in the fact list (stored before 2026-12-06, when
+   * a correction did not yet replace the old fact): the newest is kept, each
+   * older opposite is archived. As when a fact is saved, an outside fact
+   * (research, the web) never replaces one the owner said. Same-polarity
+   * duplicates and unrelated facts are not touched. Returns how many moved.
+   */
+  private resolveStoredContradictions(): number {
+    const newestFirst = [...this.db.data.longTerm].sort((a, b) => b.timestamp - a.timestamp);
+    const kept: LongTermFact[] = [];
+    const moved = new Set<string>();
+    for (const f of newestFirst) {
+      const newer = kept.find((k) => sameSubjectOpposite(k.fact, f.fact) && !(factOrigin(k) === 'external' && factOrigin(f) === 'user'));
+      if (newer) {
+        this.archiveSuperseded(f, newer, 'opposite of a newer fact about the same subject (found at start)');
+        moved.add(f.id);
+        console.log(`[Memory] "${newer.fact.slice(0, 80)}" is newer than its opposite "${f.fact.slice(0, 80)}"; the older one is archived.`);
+      } else {
+        kept.push(f);
+      }
+    }
+    if (moved.size) this.db.data.longTerm = this.db.data.longTerm.filter((f) => !moved.has(f.id));
+    return moved.size;
+  }
+
+  /**
+   * Removes from the search index the entries that say the opposite of a
+   * current fact, or that are archived facts: they made a search answer with a
+   * fact that is no longer true, and blocked the current one (owner's PC,
+   * 2026-12-10: a stale "User IS_NOT Vegetarian" refused "User IS_A
+   * Vegetarian"). Only the index changes, never a fact. Document chunks
+   * ("doc:" ids, rag/index.ts) and every other entry are kept.
+   */
+  async removeStaleOppositeVectors(): Promise<{ removed: number; checked: number; error?: string }> {
+    this.ensureInit();
+    let entries: { text: string; fact_id: string | null }[];
+    try {
+      const res = await this.vectorRequest('entries', {});
+      entries = Array.isArray(res?.entries) ? res.entries : [];
+    } catch (err) {
+      return { removed: 0, checked: 0, error: err instanceof Error ? err.message : String(err) };
+    }
+    const current = this.db.data.longTerm;
+    const currentText = new Set(current.map((f) => f.fact));
+    const archivedText = new Set((this.db.data.superseded ?? []).map((f) => f.fact));
+    let removed = 0;
+    for (const e of entries) {
+      if (typeof e?.text !== 'string' || currentText.has(e.text)) continue;
+      if (typeof e.fact_id === 'string' && e.fact_id.startsWith('doc:')) continue;
+      const stale = archivedText.has(e.text) || current.some((f) => sameSubjectOpposite(f.fact, e.text));
+      if (!stale) continue;
+      const outcome = await this.deleteVectorReported(e.text);
+      if (outcome === 'deleted') removed++;
+      console.log(`[Memory] Search index: "${e.text.slice(0, 80)}" removed (${outcome}): it is no longer a current fact.`);
+    }
+    return { removed, checked: entries.length };
   }
 
   /** A startup re-sync that had to wait for the vector service. */
@@ -731,7 +819,9 @@ export class MemoryManager {
       const gone = new Set(replaced.map((f) => f.id));
       this.db.data.longTerm = this.db.data.longTerm.filter((f) => !gone.has(f.id));
       for (const old of replaced) {
-        console.log(`[Memory] "${cleanFact.slice(0, 80)}" replaces the earlier "${old.fact.slice(0, 80)}" (the fact changed).`);
+        // Kept as history in the superseded archive, not deleted (owner, 2026-12-10).
+        this.archiveSuperseded(old, fastEntry, 'opposite of a newer fact about the same subject');
+        console.log(`[Memory] "${cleanFact.slice(0, 80)}" replaces the earlier "${old.fact.slice(0, 80)}" (the fact changed; the earlier one is archived).`);
         this.deleteVector(old.fact).catch((err) => console.warn(`[Memory] Replaced fact: vector delete failed: ${err}`));
       }
     }
