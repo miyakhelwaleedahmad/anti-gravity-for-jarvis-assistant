@@ -5,12 +5,24 @@ import { vectorHeaders } from '../memory/vectorAuth.js';
 
 export interface JarvisServicesState {
   redis: 'online' | 'offline' | 'unknown';
-  vectorMemory: 'online' | 'offline' | 'unknown';
+  /** loading: the service answers but its embedding model is still loading. */
+  vectorMemory: 'online' | 'loading' | 'offline' | 'unknown';
   nodeBridge: 'online' | 'offline' | 'unknown';
   stt: 'connected' | 'disconnected' | 'unknown';
   tts: 'connected' | 'disconnected' | 'unknown';
   wakeword: 'connected' | 'disconnected' | 'unknown';
   vision: 'connected' | 'disconnected' | 'unknown';
+}
+
+/**
+ * Vector memory's state from its /liveness answer (memory/vectorMemory.py):
+ * model ready = online, still loading = loading, failed or no answer = offline.
+ */
+export function vectorStatusFrom(body: unknown): 'online' | 'loading' | 'offline' {
+  const b = body as { model_ready?: unknown; model_state?: unknown } | undefined;
+  if (!b || typeof b !== 'object') return 'offline';
+  if (b.model_ready === true || b.model_state === 'ready') return 'online';
+  return b.model_state === 'loading' ? 'loading' : 'offline';
 }
 
 export async function getJarvisServiceState(): Promise<JarvisServicesState> {
@@ -24,22 +36,14 @@ export async function getJarvisServiceState(): Promise<JarvisServicesState> {
     redisStatus = 'unknown';
   }
 
-  // 2. Vector Memory
-  let vectorMemoryStatus: 'online' | 'offline' | 'unknown' = 'offline';
+  // 2. Vector Memory: /liveness answers while the model loads and says its state
+  // (/stats answered 200 while loading, and no answer at all read as offline).
+  let vectorMemoryStatus: JarvisServicesState['vectorMemory'] = 'offline';
   try {
-    const res = await axios.get('http://127.0.0.1:8000/stats', { timeout: 800, headers: vectorHeaders() });
-    if (res.status === 200) {
-      vectorMemoryStatus = 'online';
-    }
+    const res = await axios.get('http://127.0.0.1:8000/liveness', { timeout: 800, headers: vectorHeaders() });
+    vectorMemoryStatus = vectorStatusFrom(res.status === 200 ? res.data : undefined);
   } catch {
-    try {
-      const resHealth = await axios.get('http://127.0.0.1:8000/health', { timeout: 800, headers: vectorHeaders() });
-      if (resHealth.status === 200) {
-        vectorMemoryStatus = 'online';
-      }
-    } catch {
-      vectorMemoryStatus = 'offline';
-    }
+    vectorMemoryStatus = 'offline';
   }
 
   // 3. NodeBridge health endpoint check

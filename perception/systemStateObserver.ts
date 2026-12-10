@@ -5,7 +5,7 @@ import * as os from 'os';
 import { fileURLToPath } from 'url';
 import { getWindowsState } from './windowsState.js';
 import { getChromeState } from './chromeState.js';
-import { getJarvisServiceState } from './jarvisServiceState.js';
+import { getJarvisServiceState, type JarvisServicesState } from './jarvisServiceState.js';
 import { worldState } from '../core/worldState.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -20,6 +20,19 @@ export interface SystemStateObserverConfig {
   writeIntervalMs: number;
   /** The background window poll starts this long after start(). */
   windowsFirstPollDelayMs: number;
+  /**
+   * During the first servicesStartupWindowMs after start(), the services are
+   * checked every servicesStartupPollMs as well: at start they come up within
+   * seconds, and one check at 0.5 s then none for a minute made JARVIS say
+   * they were offline (owner's PC, 2026-12-10).
+   */
+  servicesStartupPollMs: number;
+  servicesStartupWindowMs: number;
+}
+
+/** Stand-ins for tests: the service check. */
+export interface SystemStateObserverDeps {
+  probeServices?: () => Promise<JarvisServicesState>;
 }
 
 function envMs(name: string, fallback: number): number {
@@ -50,6 +63,8 @@ const DEFAULT_CONFIG: SystemStateObserverConfig = {
   // The window list is not needed in the first seconds; requests that need it
   // read it themselves.
   windowsFirstPollDelayMs:  envMsOrZero('JARVIS_WINDOWS_FIRST_POLL_DELAY_MS', 30000),
+  servicesStartupPollMs:    envMs('JARVIS_SERVICES_STARTUP_POLL_MS', 5000),
+  servicesStartupWindowMs:  envMsOrZero('JARVIS_SERVICES_STARTUP_WINDOW_MS', 60000),
 };
 
 
@@ -66,7 +81,7 @@ export class SystemStateObserver {
   private chromeProbeLock = false;
   private servicesProbeLock = false;
 
-  constructor(config: Partial<SystemStateObserverConfig> = {}) {
+  constructor(config: Partial<SystemStateObserverConfig> = {}, private readonly deps: SystemStateObserverDeps = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.stateFilePath = path.join(dataRoot(path.resolve(__dirname, '..')), 'data', 'runtime', 'system_state.json');
     this.state = {
@@ -134,6 +149,16 @@ export class SystemStateObserver {
       this.pollJarvisServices();
       this.pollSystemStats();
     });
+    // The services come up in the first seconds: check them often until then.
+    if (this.config.servicesStartupWindowMs > 0) {
+      const until = Date.now() + this.config.servicesStartupWindowMs;
+      const startup = setInterval(() => {
+        if (!this.isRunning || Date.now() > until) { clearInterval(startup); return; }
+        this.pollJarvisServices().catch(() => { /* the next check tries again */ });
+      }, this.config.servicesStartupPollMs);
+      startup.unref?.();
+      this.timers.push(startup);
+    }
   }
 
   stop(): void {
@@ -146,7 +171,11 @@ export class SystemStateObserver {
   }
 
   getState(): any {
-    return { ...this.state };
+    // How old the service check is, so it is never read as current when it is not.
+    const checkedAt = this.state.jarvisServices?.checkedAt;
+    if (typeof checkedAt !== 'string') return { ...this.state };
+    const ageSeconds = Math.max(0, Math.round((Date.now() - Date.parse(checkedAt)) / 100) / 10);
+    return { ...this.state, jarvisServices: { ...this.state.jarvisServices, ageSeconds } };
   }
 
   private schedule(task: () => Promise<void>, intervalMs: number): void {
@@ -208,13 +237,12 @@ export class SystemStateObserver {
     if (this.servicesProbeLock) return;
     this.servicesProbeLock = true;
     try {
-      const servicesData = await getJarvisServiceState();
-      const servicesChanged = JSON.stringify(this.state.jarvisServices) !== JSON.stringify(servicesData);
-      
-      if (servicesChanged) {
-        this.state.jarvisServices = servicesData;
-        this.stateChanged = true;
-      }
+      const servicesData = await (this.deps.probeServices ?? getJarvisServiceState)();
+      const { checkedAt: _previous, ...previous } = this.state.jarvisServices ?? {};
+      const servicesChanged = JSON.stringify(previous) !== JSON.stringify(servicesData);
+      // The time of the check is kept even when nothing changed: it says how fresh the status is.
+      this.state.jarvisServices = { ...servicesData, checkedAt: new Date().toISOString() };
+      if (servicesChanged) this.stateChanged = true;
     } finally {
       this.servicesProbeLock = false;
     }
