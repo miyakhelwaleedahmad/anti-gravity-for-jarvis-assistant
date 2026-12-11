@@ -31,6 +31,7 @@ import { selfRepairTool } from './selfRepairTool.js';
 import { codeRepairTool } from './codeRepairTool.js';
 import { secondBrainTool } from './secondBrainTool.js';
 import { modelSettingsTool } from './modelSettingsTool.js';
+import { browserSettingsTool } from './browserSettingsTool.js';
 import { applySavedModelSelections } from '../modelSelection.js';
 
 export function registerAllTools(): void {
@@ -72,6 +73,7 @@ export function registerAllTools(): void {
     codeRepairTool,
     secondBrainTool,
     modelSettingsTool,
+    browserSettingsTool,
   ]);
 
   // Skills (skills/*) register later, so the dashboard's count is higher (e.g. 48 here, 74 there).

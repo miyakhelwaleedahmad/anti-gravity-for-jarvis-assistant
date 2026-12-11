@@ -27,6 +27,8 @@ const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-open-a5d-'));
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(workspace, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
 process.env['JARVIS_DATA_ROOT'] = workspace;
+// Phase B: the owner's default browser is their everyday Chrome; this test is about JARVIS's own Chrome.
+await (await import('../core/browserChoice.js')).setDefaultBrowser('jarvis', 'test');
 process.env['JARVIS_CHROME_PROFILE'] = path.join(workspace, 'no-chrome-profile');
 process.env['JARVIS_CHROME_AUTOSTART'] = 'off';
 delete process.env['JARVIS_CDP_PORT'];

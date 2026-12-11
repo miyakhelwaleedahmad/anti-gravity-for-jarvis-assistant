@@ -22,6 +22,7 @@ import * as path from 'path';
 import { CdpNoAnswerError, CdpSession, activateTab, cdpVersion, closeTabById, listPages, openTab } from '../perception/cdpClient.js';
 import { chromeProfileDir, chromeStartHint, readActivePort } from '../perception/chromeProfile.js';
 import { childEnv } from '../system/childEnv.js';
+import { jarvisChromeLimit } from '../core/browserChoice.js';
 
 /**
  * JARVIS's Chrome is not there and could not be started. The message says why
@@ -151,6 +152,9 @@ export class JarvisChrome {
 
   /** The port of JARVIS's Chrome, started first when it is not running. */
   async ensure(): Promise<number> {
+    // Never a silent switch (Phase B): while the request is for the everyday Chrome, nothing is done here.
+    const limit = jarvisChromeLimit();
+    if (limit) throw new ChromeNotAvailableError(limit, limit);
     const fixed = this.fixedPort();
     if (fixed) {
       if ((await answeringBrowserPath(fixed)) !== undefined) return fixed;
@@ -334,6 +338,9 @@ function frontPageSite(address: string): string | undefined {
  * tab tools change nothing anywhere else.
  */
 export async function checkedChromePort(chrome: JarvisChrome = jarvisChrome): Promise<number> {
+  // Never a silent switch (Phase B): while the request is for the everyday Chrome, nothing is done here.
+  const limit = jarvisChromeLimit();
+  if (limit) throw new ChromeNotAvailableError(limit, limit);
   const running = await chrome.running();
   if (running) return running.port;
   throw new ChromeNotAvailableError(

@@ -15,6 +15,7 @@
 import { permissionSession } from './permissionSession.js';
 import { approvalGate } from '../security/approvalGate.js';
 import type { CdpTarget } from '../perception/cdpClient.js';
+import { EVERYDAY_CHROME_LIMIT, isEverydayChromeLimit } from '../core/browserChoice.js';
 
 /** A tab whose address is on youtube.com (any subdomain), or about:blank. */
 export function isYouTubeOrBlankTab(tab: Pick<CdpTarget, 'url'>): boolean {
@@ -64,6 +65,8 @@ export async function checkTabClose(
 export function tabRouteReply(result: { error?: string; output?: string } | undefined): string | undefined {
   const reason = (result?.error ?? '').replace(/^Error:\s*/, '').trim();
   if (/^(?:Which tab, sir\?|No tab is on screen)/.test(reason) && reason.length <= 160) return reason;
+  // The everyday Chrome is the browser of the request (core/browserChoice.ts): the limit, whole.
+  if (isEverydayChromeLimit(reason)) return EVERYDAY_CHROME_LIMIT;
   // At the start of the reason only: a refusal can quote a page title, and a page chooses its title (review R18).
   if (/^JARVIS's own Chrome is not running, so no tab was changed/.test(reason)) {
     return 'My Chrome is not running, sir, so I did not change any tab.';

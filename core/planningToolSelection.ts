@@ -38,6 +38,8 @@ const CHANGES_QUESTION = new RegExp([
 // so the planner can look before it answers ("I do not have access to your project" came from the fallback).
 const PROJECT_WORDS = /\b(?:my|the|this) (?:project|code|repo|repository)\b/;
 const CHANGE_WORDS = /\b(?:chang\w*|new|modif\w*|updat\w*|diff)\b/;
+/** "Set my Chrome as default browser", "which browser is my default?" (core/tools/browserSettingsTool.ts). */
+const DEFAULT_BROWSER = /\bdefault\b.*\bbrowser\b|\bbrowser\b.*\bdefault\b/;
 const BROWSER_QUESTION = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button)\b/;
 const FILE_ACTION = /\b(files?|folders?|directory|rename|move|delete|trash|restore|compare)\b/;
 const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\b/;
@@ -131,6 +133,9 @@ export function selectPlanningToolNames(input: string, part = false): string[] {
       if (toolRegistryV2.has(name) && !toolRegistryV2.unavailableBecause(name)) requested.add(name);
     }
   };
+
+  // The default browser is a setting, not a page to open: its tool comes first.
+  if (DEFAULT_BROWSER.test(clean)) addIfRegistered('browser_settings');
 
   if (CAPABILITY_QUESTION.test(clean)) {
     addIfRegistered('list_capabilities');

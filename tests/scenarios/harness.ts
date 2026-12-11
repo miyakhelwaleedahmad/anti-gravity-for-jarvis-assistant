@@ -134,6 +134,8 @@ export async function createWorld(): Promise<World> {
   process.env['USERPROFILE'] = home;
   process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
   process.env['JARVIS_DATA_ROOT'] = workspace;
+  // Phase B: the owner's default browser is their everyday Chrome; this test is about JARVIS's own Chrome.
+  await (await import('../../core/browserChoice.js')).setDefaultBrowser('jarvis', 'test');
   process.env['JARVIS_PROJECT_DIRS'] = projects;
   process.env['JARVIS_DEV_PORTS'] = `${web.port},${api.port}`;
   process.env['JARVIS_LEVEL2_POLICY'] = 'ask';

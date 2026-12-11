@@ -16,6 +16,7 @@ import { readBrowserState, type BrowserTab } from './browserState.js';
 import { CdpNoAnswerError, CdpUnavailableError, listPages } from './cdpClient.js';
 import { chromeStartHint } from './chromeProfile.js';
 import { redact } from '../security/redactor.js';
+import { jarvisChromeLimit } from '../core/browserChoice.js';
 
 export const CHROME_NOT_RUNNING_SPOKEN = "My Chrome is not running, sir, so I can't see its tabs.";
 export const CHROME_UNREADABLE_SPOKEN = "I could not read my Chrome's tabs, sir.";
@@ -37,6 +38,9 @@ export type LiveTabList = { tabs: Array<{ id: string; title: string; url: string
 
 /** The port of JARVIS's Chrome, or why it cannot be read. Starts nothing (owner, Q1). */
 async function readablePort(chrome: JarvisChrome): Promise<{ port: number } | { failure: string }> {
+  // Never a silent switch (Phase B): while the request is for the everyday Chrome, JARVIS's tabs are not read as if they were the owner's.
+  const limit = jarvisChromeLimit();
+  if (limit) return { failure: readFailure(limit, limit) };
   let running: Awaited<ReturnType<JarvisChrome['running']>>;
   try {
     running = await chrome.running();

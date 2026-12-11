@@ -28,6 +28,7 @@ import { toolRegistryV2 } from './toolRegistryV2.js';
 import { APPROVAL_DENIED_REPLY, FULL_CONTROL_HINT, RATE_LIMITED_REPLY, isPermissionDenial } from '../control/permissionDenial.js';
 import { verificationFailedReply } from './verifiers.js';
 import { isBrowserRefusal, isWhichWindowQuestion } from '../control/appMatch.js';
+import { isEverydayChromeLimit } from './browserChoice.js';
 import { isSkillStillLoading } from './skillLoader.js';
 import { failureSignature, type FailureSignature } from './failureSignature.js';
 import { OUTCOME_UNKNOWN_MARK, isOutcomeUnknown } from './outcomeUnknown.js';
@@ -769,6 +770,9 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
     // longer than the limit below, so they are matched on their own.
     const browserRefusal = reasons.find(isBrowserRefusal);
     if (browserRefusal) return `I couldn't do that, sir. ${browserRefusal}`;
+    // The everyday Chrome is the browser of the request (core/browserChoice.ts): the limit is the reply.
+    const everyday = reasons.map((r) => r.replace(/^Error:\s*/i, '')).find(isEverydayChromeLimit);
+    if (everyday) return everyday;
     // More than one window matched (control/appMatch.ts): the question is the reply.
     const whichWindow = reasons.map((r) => r.replace(/^Error:\s*/i, '')).find(isWhichWindowQuestion);
     if (whichWindow) return whichWindow;

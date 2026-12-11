@@ -3,18 +3,23 @@
  * ─────────────────────────────────────────────────────────────────────────────
  * Automation skill: opens apps, URLs, files on the local OS.
  * Uses platform-native open commands (start on Windows, open on macOS, xdg-open on Linux).
- * Web pages and Chrome itself open in JARVIS's own Chrome instead (owner
- * decision D1 and answer Q1, 2026-10-27; control/jarvisChrome.ts), never in
- * the default browser: JARVIS can see, check and close only that Chrome.
+ * Web pages and Chrome itself open in the Chrome the request is for (Phase B,
+ * owner's decision of 2026-12-11; core/browserChoice.ts): the one it names
+ * ("… in my Chrome", "… in JARVIS Chrome"), else the saved default, which
+ * starts as the owner's everyday Chrome. The everyday Chrome gets Chrome's own
+ * program with the address only (no JARVIS profile, no debugging port), so the
+ * owner's tabs and sessions stay as they are. JARVIS's own Chrome is as before
+ * (decision D1; control/jarvisChrome.ts).
  */
 
 import { spawn } from 'child_process';
 import { securityAuditLogger } from '../../security/securityAuditLogger.js';
 import { approvalGate } from '../../security/approvalGate.js';
 import { childEnv } from '../../system/childEnv.js';
-import { getRequestSource } from '../../core/traceContext.js';
+import { getRequestSource, getRequestText } from '../../core/traceContext.js';
 import { resolveTargetUrl, windowsOnlyTarget } from '../../security/openAppPolicy.js';
-import { showInJarvisChrome } from '../../control/jarvisChrome.js';
+import { findChrome, showInJarvisChrome } from '../../control/jarvisChrome.js';
+import { browserNamedIn, defaultBrowser, noteTaskBrowser } from '../../core/browserChoice.js';
 
 // open_app's allow-lists and checks live in security/openAppPolicy.ts (ARCH-04).
 export { resolveTargetUrl };
@@ -60,6 +65,25 @@ async function openInJarvisChrome(target: string, resolvedTarget: string): Promi
   }
 }
 
+/**
+ * A web page (or Chrome itself) in the owner's everyday Chrome: Chrome's own
+ * program with the address only, which hands it to the running Chrome as a new
+ * tab (or starts Chrome as the owner last used it). Never a JARVIS profile or
+ * a debugging port; nothing in the owner's profile is read.
+ */
+function openInEverydayChrome(target: string, resolvedTarget: string): Promise<string> {
+  const binary = findChrome(process.env, openAppDeps.platform());
+  if (!binary) {
+    return Promise.resolve(JSON.stringify({
+      success: false, target, resolvedTarget, method: 'everyday-chrome',
+      error: 'Your everyday Chrome was not found on this PC. Set JARVIS_CHROME_PATH in .env to the full path of chrome.exe.',
+    }));
+  }
+  const url = /^https?:\/\//i.test(resolvedTarget) ? resolvedTarget : undefined;
+  console.log(`[open_app] target="${target}" in the everyday Chrome${url ? ` (${url})` : ''}`);
+  return launch(target, resolvedTarget, binary, url ? [url] : [], 'everyday-chrome');
+}
+
 function openTarget(target: string, resolvedTarget: string): Promise<string> {
   return new Promise((resolve) => {
     const platform = openAppDeps.platform();
@@ -85,7 +109,14 @@ function openTarget(target: string, resolvedTarget: string): Promise<string> {
     }
 
     console.log(`[open_app] platform=${platform} command=${cmd} args=${args.join(',')}`);
+    resolve(launch(target, resolvedTarget, cmd, args, method));
+  });
+}
 
+/** Runs the launcher and answers with its own outcome. */
+function launch(target: string, resolvedTarget: string, cmd: string, args: string[], method: string): Promise<string> {
+  return new Promise((resolve) => {
+    const platform = openAppDeps.platform();
     // The answer waits for the launcher's own outcome (phase A5d, TRA-19): it
     // used to be "success" 50 ms after the spawn, whatever the launcher did next.
     let settled = false;
@@ -104,7 +135,8 @@ function openTarget(target: string, resolvedTarget: string): Promise<string> {
         shell: false,
         // The app JARVIS opens does not get JARVIS's keys and tokens (SEC-06).
         env: childEnv(),
-        ...(platform === 'win32' ? { windowsHide: true } : {})
+        // Hides the cmd launcher's console; never Chrome's own window.
+        ...(platform === 'win32' && method !== 'everyday-chrome' ? { windowsHide: true } : {})
       });
 
       proc.on('error', (err: Error) => answer({ success: false, error: err.message }));
@@ -181,7 +213,12 @@ export async function execute(args: Record<string, unknown>, signal?: AbortSigna
   }
 
   if (/^https?:\/\//i.test(resolved.resolvedTarget) || resolved.resolvedTarget === 'chrome.exe') {
-    return openInJarvisChrome(target, resolved.resolvedTarget);
+    // The Chrome the request names, else the saved default; it becomes the task's browser.
+    const browser = browserNamedIn(getRequestText()) ?? defaultBrowser();
+    noteTaskBrowser(browser);
+    return browser === 'jarvis'
+      ? openInJarvisChrome(target, resolved.resolvedTarget)
+      : openInEverydayChrome(target, resolved.resolvedTarget);
   }
   // A Windows program or page cannot be opened elsewhere: say so, launch nothing
   // (phase A5d, owner Q2). A dry run above still shows what it resolves to.
