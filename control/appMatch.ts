@@ -191,6 +191,39 @@ export function browserPageRefusal(target: string, browser: string): string {
   return `"${target}" is a page open in ${browser}, not an app. Ask me to close the ${target} tab instead.`;
 }
 
+/**
+ * The one window meant by `target` among `windows` (those that matched it),
+ * undefined when none has a handle. Several: a question naming each by its
+ * title, never the first one listed (owner's PC, 2026-12-10: "maximize the
+ * Chrome you are using" took the owner's everyday Chrome; owner's decision of
+ * 2026-12-11: ask which one).
+ */
+export function oneWindowOrAsk<T extends AppWindow>(target: string, windows: readonly T[]): (T & { hwnd: string }) | undefined {
+  const usable = windows.filter(hasHandle);
+  if (usable.length > 1) throw new Error(whichWindowQuestion(target, usable));
+  return usable[0];
+}
+
+/** "Which chrome window, sir? "Gmail - Google Chrome" or "YouTube - Google Chrome"?" — short enough to be spoken. */
+export function whichWindowQuestion(target: string, windows: readonly AppWindow[]): string {
+  const title = (w: AppWindow) => {
+    const t = w.windowTitle.replace(/\s+/g, ' ').trim() || w.name;
+    return `"${t.length > 40 ? `${t.slice(0, 39)}…` : t}"`;
+  };
+  const shown = windows.slice(0, 3).map(title);
+  const more = windows.length - shown.length;
+  const list = more > 0
+    ? `${shown.join(', ')} or one of ${more} more`
+    : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} or ${shown[shown.length - 1]}` : shown.join('');
+  const name = target.replace(/\s+/g, ' ').trim().slice(0, 30);
+  return `Which ${name} window, sir? ${list}?`;
+}
+
+/** The question above (control/actionQueue.ts does not retry it; core/reflectionEngine.ts speaks it as written). */
+export function isWhichWindowQuestion(text: string): boolean {
+  return /^Which .{1,30} window, sir\? ".*\?$/.test(text);
+}
+
 /** One of the two refusals above (core/reflectionEngine.ts speaks them as written). */
 export function isBrowserRefusal(text: string): boolean {
   return /^I don't close the [\w ]+ browser through app, window or process control:/.test(text)
