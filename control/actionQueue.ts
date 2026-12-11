@@ -17,7 +17,7 @@
 // a tab or app that is not there is not there a moment later either (review C4).
 // And a tab change Chrome did not answer in time (perception/cdpClient.ts, phase B2): Chrome may have made it, so a
 // second try could open a second tab.
-const FINAL_FAILURE = /could not be read|is not open, so nothing was closed|No running window found|safety policy|blocked|ABORTED|TIMEOUT|was stopped|User did not confirm|cancelled by user|denied|not approved|Permission Level \d required|through app, window or process control|is a page open in|still running after Stop-Process|Could not terminate|could not confirm it ended|could not start it again|was not closed: |JARVIS's Chrome is (?:not|still) open|Chrome was not found|its debugging port|JARVIS_CHROME_AUTOSTART is off|JARVIS_CDP_PORT is set|^Which tab, sir\?|^No tab is on screen|JARVIS's own Chrome is not running, so no tab was changed|does not know whether the tab .{1,30}; it was not tried again/i;
+const FINAL_FAILURE = /could not be read|is not open, so nothing was closed|No running window found|safety policy|blocked|ABORTED|TIMEOUT|was stopped|User did not confirm|cancelled by user|denied|not approved|Permission Level \d required|through app, window or process control|is a page open in|still running after Stop-Process|Could not terminate|could not confirm it ended|could not start it again|was not closed: |JARVIS's Chrome is (?:not|still) open|Chrome was not found|its debugging port|JARVIS_CHROME_AUTOSTART is off|JARVIS_CDP_PORT is set|^Which tab, sir\?|^Which .{1,30} window, sir\?|^No tab is on screen|JARVIS's own Chrome is not running, so no tab was changed|does not know whether the tab .{1,30}; it was not tried again/i;
 
 export class ActionQueue {
   private queue: Promise<any> = Promise.resolve();

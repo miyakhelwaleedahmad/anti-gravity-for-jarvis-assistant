@@ -8,7 +8,7 @@ import { freshWindowList, getWindowsState, openAppsOrWhy } from '../perception/w
 import { runAutomateScript } from './helper.js';
 import { permissionSession } from './permissionSession.js';
 import { approvalGate } from '../security/approvalGate.js';
-import { browserCloseRefusal, browserName, browserPageRefusal, hasHandle, matchAppWindows, planAppClose } from './appMatch.js';
+import { browserCloseRefusal, browserName, browserPageRefusal, matchAppWindows, oneWindowOrAsk, planAppClose } from './appMatch.js';
 import type { AppWindow } from './appMatch.js';
 import { withoutApproval } from '../security/approvalScope.js';
 import type { AppControllerDeps } from './appController.js';
@@ -55,7 +55,8 @@ export class WindowController {
     }
 
     const apps = openApps ?? openAppsOrWhy(await this.deps.windows());
-    const match = matchAppWindows(target, apps).windows.find(hasHandle);
+    // Several windows match: asked which, never the first one listed.
+    const match = oneWindowOrAsk(target, matchAppWindows(target, apps).windows);
 
     if (!match) {
       throw new Error(`Window matching "${target}" not found.`);
@@ -136,7 +137,8 @@ export class WindowController {
       if (plan.kind === 'browser') throw new Error(browserCloseRefusal(plan.browser));
       if (plan.kind === 'browser-page') throw new Error(browserPageRefusal(target, plan.browser));
       // The window comes from the plan, which has no browser window in it.
-      const chosen = plan.kind === 'close' ? plan.windows.find(hasHandle) : undefined;
+      // Several windows match: asked which, never the first one listed.
+      const chosen = plan.kind === 'close' ? oneWindowOrAsk(target, plan.windows) : undefined;
       if (!chosen) throw new Error(`Window matching "${target}" not found.`);
       hwnd = chosen.hwnd;
       owner = chosen;

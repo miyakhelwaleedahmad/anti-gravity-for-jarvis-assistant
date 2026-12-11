@@ -27,7 +27,7 @@ import type { ILLMMessage } from '../bridge/llmTypes.js';
 import { toolRegistryV2 } from './toolRegistryV2.js';
 import { APPROVAL_DENIED_REPLY, FULL_CONTROL_HINT, RATE_LIMITED_REPLY, isPermissionDenial } from '../control/permissionDenial.js';
 import { verificationFailedReply } from './verifiers.js';
-import { isBrowserRefusal } from '../control/appMatch.js';
+import { isBrowserRefusal, isWhichWindowQuestion } from '../control/appMatch.js';
 import { isSkillStillLoading } from './skillLoader.js';
 import { failureSignature, type FailureSignature } from './failureSignature.js';
 import { OUTCOME_UNKNOWN_MARK, isOutcomeUnknown } from './outcomeUnknown.js';
@@ -769,6 +769,9 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
     // longer than the limit below, so they are matched on their own.
     const browserRefusal = reasons.find(isBrowserRefusal);
     if (browserRefusal) return `I couldn't do that, sir. ${browserRefusal}`;
+    // More than one window matched (control/appMatch.ts): the question is the reply.
+    const whichWindow = reasons.map((r) => r.replace(/^Error:\s*/i, '')).find(isWhichWindowQuestion);
+    if (whichWindow) return whichWindow;
     const loading = reasons.find(isSkillStillLoading);
     if (loading) return `I couldn't do that yet, sir. ${loading}`;
     const reason = reasons.find(r => /allowlist|policy|no open application|no process found|window matching .* not found|no active window/i.test(r));

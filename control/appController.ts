@@ -8,7 +8,7 @@
 import { execFile, spawn } from 'child_process';
 import { getWindowsState, openAppsOrWhy, type WindowsStateResult } from '../perception/windowsState.js';
 import { runAutomateScript } from './helper.js';
-import { browserCloseRefusal, browserPageRefusal, hasHandle, matchAppWindows, planAppClose, programFor, programKey } from './appMatch.js';
+import { browserCloseRefusal, browserPageRefusal, hasHandle, matchAppWindows, oneWindowOrAsk, planAppClose, programFor, programKey } from './appMatch.js';
 import { withoutApproval } from '../security/approvalScope.js';
 import { permissionSession } from './permissionSession.js';
 import { approvalGate } from '../security/approvalGate.js';
@@ -193,7 +193,8 @@ export class AppController {
     }
 
     const winState = await this.deps.windows();
-    const match = matchAppWindows(target, openAppsOrWhy(winState)).windows.find(hasHandle);
+    // Several windows match: asked which, never the first one listed.
+    const match = oneWindowOrAsk(target, matchAppWindows(target, openAppsOrWhy(winState)).windows);
 
     if (!match) {
       throw new Error(`No running window found for app "${target}".`);
