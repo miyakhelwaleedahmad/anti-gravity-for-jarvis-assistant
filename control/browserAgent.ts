@@ -21,9 +21,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  CdpSession, activateTab, callFixed, cdpPort, evaluateFixed, inTurn, isolatedWorld, listPages,
+  CdpSession, CdpUnavailableError, activateTab, callFixed, cdpPort, evaluateFixed, inTurn, isolatedWorld, listPages,
   openTab, releaseHandle, type CdpTarget,
 } from '../perception/cdpClient.js';
+import { OUTCOME_UNKNOWN_MARK } from '../core/outcomeUnknown.js';
 import {
   CHANGES_FN, ELEMENT_FN, FILE_NAMES_FN, FOCUS_FN, PAGE_STATE_SCRIPT, RESOLVE_FN, SCROLL_FN, SELECTED_FN,
   SELECT_FN, VALUE_IS_FN, VISIBILITY_SCRIPT, WATCH_FN,
@@ -87,8 +88,44 @@ async function run(action: string, target: string, fn: () => Promise<Omit<Action
   }
 }
 
-async function tabById(id: string): Promise<CdpTarget | undefined> {
-  return (await listPages(cdpPort())).find((p) => p.id === id);
+/** What JARVIS asked Chrome to do, and what may have happened when it cannot tell. */
+interface Change { did: string; mayHave: string }
+
+const TAB_LIST_RETRIES = 3;
+const TAB_LIST_RETRY_MS = 250;
+
+/**
+ * A read of Chrome's tab list, which changes nothing, read again a few times
+ * when the connection fails. One failed read ended an action whose page had
+ * opened, as "JARVIS's own Chrome is not running" (owner's PC, 2026-12-11).
+ * Only this read is repeated, never what JARVIS sent to the page. When it keeps
+ * failing after a change was sent (`afterChange`), JARVIS cannot tell whether
+ * the change happened: an unknown outcome, never repeated (core/outcomeUnknown.ts).
+ */
+async function readTabs<T>(read: () => Promise<T>, afterChange?: Change): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (err) {
+      if (!(err instanceof CdpUnavailableError)) throw err;
+      const network = err.networkError ?? 'no network error given';
+      if (attempt > TAB_LIST_RETRIES) {
+        console.warn(`[BrowserAgent] Chrome's tab list could not be read, ${attempt} tries (${network}).`);
+        if (afterChange) {
+          // The network error last: a long reply is cut at 400 characters (run), and what may have happened must stay.
+          throw new NotDone(`${OUTCOME_UNKNOWN_MARK}: JARVIS lost contact with its Chrome after it asked it to ${afterChange.did}, `
+            + `so it does not know whether that happened; ${afterChange.mayHave}. It was not tried again (network error: ${network}).`);
+        }
+        throw err;
+      }
+      console.warn(`[BrowserAgent] Reading Chrome's tab list failed (${network}); reading it again (${attempt}/${TAB_LIST_RETRIES}).`);
+      await sleep(TAB_LIST_RETRY_MS);
+    }
+  }
+}
+
+async function tabById(id: string, afterChange?: Change): Promise<CdpTarget | undefined> {
+  return (await readTabs(() => listPages(cdpPort()), afterChange)).find((p) => p.id === id);
 }
 
 /**
@@ -98,7 +135,8 @@ async function tabById(id: string): Promise<CdpTarget | undefined> {
  * reach a browser on a stale profile port or 9222.
  */
 async function chooseTab(query?: string, port?: number): Promise<CdpTarget> {
-  const target = await findTab(query, port ?? await checkedChromePort());
+  const chromePort = port ?? await checkedChromePort();
+  const target = await readTabs(() => findTab(query, chromePort));
   if (!target) throw new NotDone(query ? `No open tab matches "${clean(query, 60)}".` : 'No tab is open.');
   return target;
 }
@@ -118,11 +156,13 @@ async function pageState(target: CdpTarget, timeoutMs = 3_000): Promise<PageStat
 }
 
 /** Reads the tab until `done` holds or time runs out; the last reading either way. */
-async function waitForPage(tabId: string, done: (p: PageState) => boolean, timeoutMs = LOAD_MS): Promise<{ state?: PageState; done: boolean }> {
+async function waitForPage(
+  tabId: string, done: (p: PageState) => boolean, afterChange: Change, timeoutMs = LOAD_MS,
+): Promise<{ state?: PageState; done: boolean }> {
   const deadline = Date.now() + timeoutMs;
   let state: PageState | undefined;
   while (Date.now() < deadline) {
-    const target = await tabById(tabId);
+    const target = await tabById(tabId, afterChange);
     if (!target) return { state, done: false };
     try {
       state = await pageState(target, Math.max(500, Math.min(3_000, deadline - Date.now())));
@@ -207,7 +247,7 @@ async function pressEnter(s: CdpSession, dialogs: string[]): Promise<void> {
  */
 async function watchAfter(
   s: CdpSession, ctx: number, element: ObservedElement, target: CdpTarget,
-  before: { pages: Set<string>; state: PageState }, dialogs: string[],
+  before: { pages: Set<string>; state: PageState }, dialogs: string[], change: Change,
 ): Promise<{ check: ActionCheck; state?: PageState }> {
   const deadline = Date.now() + CLICK_WATCH_MS;
   while (Date.now() < deadline) {
@@ -215,7 +255,7 @@ async function watchAfter(
     if (dialogs.length) {
       return { check: verified(`the page opened a dialog saying "${dialogs[0]}" — JARVIS does not answer page dialogs; please answer it in Chrome`) };
     }
-    const opened = (await listPages(cdpPort())).find((p) => !before.pages.has(p.id));
+    const opened = (await readTabs(() => listPages(cdpPort()), change)).find((p) => !before.pages.has(p.id));
     if (opened) return { check: verified(`a new tab opened (${clean(opened.url, 150)})`) };
     let changes: Changes;
     try {
@@ -224,7 +264,7 @@ async function watchAfter(
       if (dialogs.length) continue;
       if (/did not answer within/.test(err instanceof Error ? err.message : '')) continue; // busy
       // The document went away: the click started a navigation.
-      const loaded = await waitForPage(target.id, (p) => p.timeOrigin !== before.state.timeOrigin && p.readyState !== 'loading');
+      const loaded = await waitForPage(target.id, (p) => p.timeOrigin !== before.state.timeOrigin && p.readyState !== 'loading', change);
       return loaded.done
         ? { check: verified(`the page went to ${clean(loaded.state?.url, 150)}`), state: loaded.state }
         : { check: failed('the page started to change but did not finish loading within 15 seconds'), state: loaded.state };
@@ -239,7 +279,7 @@ async function watchAfter(
 
 async function prepareWatch(s: CdpSession, ctx: number, element: ObservedElement, dialogs: string[]): Promise<{ pages: Set<string>; state: PageState; stop: () => void }> {
   const state = await evaluateFixed<PageState>(s, PAGE_STATE_SCRIPT, 2_000);
-  const pages = new Set((await listPages(cdpPort())).map((p) => p.id));
+  const pages = new Set((await readTabs(() => listPages(cdpPort()))).map((p) => p.id));
   await s.send('Page.enable', {}, 2_000);
   const stop = s.on('Page.javascriptDialogOpening', (p: { message?: string }) => { dialogs.push(clean(p.message, 120)); });
   await callFixed(s, ctx, WATCH_FN, [element.css], 2_000);
@@ -265,7 +305,7 @@ export async function click(ref: unknown): Promise<ActionReport> {
         const watch = await prepareWatch(s, ctx, element, dialogs);
         try {
           await mouseClick(s, at.x!, at.y!, dialogs);
-          const after = await watchAfter(s, ctx, element, target, watch, dialogs);
+          const after = await watchAfter(s, ctx, element, target, watch, dialogs, { did: `click the ${name}`, mayHave: 'the click may have worked' });
           if (after.state && after.state.url !== element.pageUrl) forgetTab(target.id);
           return { target: name, did: `clicked the ${name}`, check: after.check, ...(after.state ? { page: pageOf(after.state) } : {}) };
         } finally {
@@ -302,7 +342,7 @@ export async function type(ref: unknown, text: unknown, options: { clear?: boole
         const watch = await prepareWatch(s, ctx, element, dialogs);
         try {
           await pressEnter(s, dialogs);
-          const after = await watchAfter(s, ctx, element, target, watch, dialogs);
+          const after = await watchAfter(s, ctx, element, target, watch, dialogs, { did: `press Enter in the ${name}`, mayHave: 'Enter may have been taken' });
           if (after.state && after.state.url !== element.pageUrl) forgetTab(target.id);
           return {
             target: name, did: `${did} and pressed Enter`,
@@ -417,7 +457,9 @@ export async function navigate(args: { action?: unknown; url?: unknown; tab?: un
         wanted = (p) => p.url === entryUrl && p.readyState !== 'loading';
       }
       forgetTab(target.id);
-      const loaded = await waitForPage(target.id, wanted);
+      const loaded = await waitForPage(target.id, wanted, action === 'go'
+        ? { did: `open ${clean(url, 150)}`, mayHave: 'the page may have opened' }
+        : { did: action === 'reload' ? 'reload the page' : `go ${action}`, mayHave: 'it may have happened' });
       const shown = clean(loaded.state?.url, 200);
       const did = action === 'go' ? `opened ${clean(url, 150)}` : action === 'reload' ? 'reloaded the page' : `went ${action}`;
       if (!loaded.done) {
@@ -438,7 +480,7 @@ export async function navigate(args: { action?: unknown; url?: unknown; tab?: un
         if (landed && isPrivateAddress(landed) && !isPrivateAddress(url)) {
           await withSession(target, (s) => s.send('Page.navigate', { url: 'about:blank' }, 5_000)).catch(() => undefined);
           forgetTab(target.id);
-          await waitForPage(target.id, (p) => p.url === 'about:blank').catch(() => undefined);
+          await waitForPage(target.id, (p) => p.url === 'about:blank', { did: 'clear the tab', mayHave: 'it may have been cleared' }).catch(() => undefined);
           return {
             target: clean(target.title, 80), did,
             check: failed(`the site sent the tab on to a local network address (${clean(landed, 80)}); JARVIS did not stay there and cleared the tab`),
@@ -461,9 +503,10 @@ export async function tab(args: { action?: unknown; url?: unknown; tab?: unknown
       if (problem) throw new NotDone(problem);
       // In JARVIS's own Chrome, started when needed (D1).
       const created = await openTab(url, await jarvisChrome.ensure());
+      const opening: Change = { did: `open a new tab${url === 'about:blank' ? '' : ` with ${clean(url, 150)}`}`, mayHave: 'the tab may have opened' };
       const loaded = url === 'about:blank'
-        ? { done: !!(await tabById(created.id)), state: undefined }
-        : await waitForPage(created.id, (p) => p.readyState !== 'loading' && p.url !== 'about:blank');
+        ? { done: !!(await tabById(created.id, opening)), state: undefined }
+        : await waitForPage(created.id, (p) => p.readyState !== 'loading' && p.url !== 'about:blank', opening);
       return {
         target: clean(url, 160),
         did: `opened a new tab${url === 'about:blank' ? '' : ` with ${clean(url, 150)}`}`,
@@ -498,7 +541,7 @@ export async function tab(args: { action?: unknown; url?: unknown; tab?: unknown
       const deadline = Date.now() + 2_000;
       let gone = false;
       while (!gone && Date.now() < deadline) {
-        gone = !(await listPages(port)).some((p) => p.id === target.id);
+        gone = !(await readTabs(() => listPages(port), { did: `close the tab "${title}"`, mayHave: 'it may have closed' })).some((p) => p.id === target.id);
         if (!gone) await sleep(100);
       }
       return { target: title, did: `closed the tab "${title}"`, check: gone ? verified('the tab is gone') : failed('the tab is still open') };
