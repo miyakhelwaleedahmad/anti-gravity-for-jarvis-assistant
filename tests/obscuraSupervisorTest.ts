@@ -1,0 +1,277 @@
+/**
+ * tests/obscuraSupervisorTest.ts
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Phase D: the Obscura process, with a stand-in for `obscura mcp`
+ * (tests/fixtures/fakeObscuraMcp.mjs). No real Obscura is needed.
+ *
+ *  1. Command: exactly `<JARVIS_OBSCURA_PATH> mcp`; a missing, unset or
+ *     misnamed path is refused.
+ *  2. Start-up: only on first use; the legacy handshake offering exactly
+ *     2024-11-05, then notifications/initialized, never server/discover; a
+ *     server answering another version is refused; a start-up that never
+ *     answers ends at its time limit. No process is left either way.
+ *  3. Environment: none of JARVIS's keys or Obscura's private-network,
+ *     storage, search or token settings reach the process.
+ *  4. Shutdown: idle stop, explicit stop, stop during start-up, JARVIS
+ *     exiting; no process is left behind.
+ *  5. Crash: during a call, an honest error and no repeat; the next call
+ *     starts a new process; three crashes in the window: Obscura stays off.
+ *  6. Time limits: a call that never answers ends at JARVIS's limit as an
+ *     unknown outcome.
+ *  7. One call at a time.
+ */
+
+import { spawn } from 'child_process';
+import * as fs from 'fs';
+import { createRequire } from 'module';
+import * as os from 'os';
+import * as path from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '..');
+const FAKE = path.join(here, 'fixtures', 'fakeObscuraMcp.mjs');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-obscura-sup-'));
+process.env['JARVIS_WORKSPACE_ROOT'] = work;
+process.env['JARVIS_DATA_ROOT'] = work;
+
+let passed = 0;
+let failed = 0;
+function ok(label: string, condition: boolean, detail = ''): void {
+  if (condition) { console.log(`  PASS: ${label}${detail ? ` (${detail})` : ''}`); passed++; }
+  else { console.error(`  FAIL: ${label}${detail ? ` (${detail})` : ''}`); failed++; }
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const alive = (pid: number | undefined): boolean => {
+  if (!pid) return false;
+  try { process.kill(pid, 0); return true; } catch { return false; }
+};
+async function gone(pid: number | undefined, ms = 5_000): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (!alive(pid)) return true; await sleep(50); }
+  return !alive(pid);
+}
+
+let n = 0;
+/** A control file for one stand-in; its log is <file>.log. */
+function stand(control: Record<string, unknown> = {}) {
+  const file = path.join(work, `control-${++n}.json`);
+  fs.writeFileSync(file, JSON.stringify(control));
+  const set = (c: Record<string, unknown>) => fs.writeFileSync(file, JSON.stringify(c));
+  const entries = (): any[] => {
+    try { return fs.readFileSync(`${file}.log`, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
+  };
+  const msgs = () => entries().filter((e) => e.type === 'msg').map((e) => e.msg);
+  const starts = () => entries().filter((e) => e.type === 'start');
+  const command = () => ({ command: process.execPath, args: [FAKE, file, 'mcp'] });
+  return { file, set, entries, msgs, starts, command };
+}
+
+const { obscuraCommand, OBSCURA_PROTOCOL_VERSION } = await import('../control/obscura/obscuraConfig.js');
+const { ObscuraSupervisor, ObscuraError } = await import('../control/obscura/obscuraSupervisor.js');
+const sups: Array<InstanceType<typeof ObscuraSupervisor>> = [];
+const make = (s: ReturnType<typeof stand>, opts: Record<string, unknown> = {}) => {
+  const sup = new ObscuraSupervisor({ command: s.command, ...opts });
+  sups.push(sup);
+  return sup;
+};
+
+try {
+  // ── 1. Command ──────────────────────────────────────────────────────────────
+  console.log('\n--- 1. The command ---');
+  ok('protocol version is 2024-11-05', OBSCURA_PROTOCOL_VERSION === '2024-11-05');
+  const exeDir = fs.mkdtempSync(path.join(work, 'exe-'));
+  const exe = path.join(exeDir, 'obscura.exe');
+  fs.writeFileSync(exe, '');
+  const cmd = obscuraCommand({ JARVIS_OBSCURA_PATH: exe });
+  ok('the command is exactly <path> mcp', cmd.command === exe && JSON.stringify(cmd.args) === '["mcp"]', JSON.stringify(cmd));
+  ok('…and cannot be changed afterwards', Object.isFrozen(cmd) && Object.isFrozen(cmd.args));
+  const refused = (env: Record<string, string>) => { try { obscuraCommand(env); return ''; } catch (e) { return (e as Error).message; } };
+  ok('JARVIS_OBSCURA_PATH unset: refused, naming the setting', /JARVIS_OBSCURA_PATH/.test(refused({})), refused({}));
+  ok('a path that does not exist: refused', /not found|does not exist/i.test(refused({ JARVIS_OBSCURA_PATH: path.join(exeDir, 'missing', 'obscura.exe') })));
+  const chrome = path.join(exeDir, 'chrome.exe');
+  fs.writeFileSync(chrome, '');
+  ok('a program not named obscura(.exe): refused', /obscura\.exe/i.test(refused({ JARVIS_OBSCURA_PATH: chrome })), refused({ JARVIS_OBSCURA_PATH: chrome }));
+  ok('a folder: refused', refused({ JARVIS_OBSCURA_PATH: exeDir }) !== '');
+
+  // ── 2. Start-up ─────────────────────────────────────────────────────────────
+  console.log('\n--- 2. Start-up ---');
+  {
+    const s = stand();
+    const sup = make(s);
+    ok('nothing starts before the first use', !sup.running() && s.starts().length === 0);
+    const tools = await sup.tools();
+    ok('first use starts Obscura and lists its 38 tools', sup.running() && tools.length === 38, `${tools.length}`);
+    const m = s.msgs();
+    const init = m.find((x) => x.method === 'initialize');
+    ok('the handshake offers exactly 2024-11-05', init?.params?.protocolVersion === '2024-11-05', String(init?.params?.protocolVersion));
+    ok('…then notifications/initialized', m.findIndex((x) => x.method === 'notifications/initialized') > m.indexOf(init));
+    ok('…and never server/discover', !m.some((x) => String(x.method).includes('discover')), m.map((x) => x.method).join(', '));
+    ok('the arguments end in mcp (the stand-in is given its control file first)', JSON.stringify(s.starts()[0]?.argv.slice(-1)) === '["mcp"]');
+    await sup.tools();
+    ok('a second use does not start another process', s.starts().length === 1);
+    const pid = sup.pid();
+    await sup.stop();
+    ok('stopped: no process left', await gone(pid));
+  }
+  {
+    const s = stand({ protocolVersion: '2025-03-26' });
+    const sup = make(s);
+    const err = await sup.tools().then(() => undefined, (e) => e as Error);
+    ok('a server answering another protocol version is refused', !!err && /2025-03-26|protocol/i.test(err.message), err?.message);
+    const pid = s.starts()[0]?.pid;
+    ok('…and its process is not left running', await gone(pid), String(pid));
+  }
+  {
+    const s = stand({ noInit: true });
+    const sup = make(s, { startTimeoutMs: 1_000 });
+    const t0 = Date.now();
+    const err = await sup.tools().then(() => undefined, (e) => e as Error);
+    ok('a start-up that never answers ends at its time limit', !!err && /did not start|within/i.test(err.message) && Date.now() - t0 < 4_000, `${Date.now() - t0} ms: ${err?.message}`);
+    ok('…and its process is not left running', await gone(s.starts()[0]?.pid));
+  }
+
+  // ── 3. Environment ──────────────────────────────────────────────────────────
+  console.log('\n--- 3. Environment ---');
+  {
+    const secret = ['OBSCURA_ALLOW_PRIVATE_NETWORK', 'OBSCURA_STORAGE_DIR', 'OBSCURA_WEB_SEARCH', 'KEENABLE_API_KEY', 'OBSCURA_MCP_TOKEN', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'JARVIS_BRIDGE_TOKEN'];
+    for (const k of secret) process.env[k] = k === 'OBSCURA_ALLOW_PRIVATE_NETWORK' ? '1' : `test-${k.toLowerCase()}`;
+    const s = stand();
+    const sup = make(s);
+    await sup.tools();
+    const env: string[] = s.starts()[0]?.env ?? [];
+    const leaked = secret.filter((k) => env.includes(k));
+    ok('none of these reach Obscura: private network, storage, search, token, JARVIS keys', leaked.length === 0 && env.length > 0, leaked.join(', ') || `${env.length} variables`);
+    for (const k of secret) delete process.env[k];
+    await sup.stop();
+  }
+
+  // ── 4. Shutdown ─────────────────────────────────────────────────────────────
+  console.log('\n--- 4. Shutdown ---');
+  {
+    const s = stand();
+    const sup = make(s, { idleMs: 600 });
+    await sup.exclusive((c) => c.call('browser_count', { selector: 'a' }));
+    const pid = sup.pid();
+    ok('running after a call', alive(pid));
+    await sleep(1_500);
+    ok('stopped after the idle time', !sup.running() && await gone(pid));
+    ok('…by closing its input first (Obscura ends on EOF)', s.entries().some((e) => e.type === 'eof'));
+    await sup.exclusive((c) => c.call('browser_count', { selector: 'a' }));
+    ok('the next call starts it again', sup.running() && s.starts().length === 2);
+    await sup.stop();
+  }
+  {
+    const s = stand({ ignoreEof: true });
+    const sup = make(s);
+    await sup.tools();
+    const pid = sup.pid();
+    await sup.stop();
+    ok('explicit stop of an Obscura that ignores EOF: no process left', await gone(pid, 8_000));
+  }
+  {
+    const s = stand({ initDelayMs: 1_500 });
+    const sup = make(s);
+    const starting = sup.tools().then(() => 'started', (e) => (e as Error).message);
+    await sleep(300);
+    await sup.stop();
+    const outcome = await starting;
+    ok('stop during start-up: the start-up is not completed', outcome !== 'started', outcome);
+    ok('…and no process is left', await gone(s.starts()[0]?.pid));
+  }
+  {
+    // JARVIS exits without stopping Obscura: the exit backstop ends it.
+    const s = stand({ ignoreEof: true });
+    const script = path.join(work, 'exit-child.mts');
+    const mod = path.join(repo, 'control', 'obscura', 'obscuraSupervisor.ts');
+    fs.writeFileSync(script, `
+      const { ObscuraSupervisor } = await import(${JSON.stringify(pathToFileURL(mod).href)});
+      const sup = new ObscuraSupervisor({ command: () => (${JSON.stringify(s.command())}) });
+      await sup.tools();
+      console.log('PID ' + sup.pid());
+      process.exit(0);
+    `);
+    const tsx = createRequire(import.meta.url).resolve('tsx/cli');
+    const out = await new Promise<string>((resolve) => {
+      const child = spawn(process.execPath, [tsx, script], { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'] });
+      let text = '';
+      child.stdout.on('data', (d) => { text += d; });
+      child.stderr.on('data', (d) => { text += d; });
+      child.on('exit', () => resolve(text));
+    });
+    const pid = Number(/PID (\d+)/.exec(out)?.[1]);
+    ok('JARVIS exits without stopping Obscura (Obscura ignoring EOF): the exit backstop ends it', !!pid && await gone(pid, 8_000), out.trim().slice(0, 200));
+  }
+
+  // ── 5. Crash ────────────────────────────────────────────────────────────────
+  console.log('\n--- 5. Crash ---');
+  {
+    const s = stand({ tools: { browser_count: 'crash' } });
+    const sup = make(s, { crashLimit: 3, crashWindowMs: 60_000 });
+    const err = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then(() => undefined, (e) => e);
+    ok('Obscura exits during a call: an honest error', err instanceof ObscuraError && err.kind === 'stopped' && /stopped/i.test(err.message) && /not tried again/i.test(err.message), err?.message);
+    ok('…marked as an unknown outcome', err?.outcomeUnknown === true);
+    ok('…and the call was sent once, not repeated', s.msgs().filter((m) => m.method === 'tools/call').length === 1);
+    ok('…no process left', await gone(s.starts()[0]?.pid));
+    s.set({});
+    const again = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' }));
+    ok('the next call starts a new process and works', s.starts().length === 2 && !again.isError, JSON.stringify(again).slice(0, 100));
+    s.set({ tools: { browser_count: 'crash' } });
+    await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).catch(() => undefined);
+    await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).catch(() => undefined);
+    const startsBefore = s.starts().length;
+    s.set({});
+    const off = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then(() => undefined, (e) => e);
+    ok('three crashes in the window: Obscura stays off, with a clear message', off instanceof ObscuraError && off.kind === 'off' && /3 times/.test(off.message), off?.message);
+    ok('…and no new process is started', s.starts().length === startsBefore, `${s.starts().length} starts`);
+  }
+
+  // ── 6. Time limits ──────────────────────────────────────────────────────────
+  console.log('\n--- 6. A call that never answers ---');
+  {
+    const s = stand({ tools: { browser_count: 'hang' } });
+    const sup = make(s, { callTimeoutMs: 800 });
+    const t0 = Date.now();
+    const err = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then(() => undefined, (e) => e);
+    ok('it ends at JARVIS\'s time limit as an unknown outcome', err instanceof ObscuraError && err.kind === 'timeout' && err.outcomeUnknown === true && Date.now() - t0 < 3_000, `${Date.now() - t0} ms: ${err?.message}`);
+    ok('…and was not sent again', s.msgs().filter((m) => m.method === 'tools/call').length === 1);
+    await sup.stop();
+  }
+
+  // ── 7. One call at a time ───────────────────────────────────────────────────
+  console.log('\n--- 7. One call at a time ---');
+  {
+    const s = stand({ tools: { browser_count: 'slow:400' } });
+    const sup = make(s);
+    await sup.tools();
+    const order: string[] = [];
+    const t0 = Date.now();
+    await Promise.all([
+      sup.exclusive(async (c) => { await c.call('browser_count', { selector: 'a' }); order.push('first'); }),
+      sup.exclusive(async (c) => { await c.call('browser_count', { selector: 'b' }); order.push('second'); }),
+    ]);
+    ok('two calls at once run one after the other', order.join(',') === 'first,second' && Date.now() - t0 >= 780, `${order.join(',')} in ${Date.now() - t0} ms`);
+    await sup.stop();
+  }
+
+  // ── stderr ──────────────────────────────────────────────────────────────────
+  {
+    const lines: string[] = [];
+    const warn = console.warn;
+    console.warn = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+    const s = stand({ stderr: 'hello from obscura' });
+    const sup = make(s);
+    await sup.tools();
+    await sleep(200);
+    console.warn = warn;
+    ok('Obscura\'s error output is logged with an [Obscura] prefix', lines.some((l) => /^\[Obscura\].*hello from obscura/.test(l)), lines.join(' | ').slice(0, 160));
+    await sup.stop();
+  }
+} catch (err) {
+  ok('the test ran to the end', false, String((err as Error)?.stack ?? err).slice(0, 500));
+} finally {
+  for (const sup of sups) await sup.stop().catch(() => undefined);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

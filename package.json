@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.131.0",
+    "@modelcontextprotocol/client": "2.4.0",
     "axios": "^1.15.0",
     "dotenv": "^17.4.1",
     "execa": "^9.6.1",
