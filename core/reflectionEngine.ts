@@ -799,6 +799,9 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
     const action = graph.nodes.size <= 1
       ? `"${request}"`
       : `the ${node.tool}${typeof node.args?.['action'] === 'string' ? ` ${node.args['action']}` : ''} step`;
+    // Chrome stopped answering after the change was sent (control/browserAgent.ts): never "not running".
+    const lost = /lost contact with its Chrome after .+?, so it does not know whether that happened; (.+?)\. It was not tried again/.exec(after);
+    if (lost) return `I lost contact with my Chrome during ${action}, sir, so I can't tell whether it worked; ${lost[1]}. Please check before asking me to try again.`;
     return `I stopped waiting for ${action}${waited ? ` after ${waited[1]}` : ''}, sir. It may still finish, so check before asking me to try again.`;
   }
 

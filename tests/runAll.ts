@@ -96,6 +96,7 @@ const HOST_DEPENDENT: Record<string, () => string | undefined> = {
   errorRecoveryTest: () => (findChromium() ? undefined : 'Chromium or Chrome (JARVIS_TEST_CHROME)'),
   scenarioIntegrationTest: () => (findChromium() ? undefined : 'Chromium or Chrome (JARVIS_TEST_CHROME)'),
   desktopControlTest: () => (findChromium() ? undefined : 'Chromium or Chrome (JARVIS_TEST_CHROME)'),
+  navigateWaitRetryTest: () => (findChromium() ? undefined : 'Chromium or Chrome (JARVIS_TEST_CHROME)'),
   windowsScriptsTest: () => (findPwsh() ? undefined : `PowerShell 7, pwsh (JARVIS_TEST_PWSH). ${pwshMissingReason()}`),
 };
 

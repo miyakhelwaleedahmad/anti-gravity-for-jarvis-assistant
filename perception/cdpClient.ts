@@ -41,14 +41,25 @@ export interface CdpVersion {
 }
 
 export class CdpUnavailableError extends Error {
-  constructor(port: number) {
+  /** The network error under it ("read ECONNRESET", "connect ECONNREFUSED …"), for diagnosis. */
+  readonly networkError?: string;
+  constructor(port: number, networkError?: string) {
     // With JARVIS_CDP_PORT the owner starts that Chrome; otherwise it is JARVIS's own (TRA-16).
     super(Number(process.env['JARVIS_CDP_PORT']) === port
       ? `Chrome is not reachable for JARVIS on ${CDP_HOST}:${port}. JARVIS_CDP_PORT is set, so start your Chrome with `
         + `--remote-debugging-port=${port} --user-data-dir=<a separate profile folder>, or remove JARVIS_CDP_PORT from .env so that JARVIS starts its own Chrome.`
       : `Chrome is not reachable for JARVIS on ${CDP_HOST}:${port}: JARVIS's own Chrome is not running (it starts when JARVIS opens a page). ${chromeStartHint()}`);
     this.name = 'CdpUnavailableError';
+    if (networkError) this.networkError = networkError;
   }
+}
+
+/** What a failed fetch says underneath its "fetch failed": "read ECONNRESET", "connect ECONNREFUSED 127.0.0.1:9222". */
+export function networkErrorOf(err: unknown): string {
+  const cause = (err as { cause?: { code?: unknown; message?: unknown } } | null)?.cause;
+  const code = typeof cause?.code === 'string' ? cause.code : undefined;
+  const message = typeof cause?.message === 'string' ? cause.message : err instanceof Error ? err.message : String(err);
+  return (code && !message.includes(code) ? `${code} (${message})` : message).replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 
 /**
@@ -76,7 +87,7 @@ async function getJson<T>(port: number, pathname: string, timeoutMs = 2_000): Pr
     res = await fetch(`http://${CDP_HOST}:${port}${pathname}`, { signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
     if (timedOut(err)) throw new CdpNoAnswerError(timeoutMs);
-    throw new CdpUnavailableError(port);
+    throw new CdpUnavailableError(port, networkErrorOf(err));
   }
   if (!res.ok) throw new Error(`DevTools ${pathname} answered ${res.status}`);
   return (await res.json()) as T;
@@ -102,7 +113,7 @@ async function tabEndpoint(port: number, pathname: string, method: 'GET' | 'PUT'
     return await fetch(`http://${CDP_HOST}:${port}${pathname}`, { method, signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
     if (timedOut(err)) throw new CdpNoAnswerError(timeoutMs, change);
-    throw new CdpUnavailableError(port);
+    throw new CdpUnavailableError(port, networkErrorOf(err));
   }
 }
 
