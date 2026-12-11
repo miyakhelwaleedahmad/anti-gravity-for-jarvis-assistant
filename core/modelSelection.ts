@@ -296,8 +296,17 @@ export class ModelSelectionStore {
         fs.renameSync(file, aside);
         movedAside.done = path.basename(aside);
       }
+      // The file also holds other settings (the default browser, core/browserChoice.ts):
+      // read now, not at load, so a change made since is kept, never overwritten.
+      let others: Record<string, unknown> = {};
+      if (!movedAside.done) {
+        try {
+          const current = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+          others = Object.fromEntries(Object.entries(current).filter(([k]) => !['schemaVersion', 'selections', 'changes'].includes(k)));
+        } catch { /* no file yet, or unreadable: nothing to keep */ }
+      }
       const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(next, null, 2));
+      fs.writeFileSync(tmp, JSON.stringify({ ...others, ...next }, null, 2));
       fs.renameSync(tmp, file);
       return undefined;
     } catch (err) {

@@ -24,6 +24,8 @@ const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-nav-policy-'));
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(workspace, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
 process.env['JARVIS_DATA_ROOT'] = workspace;
+// Phase B: the owner's default browser is their everyday Chrome; this test is about JARVIS's own Chrome.
+await (await import('../core/browserChoice.js')).setDefaultBrowser('jarvis', 'test');
 
 const { isPrivateAddress, navigationLevel } = await import('../security/browserPolicy.js');
 const { assessRisk } = await import('../security/riskEngine.js');

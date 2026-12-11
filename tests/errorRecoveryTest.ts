@@ -40,6 +40,8 @@ const app = path.join(projects, 'web');
 for (const dir of [workspace, path.join(workspace, 'memory'), path.join(workspace, 'data'), app]) fs.mkdirSync(dir, { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
 process.env['JARVIS_DATA_ROOT'] = workspace;
+// Phase B: the owner's default browser is their everyday Chrome; this test is about JARVIS's own Chrome.
+await (await import('../core/browserChoice.js')).setDefaultBrowser('jarvis', 'test');
 process.env['JARVIS_PROJECT_DIRS'] = projects;
 process.env['JARVIS_LEVEL2_POLICY'] = 'ask';
 process.env['JARVIS_DEV_SERVER_START_MS'] = '20000'; // JARVIS's default is 30 s; 8 s was too short for npm on the owner's PC
