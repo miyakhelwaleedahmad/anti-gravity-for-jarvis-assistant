@@ -74,6 +74,15 @@ const deskDeps = (apps: any[]) => ({
   approve: async () => true,
 });
 const handles = () => automated.map((a) => a[a.indexOf('-Hwnd') + 1]);
+// The registry's check after a window action (core/verifiers.ts) reads the
+// window back. These windows are stand-ins, so the check reads what was done
+// to them here, the same on Windows and Linux.
+const { windowChecks } = await import('../core/verifiers.js');
+windowChecks.onWindows = () => true;
+windowChecks.windowState = async (hwnd: string) => {
+  const done = automated.filter((a) => String(a[a.indexOf('-Hwnd') + 1]).toLowerCase() === hwnd.toLowerCase()).map((a) => a[a.indexOf('-ActionType') + 1]);
+  return { exists: true, visible: true, foreground: done.includes('focus'), minimized: done.includes('minimize'), maximized: done.includes('maximize') };
+};
 
 const { registerAllTools } = await import('../core/tools/index.js');
 const { SkillLoader } = await import('../core/skillLoader.js');
