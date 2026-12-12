@@ -38,6 +38,9 @@ export function desktopReply(type: string, d: Record<string, string>, result: To
   } | null;
   if (!r) return result?.error === 'APPROVAL_DENIED' ? APPROVAL_DENIED_REPLY : 'I could not do that, sir.';
   if (!r.success) return `I could not do that, sir. ${(r.error ?? '').slice(0, 160)}`;
+  // Phase F: shown in the everyday Chrome and read separately by Obscura (core/everydaySearch.ts).
+  const shown = r as { shown?: { browser?: string }; spoken?: unknown };
+  if (shown.shown?.browser === 'everyday' && typeof shown.spoken === 'string') return shown.spoken;
   const status = r.check?.status;
   const evidence = (r.check?.evidence ?? '').replace(/\.$/, '');
   if (status === 'unverifiable') return `I opened it in your browser, sir, but I could not check it: ${evidence.slice(0, 160)}.`;

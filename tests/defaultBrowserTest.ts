@@ -185,8 +185,10 @@ try {
   ok('2. …and the result says which browser', r2.success && /everyday-chrome/.test(r2.text), r2.text.slice(0, 200));
 
   // 4. The follow-ups that work only in JARVIS's Chrome: honest, nothing done there.
+  // (A YouTube search is no longer one of them: since Phase F its results open in
+  // the everyday Chrome, tests/browserChoicePhaseFTest.ts. Pausing a video is.)
   for (const [words, tool, args] of [
-    ['search sanam re on youtube', 'youtube_search', { query: 'sanam re' }],
+    ['pause the video', 'youtube_play', { action: 'pause' }],
     ['open a new tab with google', 'browser_tab', { action: 'new', url: 'https://www.google.com/' }],
     ['go to google.com', 'browser_navigate', { action: 'go', url: 'https://www.google.com/' }],
     ['which tabs are open', 'get_browser_tabs', {}],
@@ -198,9 +200,9 @@ try {
 
   // 4. What JARVIS says.
   {
-    const r = await request('search sanam re on youtube', () => run('youtube_search', { query: 'sanam re' }));
-    const b = new TaskGraphBuilder('search sanam re on youtube');
-    b.addTask({ tool: 'youtube_search', args: { query: 'sanam re' }, description: 'youtube_search', maxRetries: 0 });
+    const r = await request('pause the video', () => run('youtube_play', { action: 'pause' }));
+    const b = new TaskGraphBuilder('pause the video');
+    b.addTask({ tool: 'youtube_play', args: { action: 'pause' }, description: 'youtube_play', maxRetries: 0 });
     const graph = b.build();
     const error = /error":\s*"([^"]+)"/.exec(r.text)?.[1] ?? r.text.trim();
     for (const n of graph.nodes.values()) { n.status = 'failed'; n.error = error; n.retryCount = 1; n.startedAt = Date.now() - 1_000; n.completedAt = Date.now(); }

@@ -23,4 +23,8 @@ export const LOW_RISK_TOOLS: readonly string[] = [
 /** Single-action tools whose output is the reply: no synthesis call (OPT-SYNTH-1). */
 export const SIMPLE_REPLY_TOOLS: readonly string[] = [
   'open_app', 'get_system_info', 'search_memory', 'read_file', 'get_weather', 'run_command', 'get_active_window',
+  // Phase F: their result carries the reply (core/replyText.ts desktopReply), so
+  // what was shown in Chrome and what Obscura read separately are never merged
+  // by a reply model.
+  'site_search', 'youtube_search',
 ];
