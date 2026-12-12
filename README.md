@@ -23,7 +23,7 @@ core/taskGraphEngine.ts      runs the plan as a parallel DAG, with retries (no a
       ↓
 core/toolRegistryV2.ts       single dispatch point: schema validation, authz, retry, fallback, caching
       ↓
-skills/*  and  control/*     81 tools (55 built in, 26 from skills); the control layer drives Windows
+skills/*  and  control/*     86 tools (60 built in, 26 from skills); the control layer drives Windows
       ↓
 memory/                      LowDB (source of truth) + Redis cache + vector search + optional graph
 ```

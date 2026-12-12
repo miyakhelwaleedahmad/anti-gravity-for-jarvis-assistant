@@ -23,6 +23,7 @@
  *   tools            { <tool name>: behaviour }
  *     ok (default) | hang | crash | slow:<ms> | deadline | deadline-blank |
  *     redirect:<url> | error:<text>
+ *   pageText         added to every snapshot's page text (a page's own words)
  *     browser_screenshot also: worst (the largest PNG the requested size can
  *     give: 4 bytes a pixel, base64) | bytes:<n> (image data of n characters)
  */
@@ -84,7 +85,7 @@ async function callTool(id, name, args) {
       page = { url: 'about:blank', title: '' };
       return ok(id, text('Closed'));
     case 'browser_snapshot': {
-      const body = page.url === 'about:blank' || args.max_chars === 0 ? '' : `\n\nref=e1-1 a "Home" role=link\nWelcome to ${page.title}`;
+      const body = page.url === 'about:blank' || args.max_chars === 0 ? '' : `\n\nref=e1-1 a "Home" role=link\nWelcome to ${page.title}${control().pageText ? `\n${control().pageText}` : ''}`;
       return ok(id, text(`URL: ${page.url}\nTitle: ${page.title}${body}`));
     }
     case 'browser_screenshot': {

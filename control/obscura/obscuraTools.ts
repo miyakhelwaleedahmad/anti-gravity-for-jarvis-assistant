@@ -240,6 +240,8 @@ function samePage(a: string, b: string): boolean {
 }
 
 const DEADLINE = /navigation exceeded \d+\s*ms deadline/i;
+/** The page check after a navigation: short, so one registry call stays bounded (40 s + 15 s). */
+const SNAPSHOT_TIMEOUT_MS = 15_000;
 
 /** A call that moves the page: what it showed afterwards decides the outcome (section D of the Phase D plan). */
 async function moved(turn: ObscuraTurn, tool: AllowedTool, args: Record<string, unknown>, requested: string | undefined): Promise<ObscuraResult> {
@@ -258,7 +260,7 @@ async function moved(turn: ObscuraTurn, tool: AllowedTool, args: Record<string, 
   // Where the page is now: read once (never a second navigation).
   let shown: Snapshot;
   try {
-    const snap = await turn.call('browser_snapshot', { max_chars: 200 });
+    const snap = await turn.call('browser_snapshot', { max_chars: 200 }, SNAPSHOT_TIMEOUT_MS);
     if (snap.isError) throw new Error(textOf(snap));
     shown = parseSnapshot(textOf(snap));
   } catch (err) {

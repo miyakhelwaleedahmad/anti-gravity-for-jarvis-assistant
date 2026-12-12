@@ -29,6 +29,7 @@ import { APPROVAL_DENIED_REPLY, FULL_CONTROL_HINT, RATE_LIMITED_REPLY, isPermiss
 import { verificationFailedReply } from './verifiers.js';
 import { isBrowserRefusal, isWhichWindowQuestion } from '../control/appMatch.js';
 import { isEverydayChromeLimit } from './browserChoice.js';
+import { obscuraSpokenFailure } from './tools/obscuraBrowserTools.js';
 import { isSkillStillLoading } from './skillLoader.js';
 import { failureSignature, type FailureSignature } from './failureSignature.js';
 import { OUTCOME_UNKNOWN_MARK, isOutcomeUnknown } from './outcomeUnknown.js';
@@ -823,6 +824,9 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
     const base = messages[failureClass] ?? messages.unknown;
     if (failureClass === 'abort_error') return base;
     const reason = (failedNodes[0]?.error ?? '').split('\n')[0]!.replace(/^Error:\s*/i, '').trim();
+    // An Obscura step (core/tools/obscuraBrowserTools.ts): its reason, in words that can be spoken.
+    const obscura = failedNodes[0]?.tool?.startsWith('obscura_') ? obscuraSpokenFailure(reason) : undefined;
+    if (obscura) return obscura;
     // Too long to say whole (port, path and setting), so it was dropped and only
     // "One of my tools failed" was said (owner's PC, 2026-12-10).
     if (/JARVIS's own Chrome is not running/.test(reason)) return CHROME_NOT_RUNNING_REPLY;
