@@ -23,6 +23,8 @@
  *   tools            { <tool name>: behaviour }
  *     ok (default) | hang | crash | slow:<ms> | deadline | deadline-blank |
  *     redirect:<url> | error:<text>
+ *     browser_screenshot also: worst (the largest PNG the requested size can
+ *     give: 4 bytes a pixel, base64) | bytes:<n> (image data of n characters)
  */
 
 import * as fs from 'fs';
@@ -85,8 +87,12 @@ async function callTool(id, name, args) {
       const body = page.url === 'about:blank' || args.max_chars === 0 ? '' : `\n\nref=e1-1 a "Home" role=link\nWelcome to ${page.title}`;
       return ok(id, text(`URL: ${page.url}\nTitle: ${page.title}${body}`));
     }
-    case 'browser_screenshot':
-      return ok(id, { content: [{ type: 'image', data: 'iVBORw0KGgo=', mimeType: 'image/png' }] });
+    case 'browser_screenshot': {
+      let data = 'iVBORw0KGgo=';
+      if (behaviour === 'worst') data = 'A'.repeat(4 * Math.ceil((4 * Number(args.width ?? 1280) * Number(args.height ?? 720)) / 3));
+      if (behaviour.startsWith('bytes:')) data = 'A'.repeat(Number(behaviour.slice(6)));
+      return ok(id, { content: [{ type: 'image', data, mimeType: 'image/png' }] });
+    }
     case 'browser_markdown':
       return ok(id, text('x'.repeat(Number(control().markdownChars ?? 20))));
     default:

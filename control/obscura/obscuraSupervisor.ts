@@ -15,14 +15,20 @@
  *  - A call in flight when Obscura stops, or one JARVIS stops waiting for, is
  *    an unknown outcome (core/outcomeUnknown.ts): never sent again. Three
  *    crashes in five minutes keep Obscura off until that time has passed.
+ *  - Only the 22 allowed tools are ever sent (obscuraAllowlist.ts), checked
+ *    here as well as in the adapter: a call that bypasses the adapter is
+ *    refused, and nothing reaches Obscura (PR #70 review, issue 7).
+ *  - Messages from Obscura are read up to 10 MiB, the SDK's own default
+ *    (obscuraConfig.ts); screenshots are kept under it by the adapter.
  */
 
 import { Client, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { OUTCOME_UNKNOWN_MARK } from '../../core/outcomeUnknown.js';
+import { OBSCURA_ALLOWED_NAMES } from './obscuraAllowlist.js';
 import { OBSCURA_LIMITS, OBSCURA_PROTOCOL_VERSION, obscuraCommand, type ObscuraCommand } from './obscuraConfig.js';
 
-export type ObscuraErrorKind = 'config' | 'start' | 'stopped' | 'timeout' | 'off';
+export type ObscuraErrorKind = 'config' | 'start' | 'stopped' | 'timeout' | 'off' | 'refused';
 
 /** Why an Obscura call did not complete. `outcomeUnknown`: it may have happened; never repeat it. */
 export class ObscuraError extends Error {
@@ -165,7 +171,7 @@ export class ObscuraSupervisor {
       throw new ObscuraError('config', (err as Error).message);
     }
     // No `env`: the SDK passes only its short list of safe variables (obscuraConfig.ts).
-    const transport = new StdioClientTransport({ command: cmd.command, args: [...cmd.args], stderr: 'pipe' });
+    const transport = new StdioClientTransport({ command: cmd.command, args: [...cmd.args], stderr: 'pipe', maxBufferSize: OBSCURA_LIMITS.messageBytes });
     this.stderrLines = 0;
     transport.stderr?.on('data', (chunk: Buffer) => this.logStderr(chunk));
     const client = new Client({ name: 'jarvis', version: '2' }, { supportedProtocolVersions: [OBSCURA_PROTOCOL_VERSION] });
@@ -204,6 +210,9 @@ export class ObscuraSupervisor {
   // ── Calls ──────────────────────────────────────────────────────────────────
 
   private async callOn(live: Live, name: string, args: Record<string, unknown>, timeoutMs = this.o.callTimeoutMs): Promise<ObscuraCallResult> {
+    if (typeof name !== 'string' || !OBSCURA_ALLOWED_NAMES.has(name)) {
+      throw new ObscuraError('refused', `"${String(name).slice(0, 60)}" is not on JARVIS's Obscura allow-list, so it was not sent to Obscura.`);
+    }
     if (live.closed) throw this.stoppedDuring(name);
     try {
       return await live.client.callTool({ name, arguments: args }, { timeout: timeoutMs }) as ObscuraCallResult;

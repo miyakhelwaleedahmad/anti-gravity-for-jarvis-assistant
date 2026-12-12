@@ -15,6 +15,12 @@
  *     "loaded"; without it, "failed"; when the page cannot be read, "unknown";
  *     never sent twice.
  *  5. Results: images passed through, long text cut, Obscura's errors said.
+ *  6. Inherited names (constructor, toString, __proto__, hasOwnProperty) are
+ *     unknown inputs like any other: refused, nothing sent (review issue 1).
+ *  7. Screenshots stay under the MCP message limit (10 MiB): a size whose
+ *     largest possible PNG would not fit is refused; with no size, the default
+ *     is sent explicitly; a reply over the limit is an honest unknown outcome
+ *     and the next call works (review issue 2).
  */
 
 import * as fs from 'fs';
@@ -206,6 +212,56 @@ try {
   set({});
   const fine = await call('obscura_count', { selector: 'a' });
   ok('a plain read: done', fine.ok && fine.outcome === 'done', fine.text.slice(0, 80));
+
+  // ── 6. Inherited names are unknown inputs ───────────────────────────────────
+  console.log('\n--- 6. Inherited names (review issue 1) ---');
+  clearLog();
+  const inherited: Array<[string, Record<string, unknown>]> = [
+    ['constructor', { selector: 'a', constructor: 'x' }],
+    ['toString', { selector: 'a', toString: 'x' }],
+    ['hasOwnProperty', { selector: 'a', hasOwnProperty: 'x' }],
+    ['__proto__', JSON.parse('{"selector":"a","__proto__":{"url":"http://192.168.1.1/"}}')],
+    ['an ordinary unknown name', { selector: 'a', bogus: 1 }],
+  ];
+  for (const [label, args] of inherited) {
+    const r = await call('obscura_count', args);
+    ok(`"${label}" as an input: refused`, !r.ok && r.outcome === 'refused' && /not one of its inputs/.test(r.text), r.text.slice(0, 120));
+  }
+  const navProto = await call('obscura_navigate', JSON.parse('{"url":"https://example.com/","__proto__":{"waitUntil":"load"}}'));
+  ok('"__proto__" next to a valid address: refused too', !navProto.ok && navProto.outcome === 'refused', navProto.text.slice(0, 120));
+  ok('…none reached Obscura', calls().length === 0, calls().join(', '));
+
+  // ── 7. Screenshots and the message limit ────────────────────────────────────
+  console.log('\n--- 7. Screenshots and the 10 MiB message limit (review issue 2) ---');
+  const { OBSCURA_LIMITS } = await import('../control/obscura/obscuraConfig.js');
+  const px = OBSCURA_LIMITS.screenshotMaxPixels;
+  ok('the message limit is the SDK\'s default, 10 MiB (not raised)', OBSCURA_LIMITS.messageBytes === 10 * 1024 * 1024, String(OBSCURA_LIMITS.messageBytes));
+  ok('the pixel budget fits the largest possible PNG (4 bytes a pixel, base64) in one message', px > 0 && 4 * Math.ceil((4 * px) / 3) + 64 * 1024 <= OBSCURA_LIMITS.messageBytes, `${px} pixels`);
+  ok('…and covers Obscura\'s default 1280 x 720', px >= 1280 * 720);
+  set({});
+  clearLog();
+  for (const [w, h] of [[1920, 1080], [3840, 3840], [3840, 600]]) {
+    const r = await call('obscura_screenshot', { width: w, height: h });
+    ok(`${w} x ${h}: refused (it could exceed the message limit)`, !r.ok && r.outcome === 'refused' && /pixels/.test(r.text), r.text.slice(0, 140));
+  }
+  ok('…none reached Obscura', calls().length === 0, calls().join(', '));
+  const lastShotArgs = () => msgs().filter((m) => m.method === 'tools/call' && m.params.name === 'browser_screenshot').pop()?.params.arguments;
+  await call('obscura_screenshot', {});
+  ok('no size given: the default 1280 x 720 is sent explicitly', JSON.stringify(lastShotArgs()) === '{"width":1280,"height":720}', JSON.stringify(lastShotArgs()));
+  await call('obscura_screenshot', { width: 800 });
+  ok('only a width given: the default height is sent', JSON.stringify(lastShotArgs()) === '{"width":800,"height":720}', JSON.stringify(lastShotArgs()));
+  const big = Math.floor(Math.sqrt(px));
+  set({ tools: { browser_screenshot: 'worst' } });
+  const pidBefore = sup.pid();
+  const largest = await call('obscura_screenshot', { width: big, height: big });
+  ok(`the largest allowed size (${big} x ${big}) with the largest possible PNG: arrives whole`, largest.ok && (largest.images?.[0]?.data.length ?? 0) > 9_000_000, `${largest.images?.[0]?.data.length ?? 0} characters`);
+  ok('…on the same connection (Obscura not restarted)', sup.pid() === pidBefore && sup.running(), `${pidBefore} -> ${sup.pid()}`);
+  set({ tools: { browser_screenshot: `bytes:${11 * 1024 * 1024}` } });
+  const over = await call('obscura_screenshot', { width: 800, height: 600 });
+  ok('a reply over the limit anyway: an honest unknown outcome, not a hang', !over.ok && over.outcome === 'unknown', `${over.outcome} ${over.text.slice(0, 140)}`);
+  set({});
+  const after = await call('obscura_count', { selector: 'a' });
+  ok('…and the next call works (Obscura started again)', after.ok, after.text.slice(0, 80));
 } catch (err) {
   ok('the test ran to the end', false, String((err as Error)?.stack ?? err).slice(0, 500));
 } finally {

@@ -19,7 +19,25 @@ import * as path from 'path';
 /** The protocol version Obscura v0.2.9 answers; the only one offered (legacy initialize handshake). */
 export const OBSCURA_PROTOCOL_VERSION = '2024-11-05';
 
+/**
+ * The largest message JARVIS reads from Obscura: the SDK's own default
+ * (STDIO_DEFAULT_MAX_BUFFER_SIZE, 10 MiB), set explicitly and not raised. A
+ * larger message closes the connection (the SDK clears its buffer and closes),
+ * and it would cost about three times its size in memory while being read.
+ */
+const MESSAGE_BYTES = 10 * 1024 * 1024;
+
 export const OBSCURA_LIMITS = Object.freeze({
+  messageBytes: MESSAGE_BYTES,
+  /**
+   * Screenshot pixels (CSS pixels; Obscura v0.2.9 captures at scale 1) whose
+   * largest possible PNG still fits one message: an RGBA PNG of noise is about
+   * 4 bytes a pixel, base64 adds a third, and 64 KiB is left for the rest of
+   * the message. (10 MiB − 64 KiB) × 3 / 16 = 1,953,792 pixels.
+   */
+  screenshotMaxPixels: Math.floor(((MESSAGE_BYTES - 64 * 1024) * 3) / 16),
+  /** Obscura v0.2.9's own viewport, sent explicitly when no size is given. */
+  screenshotDefault: Object.freeze({ width: 1280, height: 720 }),
   /** Spawn and handshake (the first run on the owner's PC took 3.0 s). */
   startTimeoutMs: 15_000,
   /** Stopped after this long without a call (owner: 5 minutes). */

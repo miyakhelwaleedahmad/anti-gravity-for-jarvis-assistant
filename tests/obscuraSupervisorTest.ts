@@ -19,6 +19,9 @@
  *  6. Time limits: a call that never answers ends at JARVIS's limit as an
  *     unknown outcome.
  *  7. One call at a time.
+ *  8. The supervisor's own allow-list: a disabled, deferred or unknown tool is
+ *     refused even when the adapter is bypassed; nothing reaches Obscura, and
+ *     Obscura keeps running (review issue 7).
  */
 
 import { spawn } from 'child_process';
@@ -251,6 +254,32 @@ try {
       sup.exclusive(async (c) => { await c.call('browser_count', { selector: 'b' }); order.push('second'); }),
     ]);
     ok('two calls at once run one after the other', order.join(',') === 'first,second' && Date.now() - t0 >= 780, `${order.join(',')} in ${Date.now() - t0} ms`);
+    await sup.stop();
+  }
+
+  // ── 8. The supervisor's own allow-list ──────────────────────────────────────
+  console.log('\n--- 8. Calls that bypass the adapter (review issue 7) ---');
+  {
+    const s = stand();
+    const sup = make(s);
+    await sup.tools();
+    const pid = sup.pid();
+    const names = ['browser_evaluate', 'browser_wait_for_function', 'browser_get_cookies', 'browser_set_cookie', 'browser_clear_cookies',
+      'browser_storage_state', 'browser_set_storage_state', 'web_search',
+      'browser_click', 'browser_fill', 'browser_type', 'browser_press_key', 'browser_select_option', 'browser_fill_form',
+      'browser_network_requests', 'browser_console_messages', 'browser_pdf',
+      'browser_teleport', 'obscura_count', '', 'constructor', '__proto__'];
+    const refusedAll: string[] = [];
+    for (const name of names) {
+      const err = await sup.exclusive((c) => c.call(name, { expression: '1' })).then(() => undefined, (e) => e);
+      if (err instanceof ObscuraError && err.kind === 'refused' && err.outcomeUnknown === false) refusedAll.push(name);
+      else ok(`"${name}" called directly: refused`, false, String(err?.message ?? 'it was sent'));
+    }
+    ok(`all ${names.length} disabled, deferred and unknown names called directly: refused`, refusedAll.length === names.length, `${refusedAll.length}/${names.length}`);
+    ok('…none reached Obscura', !s.msgs().some((m) => m.method === 'tools/call'), s.msgs().filter((m) => m.method === 'tools/call').map((m) => m.params.name).join(', '));
+    ok('…and Obscura is still running (a refusal is not a crash)', sup.running() && sup.pid() === pid);
+    const allowed = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' }));
+    ok('an allowed tool called directly still works', !allowed.isError, JSON.stringify(allowed).slice(0, 80));
     await sup.stop();
   }
 
