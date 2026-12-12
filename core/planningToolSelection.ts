@@ -40,6 +40,8 @@ const PROJECT_WORDS = /\b(?:my|the|this) (?:project|code|repo|repository)\b/;
 const CHANGE_WORDS = /\b(?:chang\w*|new|modif\w*|updat\w*|diff)\b/;
 /** "Set my Chrome as default browser", "which browser is my default?" (core/tools/browserSettingsTool.ts). */
 const DEFAULT_BROWSER = /\bdefault\b.*\bbrowser\b|\bbrowser\b.*\bdefault\b/;
+/** "Use Obscura to research …", "open … in Obscura" (core/tools/obscuraBrowserTools.ts): only when Obscura is named (Phase E). */
+const OBSCURA_NAMED = /\bobscura\b/;
 const BROWSER_QUESTION = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button)\b/;
 const FILE_ACTION = /\b(files?|folders?|directory|rename|move|delete|trash|restore|compare)\b/;
 const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\b/;
@@ -136,6 +138,8 @@ export function selectPlanningToolNames(input: string, part = false): string[] {
 
   // The default browser is a setting, not a page to open: its tool comes first.
   if (DEFAULT_BROWSER.test(clean)) addIfRegistered('browser_settings');
+  // Named by the owner: Obscura's tools first, so the eight-tool limit keeps them.
+  if (OBSCURA_NAMED.test(clean)) addIfRegistered('obscura_browse', 'obscura_read', 'obscura_tabs', 'obscura_wait', 'obscura_view');
 
   if (CAPABILITY_QUESTION.test(clean)) {
     addIfRegistered('list_capabilities');

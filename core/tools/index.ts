@@ -32,6 +32,7 @@ import { codeRepairTool } from './codeRepairTool.js';
 import { secondBrainTool } from './secondBrainTool.js';
 import { modelSettingsTool } from './modelSettingsTool.js';
 import { browserSettingsTool } from './browserSettingsTool.js';
+import { OBSCURA_REGISTRY_TOOLS } from './obscuraBrowserTools.js';
 import { applySavedModelSelections } from '../modelSelection.js';
 
 export function registerAllTools(): void {
@@ -74,6 +75,8 @@ export function registerAllTools(): void {
     secondBrainTool,
     modelSettingsTool,
     browserSettingsTool,
+    // Obscura, JARVIS's own research browser (Phase E): offered only when the owner names it.
+    ...OBSCURA_REGISTRY_TOOLS,
   ]);
 
   // Skills (skills/*) register later, so the dashboard's count is higher (e.g. 48 here, 74 there).
