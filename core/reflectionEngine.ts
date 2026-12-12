@@ -392,11 +392,15 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
    * @param graph         The active TaskGraph (partially executed)
    * @param nodeTimeouts  Map of nodeId → startedAt (ms) for stall detection
    * @param stallThresholdMs  How long a node can run before flagged as stalled
+   * @param finishedNodeId  The node whose result triggered this check. It is
+   *   still marked running here, but it has finished: a 46 s Obscura page load
+   *   that succeeded was flagged as its own stall (owner's PC, 2026-12-12).
    */
   midExecutionCheck(
     graph: TaskGraph,
     nodeTimeouts: Map<string, number> = new Map(),
-    stallThresholdMs = 30_000
+    stallThresholdMs = 30_000,
+    finishedNodeId?: string
   ): MidExecutionResult {
     const allNodes = [...graph.nodes.values()];
     const total = allNodes.length;
@@ -412,6 +416,7 @@ Example: ["tool_x requires a file path but none was provided", "step 3 depends o
     const stalledNodes: string[] = [];
 
     for (const node of running) {
+      if (node.id === finishedNodeId) continue;
       const startedAt = nodeTimeouts.get(node.id) ?? node.startedAt;
       if (startedAt && now - startedAt > stallThresholdMs) {
         stalledNodes.push(node.id);

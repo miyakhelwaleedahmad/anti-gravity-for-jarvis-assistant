@@ -1610,7 +1610,9 @@ export class JarvisOrchestrator {
       }
 
       // ── Phase 1: Mid-execution check after each settled node ──────────────
-      const midCheck = reflectionEngine.midExecutionCheck(graph);
+      // This node has finished (still marked running until it returns): only
+      // the others can be stalled.
+      const midCheck = reflectionEngine.midExecutionCheck(graph, undefined, undefined, node?.id);
       if (midCheck.signal === 'abort') {
         console.error(`[Orchestrator] 💥 Mid-execution abort: ${midCheck.reason}`);
         taskGraphEngine.interrupt(graph);
