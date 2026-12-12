@@ -257,6 +257,9 @@ const DATE_QUESTION = [
 const DEV_STATUS_QUESTION =
   /^(is|are) (my|the) (backend|frontend|api|server|servers|dev server|development server|local server|app server) (still )?(running|up|on)$|^(what|which) (local |dev |development )?servers are running$|^check (my|the) (dev |local )?servers$/;
 
+/** Words before "open / launch / start" that make the sentence a question or a "don't". */
+const NOT_AN_ORDER = /^(?:why|what|how|when|where|who|which|did|didnt|do|does|doesnt|dont|is|isnt|are|arent|was|wasnt|were|have|has|had|should|never)\b/;
+
 /**
  * ⚡ Fast-path for known "open/launch/start X", greetings, status, time commands.
  * Returns a DeterministicRoute structure if matched; null means fall through to LLM.
@@ -470,6 +473,9 @@ export function matchDeterministicCommand(input: string, continueOfferOpen = fal
     if (idx === -1) continue;
     // Ensure trigger is a whole word at start or preceded by space
     if (idx > 0 && clean[idx - 1] !== ' ') continue;
+    // A question or a "don't" is not an order: "why you are open chrome"
+    // opened Chrome again (owner's PC, 2026-12-12). The planner answers those.
+    if (NOT_AN_ORDER.test(clean.substring(0, idx))) continue;
 
     const afterTrigger = clean.substring(idx + trigger.length).trim();
     // Strip filler words — extended list to handle natural speech variants:

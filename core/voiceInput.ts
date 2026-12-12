@@ -10,6 +10,8 @@
 const CREATIVE_NOUN = 'stor(?:y|ies)|jokes?|poems?|riddles?|tales?|limericks?|rhymes?|songs?';
 const TELL_ME_MISHEARD = new RegExp(`\\b(?:10|ten)\\s+(?:mi|me|ma)\\s+(?:(a|an|the|some)\\s+)?((?:[a-z]+\\s+){0,2}?)(${CREATIVE_NOUN})\\b`, 'g');
 
+const OBSCURA_MISHEARD = /\b(?:obscure (?:of|a)|of secure|obscurer)(?= browser\b)/g;
+
 export function normalizeVoiceInput(text: string): string {
   if (!text) return "";
 
@@ -35,6 +37,11 @@ export function normalizeVoiceInput(text: string): string {
   // away") is left alone.
   result = result.replace(TELL_ME_MISHEARD, (_m, article: string | undefined, words: string, noun: string) =>
     `tell me ${article ? `${article} ` : /s$/.test(noun) ? '' : 'a '}${words}${noun}`);
+
+  // Google speech heard "Obscura browser" as "obscure of / of secure browser"
+  // (owner's PC, 2026-12-12), so the Obscura tools were never offered. Only
+  // just before "browser": "an obscure song" and a bare "obscure browser" stay.
+  result = result.replace(OBSCURA_MISHEARD, 'obscura');
 
   // 3. Strip wake word prefixes
   const wakePrefixes = ['hey jarvis', 'jarvis'];
