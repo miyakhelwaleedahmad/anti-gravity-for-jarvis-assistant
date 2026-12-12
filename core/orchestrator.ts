@@ -62,6 +62,7 @@ import { unifiedContextBuilder } from '../memory/unifiedContextBuilder.js';
 import { plannerIntelligence } from './plannerIntelligence.js';
 import { taskGraphEngine as _tge } from './taskGraphEngine.js';
 import { LOW_RISK_TOOLS, SIMPLE_REPLY_TOOLS } from './toolNameLists.js';
+import { openAppWindowNotice } from './browserChoice.js';
 import { redact } from '../security/redactor.js';
 import { CONSOLE_NOTE, SPOKEN_MAX_SENTENCES, SpokenStream, stripInternalMarkup, stripMarkdown } from './spokenText.js';
 import { NO_ACTION_NOTE, claimsAction, noActionReply, onlyLooks, requestedAction } from './actionHonesty.js';
@@ -680,6 +681,8 @@ export class JarvisOrchestrator {
       try {
         if (route.type === 'open_app' && route.target) {
           const result = await runRoutedTool('open_app', { target: route.target, source });
+          // Phase F: the everyday Chrome was used because Obscura has no window; said with the outcome, never before it.
+          const windowNotice = openAppWindowNotice(!!result?.success, result?.output ?? '');
           // JARVIS's own Chrome could not be used: say why and what to do, in
           // short (owner, Q2); the whole message is in the console.
           const opened = parseJson(result?.output ?? '');
@@ -690,7 +693,7 @@ export class JarvisOrchestrator {
             ? (result.verification?.status === 'unverifiable' ? `I started ${route.target}, sir, but I can't check from here that it opened.` : route.reply)
             : chromeReason ? `I couldn't open ${route.target}, sir. ${chromeReason}`
             : failureReply(result, `I tried to open ${route.target} but encountered an issue, sir.`);
-          this.speak(reply);
+          this.speak(windowNotice ? `${windowNotice} ${reply}` : reply);
         } else if (route.type === 'close_browser_tab' && route.target) {
           const result = await runRoutedTool('control_browser', { action: 'close', target: route.target });
           const reply = result?.success
@@ -1677,6 +1680,9 @@ export class JarvisOrchestrator {
           : firstNode.verification?.status === 'unverifiable'
             ? `I started ${name}, sir, but I can't check from here that it opened.`
             : `Opening ${name}, sir.`;
+        // Phase F: the everyday Chrome was used because Obscura has no window (the launch worked: this node is done).
+        const windowNotice = openAppWindowNotice(true, firstNode.result ?? '');
+        if (windowNotice) reply = `${windowNotice} ${reply}`;
       } else if (firstNode && firstNode.tool === 'run_command' && firstNode.result) {
         console.log(`[Orchestrator] run_command output:\n${firstNode.result}`);
         reply = describeCommandResult(firstNode.result);

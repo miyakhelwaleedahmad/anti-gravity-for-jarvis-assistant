@@ -92,6 +92,7 @@ export function setDefaultBrowser(browser: BrowserId, by: string, now = Date.now
     fs.renameSync(tmp, file);
     // A new default starts a new task: the next request follows it (Phase F).
     taskBrowser = undefined;
+    obscuraWindowUsed = false;
     return undefined;
   } catch (err) {
     return (err as Error).message;
@@ -100,18 +101,23 @@ export function setDefaultBrowser(browser: BrowserId, by: string, now = Date.now
 
 /** The browser of the task under way: where JARVIS last opened a page (this run only). */
 let taskBrowser: BrowserId | undefined;
+/** open_app's last page went to the everyday Chrome because Obscura was the browser (until its reply takes it). */
+let obscuraWindowUsed = false;
 /**
  * A page shown on screen (open_app, a search on screen). Obscura has no window:
  * open_app shows anything that is not for JARVIS Chrome in the everyday Chrome,
  * so a page shown while Obscura was the browser is in the everyday Chrome.
  */
-export function noteTaskBrowser(browser: BrowserId): void { taskBrowser = browser === 'obscura' ? 'everyday' : browser; }
+export function noteTaskBrowser(browser: BrowserId): void {
+  obscuraWindowUsed = browser === 'obscura';
+  taskBrowser = browser === 'obscura' ? 'everyday' : browser;
+}
 /** An Obscura call: follow-ups that name no browser stay in Obscura. */
 export function noteObscuraTask(): void { taskBrowser = 'obscura'; }
 /** The task's browser, if a page was opened in this run. */
 export function currentTaskBrowser(): BrowserId | undefined { return taskBrowser; }
 /** Tests: a fresh run. */
-export function forgetTaskBrowser(): void { taskBrowser = undefined; }
+export function forgetTaskBrowser(): void { taskBrowser = undefined; obscuraWindowUsed = false; }
 
 /** The browser of the current request, or undefined outside a request. */
 export function requestBrowser(): BrowserId | undefined {
@@ -147,3 +153,26 @@ export function screenBrowser(): { browser: 'everyday' | 'jarvis'; obscuraHadNoW
 
 /** Said when a page is shown in the everyday Chrome because Obscura was the browser. */
 export const OBSCURA_NO_WINDOW = 'Obscura has no window, so I opened this in your everyday Chrome.';
+
+/** The same, before open_app's own reply ("I started youtube, sir, …"). */
+export const OBSCURA_NO_WINDOW_USED = 'Obscura has no window, so I used your everyday Chrome.';
+
+/**
+ * For open_app's reply (core/orchestrator.ts, after the launch's outcome is
+ * known): the notice when this open_app sent its page to the everyday Chrome
+ * because Obscura was the request's browser and the launch worked. Taken once:
+ * every call clears it, whatever the outcome, so it never reaches a later
+ * request.
+ */
+export function openAppWindowNotice(success: boolean, output: string): string | undefined {
+  const used = obscuraWindowUsed;
+  obscuraWindowUsed = false;
+  if (!used || !success) return undefined;
+  try {
+    const r = JSON.parse(output) as { success?: unknown; method?: unknown; dryRun?: unknown };
+    if (r.success === false || r.dryRun === true || r.method !== 'everyday-chrome') return undefined;
+  } catch {
+    return undefined;
+  }
+  return OBSCURA_NO_WINDOW_USED;
+}
