@@ -1,0 +1,292 @@
+/**
+ * control/obscura/obscuraSupervisor.ts
+ * ─────────────────────────────────────────────────────────────────────────────
+ * One Obscura process for JARVIS (Phase D, owner-approved 2026-12-11), spoken
+ * to with the official MCP client (@modelcontextprotocol/client 2.4.0, pinned).
+ *
+ *  - Started on first use, never at JARVIS start-up; `obscura mcp` only
+ *    (obscuraConfig.ts).
+ *  - Handshake: the legacy `initialize` (the SDK's default mode), offering
+ *    only 2024-11-05, the version Obscura v0.2.9 answers; no server/discover.
+ *    A server answering another version is refused.
+ *  - One call at a time: Obscura keeps one active tab and its state.
+ *  - Stopped after 5 idle minutes, and when JARVIS exits: Obscura ends when its
+ *    input closes, and an `exit` handler ends any process still running.
+ *  - A call in flight when Obscura stops, or one JARVIS stops waiting for, is
+ *    an unknown outcome (core/outcomeUnknown.ts): never sent again. Three
+ *    crashes in five minutes keep Obscura off until that time has passed.
+ *  - Only the 22 allowed tools are ever sent (obscuraAllowlist.ts), checked
+ *    here as well as in the adapter: a call that bypasses the adapter is
+ *    refused, and nothing reaches Obscura (PR #70 review, issue 7).
+ *  - Messages from Obscura are read up to 10 MiB, the SDK's own default
+ *    (obscuraConfig.ts); screenshots are kept under it by the adapter.
+ */
+
+import { Client, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { OUTCOME_UNKNOWN_MARK } from '../../core/outcomeUnknown.js';
+import { OBSCURA_ALLOWED_NAMES } from './obscuraAllowlist.js';
+import { OBSCURA_LIMITS, OBSCURA_PROTOCOL_VERSION, obscuraCommand, type ObscuraCommand } from './obscuraConfig.js';
+
+export type ObscuraErrorKind = 'config' | 'start' | 'stopped' | 'timeout' | 'off' | 'refused';
+
+/** Why an Obscura call did not complete. `outcomeUnknown`: it may have happened; never repeat it. */
+export class ObscuraError extends Error {
+  constructor(readonly kind: ObscuraErrorKind, message: string, readonly outcomeUnknown = false) {
+    super(message);
+    this.name = 'ObscuraError';
+  }
+}
+
+export interface ObscuraTool { name: string; description?: string; inputSchema?: unknown }
+export interface ObscuraContent { type: string; text?: string; data?: string; mimeType?: string }
+export interface ObscuraCallResult { content?: ObscuraContent[]; isError?: boolean }
+
+/** What a holder of the turn can do: Obscura's own tool list, and calls. */
+export interface ObscuraTurn {
+  readonly tools: readonly ObscuraTool[];
+  call(name: string, args: Record<string, unknown>, timeoutMs?: number): Promise<ObscuraCallResult>;
+}
+
+export interface ObscuraSupervisorOptions {
+  /** How to start Obscura; tests start a stand-in. Default: `<JARVIS_OBSCURA_PATH> mcp`. */
+  command?: () => ObscuraCommand;
+  startTimeoutMs?: number;
+  idleMs?: number;
+  callTimeoutMs?: number;
+  crashLimit?: number;
+  crashWindowMs?: number;
+  now?: () => number;
+}
+
+interface Live {
+  client: Client;
+  transport: StdioClientTransport;
+  pid?: number;
+  tools: ObscuraTool[];
+  closed: boolean;
+  stopRequested: boolean;
+  started: boolean;
+}
+
+// Processes still running when JARVIS exits are ended here, whatever stopped
+// JARVIS (a crash, process.exit, a signal handled elsewhere).
+const livePids = new Set<number>();
+let exitHookSet = false;
+function setExitBackstop(): void {
+  if (exitHookSet) return;
+  exitHookSet = true;
+  process.on('exit', () => {
+    for (const pid of livePids) { try { process.kill(pid); } catch { /* already gone */ } }
+  });
+}
+
+const seconds = (ms: number) => Math.round(ms / 100) / 10;
+const alive = (pid: number | undefined): boolean => {
+  if (!pid) return false;
+  try { process.kill(pid, 0); return true; } catch { return false; }
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;]*m/g;
+
+export class ObscuraSupervisor {
+  private live?: Live;
+  private starting?: { live?: Live; promise: Promise<Live> };
+  private generation = 0;
+  private crashes: number[] = [];
+  private idleTimer?: NodeJS.Timeout;
+  private queue: Promise<unknown> = Promise.resolve();
+  private stderrLines = 0;
+  private readonly o: Required<Omit<ObscuraSupervisorOptions, 'command'>> & { command: () => ObscuraCommand };
+
+  constructor(options: ObscuraSupervisorOptions = {}) {
+    this.o = {
+      command: options.command ?? (() => obscuraCommand(process.env)),
+      startTimeoutMs: options.startTimeoutMs ?? OBSCURA_LIMITS.startTimeoutMs,
+      idleMs: options.idleMs ?? OBSCURA_LIMITS.idleMs,
+      callTimeoutMs: options.callTimeoutMs ?? OBSCURA_LIMITS.callTimeoutMs,
+      crashLimit: options.crashLimit ?? OBSCURA_LIMITS.crashLimit,
+      crashWindowMs: options.crashWindowMs ?? OBSCURA_LIMITS.crashWindowMs,
+      now: options.now ?? Date.now,
+    };
+  }
+
+  running(): boolean { return !!this.live && !this.live.closed; }
+  pid(): number | undefined { return this.running() ? this.live?.pid : undefined; }
+
+  /** Obscura's own tool list (starts Obscura when needed). */
+  tools(): Promise<ObscuraTool[]> {
+    return this.exclusive(async (turn) => [...turn.tools]);
+  }
+
+  /** Runs `fn` while no other call is made; Obscura is started first when needed. */
+  exclusive<T>(fn: (turn: ObscuraTurn) => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      this.clearIdle();
+      const live = await this.ensure();
+      try {
+        return await fn({ tools: live.tools, call: (name, args, timeoutMs) => this.callOn(live, name, args, timeoutMs) });
+      } finally {
+        this.armIdle();
+      }
+    };
+    const result = this.queue.then(run, run);
+    this.queue = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  /** Stops Obscura now (also one that is starting); waits until its process is gone. */
+  async stop(): Promise<void> {
+    this.generation++;
+    this.clearIdle();
+    const lives = [this.live, this.starting?.live].filter((l): l is Live => !!l);
+    this.live = undefined;
+    await Promise.all(lives.map((l) => this.closeLive(l)));
+  }
+
+  // ── Start-up ───────────────────────────────────────────────────────────────
+
+  private async ensure(): Promise<Live> {
+    if (this.live && !this.live.closed) return this.live;
+    if (this.starting) return this.starting.promise;
+    const now = this.o.now();
+    this.crashes = this.crashes.filter((t) => now - t < this.o.crashWindowMs);
+    if (this.crashes.length >= this.o.crashLimit) {
+      const minutes = Math.max(1, Math.ceil((this.crashes[0]! + this.o.crashWindowMs - now) / 60_000));
+      const window = Math.round(this.o.crashWindowMs / 60_000);
+      throw new ObscuraError('off', `Obscura stopped ${this.crashes.length} times in ${window} minute${window === 1 ? '' : 's'}, `
+        + `so JARVIS keeps it off for about ${minutes} more minute${minutes === 1 ? '' : 's'}; it was not started again.`);
+    }
+    const gen = this.generation;
+    const starting: { live?: Live; promise: Promise<Live> } = { promise: Promise.resolve() as unknown as Promise<Live> };
+    starting.promise = this.start(gen, starting).finally(() => { if (this.starting === starting) this.starting = undefined; });
+    this.starting = starting;
+    return starting.promise;
+  }
+
+  private async start(gen: number, holder: { live?: Live }): Promise<Live> {
+    let cmd: ObscuraCommand;
+    try { cmd = this.o.command(); } catch (err) {
+      throw new ObscuraError('config', (err as Error).message);
+    }
+    // No `env`: the SDK passes only its short list of safe variables (obscuraConfig.ts).
+    const transport = new StdioClientTransport({ command: cmd.command, args: [...cmd.args], stderr: 'pipe', maxBufferSize: OBSCURA_LIMITS.messageBytes });
+    this.stderrLines = 0;
+    transport.stderr?.on('data', (chunk: Buffer) => this.logStderr(chunk));
+    const client = new Client({ name: 'jarvis', version: '2' }, { supportedProtocolVersions: [OBSCURA_PROTOCOL_VERSION] });
+    const live: Live = { client, transport, tools: [], closed: false, stopRequested: false, started: false };
+    holder.live = live;
+    client.onclose = () => this.onClosed(live);
+
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ObscuraError('start', `Obscura did not start within ${seconds(this.o.startTimeoutMs)} s, so JARVIS stopped it.`)), this.o.startTimeoutMs);
+    });
+    try {
+      const connecting = client.connect(transport);
+      connecting.catch(() => undefined);
+      await Promise.race([connecting, limit]);
+      live.pid = transport.pid ?? undefined;
+      if (live.pid) { livePids.add(live.pid); setExitBackstop(); }
+      if (gen !== this.generation) throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
+      const listing = client.listTools();
+      listing.catch(() => undefined);
+      live.tools = ((await Promise.race([listing, limit])).tools ?? []) as ObscuraTool[];
+      if (gen !== this.generation) throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
+    } catch (err) {
+      await this.closeLive(live);
+      if (err instanceof ObscuraError) throw err;
+      throw new ObscuraError('start', `Obscura could not start: ${(err as Error).message}`);
+    } finally {
+      clearTimeout(timer);
+    }
+    live.started = true;
+    this.live = live;
+    console.log(`[Obscura] Started (pid ${live.pid ?? '?'}, protocol ${OBSCURA_PROTOCOL_VERSION}, ${live.tools.length} tools listed).`);
+    return live;
+  }
+
+  // ── Calls ──────────────────────────────────────────────────────────────────
+
+  private async callOn(live: Live, name: string, args: Record<string, unknown>, timeoutMs = this.o.callTimeoutMs): Promise<ObscuraCallResult> {
+    if (typeof name !== 'string' || !OBSCURA_ALLOWED_NAMES.has(name)) {
+      throw new ObscuraError('refused', `"${String(name).slice(0, 60)}" is not on JARVIS's Obscura allow-list, so it was not sent to Obscura.`);
+    }
+    if (live.closed) throw this.stoppedDuring(name);
+    try {
+      return await live.client.callTool({ name, arguments: args }, { timeout: timeoutMs }) as ObscuraCallResult;
+    } catch (err) {
+      if (err instanceof SdkError && err.code === SdkErrorCode.RequestTimeout) {
+        throw new ObscuraError('timeout', `${OUTCOME_UNKNOWN_MARK}: Obscura did not answer ${name} within ${seconds(timeoutMs)} s; it may still finish. It was not tried again.`, true);
+      }
+      if (live.closed || (err instanceof SdkError && (err.code === SdkErrorCode.ConnectionClosed || err.code === SdkErrorCode.NotConnected))) {
+        throw this.stoppedDuring(name);
+      }
+      // Obscura's own JSON-RPC error (an unknown tool, bad arguments): its words, as a failed call.
+      return { isError: true, content: [{ type: 'text', text: `Error: ${(err as Error).message}` }] };
+    }
+  }
+
+  private stoppedDuring(name: string): ObscuraError {
+    return new ObscuraError('stopped', `${OUTCOME_UNKNOWN_MARK}: Obscura stopped while it was doing ${name}, so JARVIS does not know whether it happened; it was not tried again.`, true);
+  }
+
+  // ── Stopping ───────────────────────────────────────────────────────────────
+
+  private onClosed(live: Live): void {
+    if (live.closed) return;
+    live.closed = true;
+    if (live.pid) livePids.delete(live.pid);
+    if (this.live === live) this.live = undefined;
+    if (live.started && !live.stopRequested) {
+      this.crashes.push(this.o.now());
+      console.warn(`[Obscura] Stopped unexpectedly (pid ${live.pid ?? '?'}).`);
+    }
+  }
+
+  /** End its input (Obscura exits on EOF), then the SDK's terminate and kill steps; make sure the process is gone. */
+  private async closeLive(live: Live): Promise<void> {
+    live.stopRequested = true;
+    const pid = live.pid ?? live.transport.pid ?? undefined;
+    await live.client.close().catch(() => undefined);
+    await live.transport.close().catch(() => undefined);
+    for (let i = 0; i < 40 && alive(pid); i++) await sleep(50);
+    if (alive(pid)) { try { process.kill(pid!, 'SIGKILL'); } catch { /* gone */ } }
+    for (let i = 0; i < 40 && alive(pid); i++) await sleep(50);
+    if (pid) livePids.delete(pid);
+    this.onClosed(live);
+  }
+
+  private clearIdle(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+  }
+
+  private armIdle(): void {
+    this.clearIdle();
+    if (!this.running()) return;
+    this.idleTimer = setTimeout(() => {
+      // Through the queue, so a call that just started is not cut off.
+      this.queue = this.queue.then(async () => {
+        if (this.running()) {
+          console.log(`[Obscura] Stopped after ${Math.round(this.o.idleMs / 1000)} s without a call.`);
+          await this.stop();
+        }
+      });
+    }, this.o.idleMs);
+    this.idleTimer.unref();
+  }
+
+  private logStderr(chunk: Buffer): void {
+    for (const raw of chunk.toString('utf8').split(/\r?\n/)) {
+      const line = raw.replace(ANSI, '').trim();
+      if (!line || this.stderrLines >= 200) continue;
+      this.stderrLines++;
+      console.warn(`[Obscura] ${line.slice(0, 300)}`);
+    }
+  }
+}
+
+/** JARVIS's Obscura (started on first use). */
+export const obscuraSupervisor = new ObscuraSupervisor();
