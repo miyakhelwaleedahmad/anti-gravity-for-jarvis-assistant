@@ -22,6 +22,7 @@ import { VIDEO_PAUSE_SCRIPT, VIDEO_PLAY_SCRIPT, VIDEO_STATE_SCRIPT, YOUTUBE_RESU
 import { similarity } from '../core/agents/similarity.js';
 import { redact } from '../security/redactor.js';
 import * as agent from './browserAgent.js';
+import { isEverydayChromeLimit } from '../core/browserChoice.js';
 
 export interface VideoResult { title: string; url: string; channel: string; meta: string }
 export interface VideoState { hasVideo: boolean; paused: boolean; ended: boolean; currentTime: number; title: string; url: string }
@@ -181,7 +182,10 @@ export async function playback(action: 'play' | 'pause', tabQuery?: string): Pro
     port = await checkedChromePort();
     pages = await listPages(port);
   } catch (err) {
-    return { success: false, action, error: `Chrome's debugging port is not reachable (${clean((err as Error).message, 120)}).` };
+    // The browser of the request is not JARVIS Chrome (Phase B/F): said as it is, so JARVIS speaks it.
+    const message = (err as Error).message;
+    if (isEverydayChromeLimit(message)) return { success: false, action, error: message };
+    return { success: false, action, error: `Chrome's debugging port is not reachable (${clean(message, 120)}).` };
   }
   let target: CdpTarget | undefined;
   if (tabQuery) target = pages.find((p) => p.id === tabQuery || p.title.toLowerCase().includes(tabQuery.toLowerCase()) || p.url.includes(tabQuery));

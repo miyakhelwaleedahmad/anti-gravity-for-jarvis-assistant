@@ -37,7 +37,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { AgentTool, ToolMeta, ToolSchemaProperty } from '../toolRegistryV2.js';
 import type { Verifier } from '../verifiers.js';
-import { getAgentPath } from '../traceContext.js';
+import { getAgentPath, getRequestText } from '../traceContext.js';
+import { noteObscuraTask } from '../browserChoice.js';
 import { dataRoot, getWorkspaceRoot } from '../workspaceRoot.js';
 import { untrusted } from '../../security/untrustedText.js';
 import { callObscuraTool, type ObscuraResult } from '../../control/obscura/obscuraTools.js';
@@ -244,6 +245,8 @@ function toolFor(group: Group): AgentTool {
       }
       const { action: _drop, ...rest } = args;
       const r = await callObscuraTool(mapped[0], rest, obscuraToolDeps.supervisor);
+      // Phase F: the owner's follow-ups that name no browser stay in Obscura.
+      if (r.outcome !== 'refused' && getRequestText() !== undefined) noteObscuraTask();
       if (action === 'screenshot' && r.ok) {
         const image = r.images?.[0];
         if (!image) return JSON.stringify({ success: false, tool: group.name, action, outcome: 'failed', error: 'Obscura returned no image.' });

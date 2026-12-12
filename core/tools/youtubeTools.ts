@@ -20,6 +20,29 @@ import type { AgentTool } from '../toolRegistryV2.js';
 import type { Verifier } from '../verifiers.js';
 import * as agent from '../../control/browserAgent.js';
 import { playback, searchYouTube, youtubeSearchUrl, type YouTubeReport } from '../../control/youtubeControl.js';
+import { screenBrowser } from '../browserChoice.js';
+import { getAgentPath } from '../traceContext.js';
+import { showSearchInEverydayChrome, type SiteKey } from '../everydaySearch.js';
+import { desktopReply } from '../replyText.js';
+
+/**
+ * Phase F: when the request's browser is not JARVIS Chrome (the everyday Chrome,
+ * or Obscura, which has no window), the results are shown in the everyday
+ * Chrome (core/everydaySearch.ts). An agent, a background caller and a request
+ * for JARVIS Chrome keep the JARVIS Chrome path unchanged.
+ */
+function everydayScreen(): { obscuraHadNoWindow: boolean } | undefined {
+  if (getAgentPath()) return undefined;
+  const screen = screenBrowser();
+  return screen && screen.browser === 'everyday' ? { obscuraHadNoWindow: screen.obscuraHadNoWindow } : undefined;
+}
+
+/** The reply is carried with the result, so it is the same sentence on every route. */
+function withMessage(type: string, d: Record<string, string>, report: Record<string, unknown>): string {
+  const output = JSON.stringify(report);
+  if (report['success'] !== true || typeof report['message'] === 'string') return output;
+  return JSON.stringify({ ...report, message: desktopReply(type, d, { success: true, output } as never) });
+}
 
 /** The tool's own check, as the registry's verification. */
 const ownCheck: Verifier = async (_args, output) => {
@@ -46,7 +69,13 @@ export const youtubeSearchTool: AgentTool = {
   async execute(args) {
     const query = String(args['query'] ?? '').trim();
     const open = (['results', 'first', 'best'].includes(String(args['open'])) ? args['open'] : 'results') as 'results' | 'first' | 'best';
-    return JSON.stringify(await searchYouTube(query, open));
+    const screen = query ? everydayScreen() : undefined;
+    if (screen) {
+      return withMessage('youtube_search', { query }, await showSearchInEverydayChrome({
+        site: 'YouTube', key: 'youtube', query, url: youtubeSearchUrl(query), hosts: siteHosts(), obscuraHadNoWindow: screen.obscuraHadNoWindow, playRequested: open !== 'results',
+      }));
+    }
+    return withMessage('youtube_search', { query, open }, await searchYouTube(query, open) as unknown as Record<string, unknown>);
   },
 };
 
@@ -78,9 +107,26 @@ const SITES: Record<string, (q: string) => string> = {
   youtube: (q) => youtubeSearchUrl(q),
 };
 
+const SITE_NAMES: Record<string, string> = {
+  google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', wikipedia: 'Wikipedia', github: 'GitHub',
+  amazon: 'Amazon', reddit: 'Reddit', stackoverflow: 'Stack Overflow', youtube: 'YouTube',
+};
+
+function siteKey(site: string): string {
+  return site.toLowerCase().replace(/[\s._-]/g, '').replace(/^stackoverflowcom$/, 'stackoverflow');
+}
+
 export function siteSearchUrl(site: string, query: string): string | undefined {
-  const key = site.toLowerCase().replace(/[\s._-]/g, '').replace(/^stackoverflowcom$/, 'stackoverflow');
-  return SITES[key]?.(query.trim());
+  return SITES[siteKey(site)]?.(query.trim());
+}
+
+/** The hosts of the addresses JARVIS builds: the only ones shown in the everyday Chrome. */
+export function siteHosts(): string[] {
+  const hosts = new Set<string>();
+  for (const build of Object.values(SITES)) {
+    try { hosts.add(new URL(build('x')).hostname.toLowerCase()); } catch { /* not a web address */ }
+  }
+  return [...hosts];
 }
 
 export const siteSearchTool: AgentTool = {
@@ -99,9 +145,16 @@ export const siteSearchTool: AgentTool = {
     const site = String(args['site'] ?? '');
     const query = String(args['query'] ?? '').trim();
     if (!query) return JSON.stringify({ success: false, action: 'search', error: 'Say what to search for.' });
-    if (/^you ?tube$/i.test(site)) return JSON.stringify(await searchYouTube(query, 'results'));
     const url = siteSearchUrl(site, query);
     if (!url) return JSON.stringify({ success: false, action: 'search', error: `JARVIS has no search address for "${site}". Known sites: ${Object.keys(SITES).join(', ')}.` });
+    const screen = everydayScreen();
+    if (screen) {
+      const key = siteKey(site);
+      return withMessage('site_search', { site, query }, await showSearchInEverydayChrome({
+        site: SITE_NAMES[key] ?? site, key: (key === 'github' || key === 'youtube' ? key : 'other') as SiteKey, query, url, hosts: siteHosts(), obscuraHadNoWindow: screen.obscuraHadNoWindow,
+      }));
+    }
+    if (/^you ?tube$/i.test(site)) return withMessage('youtube_search', { query }, await searchYouTube(query, 'results') as unknown as Record<string, unknown>);
     const r = await agent.tab({ action: 'new', url });
     const report: YouTubeReport = {
       success: r.success, action: 'search', query, url,
@@ -110,7 +163,7 @@ export const siteSearchTool: AgentTool = {
       ...(r.page ? { page: r.page } : {}),
       ...(r.error ? { error: r.error } : {}),
     };
-    return JSON.stringify(report);
+    return withMessage('site_search', { site, query }, report as unknown as Record<string, unknown>);
   },
 };
 

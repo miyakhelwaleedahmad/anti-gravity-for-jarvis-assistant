@@ -7,7 +7,8 @@
  *   status  "Which browser is my default?": the default, and honestly what
  *           JARVIS can and cannot do in each Chrome.
  *   set     "Set my everyday Chrome as default browser" / "Set JARVIS Chrome
- *           as default browser": saved in the existing settings file
+ *           as default browser" / "Set Obscura as default browser" (Phase F;
+ *           only when Obscura is set up): saved in the existing settings file
  *           (core/browserChoice.ts); kept across restarts.
  *
  * A change comes only from the owner's own request: never from an agent, and
@@ -19,6 +20,7 @@ import type { AgentTool } from '../toolRegistryV2.js';
 import type { Verification } from '../verifiers.js';
 import { getAgentPath, getRequestSource } from '../traceContext.js';
 import { BROWSER_NAMES, browserFromWord, defaultBrowser, setDefaultBrowser, type BrowserId } from '../browserChoice.js';
+import { obscuraCommand } from '../../control/obscura/obscuraConfig.js';
 
 const ACTIONS = ['status', 'set'] as const;
 type Action = typeof ACTIONS[number];
@@ -26,7 +28,13 @@ type Action = typeof ACTIONS[number];
 const CAN_DO: Readonly<Record<BrowserId, string>> = {
   everyday: 'I can open pages there, but I can\'t read, search or click in it yet; for that, say "in JARVIS Chrome"',
   jarvis: 'I can open, read, search and click there; say "in my Chrome" to open a page in your everyday Chrome',
+  obscura: 'I can open and read public pages there in the background, without your sign-ins; it has no window, so a page you ask to see on screen opens in your everyday Chrome, and I say so',
 };
+
+/** Why Obscura cannot be the default on this PC, or undefined when it is set up. */
+function obscuraNotSetUp(): string | undefined {
+  try { obscuraCommand(process.env); return undefined; } catch (err) { return err instanceof Error ? err.message : String(err); }
+}
 
 function statusText(): string {
   const d = defaultBrowser();
@@ -34,9 +42,11 @@ function statusText(): string {
 }
 
 /** A change is checked by reading the settings file again. */
-async function verifyChange(args: Record<string, unknown>): Promise<Verification> {
+async function verifyChange(args: Record<string, unknown>, output?: string): Promise<Verification> {
   const action = String(args['action'] ?? '').toLowerCase();
   if (action !== 'set') return { status: 'unverifiable', evidence: 'nothing was changed' };
+  // Refused on purpose (Obscura not set up, …): nothing was meant to change.
+  try { if (JSON.parse(String(output ?? '{}'))?.ok === false) return { status: 'unverifiable', evidence: 'nothing was changed' }; } catch { /* not JSON */ }
   const wanted = browserFromWord(args['browser']);
   if (!wanted) return { status: 'unverifiable', evidence: 'no known browser was named' };
   const saved = defaultBrowser();
@@ -49,12 +59,13 @@ export const browserSettingsTool: AgentTool = {
   name: 'browser_settings',
   description:
     'Use for "which browser is my default?" (action status) and "set my everyday Chrome as default browser" / ' +
-    '"set JARVIS Chrome as default browser" (action set, browser everyday or jarvis). The default is the Chrome ' +
-    'JARVIS uses when a request names none; "… in my Chrome" or "… in JARVIS Chrome" always wins.',
+    '"set JARVIS Chrome as default browser" / "set Obscura as default browser" (action set, browser everyday, jarvis ' +
+    'or obscura). The default is the browser JARVIS uses when a request names none; "… in my Chrome", "… in JARVIS ' +
+    'Chrome" or "… in Obscura" always wins.',
   riskLevel: 'low',
   inputSchema: {
     action: { type: 'string', description: 'status | set', required: true, enum: [...ACTIONS] },
-    browser: { type: 'string', description: 'everyday (the owner\'s own Chrome) or jarvis (JARVIS Chrome), for set', required: false, enum: ['everyday', 'jarvis'] },
+    browser: { type: 'string', description: 'everyday (the owner\'s own Chrome), jarvis (JARVIS Chrome) or obscura (JARVIS\'s research browser, no window), for set', required: false, enum: ['everyday', 'jarvis', 'obscura'] },
   },
   fallbacks: [],
   // A choice is saved once; asking again is the owner's decision, not a retry's.
@@ -65,7 +76,7 @@ export const browserSettingsTool: AgentTool = {
     risk: 1,
     reversible: 'yes',
     external: 'none',
-    effect: 'Shows or changes which Chrome JARVIS uses when a request names none. A change is saved.',
+    effect: 'Shows or changes which browser JARVIS uses when a request names none. A change is saved.',
     output: { format: 'json', description: 'ok, changed, default, text' },
     actions: {
       status: { risk: 0, reversible: 'yes', effect: 'Reads the default browser.' },
@@ -85,7 +96,11 @@ export const browserSettingsTool: AgentTool = {
     }
     const wanted = browserFromWord(args['browser']);
     if (!wanted) {
-      return JSON.stringify({ ok: false, changed: false, default: defaultBrowser(), text: `"${String(args['browser'] ?? '')}" is not a browser I know, sir: it is your everyday Chrome or JARVIS Chrome. Nothing was changed.` });
+      return JSON.stringify({ ok: false, changed: false, default: defaultBrowser(), text: `"${String(args['browser'] ?? '')}" is not a browser I know, sir: it is your everyday Chrome, JARVIS Chrome or Obscura. Nothing was changed.` });
+    }
+    if (wanted === 'obscura') {
+      const why = obscuraNotSetUp();
+      if (why) return JSON.stringify({ ok: false, changed: false, default: defaultBrowser(), text: `Obscura isn't set up on this PC, sir, so the default is still ${BROWSER_NAMES[defaultBrowser()]}. ${why.replace(/^Obscura is not set up: s/, 'S')}` });
     }
     if (defaultBrowser() === wanted) return JSON.stringify({ ok: true, changed: false, default: wanted, text: `${BROWSER_NAMES[wanted]} is already your default browser, sir.` });
     const error = setDefaultBrowser(wanted, getRequestSource() ?? 'owner');

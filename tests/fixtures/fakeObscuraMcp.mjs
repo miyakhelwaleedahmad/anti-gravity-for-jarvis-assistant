@@ -24,6 +24,7 @@
  *     ok (default) | hang | crash | slow:<ms> | deadline | deadline-blank |
  *     redirect:<url> | error:<text>
  *   pageText         added to every snapshot's page text (a page's own words)
+ *   links            [{ text, href }] answered by browser_links (default: none)
  *     browser_screenshot also: worst (the largest PNG the requested size can
  *     give: 4 bytes a pixel, base64) | bytes:<n> (image data of n characters)
  */
@@ -96,6 +97,11 @@ async function callTool(id, name, args) {
     }
     case 'browser_markdown':
       return ok(id, text('x'.repeat(Number(control().markdownChars ?? 20))));
+    case 'browser_links': {
+      // Obscura v0.2.9: one {"text","href"} JSON object per line, or "No links found."
+      const links = Array.isArray(control().links) ? control().links.slice(0, Number(args.limit ?? 100)) : [];
+      return ok(id, text(links.length ? links.map((l) => JSON.stringify(l)).join('\n') : 'No links found.'));
+    }
     default:
       return ok(id, text(`ok ${name} ${JSON.stringify(args ?? {})}`));
   }

@@ -15,6 +15,7 @@ import { toolRegistryV2 } from './toolRegistryV2.js';
 import { isEnableFullControlPhrase } from './fullControlPhrase.js';
 import { delegationFit, goalIntent } from './delegationRouting.js';
 import { normalizeVoiceInput } from './voiceInput.js';
+import { browserNamedIn, currentTaskBrowser, defaultBrowser } from './browserChoice.js';
 import { detectMemory, splitClauses } from '../memory/memoryIntelligence.js';
 
 const CAPABILITY_QUESTION =
@@ -42,6 +43,16 @@ const CHANGE_WORDS = /\b(?:chang\w*|new|modif\w*|updat\w*|diff)\b/;
 const DEFAULT_BROWSER = /\bdefault\b.*\bbrowser\b|\bbrowser\b.*\bdefault\b/;
 /** "Use Obscura to research …", "open … in Obscura" (core/tools/obscuraBrowserTools.ts): only when Obscura is named (Phase E). */
 const OBSCURA_NAMED = /\bobscura\b/;
+/** Phase F: a page or site in the words, for Obscura as the request's browser. */
+const WEB_ADDRESS = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|edu|gov|co|info|ai)\b|\bwikipedia\b|\bwebsites?\b/;
+const READ_WORDS = /\b(read|summari[sz]e|title|links?|what does it say)\b/;
+/** JARVIS Chrome's page tools: not offered while Obscura is the request's browser (they would refuse). */
+const JARVIS_CHROME_PAGE_TOOLS = new Set([
+  'browser_state', 'browser_read_page', 'browser_page_structure', 'browser_navigate', 'browser_tab', 'browser_click',
+  'browser_type', 'browser_select', 'browser_scroll', 'browser_screenshot', 'browser_download', 'browser_upload',
+]);
+/** "Show me GitHub results for X": GitHub's results page on screen, not only its API. */
+const GITHUB_ON_SCREEN = /\b(?:show|display|see)\b|\bon (?:my |the )?screen\b|\bopen\b.*\bsearch\b/;
 const BROWSER_QUESTION = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button)\b/;
 const FILE_ACTION = /\b(files?|folders?|directory|rename|move|delete|trash|restore|compare)\b/;
 const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\b/;
@@ -140,6 +151,14 @@ export function selectPlanningToolNames(input: string, part = false): string[] {
   if (DEFAULT_BROWSER.test(clean)) addIfRegistered('browser_settings');
   // Named by the owner: Obscura's tools first, so the eight-tool limit keeps them.
   if (OBSCURA_NAMED.test(clean)) addIfRegistered('obscura_browse', 'obscura_read', 'obscura_tabs', 'obscura_wait', 'obscura_view');
+  // Phase F: Obscura as the request's browser without being named (the task's
+  // browser, then the default; words naming another browser win).
+  const taskBrowser = currentTaskBrowser();
+  // The owner's own words: the clean-up drops the apostrophe of "jarvis's chrome".
+  const obscuraIsBrowser = (browserNamedIn(input) ?? taskBrowser ?? defaultBrowser()) === 'obscura';
+  if (obscuraIsBrowser && (BROWSER_QUESTION.test(clean) || BROWSER_CONTEXT.test(clean) || WEB_ADDRESS.test(clean) || (taskBrowser === 'obscura' && READ_WORDS.test(clean)))) {
+    addIfRegistered('obscura_browse', 'obscura_read', 'obscura_tabs', 'obscura_wait', 'obscura_view');
+  }
 
   if (CAPABILITY_QUESTION.test(clean)) {
     addIfRegistered('list_capabilities');
@@ -169,6 +188,9 @@ export function selectPlanningToolNames(input: string, part = false): string[] {
   // A site's results on screen: "open Wikipedia and search for X", "search X on Amazon" (with a query, not "search Google").
   if (/\b(google|bing|wikipedia|amazon|reddit|stack ?overflow|duckduckgo)\b/.test(clean)
     && /\b(?:open|go to|show)\b.*\bsearch\b|\bsearch \w+ for \w+|\bsearch .+ on \w+/.test(clean) && clean.split(/\s+/).length >= 4) {
+    addIfRegistered('site_search');
+  }
+  if (/\bgithub\b/.test(clean) && /\b(search|results?|find)\b/.test(clean) && GITHUB_ON_SCREEN.test(clean)) {
     addIfRegistered('site_search');
   }
   if (/\b(agents?|sub ?agents|workers?)\b/.test(clean)) {
@@ -328,5 +350,6 @@ export function selectPlanningToolNames(input: string, part = false): string[] {
     addIfRegistered('list_capabilities', 'web_search', 'get_system_info');
   }
 
-  return [...requested].slice(0, 8);
+  const offered = [...requested];
+  return (requested.has('obscura_browse') && obscuraIsBrowser ? offered.filter((t) => !JARVIS_CHROME_PAGE_TOOLS.has(t)) : offered).slice(0, 8);
 }
