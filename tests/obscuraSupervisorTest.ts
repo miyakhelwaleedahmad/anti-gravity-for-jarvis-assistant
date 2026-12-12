@@ -72,6 +72,7 @@ function stand(control: Record<string, unknown> = {}) {
 
 const { obscuraCommand, OBSCURA_PROTOCOL_VERSION } = await import('../control/obscura/obscuraConfig.js');
 const { ObscuraSupervisor, ObscuraError } = await import('../control/obscura/obscuraSupervisor.js');
+const { OUTCOME_UNKNOWN_MARK } = await import('../core/outcomeUnknown.js');
 const sups: Array<InstanceType<typeof ObscuraSupervisor>> = [];
 const make = (s: ReturnType<typeof stand>, opts: Record<string, unknown> = {}) => {
   const sup = new ObscuraSupervisor({ command: s.command, ...opts });
@@ -280,6 +281,106 @@ try {
     ok('…and Obscura is still running (a refusal is not a crash)', sup.running() && sup.pid() === pid);
     const allowed = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' }));
     ok('an allowed tool called directly still works', !allowed.isError, JSON.stringify(allowed).slice(0, 80));
+    await sup.stop();
+  }
+
+  // ── 9. Review issues 3–6 ────────────────────────────────────────────────────
+  console.log('\n--- 9. Failed starts, timeouts, unclear errors (review issues 3-6) ---');
+  {
+    // 3. A start that fails counts toward the limit.
+    const s = stand({ exitAtStart: true });
+    const sup = make(s, { crashLimit: 3, crashWindowMs: 60_000, startTimeoutMs: 3_000 });
+    const errs: unknown[] = [];
+    for (let i = 0; i < 3; i++) errs.push(await sup.tools().then(() => undefined, (e) => e));
+    ok('3. a start that fails: an honest start error each time', errs.every((e) => e instanceof ObscuraError && e.kind === 'start'), errs.map((e) => (e as Error)?.message).join(' | ').slice(0, 200));
+    const started = s.starts().length;
+    const t0 = Date.now();
+    const off = await sup.tools().then(() => undefined, (e) => e);
+    ok('3. three failed starts in the window: Obscura stays off at once, and is not started again', off instanceof ObscuraError && off.kind === 'off' && s.starts().length === started && Date.now() - t0 < 500, `${(off as Error)?.message} (${s.starts().length - started} new starts, ${Date.now() - t0} ms)`);
+  }
+  {
+    // 3. Not counted: Obscura not set up (nothing is started).
+    const sup = make(stand(), { command: () => { throw new Error('Obscura is not set up: set JARVIS_OBSCURA_PATH in .env.'); }, crashLimit: 1, crashWindowMs: 60_000 });
+    const e1 = await sup.tools().then(() => undefined, (e) => e);
+    const e2 = await sup.tools().then(() => undefined, (e) => e);
+    ok('3. Obscura not set up: a config error each time, never "off"', e1 instanceof ObscuraError && e1.kind === 'config' && e2 instanceof ObscuraError && e2.kind === 'config', `${(e1 as Error)?.message} | ${(e2 as Error)?.message}`);
+  }
+  {
+    // 3. Not counted: JARVIS stopping Obscura while it starts.
+    const s = stand({ initDelayMs: 1_500 });
+    const sup = make(s, { crashLimit: 1, crashWindowMs: 60_000 });
+    const pending = sup.tools().then(() => undefined, (e) => e);
+    await sleep(300);
+    await sup.stop();
+    await pending;
+    s.set({});
+    const tools = await sup.tools().then((t) => t, (e) => e);
+    ok('3. stopped by JARVIS while starting: not counted, the next start works', Array.isArray(tools) && tools.length === 38, Array.isArray(tools) ? `${tools.length} tools` : String((tools as Error)?.message));
+    await sup.stop();
+  }
+  {
+    // 4. JARVIS exits while Obscura is still starting: the exit backstop knows it.
+    const s = stand({ noInit: true, ignoreEof: true });
+    const script = path.join(work, 'exit-while-starting.mts');
+    const mod = path.join(repo, 'control', 'obscura', 'obscuraSupervisor.ts');
+    fs.writeFileSync(script, `
+      const { ObscuraSupervisor } = await import(${JSON.stringify(pathToFileURL(mod).href)});
+      const sup = new ObscuraSupervisor({ command: () => (${JSON.stringify(s.command())}), startTimeoutMs: 20000 });
+      void sup.tools().catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 1500));
+      process.exit(0);
+    `);
+    const tsx = createRequire(import.meta.url).resolve('tsx/cli');
+    const out = await new Promise<string>((resolve) => {
+      const child = spawn(process.execPath, [tsx, script], { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'] });
+      let text = '';
+      child.stdout.on('data', (d) => { text += d; });
+      child.stderr.on('data', (d) => { text += d; });
+      child.on('exit', () => resolve(text));
+    });
+    const pid = s.starts()[0]?.pid as number | undefined;
+    ok('4. JARVIS exits during the start-up handshake (Obscura ignoring EOF): the exit backstop ends it', !!pid && await gone(pid, 8_000), `${pid} ${out.trim().slice(0, 160)}`);
+    if (pid && alive(pid)) { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } }
+  }
+  {
+    // 5. After a timeout, the stuck Obscura is stopped and the next call starts afresh.
+    const s = stand({ tools: { browser_count: 'hang' } });
+    const sup = make(s, { callTimeoutMs: 600, crashLimit: 5, crashWindowMs: 60_000 });
+    await sup.tools();
+    const first = sup.pid();
+    const err = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then(() => undefined, (e) => e);
+    ok('5. a call that never answers: still an unknown outcome', err instanceof ObscuraError && err.kind === 'timeout' && err.outcomeUnknown === true, (err as Error)?.message);
+    ok('5. …and the stuck Obscura is stopped', await gone(first) && !sup.running(), `${first} running=${sup.running()}`);
+    s.set({});
+    const r = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' }));
+    ok('5. the next call starts a fresh Obscura and works', !r.isError && sup.pid() !== first && s.starts().length === 2, `${JSON.stringify(r).slice(0, 80)} pid ${sup.pid()} starts ${s.starts().length}`);
+    ok('5. the call that timed out was not sent again', s.msgs().filter((m) => m.method === 'tools/call').length === 2, String(s.msgs().filter((m) => m.method === 'tools/call').length));
+    await sup.stop();
+  }
+  {
+    // 5. A page that keeps hanging Obscura cannot loop for ever.
+    const s = stand({ tools: { browser_count: 'hang' } });
+    const sup = make(s, { callTimeoutMs: 400, crashLimit: 2, crashWindowMs: 60_000 });
+    for (let i = 0; i < 2; i++) await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).catch(() => undefined);
+    const off = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then(() => undefined, (e) => e);
+    ok('5. two timeouts in the window (limit 2): Obscura stays off', off instanceof ObscuraError && off.kind === 'off', (off as Error)?.message);
+    await sup.stop();
+  }
+  {
+    // 6. Obscura's own error answer is a failed call; an answer JARVIS cannot read is an unknown outcome.
+    const s = stand();
+    const sup = make(s);
+    await sup.tools();
+    const pid = sup.pid();
+    s.set({ tools: { browser_count: 'rpcerror:-32602' } });
+    const r = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then((x) => x, (e) => e);
+    const text = JSON.stringify(r);
+    ok('6. Obscura\'s own error answer (bad arguments): a failed call, its words', !(r instanceof Error) && (r as any).isError === true && /rpc error -32602/.test(text), text.slice(0, 160));
+    s.set({ tools: { browser_count: 'badresult' } });
+    const e = await sup.exclusive((c) => c.call('browser_count', { selector: 'a' })).then((x) => x, (er) => er);
+    ok('6. an answer JARVIS cannot read: an unknown outcome, not "failed"', e instanceof ObscuraError && e.outcomeUnknown === true && String(e.message).includes(OUTCOME_UNKNOWN_MARK) && /not tried again/i.test(String(e.message)), e instanceof Error ? e.message : JSON.stringify(e).slice(0, 160));
+    ok('6. …not sent again', s.msgs().filter((m) => m.method === 'tools/call').length === 2, String(s.msgs().filter((m) => m.method === 'tools/call').length));
+    ok('6. …and Obscura is still running (not a crash)', sup.running() && sup.pid() === pid);
     await sup.stop();
   }
 

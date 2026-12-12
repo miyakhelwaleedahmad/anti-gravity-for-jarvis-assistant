@@ -235,6 +235,15 @@ try {
   ok('a page that did not open: said plainly', /did not open in Obscura/i.test(said.noPage), said.noPage);
   ok('a screenshot too large: said plainly', /too large/i.test(said.tooBig), said.tooBig);
   ok('…never "One of my tools failed", and short enough to say whole', Object.values(said).every((t) => t.length > 0 && t.length <= 180 && !/One of my tools failed/.test(t)), Object.values(said).map((t) => t.length).join(', '));
+  // ── Review issue 8: a screenshot too large to keep ─────────────────────────
+  {
+    const fixtureTools = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'obscura-v0.2.9-tools.json'), 'utf8')).tools;
+    const big = 'A'.repeat(10 * 1024 * 1024 + 1);
+    tools.obscuraToolDeps.supervisor = { exclusive: async (fn: (turn: any) => Promise<unknown>) => fn({ tools: fixtureTools, call: async () => ({ content: [{ type: 'image', data: big, mimeType: 'image/png' }] }) }) } as any;
+    const shot = json((await run('obscura_view', { action: 'screenshot', width: 800, height: 600 })).output);
+    ok('8. a screenshot too large to keep: it says so, not "returned no image"', shot?.success === false && /too large/i.test(String(shot?.error)) && !/returned no image/.test(String(shot?.error)), JSON.stringify(shot).slice(0, 200));
+    tools.obscuraToolDeps.supervisor = sup;
+  }
 } catch (err) {
   ok('the test ran to the end', false, String((err as Error)?.stack ?? err).slice(0, 500));
 } finally {

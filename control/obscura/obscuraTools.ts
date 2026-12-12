@@ -76,6 +76,8 @@ export interface ObscuraResult {
   /** What JARVIS checked afterwards. */
   evidence?: string;
   images?: Array<{ data: string; mimeType: string }>;
+  /** Images Obscura sent that were too large to keep (review issue 8). */
+  imagesDropped?: number;
   page?: { url: string; title: string };
 }
 
@@ -207,10 +209,13 @@ function cut(text: string): string {
 
 function fromCall(tool: string, r: ObscuraCallResult): ObscuraResult {
   const text = cut(textOf(r));
-  const images = (r.content ?? []).filter((c) => c.type === 'image' && typeof c.data === 'string' && typeof c.mimeType === 'string')
-    .filter((c) => c.data!.length <= IMAGE_LIMIT).map((c) => ({ data: c.data!, mimeType: c.mimeType! }));
+  const all = (r.content ?? []).filter((c) => c.type === 'image' && typeof c.data === 'string' && typeof c.mimeType === 'string');
+  const images = all.filter((c) => c.data!.length <= IMAGE_LIMIT).map((c) => ({ data: c.data!, mimeType: c.mimeType! }));
   if (r.isError) return result(tool, 'failed', text.replace(/^Error:\s*/, '') || 'Obscura reported an error.');
-  return result(tool, 'done', text, images.length ? { images } : {});
+  // Said, not dropped silently (review issue 8).
+  const dropped = all.length - images.length;
+  const note = dropped ? `${text ? '\n' : ''}[${dropped} image${dropped === 1 ? ' was' : 's were'} too large to keep (over ${Math.round(IMAGE_LIMIT / 1024 / 1024)} MiB)]` : '';
+  return result(tool, 'done', `${text}${note}`, { ...(images.length ? { images } : {}), ...(dropped ? { imagesDropped: dropped } : {}) });
 }
 
 function fromError(tool: string, err: unknown): ObscuraResult {
@@ -246,16 +251,16 @@ const SNAPSHOT_TIMEOUT_MS = 15_000;
 /** A call that moves the page: what it showed afterwards decides the outcome (section D of the Phase D plan). */
 async function moved(turn: ObscuraTurn, tool: AllowedTool, args: Record<string, unknown>, requested: string | undefined): Promise<ObscuraResult> {
   const did = requested ? `open ${requested}` : tool.name.replace('obscura_', '');
-  let reply: ObscuraCallResult | undefined;
-  let gaveUpWaiting = false;
+  let reply: ObscuraCallResult;
   try {
     reply = await turn.call(tool.obscura, args);
   } catch (err) {
-    if (err instanceof ObscuraError && err.kind === 'timeout') gaveUpWaiting = true;
-    else return fromError(tool.name, err);
+    // A timeout stops Obscura (review issue 5), so the page cannot be read
+    // afterwards: the outcome is unknown, said as such.
+    return fromError(tool.name, err);
   }
-  const deadline = !!reply?.isError && DEADLINE.test(textOf(reply));
-  if (reply?.isError && !deadline) return fromCall(tool.name, reply);
+  const deadline = !!reply.isError && DEADLINE.test(textOf(reply));
+  if (reply.isError && !deadline) return fromCall(tool.name, reply);
 
   // Where the page is now: read once (never a second navigation).
   let shown: Snapshot;
@@ -274,17 +279,15 @@ async function moved(turn: ObscuraTurn, tool: AllowedTool, args: Record<string, 
   }
   const showsPage = !!shown.url && shown.url !== 'about:blank' && (shown.hasText || !!shown.title);
   const isRequested = requested ? samePage(shown.url, requested) : showsPage;
-  if (!deadline && !gaveUpWaiting) {
+  if (!deadline) {
     const evidence = requested && !samePage(shown.url, requested) ? `the site sent it on to ${shown.url}` : `the page shows ${shown.url}`;
-    return result(tool.name, 'done', textOf(reply!), { evidence, page });
+    return result(tool.name, 'done', textOf(reply), { evidence, page });
   }
+  // Obscura's own 30 s deadline: the page may still be there.
   if (isRequested && showsPage) {
-    return result(tool.name, 'loaded', textOf(reply ?? {}), { page, evidence: `the page ${shown.url} loaded; some of its resources did not finish within 30 s` });
+    return result(tool.name, 'loaded', textOf(reply), { page, evidence: `the page ${shown.url} loaded; some of its resources did not finish within 30 s` });
   }
-  if (deadline) {
-    return result(tool.name, 'failed', `The page did not open: Obscura gave up after 30 s, and it shows ${shown.url || 'no page'}.`, { page });
-  }
-  return result(tool.name, 'unknown', `${OUTCOME_UNKNOWN_MARK}: Obscura did not answer while it was asked to ${did}; the page may still open. It was not tried again.`, { page });
+  return result(tool.name, 'failed', `The page did not open: Obscura gave up after 30 s, and it shows ${shown.url || 'no page'}.`, { page });
 }
 
 /** Calls one allowed Obscura tool, by its JARVIS name. Refusals and failures are results, not exceptions. */

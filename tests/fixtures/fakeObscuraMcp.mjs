@@ -17,12 +17,14 @@
  *   initDelayMs      wait before answering initialize
  *   noInit           never answer initialize
  *   ignoreEof        keep running when stdin closes (Obscura exits on EOF)
+ *   exitAtStart      exit (code 2) at once, before reading anything
  *   stderr           written to stderr at start
  *   extraTool        list one more tool, "browser_teleport"
  *   driftTool        list this tool with a changed input schema
  *   tools            { <tool name>: behaviour }
  *     ok (default) | hang | crash | slow:<ms> | deadline | deadline-blank |
- *     redirect:<url> | error:<text>
+ *     redirect:<url> | error:<text> |
+ *     rpcerror:<code> (a JSON-RPC error answer) | badresult (an answer that is not a tool result)
  *   pageText         added to every snapshot's page text (a page's own words)
  *   links            [{ text, href }] answered by browser_links (default: none)
  *     browser_screenshot also: worst (the largest PNG the requested size can
@@ -45,6 +47,7 @@ const ok = (id, result) => send({ jsonrpc: '2.0', id, result });
 const text = (t, isError = false) => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError: true } : {}) });
 
 log({ type: 'start', pid: process.pid, argv: process.argv.slice(2), env: Object.keys(process.env).sort() });
+if (control().exitAtStart) process.exit(2);
 if (control().stderr) process.stderr.write(`${control().stderr}\n`);
 
 let page = { url: 'about:blank', title: '' };
@@ -65,6 +68,8 @@ async function callTool(id, name, args) {
   if (behaviour === 'crash') process.exit(3);
   if (behaviour.startsWith('slow:')) await new Promise((r) => setTimeout(r, Number(behaviour.slice(5))));
   if (behaviour.startsWith('error:')) return ok(id, text(`Error: ${behaviour.slice(6)}`, true));
+  if (behaviour.startsWith('rpcerror:')) return send({ jsonrpc: '2.0', id, error: { code: Number(behaviour.slice(9)), message: `rpc error ${behaviour.slice(9)}` } });
+  if (behaviour === 'badresult') return ok(id, { content: 'not a list of content blocks', isError: 'maybe' });
   switch (name) {
     case 'browser_navigate': {
       if (behaviour === 'deadline-blank') return ok(id, text('Error: Network error: navigation exceeded 30000ms deadline', true));
