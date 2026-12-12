@@ -57,7 +57,10 @@ const clearLog = () => fs.rmSync(`${control}.log`, { force: true });
 const { ObscuraSupervisor } = await import('../control/obscura/obscuraSupervisor.js');
 const { OBSCURA_ALLOWED, OBSCURA_DISABLED, OBSCURA_DEFERRED, obscuraTools, callObscuraTool } = await import('../control/obscura/obscuraTools.js');
 const { OUTCOME_UNKNOWN_MARK } = await import('../core/outcomeUnknown.js');
-const sup = new ObscuraSupervisor({ command: () => ({ command: process.execPath, args: [FAKE, control, 'mcp'] }), callTimeoutMs: 1_500 });
+// This test makes Obscura crash, time out and overflow on purpose; since review
+// issue 5 a timeout counts toward the stop limit too, so the limit here is
+// raised: the limit itself is tested in tests/obscuraSupervisorTest.ts.
+const sup = new ObscuraSupervisor({ command: () => ({ command: process.execPath, args: [FAKE, control, 'mcp'] }), callTimeoutMs: 1_500, crashLimit: 10 });
 const call = (name: string, args: Record<string, unknown> = {}) => callObscuraTool(name, args, sup);
 
 const APPROVED = [
@@ -193,6 +196,7 @@ try {
   const hung = await call('obscura_navigate', { url: 'https://example.com/hang' });
   ok('no answer at all: unknown outcome, not failed', !hung.ok && hung.outcome === 'unknown' && hung.text.includes(OUTCOME_UNKNOWN_MARK), `${hung.outcome} ${hung.text.slice(0, 160)}`);
   ok('…navigation sent once', calls().filter((c) => c === 'browser_navigate').length === 1, calls().join(', '));
+  ok('…the text says JARVIS stopped Obscura, and no page check is sent to the stopped Obscura (review issue 5)', /stopped it/.test(hung.text) && !calls().includes('browser_snapshot'), `${hung.text.slice(0, 160)} | ${calls().join(', ')}`);
 
   set({ tools: { browser_navigate: 'redirect:https://www.example.com/home' } });
   const moved = await call('obscura_navigate', { url: 'https://example.com/' });
@@ -262,6 +266,14 @@ try {
   set({});
   const after = await call('obscura_count', { selector: 'a' });
   ok('…and the next call works (Obscura started again)', after.ok, after.text.slice(0, 80));
+  // ── Review issue 8: an image too large to keep is said, not dropped silently ──
+  {
+    const fixtureTools = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'obscura-v0.2.9-tools.json'), 'utf8')).tools;
+    const big = 'A'.repeat(OBSCURA_LIMITS.messageBytes + 1);
+    const stub = { exclusive: async (fn: (turn: any) => Promise<unknown>) => fn({ tools: fixtureTools, call: async () => ({ content: [{ type: 'image', data: big, mimeType: 'image/png' }] }) }) } as any;
+    const r = await callObscuraTool('obscura_screenshot', { width: 800, height: 600 }, stub);
+    ok('8. an image over the limit: not kept, and the result says so', r.ok && !(r.images?.length) && (r as any).imagesDropped === 1 && /too large/i.test(r.text), `${(r as any).imagesDropped} ${r.text.slice(0, 160)}`);
+  }
 } catch (err) {
   ok('the test ran to the end', false, String((err as Error)?.stack ?? err).slice(0, 500));
 } finally {

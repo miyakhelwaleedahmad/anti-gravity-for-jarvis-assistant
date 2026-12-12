@@ -249,7 +249,10 @@ function toolFor(group: Group): AgentTool {
       if (r.outcome !== 'refused' && getRequestText() !== undefined) noteObscuraTask();
       if (action === 'screenshot' && r.ok) {
         const image = r.images?.[0];
-        if (!image) return JSON.stringify({ success: false, tool: group.name, action, outcome: 'failed', error: 'Obscura returned no image.' });
+        if (!image) {
+          const error = r.imagesDropped ? 'Obscura\'s screenshot was too large for JARVIS to keep (over 10 MiB), so nothing was saved.' : 'Obscura returned no image.';
+          return JSON.stringify({ success: false, tool: group.name, action, outcome: 'failed', error });
+        }
         const file = screenshotFile();
         fs.writeFileSync(file, Buffer.from(image.data, 'base64'));
         return JSON.stringify({ success: true, tool: group.name, action, outcome: 'done', file, check: { status: 'verified', evidence: `the screenshot was saved (${path.basename(file)})` } }, null, 2);

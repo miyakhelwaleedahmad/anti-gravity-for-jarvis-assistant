@@ -22,13 +22,13 @@
  *    (obscuraConfig.ts); screenshots are kept under it by the adapter.
  */
 
-import { Client, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
+import { Client, ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { OUTCOME_UNKNOWN_MARK } from '../../core/outcomeUnknown.js';
 import { OBSCURA_ALLOWED_NAMES } from './obscuraAllowlist.js';
 import { OBSCURA_LIMITS, OBSCURA_PROTOCOL_VERSION, obscuraCommand, type ObscuraCommand } from './obscuraConfig.js';
 
-export type ObscuraErrorKind = 'config' | 'start' | 'stopped' | 'timeout' | 'off' | 'refused';
+export type ObscuraErrorKind = 'config' | 'start' | 'stopped' | 'timeout' | 'off' | 'refused' | 'unclear';
 
 /** Why an Obscura call did not complete. `outcomeUnknown`: it may have happened; never repeat it. */
 export class ObscuraError extends Error {
@@ -186,9 +186,11 @@ export class ObscuraSupervisor {
     try {
       const connecting = client.connect(transport);
       connecting.catch(() => undefined);
+      // The SDK starts the process synchronously inside connect(): the exit
+      // backstop knows it from now on, not only after the handshake (review issue 4).
+      this.notePid(live, transport.pid);
       await Promise.race([connecting, limit]);
-      live.pid = transport.pid ?? undefined;
-      if (live.pid) { livePids.add(live.pid); setExitBackstop(); }
+      this.notePid(live, transport.pid);
       if (gen !== this.generation) throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
       const listing = client.listTools();
       listing.catch(() => undefined);
@@ -196,6 +198,9 @@ export class ObscuraSupervisor {
       if (gen !== this.generation) throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
     } catch (err) {
       await this.closeLive(live);
+      // A start that failed counts toward the stop limit (review issue 3);
+      // one JARVIS stopped itself (stop() during the start) does not.
+      if (gen === this.generation) this.crashes.push(this.o.now());
       if (err instanceof ObscuraError) throw err;
       throw new ObscuraError('start', `Obscura could not start: ${(err as Error).message}`);
     } finally {
@@ -218,14 +223,35 @@ export class ObscuraSupervisor {
       return await live.client.callTool({ name, arguments: args }, { timeout: timeoutMs }) as ObscuraCallResult;
     } catch (err) {
       if (err instanceof SdkError && err.code === SdkErrorCode.RequestTimeout) {
-        throw new ObscuraError('timeout', `${OUTCOME_UNKNOWN_MARK}: Obscura did not answer ${name} within ${seconds(timeoutMs)} s; it may still finish. It was not tried again.`, true);
+        // A stuck Obscura would hold every later call to the same time limit:
+        // it is stopped, the next call starts a fresh one, and the stop counts
+        // toward the limit, so a page that keeps hanging cannot loop (review issue 5).
+        this.crashes.push(this.o.now());
+        console.warn(`[Obscura] ${name} did not answer within ${seconds(timeoutMs)} s; stopping Obscura (pid ${live.pid ?? '?'}), the next call starts it again.`);
+        await this.closeLive(live);
+        throw new ObscuraError('timeout', `${OUTCOME_UNKNOWN_MARK}: Obscura did not answer ${name} within ${seconds(timeoutMs)} s, so JARVIS stopped it; whether it happened is not known. It was not tried again.`, true);
       }
       if (live.closed || (err instanceof SdkError && (err.code === SdkErrorCode.ConnectionClosed || err.code === SdkErrorCode.NotConnected))) {
         throw this.stoppedDuring(name);
       }
-      // Obscura's own JSON-RPC error (an unknown tool, bad arguments): its words, as a failed call.
-      return { isError: true, content: [{ type: 'text', text: `Error: ${(err as Error).message}` }] };
+      // Obscura's own JSON-RPC error answer (an unknown tool, bad arguments), or
+      // one the SDK raised before sending: the call did not run, so it failed.
+      const notSent = err instanceof SdkError && (err.code === SdkErrorCode.CapabilityNotSupported || err.code === SdkErrorCode.MethodNotSupportedByProtocolVersion);
+      if (err instanceof ProtocolError || notSent) {
+        return { isError: true, content: [{ type: 'text', text: `Error: ${(err as Error).message}` }] };
+      }
+      // Anything else came after the call was sent (an answer JARVIS cannot
+      // read, a write that failed part way): it may have happened (review issue 6).
+      const why = String((err as Error)?.message ?? err).split('\n')[0]!.slice(0, 160);
+      throw new ObscuraError('unclear', `${OUTCOME_UNKNOWN_MARK}: JARVIS could not read Obscura's answer to ${name} (${why}), so it does not know whether it happened; it was not tried again.`, true);
     }
+  }
+
+  private notePid(live: Live, pid: number | null | undefined): void {
+    if (!pid || live.pid === pid) return;
+    live.pid = pid;
+    livePids.add(pid);
+    setExitBackstop();
   }
 
   private stoppedDuring(name: string): ObscuraError {
