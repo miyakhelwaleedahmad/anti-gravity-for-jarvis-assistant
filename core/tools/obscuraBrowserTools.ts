@@ -28,7 +28,7 @@
  *    source="obscura-page">; JARVIS's own outcome and evidence stay outside.
  *  - The bounded execution path (riskLevel 'low'): the sandbox's 20 s budget
  *    for 'medium' tools would cut Obscura's 30 s navigations short; Obscura's
- *    calls have their own limits (start 15 s, call 40 s, page check 15 s).
+ *    calls have their own limits (start 30 s, call 40 s, page check 15 s).
  *  - Never repeated by the registry (retries off); an unknown outcome carries
  *    the unknown-outcome mark (core/outcomeUnknown.ts).
  */

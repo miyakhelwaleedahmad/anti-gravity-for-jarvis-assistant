@@ -38,8 +38,11 @@ export const OBSCURA_LIMITS = Object.freeze({
   screenshotMaxPixels: Math.floor(((MESSAGE_BYTES - 64 * 1024) * 3) / 16),
   /** Obscura v0.2.9's own viewport, sent explicitly when no size is given. */
   screenshotDefault: Object.freeze({ width: 1280, height: 720 }),
-  /** Spawn and handshake (the first run on the owner's PC took 3.0 s). */
-  startTimeoutMs: 15_000,
+  /**
+   * Spawn and handshake. 3.0 s on the owner's PC when idle (Phase C); over 15 s
+   * while JARVIS was still loading its speech and memory models (2026-12-12).
+   */
+  startTimeoutMs: 30_000,
   /** Stopped after this long without a call (owner: 5 minutes). */
   idleMs: 5 * 60_000,
   /** A call; above Obscura's own 30 s navigation limit, so its answer comes first. */
