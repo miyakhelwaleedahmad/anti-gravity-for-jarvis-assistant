@@ -455,9 +455,23 @@ try {
       const lines = await capture(() => sup.tools().catch((e) => { thrown = String((e as Error)?.message ?? e); }));
       const t = (sup as any).lastStart;
       const failedLine = lines.find((l) => l.startsWith('[Obscura] Start failed')) ?? '';
-      ok('10. a program that cannot be started: failed at the spawn, no process id', !!t && t.outcome === 'failed' && t.stage === 'spawn' && t.spawnedAt === undefined && /at the spawn/.test(failedLine), `${JSON.stringify(t)} | ${failedLine}`);
-      const texts = [failedLine, String(t?.reason ?? ''), thrown];
-      ok('10. …the log, the record and the error name only the file (obscura.exe), not its path', texts.every((x) => x.includes('obscura.exe') && !x.includes(privateDir) && !x.includes('My Private Folder') && !x.includes(work)), texts.join(' | '));
+      // On Windows, cross-spawn runs a program it cannot find through cmd.exe
+      // (cross-spawn lib/parse.js), so a process starts and the start fails at the handshake.
+      const windows = process.platform === 'win32';
+      ok(`10. a program that cannot be started: failed at the ${windows ? 'spawn or the handshake (cmd.exe on Windows)' : 'spawn, no process id'}`,
+        !!t && t.outcome === 'failed' && (windows ? (t.stage === 'spawn' || t.stage === 'handshake') : (t.stage === 'spawn' && t.spawnedAt === undefined && /at the spawn/.test(failedLine))), `${JSON.stringify(t)} | ${failedLine}`);
+      const texts = [...lines, String(t?.reason ?? ''), thrown];
+      ok('10. …no [Obscura] line (its error output included), record or error names the folder', texts.every((x) => !x.includes(privateDir) && !x.includes('My Private Folder') && !x.includes(work)), texts.join(' | '));
+      ok('10. …and where a file is named, it is only obscura.exe', windows || [failedLine, String(t?.reason ?? ''), thrown].every((x) => x.includes('obscura.exe')), [failedLine, String(t?.reason ?? ''), thrown].join(' | '));
+    }
+    // Obscura's own error output during a start (cmd.exe's "is not recognized" on Windows): only the file name.
+    {
+      const privatePath = path.join(work, 'Private Folder', 'obscura.exe');
+      const s = stand({ stderr: `'${privatePath}' is not recognized as an internal or external command` });
+      const sup = make(s, { crashLimit: 10 });
+      const lines = await capture(async () => { await sup.tools().catch(() => undefined); await sleep(200); await sup.stop(); });
+      const echoed = lines.filter((l) => /is not recognized/.test(l));
+      ok('10. Obscura\'s error output during a start: logged, with only the file name', echoed.length > 0 && echoed.every((l) => l.includes('obscura.exe') && !l.includes('Private Folder') && !l.includes(work)), lines.join(' | '));
     }
     // Obscura not found where .env says (a config error): only the file name.
     {

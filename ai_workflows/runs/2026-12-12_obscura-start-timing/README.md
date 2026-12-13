@@ -27,7 +27,10 @@ Without exact times, whether the 3-start limit could switch Obscura off at boot 
   error JARVIS gets back, and a config error such as "Obscura was not found at …") names only the file
   (`obscura.exe`). `withoutPrivatePaths` replaces the configured program path (as written in
   `JARVIS_OBSCURA_PATH` and as resolved), then any other Windows or POSIX absolute path, by its file name:
-  "spawn W:\obsecura browser\obscura.exe ENOENT" → "spawn obscura.exe ENOENT".
+  "spawn W:\obsecura browser\obscura.exe ENOENT" → "spawn obscura.exe ENOENT". Obscura's own error output,
+  logged with the `[Obscura]` prefix, goes through the same clean-up: on Windows, cross-spawn runs a program it
+  cannot find through `cmd.exe /d /s /c` (cross-spawn `lib/parse.js`), and cmd.exe's "is not recognized"
+  message names the full path.
 
 Examples:
 
@@ -45,7 +48,12 @@ Examples:
   error, the clean-up on Windows and POSIX paths with spaces and brackets, "and/or" left alone, limits
   unchanged). The "cannot be started" check was added in review: such a start was logged at the handshake, not
   the spawn; the spawn time is now recorded only once the process has an id.
-- Deliberate breaks: 12 of 12 caught (7 for the timing, 5 for the path clean-up).
+- Windows CI on `10d5665` failed that check (2 of 79): on Windows the missing program starts cmd.exe, so the
+  start fails at the handshake with "Connection closed". The check now expects the spawn stage except on
+  Windows, where the handshake is accepted; the no-folder check covers every `[Obscura]` line, error output
+  included; a new check makes the stand-in print a private path to its error output and requires only the file
+  name in the log (failed before the clean-up of error output, passes after). 81 of 81.
+- Deliberate breaks: 13 of 13 caught (7 for the timing, 6 for the path clean-up).
 - Full Linux suite: see the PR.
 
 ## Not verified

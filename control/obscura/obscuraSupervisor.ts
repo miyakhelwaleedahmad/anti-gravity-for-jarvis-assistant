@@ -145,6 +145,8 @@ export class ObscuraSupervisor {
   private idleTimer?: NodeJS.Timeout;
   private queue: Promise<unknown> = Promise.resolve();
   private stderrLines = 0;
+  /** The paths Obscura's own error output may name (cmd.exe echoes the program path on Windows). */
+  private stderrPaths: readonly string[] = [];
   /** The last start, as logged (start timing). */
   lastStart?: ObscuraStartRecord;
   private readonly o: Required<Omit<ObscuraSupervisorOptions, 'command'>> & { command: () => ObscuraCommand };
@@ -224,6 +226,7 @@ export class ObscuraSupervisor {
       throw new ObscuraError('config', withoutPrivatePaths((err as Error).message, obscuraPaths()));
     }
     const known = obscuraPaths(cmd.command);
+    this.stderrPaths = known;
     // No `env`: the SDK passes only its short list of safe variables (obscuraConfig.ts).
     const transport = new StdioClientTransport({ command: cmd.command, args: [...cmd.args], stderr: 'pipe', maxBufferSize: OBSCURA_LIMITS.messageBytes });
     this.stderrLines = 0;
@@ -392,7 +395,7 @@ export class ObscuraSupervisor {
       const line = raw.replace(ANSI, '').trim();
       if (!line || this.stderrLines >= 200) continue;
       this.stderrLines++;
-      console.warn(`[Obscura] ${line.slice(0, 300)}`);
+      console.warn(`[Obscura] ${withoutPrivatePaths(line, this.stderrPaths).slice(0, 300)}`);
     }
   }
 }
