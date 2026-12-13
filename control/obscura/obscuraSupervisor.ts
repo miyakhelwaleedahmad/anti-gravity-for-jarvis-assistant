@@ -23,6 +23,7 @@
  */
 
 import { Client, ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
+import * as path from 'path';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { OUTCOME_UNKNOWN_MARK } from '../../core/outcomeUnknown.js';
 import { OBSCURA_ALLOWED_NAMES } from './obscuraAllowlist.js';
@@ -56,7 +57,29 @@ export interface ObscuraSupervisorOptions {
   callTimeoutMs?: number;
   crashLimit?: number;
   crashWindowMs?: number;
+  /** A start that took this long is labelled "slow start" in the log (a label, not a limit). */
+  slowStartMs?: number;
   now?: () => number;
+}
+
+/**
+ * How the last start went, for the log and the tests. Times are this.o.now()
+ * values (ms); only durations, the stage and the existing error's first line
+ * are kept: no command, arguments or environment.
+ */
+export interface ObscuraStartRecord {
+  outcome: 'started' | 'timeout' | 'failed' | 'stopped';
+  requestedAt: number;
+  spawnedAt?: number;
+  handshakeAt?: number;
+  readyAt?: number;
+  totalMs: number;
+  /** Where a start that did not finish stopped. */
+  stage?: 'spawn' | 'handshake' | 'tool list';
+  reason?: string;
+  /** How long stopping a start that did not finish took. */
+  stopMs?: number;
+  pid?: number;
 }
 
 interface Live {
@@ -90,6 +113,30 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*m/g;
 
+/** A Windows path (drive or share; folders may contain spaces, the last part may not). */
+const WINDOWS_PATH = /(?:[A-Za-z]:|\\\\[^\\\s]+\\[^\\\s]+)\\(?:[^\\/:*?"<>|\r\n]+\\)*[^\\/:*?"<>|\r\n\s]+/g;
+/** A POSIX path of two parts or more (not "and/or", not inside a web address). */
+const POSIX_PATH = /(?<![\w.~:/])\/(?:[^/\r\n:"'()]+\/)+[^/\s:"'()]+/g;
+const fileName = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+
+/**
+ * A start failure's text without private folders: each known path (the
+ * Obscura program, JARVIS_OBSCURA_PATH), then any other absolute path, is
+ * replaced by its file name ("spawn C:\\Tools\\obscura.exe ENOENT" →
+ * "spawn obscura.exe ENOENT").
+ */
+export function withoutPrivatePaths(text: string, known: readonly string[] = []): string {
+  let out = text;
+  for (const p of [...new Set(known.filter((k) => k && k.length > 1))].sort((a, b) => b.length - a.length)) out = out.split(p).join(fileName(p));
+  return out.replace(WINDOWS_PATH, fileName).replace(POSIX_PATH, fileName);
+}
+
+/** The paths a start failure may name: the configured Obscura program, as written and as resolved. */
+function obscuraPaths(command?: string): string[] {
+  const raw = process.env['JARVIS_OBSCURA_PATH']?.trim().replace(/^"(.*)"$/, '$1');
+  return [command ?? '', raw ?? '', raw ? path.resolve(raw) : ''];
+}
+
 export class ObscuraSupervisor {
   private live?: Live;
   private starting?: { live?: Live; promise: Promise<Live> };
@@ -98,6 +145,8 @@ export class ObscuraSupervisor {
   private idleTimer?: NodeJS.Timeout;
   private queue: Promise<unknown> = Promise.resolve();
   private stderrLines = 0;
+  /** The last start, as logged (start timing). */
+  lastStart?: ObscuraStartRecord;
   private readonly o: Required<Omit<ObscuraSupervisorOptions, 'command'>> & { command: () => ObscuraCommand };
 
   constructor(options: ObscuraSupervisorOptions = {}) {
@@ -108,6 +157,7 @@ export class ObscuraSupervisor {
       callTimeoutMs: options.callTimeoutMs ?? OBSCURA_LIMITS.callTimeoutMs,
       crashLimit: options.crashLimit ?? OBSCURA_LIMITS.crashLimit,
       crashWindowMs: options.crashWindowMs ?? OBSCURA_LIMITS.crashWindowMs,
+      slowStartMs: options.slowStartMs ?? 10_000,
       now: options.now ?? Date.now,
     };
   }
@@ -166,10 +216,14 @@ export class ObscuraSupervisor {
   }
 
   private async start(gen: number, holder: { live?: Live }): Promise<Live> {
+    const requestedAt = this.o.now();
+    let spawnedAt: number | undefined;
+    let handshakeAt: number | undefined;
     let cmd: ObscuraCommand;
     try { cmd = this.o.command(); } catch (err) {
-      throw new ObscuraError('config', (err as Error).message);
+      throw new ObscuraError('config', withoutPrivatePaths((err as Error).message, obscuraPaths()));
     }
+    const known = obscuraPaths(cmd.command);
     // No `env`: the SDK passes only its short list of safe variables (obscuraConfig.ts).
     const transport = new StdioClientTransport({ command: cmd.command, args: [...cmd.args], stderr: 'pipe', maxBufferSize: OBSCURA_LIMITS.messageBytes });
     this.stderrLines = 0;
@@ -189,26 +243,38 @@ export class ObscuraSupervisor {
       // The SDK starts the process synchronously inside connect(): the exit
       // backstop knows it from now on, not only after the handshake (review issue 4).
       this.notePid(live, transport.pid);
+      // Spawned only when the process has an id (a missing program has none).
+      if (live.pid) spawnedAt = this.o.now();
       await Promise.race([connecting, limit]);
       this.notePid(live, transport.pid);
+      handshakeAt = this.o.now();
       if (gen !== this.generation) throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
       const listing = client.listTools();
       listing.catch(() => undefined);
       live.tools = ((await Promise.race([listing, limit])).tools ?? []) as ObscuraTool[];
       if (gen !== this.generation) throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
     } catch (err) {
+      const failedAt = this.o.now();
       await this.closeLive(live);
+      this.logFailedStart(err, gen, known, { requestedAt, spawnedAt, handshakeAt, failedAt, stopMs: this.o.now() - failedAt, pid: live.pid });
       // A start that failed counts toward the stop limit (review issue 3);
       // one JARVIS stopped itself (stop() during the start) does not.
       if (gen === this.generation) this.crashes.push(this.o.now());
       if (err instanceof ObscuraError) throw err;
-      throw new ObscuraError('start', `Obscura could not start: ${(err as Error).message}`);
+      throw new ObscuraError('start', `Obscura could not start: ${withoutPrivatePaths((err as Error).message, known)}`);
     } finally {
       clearTimeout(timer);
     }
     live.started = true;
     this.live = live;
-    console.log(`[Obscura] Started (pid ${live.pid ?? '?'}, protocol ${OBSCURA_PROTOCOL_VERSION}, ${live.tools.length} tools listed).`);
+    const readyAt = this.o.now();
+    const totalMs = readyAt - requestedAt;
+    this.lastStart = { outcome: 'started', requestedAt, spawnedAt, handshakeAt, readyAt, totalMs, pid: live.pid };
+    const spawnMs = (spawnedAt ?? requestedAt) - requestedAt;
+    const handshakeMs = (handshakeAt ?? readyAt) - (spawnedAt ?? requestedAt);
+    const listMs = readyAt - (handshakeAt ?? readyAt);
+    console.log(`[Obscura] Started (pid ${live.pid ?? '?'}, protocol ${OBSCURA_PROTOCOL_VERSION}, ${live.tools.length} tools listed) in ${totalMs} ms: `
+      + `spawn ${spawnMs} ms, handshake ${handshakeMs} ms, tool list ${listMs} ms${totalMs >= this.o.slowStartMs ? ' (slow start)' : ''}.`);
     return live;
   }
 
@@ -245,6 +311,23 @@ export class ObscuraSupervisor {
       const why = String((err as Error)?.message ?? err).split('\n')[0]!.slice(0, 160);
       throw new ObscuraError('unclear', `${OUTCOME_UNKNOWN_MARK}: JARVIS could not read Obscura's answer to ${name} (${why}), so it does not know whether it happened; it was not tried again.`, true);
     }
+  }
+
+  /** The log line and record of a start that did not finish (start timing). */
+  private logFailedStart(err: unknown, gen: number, known: readonly string[], t: { requestedAt: number; spawnedAt?: number; handshakeAt?: number; failedAt: number; stopMs: number; pid?: number }): void {
+    const totalMs = t.failedAt - t.requestedAt;
+    const stage: ObscuraStartRecord['stage'] = t.handshakeAt !== undefined ? 'tool list' : t.spawnedAt !== undefined ? 'handshake' : 'spawn';
+    const base = { requestedAt: t.requestedAt, spawnedAt: t.spawnedAt, handshakeAt: t.handshakeAt, totalMs, stage, stopMs: t.stopMs, pid: t.pid };
+    if (gen !== this.generation) {
+      this.lastStart = { ...base, outcome: 'stopped' };
+      return;
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    const reason = withoutPrivatePaths(err instanceof ObscuraError ? message : `Obscura could not start: ${message}`, known).split('\n')[0]!.slice(0, 160);
+    const timedOut = err instanceof ObscuraError && /did not start within/.test(message);
+    this.lastStart = { ...base, outcome: timedOut ? 'timeout' : 'failed', reason };
+    const where = [t.pid ? `pid ${t.pid}` : undefined, t.spawnedAt !== undefined ? `spawned after ${t.spawnedAt - t.requestedAt} ms` : undefined].filter(Boolean).join(', ');
+    console.warn(`[Obscura] Start failed after ${totalMs} ms at the ${stage}${where ? ` (${where})` : ''}: ${reason.replace(/\.$/, '')}. Stopping took ${t.stopMs} ms.`);
   }
 
   private notePid(live: Live, pid: number | null | undefined): void {
