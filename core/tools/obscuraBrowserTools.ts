@@ -48,6 +48,7 @@ import { obscuraSupervisor, type ObscuraSupervisor } from '../../control/obscura
 export const obscuraToolDeps: { supervisor: ObscuraSupervisor } = { supervisor: obscuraSupervisor };
 
 const PAGE_TEXT_LIMIT = 20_000;
+const PAGE_TITLE_LIMIT = 300;
 /** Actions whose result text is the page's own words (or page titles). */
 const PAGE_TEXT_ACTIONS = new Set(['navigate', 'back', 'forward', 'reload', 'snapshot', 'markdown', 'links', 'interactive_elements',
   'detect_forms', 'get_attribute', 'count', 'extract', 'search', 'list', 'for', 'for_text']);
@@ -191,7 +192,11 @@ function report(group: Group, action: string, r: ObscuraResult): string {
   } else {
     if (r.evidence) out['evidence'] = r.evidence;
     if (r.page?.url) out['url'] = r.page.url;
-    if (PAGE_TEXT_ACTIONS.has(action) && r.text) out['page_text'] = untrusted('obscura-page', r.text, PAGE_TEXT_LIMIT);
+    // The title JARVIS read after the page moved: the page's own words.
+    if (r.page?.title) out['page_title'] = untrusted('obscura-page', r.page.title, PAGE_TITLE_LIMIT);
+    // A page that loaded after Obscura's 30 s deadline: r.text is Obscura's
+    // deadline error, not the page's words, so it is not passed on as such.
+    if (PAGE_TEXT_ACTIONS.has(action) && r.text && r.outcome !== 'loaded') out['page_text'] = untrusted('obscura-page', r.text, PAGE_TEXT_LIMIT);
     if (r.outcome === 'done' || r.outcome === 'loaded') {
       out['check'] = r.evidence ? { status: 'verified', evidence: r.evidence } : { status: 'unverifiable', evidence: 'Obscura reported it done; JARVIS has no separate check for this action' };
     }
@@ -233,7 +238,7 @@ function toolFor(group: Group): AgentTool {
       reversible: 'yes',
       external: group.external,
       effect: group.effect,
-      output: { format: 'json', description: 'success, tool, action, outcome (done, loaded, failed, unknown, refused), evidence, url, page_text (untrusted), file, error' },
+      output: { format: 'json', description: 'success, tool, action, outcome (done, loaded, failed, unknown, refused), evidence, url, page_title (untrusted), page_text (untrusted), file, error' },
       actions: Object.fromEntries(Object.entries(group.actions).map(([action, [, risk, effect]]) => [action, { risk, reversible: 'yes' as const, effect }])),
     },
     async execute(args) {
