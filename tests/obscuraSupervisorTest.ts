@@ -384,6 +384,140 @@ try {
     await sup.stop();
   }
 
+  // ── 10. How long a start took ───────────────────────────────────────────────
+  console.log('\n--- 10. Start timing in the log ---');
+  {
+    /** Runs fn with console.log / console.warn captured; returns the [Obscura] lines. */
+    const capture = async (fn: () => Promise<unknown>): Promise<string[]> => {
+      const lines: string[] = [];
+      const { log, warn } = console;
+      console.log = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+      console.warn = (...a: unknown[]) => { lines.push(a.map(String).join(' ')); };
+      try { await fn(); } finally { console.log = log; console.warn = warn; }
+      return lines.filter((l) => l.startsWith('[Obscura]'));
+    };
+    const secretValue = 'sk-test-PHASE10-should-never-appear';
+    process.env['GEMINI_API_KEY'] = secretValue;
+    const leaks = (lines: string[], cmd: { command: string; args: string[] }) =>
+      lines.some((l) => l.includes(secretValue) || /GEMINI_API_KEY|JARVIS_OBSCURA_PATH/.test(l) || l.includes(cmd.command) || cmd.args.some((a) => a.length > 3 && l.includes(a)));
+
+    // A normal start.
+    {
+      const s = stand();
+      const sup = make(s);
+      const lines = await capture(() => sup.tools());
+      const t = (sup as any).lastStart;
+      const started = lines.find((l) => l.startsWith('[Obscura] Started'));
+      ok('10. normal start: the times are recorded in order', !!t && t.outcome === 'started' && t.requestedAt <= t.spawnedAt && t.spawnedAt <= t.handshakeAt && t.handshakeAt <= t.readyAt, JSON.stringify(t));
+      ok('10. …total = ready - requested', !!t && t.totalMs === t.readyAt - t.requestedAt, JSON.stringify(t));
+      ok('10. …one line with the breakdown, no "slow start"', !!started && /in \d+ ms: spawn \d+ ms, handshake \d+ ms, tool list \d+ ms\.$/.test(started) && !/slow start/.test(started), started);
+      ok('10. …and nothing private in the log (no key, no variable names, no command)', !leaks(lines, s.command()), lines.join(' | '));
+      await sup.stop();
+    }
+    // A slow start: labelled, not refused.
+    {
+      const s = stand({ initDelayMs: 1_200 });
+      const sup = make(s, { slowStartMs: 1_000 });
+      const lines = await capture(() => sup.tools());
+      const t = (sup as any).lastStart;
+      const started = lines.find((l) => l.startsWith('[Obscura] Started'));
+      ok('10. slow start: it starts, and the line says "slow start"', !!started && /\(slow start\)\.$/.test(started), started);
+      ok('10. …the wait is in the handshake', !!t && t.handshakeAt - t.spawnedAt >= 1_150, JSON.stringify(t));
+      await sup.stop();
+    }
+    // A start that times out.
+    {
+      const s = stand({ noInit: true });
+      const sup = make(s, { startTimeoutMs: 800 });
+      const lines = await capture(() => sup.tools().catch(() => undefined));
+      const t = (sup as any).lastStart;
+      const failedLine = lines.find((l) => l.startsWith('[Obscura] Start failed'));
+      ok('10. start timeout: one warning naming the handshake, the time and the stop', !!failedLine && /^\[Obscura\] Start failed after \d+ ms at the handshake \(pid \d+, spawned after \d+ ms\): .*did not start within 0\.8 s.* Stopping took \d+ ms\.$/.test(failedLine), failedLine);
+      ok('10. …recorded as a timeout at the handshake, about 0.8 s', !!t && t.outcome === 'timeout' && t.stage === 'handshake' && t.totalMs >= 750 && t.totalMs < 3_000 && typeof t.stopMs === 'number', JSON.stringify(t));
+      ok('10. …nothing private in the log', !leaks(lines, s.command()), lines.join(' | '));
+    }
+    // A crash at start.
+    {
+      const s = stand({ exitAtStart: true });
+      const sup = make(s, { crashLimit: 10 });
+      const lines = await capture(() => sup.tools().catch(() => undefined));
+      const t = (sup as any).lastStart;
+      const failedLine = lines.find((l) => l.startsWith('[Obscura] Start failed'));
+      ok('10. crash at start: a warning at the handshake, and the reason', !!failedLine && /at the handshake/.test(failedLine) && /could not start/i.test(failedLine), failedLine);
+      ok('10. …recorded as failed (not a timeout)', !!t && t.outcome === 'failed' && t.stage === 'handshake', JSON.stringify(t));
+    }
+    // A program that cannot be started at all: the spawn stage, and only its file name.
+    {
+      const privateDir = path.join(work, 'My Private Folder', 'no-such-dir');
+      const missing = { command: path.join(privateDir, 'obscura.exe'), args: ['mcp'] };
+      const sup = make(stand(), { command: () => missing, crashLimit: 10 });
+      let thrown = '';
+      const lines = await capture(() => sup.tools().catch((e) => { thrown = String((e as Error)?.message ?? e); }));
+      const t = (sup as any).lastStart;
+      const failedLine = lines.find((l) => l.startsWith('[Obscura] Start failed')) ?? '';
+      // On Windows, cross-spawn runs a program it cannot find through cmd.exe
+      // (cross-spawn lib/parse.js), so a process starts and the start fails at the handshake.
+      const windows = process.platform === 'win32';
+      ok(`10. a program that cannot be started: failed at the ${windows ? 'spawn or the handshake (cmd.exe on Windows)' : 'spawn, no process id'}`,
+        !!t && t.outcome === 'failed' && (windows ? (t.stage === 'spawn' || t.stage === 'handshake') : (t.stage === 'spawn' && t.spawnedAt === undefined && /at the spawn/.test(failedLine))), `${JSON.stringify(t)} | ${failedLine}`);
+      const texts = [...lines, String(t?.reason ?? ''), thrown];
+      ok('10. …no [Obscura] line (its error output included), record or error names the folder', texts.every((x) => !x.includes(privateDir) && !x.includes('My Private Folder') && !x.includes(work)), texts.join(' | '));
+      ok('10. …and where a file is named, it is only obscura.exe', windows || [failedLine, String(t?.reason ?? ''), thrown].every((x) => x.includes('obscura.exe')), [failedLine, String(t?.reason ?? ''), thrown].join(' | '));
+    }
+    // Obscura's own error output during a start (cmd.exe's "is not recognized" on Windows): only the file name.
+    {
+      const privatePath = path.join(work, 'Private Folder', 'obscura.exe');
+      const s = stand({ stderr: `'${privatePath}' is not recognized as an internal or external command` });
+      const sup = make(s, { crashLimit: 10 });
+      const lines = await capture(async () => { await sup.tools().catch(() => undefined); await sleep(200); await sup.stop(); });
+      const echoed = lines.filter((l) => /is not recognized/.test(l));
+      ok('10. Obscura\'s error output during a start: logged, with only the file name', echoed.length > 0 && echoed.every((l) => l.includes('obscura.exe') && !l.includes('Private Folder') && !l.includes(work)), lines.join(' | '));
+    }
+    // Obscura not found where .env says (a config error): only the file name.
+    {
+      const privateDir = path.join(work, 'Secret Dir');
+      const saved = process.env['JARVIS_OBSCURA_PATH'];
+      process.env['JARVIS_OBSCURA_PATH'] = path.join(privateDir, 'obscura.exe');
+      const sup = new ObscuraSupervisor({ crashLimit: 10 });
+      sups.push(sup);
+      const err = await sup.tools().then(() => undefined, (e) => e as Error);
+      if (saved === undefined) delete process.env['JARVIS_OBSCURA_PATH']; else process.env['JARVIS_OBSCURA_PATH'] = saved;
+      ok('10. Obscura not found where .env says: the error names obscura.exe, not the folder', !!err && /obscura\.exe/.test(err.message) && !err.message.includes(privateDir) && !err.message.includes('Secret Dir') && !err.message.includes(work), err?.message);
+    }
+    // The clean-up itself, on Windows-style paths.
+    {
+      const { withoutPrivatePaths } = await import('../control/obscura/obscuraSupervisor.js') as any;
+      const cases: Array<[string, string[], string, RegExp]> = [
+        ['spawn W:\\obsecura browser\\obscura.exe ENOENT', ['W:\\obsecura browser\\obscura.exe'], 'spawn obscura.exe ENOENT', /obsecura browser/],
+        ['Obscura was not found at C:\\Users\\Jane Doe\\Tools\\obscura.exe (JARVIS_OBSCURA_PATH).', [], 'Obscura was not found at obscura.exe (JARVIS_OBSCURA_PATH).', /Jane Doe|Users/],
+        ['spawn /home/jane/My Apps/obscura ENOENT', [], 'spawn obscura ENOENT', /jane|My Apps/],
+        ['Obscura did not start within 30 s, so JARVIS stopped it.', [], 'Obscura did not start within 30 s, so JARVIS stopped it.', /^$/],
+        ['bad input and/or output', [], 'bad input and/or output', /^$/],
+        ['spawn /home/jane/Apps (x86)/obscura ENOENT', ['/home/jane/Apps (x86)/obscura'], 'spawn obscura ENOENT', /jane|Apps|x86/],
+      ];
+      for (const [input, known, want, never] of cases) {
+        const got = typeof withoutPrivatePaths === 'function' ? withoutPrivatePaths(input, known) : '(missing)';
+        ok(`10. clean-up: "${input}"`, got === want && !(never.source !== '^$' && never.test(got)), got);
+      }
+    }
+    // Stopped by JARVIS while starting: not a failure.
+    {
+      const s = stand({ initDelayMs: 1_500 });
+      const sup = make(s);
+      const lines = await capture(async () => {
+        const pending = sup.tools().catch(() => undefined);
+        await sleep(300);
+        await sup.stop();
+        await pending;
+      });
+      const t = (sup as any).lastStart;
+      ok('10. stopped by JARVIS during the start: recorded as stopped, no failure warning', !!t && t.outcome === 'stopped' && !lines.some((l) => l.startsWith('[Obscura] Start failed')), `${JSON.stringify(t)} | ${lines.join(' | ')}`);
+    }
+    delete process.env['GEMINI_API_KEY'];
+    const { OBSCURA_LIMITS } = await import('../control/obscura/obscuraConfig.js');
+    ok('10. the stop limit and its window are unchanged (3 in 5 minutes), and the start limit (30 s)', OBSCURA_LIMITS.crashLimit === 3 && OBSCURA_LIMITS.crashWindowMs === 300_000 && OBSCURA_LIMITS.startTimeoutMs === 30_000, JSON.stringify(OBSCURA_LIMITS));
+  }
+
   // ── stderr ──────────────────────────────────────────────────────────────────
   {
     const lines: string[] = [];
