@@ -138,6 +138,14 @@ try {
   set({ tools: { browser_navigate: 'deadline' } });
   const slow = await run('obscura_browse', { action: 'navigate', url: 'https://en.wikipedia.org/wiki/Web_browser' });
   ok('30 s deadline with the page loaded: success, "loaded", checked', slow.success && json(slow.output)?.outcome === 'loaded' && slow.verification?.status === 'verified', `${json(slow.output)?.outcome} ${slow.verification?.evidence}`);
+  // PC test 2026-12-13: github.com loaded slowly and JARVIS said "network
+  // error, the title could not be retrieved": the reply had no title and
+  // Obscura's deadline message passed as the page's text.
+  const slowOut = json(slow.output);
+  ok('…the page title is in the result, inside the untrusted wrapper', /<untrusted_context source="obscura-page"[^>]*>[\s\S]*Page \/wiki\/Web_browser[\s\S]*<\/untrusted_context>/.test(String(slowOut?.page_title ?? '')), String(slowOut?.page_title ?? 'no page_title').slice(0, 160));
+  ok('…Obscura\'s deadline message is not passed as the page\'s text', !/navigation exceeded|deadline|network error/i.test(slow.output), slow.output.slice(0, 240));
+  ok('…the result says the page opened while some parts were still loading', /loaded/i.test(String(slowOut?.evidence ?? '')) && /did not finish/i.test(String(slowOut?.evidence ?? '')), String(slowOut?.evidence ?? ''));
+  ok('a navigation that finished in time carries the title too', /Page \/[\s\S]*<\/untrusted_context>/.test(String(navOut?.page_title ?? '')), String(navOut?.page_title ?? 'no page_title').slice(0, 160));
 
   set({ tools: { browser_navigate: 'deadline-blank' } });
   await run('obscura_browse', { action: 'close' });
