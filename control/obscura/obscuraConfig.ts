@@ -50,6 +50,12 @@ export const OBSCURA_LIMITS = Object.freeze({
   /** Crashes in `crashWindowMs` after which Obscura stays off until the window has passed. */
   crashLimit: 3,
   crashWindowMs: 5 * 60_000,
+  /**
+   * The start-up read of the program file (owner-approved 2026-12-13): this
+   * long after JARVIS starts, and stopped after `bootReadTimeoutMs`.
+   */
+  bootReadDelayMs: 15_000,
+  bootReadTimeoutMs: 30_000,
 });
 
 export interface ObscuraCommand {
