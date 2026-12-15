@@ -70,6 +70,7 @@ import { runShutdownSteps } from './system/shutdownSteps.js';
 import { resourceMonitor } from './monitoring/resourceMonitor.js';
 import { CONTROL_CENTER_DEFAULT_PORT, startControlCenter, type ControlCenter } from './system/controlCenter.js';
 import { llmStatus } from './bridge/llmStatus.js';
+import { scheduleObscuraBootRead } from './control/obscura/obscuraSupervisor.js';
 
 /** The local Control Center, when JARVIS_CONTROL_CENTER=1 started it. */
 let controlCenter: ControlCenter | null = null;
@@ -890,6 +891,7 @@ async function startJarvis() {
     selfHealingManager.startHealthChecks();
     pipelineWatchdog.start();
     fsWatcher.start(__dirname);
+    scheduleObscuraBootRead();
 
     const totalStartupTime = Date.now() - startTime;
 

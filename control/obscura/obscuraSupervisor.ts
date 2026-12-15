@@ -6,6 +6,11 @@
  *
  *  - Started on first use, never at JARVIS start-up; `obscura mcp` only
  *    (obscuraConfig.ts).
+ *  - About 15 s after JARVIS starts, its program file is read once in the
+ *    background (owner-approved 2026-12-13): launching blocks JARVIS while
+ *    Windows reads it, 9-16 s from a busy disk on the owner's PC, 16 ms once it
+ *    is cached. A start asked for during that read waits for it. Windows may
+ *    drop the file from its cache later; later starts then block as before.
  *  - Handshake: the legacy `initialize` (the SDK's default mode), offering
  *    only 2024-11-05, the version Obscura v0.2.9 answers; no server/discover.
  *    A server answering another version is refused.
@@ -23,6 +28,7 @@
  */
 
 import { Client, ProtocolError, SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
+import * as fs from 'fs';
 import * as path from 'path';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { OUTCOME_UNKNOWN_MARK } from '../../core/outcomeUnknown.js';
@@ -60,6 +66,31 @@ export interface ObscuraSupervisorOptions {
   /** A start that took this long is labelled "slow start" in the log (a label, not a limit). */
   slowStartMs?: number;
   now?: () => number;
+  /** Reads the program file for the start-up read; tests hold it. Default: readProgramFile. */
+  readProgram?: (file: string, signal?: AbortSignal) => Promise<number>;
+  bootReadTimeoutMs?: number;
+}
+
+/** How the start-up read of the program file went. */
+export interface ObscuraBootRead {
+  outcome: 'read' | 'skipped' | 'failed' | 'timeout';
+  ms: number;
+  bytes?: number;
+  reason?: string;
+}
+
+/** The start-up read reads this much at a time: the file is never held in memory whole. */
+export const PROGRAM_READ_CHUNK_BYTES = 1024 * 1024;
+
+/** Reads a file to its end in 1 MiB chunks on Node's thread pool, keeping nothing; resolves with the bytes read. */
+export function readProgramFile(file: string, signal?: AbortSignal): Promise<number> {
+  return new Promise((resolve, reject) => {
+    let bytes = 0;
+    const stream = fs.createReadStream(file, { highWaterMark: PROGRAM_READ_CHUNK_BYTES, signal });
+    stream.on('data', (chunk) => { bytes += chunk.length; });
+    stream.on('error', reject);
+    stream.on('end', () => resolve(bytes));
+  });
 }
 
 /**
@@ -80,6 +111,8 @@ export interface ObscuraStartRecord {
   /** How long stopping a start that did not finish took. */
   stopMs?: number;
   pid?: number;
+  /** How long the start waited for the start-up read of the program file. */
+  bootReadWaitMs?: number;
 }
 
 interface Live {
@@ -149,6 +182,12 @@ export class ObscuraSupervisor {
   private stderrPaths: readonly string[] = [];
   /** The last start, as logged (start timing). */
   lastStart?: ObscuraStartRecord;
+  /** The start-up read of the program file, once per supervisor. */
+  private programRead?: Promise<ObscuraBootRead>;
+  private programReadRunning = false;
+  /** Starts waiting for the start-up read; stop() ends their wait. */
+  private readonly stopListeners = new Set<() => void>();
+  lastBootRead?: ObscuraBootRead;
   private readonly o: Required<Omit<ObscuraSupervisorOptions, 'command'>> & { command: () => ObscuraCommand };
 
   constructor(options: ObscuraSupervisorOptions = {}) {
@@ -161,6 +200,8 @@ export class ObscuraSupervisor {
       crashWindowMs: options.crashWindowMs ?? OBSCURA_LIMITS.crashWindowMs,
       slowStartMs: options.slowStartMs ?? 10_000,
       now: options.now ?? Date.now,
+      readProgram: options.readProgram ?? readProgramFile,
+      bootReadTimeoutMs: options.bootReadTimeoutMs ?? OBSCURA_LIMITS.bootReadTimeoutMs,
     };
   }
 
@@ -192,9 +233,83 @@ export class ObscuraSupervisor {
   async stop(): Promise<void> {
     this.generation++;
     this.clearIdle();
+    for (const endWait of [...this.stopListeners]) endWait();
     const lives = [this.live, this.starting?.live].filter((l): l is Live => !!l);
     this.live = undefined;
     await Promise.all(lives.map((l) => this.closeLive(l)));
+  }
+
+  // ── The start-up read ──────────────────────────────────────────────────────
+
+  /**
+   * Reads the program file once, in the background, so Windows has it cached
+   * when Obscura is launched. Never throws and never starts Obscura; a read
+   * that fails or takes too long is a warning, and Obscura starts as before.
+   */
+  readProgramOnce(): Promise<ObscuraBootRead> {
+    if (!this.programRead) {
+      this.programReadRunning = true;
+      this.programRead = this.readProgram().then((r) => {
+        this.programReadRunning = false;
+        this.lastBootRead = r;
+        return r;
+      });
+    }
+    return this.programRead;
+  }
+
+  private async readProgram(): Promise<ObscuraBootRead> {
+    let file: string;
+    try { file = this.o.command().command; } catch (err) {
+      const reason = withoutPrivatePaths(String((err as Error)?.message ?? err), obscuraPaths()).split('\n')[0]!.slice(0, 160);
+      console.log(`[Obscura] Start-up read skipped: ${reason}`);
+      return { outcome: 'skipped', ms: 0, reason };
+    }
+    const name = fileName(file);
+    const started = this.o.now();
+    const ac = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ac.abort(); }, this.o.bootReadTimeoutMs);
+    try {
+      const bytes = await this.o.readProgram(file, ac.signal);
+      const ms = this.o.now() - started;
+      console.log(`[Obscura] Read ${name} (${Math.round(bytes / (1024 * 1024))} MB) in the background in ${ms} ms, so Windows has it cached for the next start (it may drop it from its cache later).`);
+      return { outcome: 'read', ms, bytes };
+    } catch (err) {
+      const ms = this.o.now() - started;
+      if (timedOut) {
+        console.warn(`[Obscura] The start-up read of ${name} did not finish within ${seconds(this.o.bootReadTimeoutMs)} s, so JARVIS stopped it; Obscura starts as before.`);
+        return { outcome: 'timeout', ms };
+      }
+      const reason = withoutPrivatePaths(String((err as Error)?.message ?? err), obscuraPaths(file)).split('\n')[0]!.slice(0, 160);
+      console.warn(`[Obscura] The start-up read of ${name} failed (${reason}); Obscura starts as before.`);
+      return { outcome: 'failed', ms, reason };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * A start asked for while the start-up read runs waits for it, without
+   * blocking: launching during the read would read the file again while
+   * JARVIS is blocked. stop() ends the wait; nothing is counted.
+   */
+  private async waitForProgramRead(gen: number, requestedAt: number): Promise<number | undefined> {
+    if (!this.programReadRunning || !this.programRead) return undefined;
+    let endWait!: () => void;
+    const stopped = new Promise<void>((r) => { endWait = r; });
+    this.stopListeners.add(endWait);
+    try {
+      await Promise.race([this.programRead, stopped]);
+    } finally {
+      this.stopListeners.delete(endWait);
+    }
+    const waited = this.o.now() - requestedAt;
+    if (gen !== this.generation) {
+      this.lastStart = { outcome: 'stopped', requestedAt, totalMs: waited, bootReadWaitMs: waited };
+      throw new ObscuraError('start', 'Obscura was stopped while it was starting.');
+    }
+    return waited;
   }
 
   // ── Start-up ───────────────────────────────────────────────────────────────
@@ -219,6 +334,8 @@ export class ObscuraSupervisor {
 
   private async start(gen: number, holder: { live?: Live }): Promise<Live> {
     const requestedAt = this.o.now();
+    const bootReadWaitMs = await this.waitForProgramRead(gen, requestedAt);
+    const launchAt = this.o.now();
     let spawnedAt: number | undefined;
     let handshakeAt: number | undefined;
     let cmd: ObscuraCommand;
@@ -259,7 +376,7 @@ export class ObscuraSupervisor {
     } catch (err) {
       const failedAt = this.o.now();
       await this.closeLive(live);
-      this.logFailedStart(err, gen, known, { requestedAt, spawnedAt, handshakeAt, failedAt, stopMs: this.o.now() - failedAt, pid: live.pid });
+      this.logFailedStart(err, gen, known, { requestedAt, launchAt, bootReadWaitMs, spawnedAt, handshakeAt, failedAt, stopMs: this.o.now() - failedAt, pid: live.pid });
       // A start that failed counts toward the stop limit (review issue 3);
       // one JARVIS stopped itself (stop() during the start) does not.
       if (gen === this.generation) this.crashes.push(this.o.now());
@@ -272,12 +389,13 @@ export class ObscuraSupervisor {
     this.live = live;
     const readyAt = this.o.now();
     const totalMs = readyAt - requestedAt;
-    this.lastStart = { outcome: 'started', requestedAt, spawnedAt, handshakeAt, readyAt, totalMs, pid: live.pid };
-    const spawnMs = (spawnedAt ?? requestedAt) - requestedAt;
-    const handshakeMs = (handshakeAt ?? readyAt) - (spawnedAt ?? requestedAt);
+    this.lastStart = { outcome: 'started', requestedAt, spawnedAt, handshakeAt, readyAt, totalMs, pid: live.pid, bootReadWaitMs };
+    const spawnMs = (spawnedAt ?? launchAt) - launchAt;
+    const handshakeMs = (handshakeAt ?? readyAt) - (spawnedAt ?? launchAt);
+    const waited = bootReadWaitMs !== undefined ? `waited ${bootReadWaitMs} ms for the start-up read, ` : '';
     const listMs = readyAt - (handshakeAt ?? readyAt);
     console.log(`[Obscura] Started (pid ${live.pid ?? '?'}, protocol ${OBSCURA_PROTOCOL_VERSION}, ${live.tools.length} tools listed) in ${totalMs} ms: `
-      + `spawn ${spawnMs} ms, handshake ${handshakeMs} ms, tool list ${listMs} ms${totalMs >= this.o.slowStartMs ? ' (slow start)' : ''}.`);
+      + `${waited}spawn ${spawnMs} ms, handshake ${handshakeMs} ms, tool list ${listMs} ms${totalMs >= this.o.slowStartMs ? ' (slow start)' : ''}.`);
     return live;
   }
 
@@ -317,10 +435,10 @@ export class ObscuraSupervisor {
   }
 
   /** The log line and record of a start that did not finish (start timing). */
-  private logFailedStart(err: unknown, gen: number, known: readonly string[], t: { requestedAt: number; spawnedAt?: number; handshakeAt?: number; failedAt: number; stopMs: number; pid?: number }): void {
+  private logFailedStart(err: unknown, gen: number, known: readonly string[], t: { requestedAt: number; launchAt: number; bootReadWaitMs?: number; spawnedAt?: number; handshakeAt?: number; failedAt: number; stopMs: number; pid?: number }): void {
     const totalMs = t.failedAt - t.requestedAt;
     const stage: ObscuraStartRecord['stage'] = t.handshakeAt !== undefined ? 'tool list' : t.spawnedAt !== undefined ? 'handshake' : 'spawn';
-    const base = { requestedAt: t.requestedAt, spawnedAt: t.spawnedAt, handshakeAt: t.handshakeAt, totalMs, stage, stopMs: t.stopMs, pid: t.pid };
+    const base = { requestedAt: t.requestedAt, spawnedAt: t.spawnedAt, handshakeAt: t.handshakeAt, totalMs, stage, stopMs: t.stopMs, pid: t.pid, bootReadWaitMs: t.bootReadWaitMs };
     if (gen !== this.generation) {
       this.lastStart = { ...base, outcome: 'stopped' };
       return;
@@ -329,7 +447,7 @@ export class ObscuraSupervisor {
     const reason = withoutPrivatePaths(err instanceof ObscuraError ? message : `Obscura could not start: ${message}`, known).split('\n')[0]!.slice(0, 160);
     const timedOut = err instanceof ObscuraError && /did not start within/.test(message);
     this.lastStart = { ...base, outcome: timedOut ? 'timeout' : 'failed', reason };
-    const where = [t.pid ? `pid ${t.pid}` : undefined, t.spawnedAt !== undefined ? `spawned after ${t.spawnedAt - t.requestedAt} ms` : undefined].filter(Boolean).join(', ');
+    const where = [t.pid ? `pid ${t.pid}` : undefined, t.spawnedAt !== undefined ? `spawned after ${t.spawnedAt - t.launchAt} ms` : undefined].filter(Boolean).join(', ');
     console.warn(`[Obscura] Start failed after ${totalMs} ms at the ${stage}${where ? ` (${where})` : ''}: ${reason.replace(/\.$/, '')}. Stopping took ${t.stopMs} ms.`);
   }
 
@@ -402,3 +520,17 @@ export class ObscuraSupervisor {
 
 /** JARVIS's Obscura (started on first use). */
 export const obscuraSupervisor = new ObscuraSupervisor();
+
+/**
+ * Schedules the start-up read of Obscura's program file, once, about 15 s
+ * after JARVIS starts (jarvis.ts). The timer does not keep JARVIS running.
+ */
+export function scheduleObscuraBootRead(
+  sup: ObscuraSupervisor = obscuraSupervisor,
+  delayMs: number = OBSCURA_LIMITS.bootReadDelayMs,
+  schedule: (fn: () => void, ms: number) => { unref?: () => unknown } = (fn, ms) => setTimeout(fn, ms),
+): { unref?: () => unknown } {
+  const timer = schedule(() => { void sup.readProgramOnce(); }, delayMs);
+  timer.unref?.();
+  return timer;
+}
