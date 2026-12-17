@@ -19,6 +19,13 @@
  * The lag is reproduced with a helper process, started by the test outside
  * the server's process tree, which holds the port for a while after the
  * server has gone.
+ *
+ * Since the dev tool checks that the started process (or one of its
+ * children) holds the new port (2026-12-16), the helper is counted as part of
+ * this server's tree for these starts, through the test hook, and only that
+ * one process; a start without the hook is checked first and is not verified.
+ * The helper's exit timer is armed only by the server's own connection: the
+ * test's readiness check armed it too, so the helper left about 0.8 s after it.
  */
 
 import * as fs from 'fs';
@@ -37,11 +44,13 @@ process.env['JARVIS_PROJECT_DIRS'] = projects;
 process.env['JARVIS_LEVEL2_POLICY'] = 'ask';
 process.env['JARVIS_DEV_SERVER_START_MS'] = '20000';
 process.env['JARVIS_DEV_PORT_CLOSE_MS'] = '2500';
+process.env['JARVIS_TEST_DEPS'] = '1';
 process.chdir(workspace);
 
 const { registerAllTools } = await import('../core/tools/index.js');
 const { toolRegistryV2 } = await import('../core/toolRegistryV2.js');
 const { approvalGate } = await import('../security/approvalGate.js');
+const { devToolDeps, replaceDevToolDeps } = await import('../tools/devTools.js');
 
 let passed = 0;
 let failed = 0;
@@ -82,14 +91,18 @@ async function project(name: string, lagMs: number): Promise<string> {
     const http = require('http');
     const net = require('net');
     const [control, lag] = process.argv.slice(2).map(Number);
+    // A helper whose server never connects (a test that stopped early) leaves on its own.
+    const unused = setTimeout(() => process.exit(0), 60_000);
     net.createServer((conn) => {
+      conn.on('error', () => {});
       // The server says which port to hold; the helper listens, then answers.
+      // Only that connection arms the exit: a readiness check sends nothing.
       conn.once('data', (d) => {
+        clearTimeout(unused);
         const port = Number(String(d).trim());
         http.createServer((req, res) => res.end('hi')).listen(port, '127.0.0.1', () => conn.write('ok'));
+        conn.on('close', () => setTimeout(() => process.exit(0), lag));
       });
-      conn.on('error', () => {});
-      conn.on('close', () => setTimeout(() => process.exit(0), lag));
     }).listen(control, '127.0.0.1');
   `);
   fs.writeFileSync(path.join(dir, 'server.js'), `
@@ -111,6 +124,13 @@ async function project(name: string, lagMs: number): Promise<string> {
   return dir;
 }
 const cleanup = () => { for (const h of helpers) { try { h.kill('SIGKILL'); } catch { /* gone */ } } };
+/** Starts the server with only the newest helper counted as part of its process tree (the test hook). */
+async function startWithHelper(dir: string) {
+  const helperPid = helpers[helpers.length - 1]!.pid!;
+  const realTree = devToolDeps.processTree;
+  const restore = replaceDevToolDeps({ processTree: async (root: number) => { const t = await realTree(root); t?.add(helperPid); return t; } });
+  try { return await run('dev', { action: 'start_server', project: dir, script: 'dev', port: await freePort() }); } finally { restore(); }
+}
 const portOpen = (port: number) => new Promise<boolean>((resolve) => {
   const s = net.connect(port, '127.0.0.1');
   s.once('connect', () => { s.destroy(); resolve(true); });
@@ -118,25 +138,44 @@ const portOpen = (port: number) => new Promise<boolean>((resolve) => {
 });
 
 console.log('\n=== Stopping a dev server whose port closes a moment late ===\n');
+// The helpers are stopped however the test ends (a crash left one running).
+try {
+
+console.log('--- 0. Without the hook, the helper\'s port is not the server\'s ---');
+{
+  const unmarked = await project('unmarked', 600_000);
+  const r0 = await run('dev', { action: 'start_server', project: unmarked, script: 'dev', port: await freePort() });
+  ok('0. a port the helper (outside the server\'s tree) holds: not verified, not started', !r0.success && r0.verification?.status !== 'verified', (r0.verification?.evidence ?? r0.output).slice(0, 200));
+}
 
 console.log('--- 1. The port closes 0.8 s after the process ---');
 const lagging = await project('lagging', 800);
-let r = await run('dev', { action: 'start_server', project: lagging, script: 'dev', port: await freePort() });
+let r = await startWithHelper(lagging);
 ok('1. the server started', r.success && r.verification?.status === 'verified', r.verification?.evidence ?? r.output.slice(0, 200));
 r = await run('dev', { action: 'stop_server', project: lagging });
-ok('1. the stop is verified: process stopped, port closed', r.success && r.verification?.status === 'verified' && /stopped, port closed/.test(r.verification?.evidence ?? ''), r.verification?.evidence ?? r.output.slice(0, 200));
+// Verified on Linux only (owner's decision, 2026-12-17): elsewhere processes that
+// detached themselves cannot be ruled out, so a stop that worked is unverifiable.
+const stopStatus = process.platform === 'linux' ? 'verified' : 'unverifiable';
+ok(`1. the stop is ${stopStatus}: process stopped, port closed`, r.success && r.verification?.status === stopStatus && /stopped, port closed/.test(r.verification?.evidence ?? ''), r.verification?.evidence ?? r.output.slice(0, 200));
 
 
 console.log('\n--- 2. The port never closes ---');
 const stuck = await project('stuck', 600_000);
-r = await run('dev', { action: 'start_server', project: stuck, script: 'dev', port: await freePort() });
+r = await startWithHelper(stuck);
 ok('2. the server started', r.success, r.verification?.evidence ?? r.output.slice(0, 200));
 const t0 = Date.now();
 r = await run('dev', { action: 'stop_server', project: stuck });
 const took = Date.now() - t0;
 ok('2. still reported as failed: port still open', !r.success && /port still open/.test(r.output + (r.verification?.evidence ?? '')), (r.verification?.evidence ?? r.output).slice(0, 200));
 ok('2. after waiting for the port (2.5 s here), not for ever', took >= 2_400 && took < 15_000, `${took} ms`);
-cleanup();
+} finally {
+  // Servers the dev tool started run detached off Windows: stopped here too, whatever happened.
+  for (const name of ['unmarked', 'lagging', 'stuck']) {
+    const dir = path.join(projects, name);
+    if (fs.existsSync(dir)) await run('dev', { action: 'stop_server', project: dir }).catch(() => undefined);
+  }
+  cleanup();
+}
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
 process.exit(failed > 0 ? 1 : 0);
