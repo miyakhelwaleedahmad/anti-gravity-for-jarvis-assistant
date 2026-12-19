@@ -13,6 +13,8 @@
  *     (voice/reflectionEngine.py, which no longer exists) was removed.
  */
 
+// First, before any other module runs (owner-approved, 2026-12-17): a JARVIS started by a server of its own dev tool stops here.
+import './system/startupGuard.js';
 import 'dotenv/config';
 import { wireExecutionTracing } from './monitoring/traceWiring.js';
 import { startIssueRecording } from './core/issueStore.js';
