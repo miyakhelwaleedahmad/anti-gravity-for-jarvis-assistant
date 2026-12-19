@@ -125,6 +125,11 @@ export interface ToolResult {
   attemptNumber?: number;
   /** P5: the check of the call's real effect (core/verifiers.ts). */
   verification?: Verification;
+  /**
+   * A failed check (VERIFICATION_FAILED): the tool's own output as it returned it (already redacted, step 4 of
+   * execute), kept because `output` then holds one sentence (A9, owner-approved 2026-12-19).
+   */
+  details?: string;
 }
 
 /**
@@ -1271,6 +1276,7 @@ export class ToolRegistryV2 {
       output: `${ran.name} reported success, but the check found that ${evidence}.`,
       error: 'VERIFICATION_FAILED',
       verification: { status: 'failed', evidence },
+      details: result.output,
     };
   }
 
