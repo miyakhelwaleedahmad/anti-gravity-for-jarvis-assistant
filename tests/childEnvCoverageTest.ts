@@ -128,8 +128,10 @@ if (process.platform === 'win32') {
 } else {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-opener-'));
   const dump = path.join(bin, 'env.txt');
+  // Written to a temporary file and renamed: a redirect creates the file empty before the names
+  // arrive, and a read in that moment saw 0 names (seen once in CI).
   for (const name of ['xdg-open', 'open']) {
-    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nenv | cut -d= -f1 > "${dump}"\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nenv | cut -d= -f1 > "${dump}.tmp" && mv "${dump}.tmp" "${dump}"\n`, { mode: 0o755 });
   }
   process.env['PATH'] = `${bin}${path.delimiter}${process.env['PATH']}`;
   const { appController } = await import('../control/appController.js');
