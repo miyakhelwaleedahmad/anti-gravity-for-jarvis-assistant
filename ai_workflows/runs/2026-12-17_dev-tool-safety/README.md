@@ -351,6 +351,24 @@ Tests: `tests/registryFailedCheckDetailsTest.ts` (new) and ownership section 26.
 - Windows verification;
 - containment.
 
+## First Windows CI run of the full fix (`b19e548`, 2026-12-19)
+
+| Job | Result |
+|---|---|
+| `build-and-test` (Linux) | success |
+| `python-checks` | success |
+| `windows` | failure after 24 min (an ordinary test failure, not a lost runner): 335 passed, 2 failed |
+
+What failed, and what was done (tests first; Windows simulated on Linux):
+
+| # | Failure | Cause | Fix |
+|---|---|---|---|
+| F1 | `registryFailedCheckDetailsTest`: its 4 checks passed, then cleanup failed | Windows refuses to remove the current folder (EBUSY) | The test leaves the folder first |
+| F2 | Section 8: a start whose time ran out left the server's children running ("JARVIS could not stop processes …") | The kill script was given the call's already-aborted signal, so PowerShell never ran | The kill script gets its own limit, at most 1.5 s after the deadline (27a; the committed code answered "unverified", the fix "stopped") |
+| F3 | 11d expected "unverifiable" | On Windows, stopping `cmd.exe` does not stop its children: without a tree, the server's process keeps the port, and the stop is failed ("port still open") | Expectation per platform. Never verified; "could not check" required |
+| F4 | Section 15: "outcome unknown" (5 s) | After the deadline, more tree reads (one PowerShell run each, up to 1.5 s) | No tree read after the deadline on Windows or macOS; the search is reported cut short (27b: 4.5 s, a definite result) |
+| F5 | 20a "claims nothing more" | The pattern `/fully checked/` also matched the honest "not fully checked" | Pattern corrected |
+
 ## Status
 
 IMPLEMENTED, LINUX-VERIFIED (also in an empty network namespace and as an unprivileged user). First Windows CI run

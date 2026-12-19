@@ -61,6 +61,8 @@ const v = await toolRegistryV2.execute('a9_verified', {});
 const u = await toolRegistryV2.execute('a9_unverifiable', {});
 ok('4. a verified or unverifiable result carries no details (its output is the tool\'s own)', v.success && (v as any).details === undefined && u.success && (u as any).details === undefined, `${(v as any).details} ${(u as any).details}`);
 
-fs.rmSync(workspace, { recursive: true, force: true });
+// Leave the folder before removing it (Windows refuses to remove the current folder: EBUSY, CI 2026-12-19).
+process.chdir(os.tmpdir());
+try { fs.rmSync(workspace, { recursive: true, force: true }); } catch { /* a temp folder; the OS cleans it */ }
 console.log(`\n=== ${passed} passed, ${failed} failed ===`);
 process.exit(failed ? 1 : 0);

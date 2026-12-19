@@ -418,7 +418,8 @@ try {
     }
     const took = Date.now() - t0;
     // A failed check comes back as the registry's text; the process is named in it.
-    const silentPid: number | undefined = r.body?.pid ?? (Number(/process (\d+)\)/.exec(r.output)?.[1]) || undefined);
+    // The started process is named either way: "JARVIS stopped it (process N)" or "JARVIS could not stop process(es) N, …".
+    const silentPid: number | undefined = r.body?.pid ?? (Number((/process (\d+)\)/.exec(r.output) ?? /could not stop process(?:es)? (\d+)/.exec(r.output))?.[1]) || undefined);
     if (silentPid) startedPids.push(silentPid);
     ok('no port of its own before the budget ends: a clean failure, not "outcome unknown"', !r.success && !/outcome unknown/i.test(r.output) && took < 9_000, `${took} ms: ${r.output.slice(0, 200)}`);
     let gone = true;
@@ -547,7 +548,11 @@ try {
       ({ s, kid } = await startFamily());
       restore = replace({ processTree: async () => undefined });
       try { r = await run({ action: 'stop_server', project: family }); } finally { restore(); }
-      ok('11d. child processes cannot be checked: unverifiable, never verified', r.verification?.status === 'unverifiable' && /could not check/i.test(r.verification?.evidence ?? ''), `${r.verification?.status}: ${r.verification?.evidence ?? r.output.slice(0, 160)}`);
+      // Windows CI (2026-12-19): stopping cmd.exe does not stop its children, so without a tree the server's own
+      // process keeps the port: then the stop is failed ("port still open"), never unverifiable or verified.
+      const ev11d = r.verification?.evidence ?? '';
+      const honest11d = r.verification?.status === 'unverifiable' || (process.platform === 'win32' && r.verification?.status === 'failed' && /port still open/.test(ev11d));
+      ok('11d. child processes cannot be checked: never verified; unverifiable (on Windows failed while the server\'s child keeps the port)', honest11d && /could not check/i.test(ev11d), `${r.verification?.status}: ${ev11d || r.output.slice(0, 160)}`);
       await sweep([kid]);
     }
   }
@@ -1416,7 +1421,8 @@ try {
   if (process.platform === 'linux' || process.platform === 'win32') {
     const TRACKED = /all \d+ process(es)? JARVIS found and tracked for it (was|were) confirmed terminated/i;
     const WORKLOAD = /complete cleanup could not be verified/i;
-    const OVERCLAIM = /nothing left running|fully checked|all processes stopped/i;
+    // "not fully checked" is an honest gap, not a claim (Windows CI, 2026-12-19): only an unqualified claim counts.
+    const OVERCLAIM = /nothing left running|(?<!not )fully checked|all processes stopped/i;
     const levelsOf = (x: any) => `${x.verification?.status}: ${evidence(x).slice(0, 260)} | ${JSON.stringify(x.body?.stops?.[0] ?? null).slice(0, 400)}`;
 
     // 20a. A clean stop of a server with a detached child.
@@ -1884,6 +1890,95 @@ try {
       `${r.verification?.status} | ${String((r as any).details).slice(0, 200)}`);
     await run({ action: 'stop_server', project: dir }).catch(() => undefined);
     if (!(await endsWithin(root, 3_000))) await sweep([root]);
+  }
+
+  // ── 27. Windows after the deadline (Windows CI, 2026-12-19) ───────────────────
+  // F2: once the call's time ran out, the stop through handles still runs (its own short limit), so the
+  // server's children are not left running. F4: no further tree reads after the deadline (each is a
+  // PowerShell call), so the stop ends within its grace. Windows is simulated; nothing real is signalled.
+  console.log('\n--- 27. Windows after the deadline ---');
+  if (process.platform === 'linux' && typeof replace === 'function') {
+    const NEVER = 2147483000;
+    const asWin = async <T>(fn: () => Promise<T>): Promise<T> => {
+      const saved = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+      try { return await fn(); } finally { Object.defineProperty(process, 'platform', saved); }
+    };
+    // 27a. A stand-in powershell.exe answers "stopped" for each record in the script it is given.
+    const psDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-devown-ps-'));
+    const psJs = "const s = process.argv.slice(1).join(' '); for (const m of s.matchAll(/,@\\((\\d+),/g)) console.log(m[1] + ',stopped');";
+    fs.writeFileSync(path.join(psDir, 'powershell.exe'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} -e ${JSON.stringify(psJs)} -- "$@"\n`, { mode: 0o755 });
+    const savedPath = process.env['PATH'];
+    const late = new AbortController(); late.abort();
+    let out: any;
+    try {
+      process.env['PATH'] = `${psDir}:${savedPath}`;
+      out = await asWin(() => deps.terminate([{ pid: NEVER, start: '133795000000000000', ppid: 5 }], late.signal));
+    } finally { process.env['PATH'] = savedPath; }
+    ok('27a. F2: the call\'s time already ran out, yet the stop through handles still runs (not "unverified")', out?.get(NEVER) === 'stopped', String(out?.get(NEVER)));
+    fs.rmSync(psDir, { recursive: true, force: true });
+
+    // 27b. Each tree read takes 600 ms (as PowerShell does); the first kill never returns; budget 3 s, grace 2 s.
+    const dir = project('win-deadline', { dev: 'node server.js' }, { 'server.js': listenJs });
+    const s = await startIn(dir);
+    const root = s.body?.pid as number;
+    await sleep(300);
+    const realTree = await deps.processTree(root);
+    const real: Array<[number, number, string]> = [...(realTree ?? [])].filter((p) => p !== root).map((p) => [p, realTree.table.get(p).ppid, String(realTree.starts.get(p))]);
+    const binder = await devTools['openProcessBinder']();
+    const keys = new Map<number, string>();
+    for (const [p, , st] of real) if ((await binder.bind([{ pid: p, start: Number(st) }])).get(`${p}:${st}`) === 'bound') keys.set(p, `${p}:${st}`);
+    const realTerminate = deps.terminate;
+    const realState = deps.processState;
+    const reads: number[] = [];
+    let t0 = 0;
+    let neverStopped = false;
+    const restore = replace({
+      killTree: () => new Promise<void>(() => { /* never returns */ }),
+      processTree: async () => {
+        reads.push(Date.now() - t0);
+        await sleep(600);
+        const rows: Array<[number, number, string]> = [[root, 1, '1'], ...real, [NEVER, root, '133795000000000000']];
+        const table = Object.assign(new Map(rows.map(([p, pp, st]) => [p, { ppid: pp, start: st }])), { readAt: '133795000100000000' });
+        return Object.assign(new Set(rows.map(([p]) => p)), { starts: new Map(rows.map(([p, , st]) => [p, st])), table });
+      },
+      relatedProcesses: async () => ({ pids: [], complete: false, reason: 'Windows cannot list processes that detached themselves' }),
+      processState: (pid: number) => (pid === NEVER ? (neverStopped ? 'gone' : 'running') : realState(pid)),
+      terminate: async (targets: any[], ...rest: any[]) => {
+        await sleep(600);
+        const o = new Map<number, string>();
+        const roots = targets.filter((x) => x.root);
+        if (roots.length) for (const [p, v] of await realTerminate(roots, ...rest)) o.set(p, v);
+        for (const x of targets.filter((y) => !y.root)) {
+          const key = keys.get(x.pid);
+          if (key) await binder.kill([key]);
+          if (x.pid === NEVER) neverStopped = true;
+          o.set(x.pid, 'stopped');
+        }
+        return o;
+      },
+    });
+    process.env['JARVIS_TOOL_BUDGET_MEDIUM_MS'] = '3000';
+    process.env['JARVIS_TOOL_STOP_GRACE_MS'] = '2000';
+    let r: any;
+    try {
+      t0 = Date.now();
+      r = await asWin(() => run({ action: 'stop_server', project: dir }));
+    } finally {
+      restore();
+      delete process.env['JARVIS_TOOL_BUDGET_MEDIUM_MS'];
+      delete process.env['JARVIS_TOOL_STOP_GRACE_MS'];
+    }
+    const took = Date.now() - t0;
+    const afterDeadline = reads.filter((ms) => ms >= 3_000);
+    ok('27b. F4: no tree read starts after the deadline (each is a PowerShell call)', afterDeadline.length === 0, `reads at ${JSON.stringify(reads)} ms`);
+    ok('27b. …and the stop ends within budget and grace with a definite result, never "outcome unknown"', !/outcome unknown/i.test(r.output) && !!r.verification && took < 5_000, `${took} ms: ${r.output.slice(0, 200)}`);
+    ok('27b. …and it says the search was cut short by the time, never a clean claim', r.verification?.status !== 'verified' && /time for this step ran out/.test(evidence(r)), evidence(r).slice(0, 260));
+    if ([...keys.values()].length) await binder.kill([...keys.values()]);
+    binder.close();
+    if (!(await endsWithin(root, 2_000))) await sweep([root]);
+  } else {
+    console.log('  SKIP: 27, the Windows simulation runs on Linux only (it replaces process.platform)');
   }
 } catch (err) {
   console.error('  FAIL: the test stopped:', err);

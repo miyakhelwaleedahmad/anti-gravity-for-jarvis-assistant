@@ -777,12 +777,17 @@ export function parseKillOutcomes(text: string): Map<number, KillOutcome> {
 async function stopRecordedWindows(targets: ProcessRecord[], signal?: AbortSignal): Promise<Map<number, KillOutcome>> {
   const out = new Map<number, KillOutcome>(targets.map((t) => [t.pid, 'unverified']));
   if (!targets.length) return out;
+  // Its own limit (Windows CI, 2026-12-19): with the call's signal itself, a stop after the call's time ran out
+  // never ran, and the server's children were left running. After the deadline it may take WIN_KILL_QUICK_MS.
+  const step = stepSignal(LIST_MS + 2_500, WIN_KILL_QUICK_MS, signal);
   try {
     const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', win32KillScript(targets)],
-      { timeout: LIST_MS + 2_500, signal, windowsHide: true, env: childEnv() });
+      { timeout: LIST_MS + 2_500, signal: step.signal, windowsHide: true, env: childEnv() });
     for (const [pid, o] of parseKillOutcomes(stdout)) out.set(pid, o);
   } catch {
     // PowerShell missing or failed: nothing is touched, and the stop says so.
+  } finally {
+    step.done();
   }
   return out;
 }
@@ -1037,10 +1042,15 @@ async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOu
     const settle = () => { killed = true; };
     await Promise.race([activeDeps.killTree(pid).then(settle, settle), waitFor(() => killed, killMs(), Math.min(killMs(), QUICK.kill), signal)]);
     await waitFor(() => !rootRuns(), 3_000, QUICK.root, signal);
-    const after = await lookup(readTree);
+    // Windows and macOS (CI, 2026-12-19): each tree read is a PowerShell (or ps) run of a second or more, so once
+    // the call's time ran out no further one is made; what is known is stopped, and the search is reported cut short.
+    const noMoreReads = () => !linux && !!signal?.aborted;
+    const timeCut = "JARVIS's time for this step ran out before it could search the process tree again";
+    const cutShort = () => { if (related.reason?.includes(timeCut)) return; related.complete = false; related.reason = related.reason ? `${related.reason}; ${timeCut}` : timeCut; };
+    const after = noMoreReads() && before !== undefined ? (cutShort(), undefined) : await lookup(readTree);
     note(after);
     await bindNew();
-    const treeRead = before !== undefined && after !== undefined;
+    const treeRead = before !== undefined && (after !== undefined || noMoreReads());
     /** One search: the tree (after the first round) and the group/marker search; true when either found a new process (step 3, D2a). */
     const search = async (withTree: boolean): Promise<boolean> => {
       let fresh = false;
@@ -1074,13 +1084,14 @@ async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOu
     };
     let exhausted = true;
     for (let round = 0; round < 4; round++) {
+      if (round > 0 && noMoreReads()) { cutShort(); exhausted = false; break; }
       const fresh = await search(round > 0);
       if (round > 0 && !fresh) { exhausted = false; break; }
       if (!(await stopLive()) && round > 0) { exhausted = false; break; }
     }
     // Every round found new processes: one more search after the last (step 3, D2b). If it finds more,
     // they are stopped too, but more may still be starting: the search is reported incomplete.
-    if (exhausted && (await search(true))) {
+    if (exhausted && !noMoreReads() && (await search(true))) {
       await stopLive();
       const still = 'processes were still being started after 4 search rounds (one more search found more)';
       related.complete = false;
@@ -1139,6 +1150,8 @@ const run = promisify(execFile);
 const LIST_MS = 10_000;
 /** How long a pidfd-helper request may still take once the stop's deadline has passed (step 4). */
 const HELPER_QUICK_MS = 500;
+/** Windows: how long the stop through handles (one PowerShell run) may take once the call's time ran out. */
+const WIN_KILL_QUICK_MS = 1_500;
 
 /** Port → every process that holds a listening socket on it (a socket can be shared or inherited). */
 type Listeners = Map<number, number[]>;
