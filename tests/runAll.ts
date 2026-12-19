@@ -167,6 +167,9 @@ const SLOW_TEST_LIMIT_MS: Record<string, number> = {
   windowsScriptsTest: 240_000,
   codeRepairTest: 260_000,
   codeRepairPhase3Test: 250_000,
+  // 124.5 s on Linux (2026-12-18): real servers, and five cases that wait out the
+  // 15 s start limit on purpose to show a port is never accepted (about 75 s).
+  devServerOwnershipTest: 310_000,
 };
 const timeLimitFor = (name: string): number => Math.max(TIMEOUT_MS, SLOW_TEST_LIMIT_MS[name] ?? 0);
 /** The exit code a test uses for "my environment is not available" (with a BLOCKED: line). */

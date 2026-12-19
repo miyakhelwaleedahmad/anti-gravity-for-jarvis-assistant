@@ -153,9 +153,9 @@ const lagging = await project('lagging', 800);
 let r = await startWithHelper(lagging);
 ok('1. the server started', r.success && r.verification?.status === 'verified', r.verification?.evidence ?? r.output.slice(0, 200));
 r = await run('dev', { action: 'stop_server', project: lagging });
-// Verified on Linux only (owner's decision, 2026-12-17): elsewhere processes that
-// detached themselves cannot be ruled out, so a stop that worked is unverifiable.
-const stopStatus = process.platform === 'linux' ? 'verified' : 'unverifiable';
+// Unverifiable on every platform (owner's decision, 2026-12-18): every process JARVIS
+// tracked is confirmed terminated, but without containment complete cleanup cannot be verified.
+const stopStatus = 'unverifiable';
 ok(`1. the stop is ${stopStatus}: process stopped, port closed`, r.success && r.verification?.status === stopStatus && /stopped, port closed/.test(r.verification?.evidence ?? ''), r.verification?.evidence ?? r.output.slice(0, 200));
 
 

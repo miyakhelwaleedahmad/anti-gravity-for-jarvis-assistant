@@ -32,7 +32,8 @@
  * 10. Windows: listening ports read from netstat's structure, not the word
  *     LISTENING (translated on non-English Windows): English, German, French
  *     and Japanese output give the same ports and processes.
- * 11. Stopping: taskkill (or the process-group kill) is bounded in time, and the
+ * 11. Stopping: the first kill (the started process through Node's handle, or
+ *     its process group) is bounded in time, and the
  *     whole started tree is checked afterwards; a child that survived is
  *     stopped; one that cannot be stopped is reported; when the tree cannot be
  *     read, the stop is unverifiable, never verified. A stop that worked is
@@ -59,11 +60,26 @@
  * 17. A process id given again: once the started process has exited, its id is
  *     not signalled; on Windows a process named as a child is the server's only
  *     if it is younger than its parent.
+ * 18. Only the recorded process is stopped: a stop names a process by id and
+ *     start time and acts through a handle (Linux pidfd, Windows .NET handle).
+ *     A running one is stopped; an ended one is not; A's record with B holding
+ *     the id is refused (simulated, and on Linux as root a real reuse in a new
+ *     process-id namespace); no start time: not stopped; the started process
+ *     only through Node's handle; another user's: denied. The test's own
+ *     cleanup finds its processes by a token and stops them the same way.
+ * 19. Ownership and identity (review, 2026-12-18): a stale parent id older
+ *     than the server, a reused id whose new owner starts processes, and
+ *     missing creation times never make a process the server's; a process
+ *     group is attributed only while the server is verified; Windows creation
+ *     times compared in full (100 ns) with the parent id, no tolerance; on
+ *     Linux an id and start ticks alone never allow a stop (a same-tick reuser
+ *     shares them): pidfds held from discovery do, also across a real
+ *     same-tick reuse. Genuine descendants are still found.
  *
  * Real processes: small node servers in temporary projects. Nothing else runs.
  */
 
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import { createRequire } from 'module';
 import * as net from 'net';
@@ -120,7 +136,8 @@ const freePort = async () => { const s = await listen(); const p = portOf(s); aw
 function project(name: string, scripts: Record<string, string>, files: Record<string, string> = {}): string {
   const dir = path.join(projects, name);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', private: true, scripts }, null, 2));
+  const tagged = Object.fromEntries(Object.entries(scripts).map(([k, v]) => [k, /^node\s/.test(v) ? `${v} ${TOKEN}` : v]));
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', private: true, scripts: tagged }, null, 2));
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
 }
@@ -139,11 +156,79 @@ const endsWithin = async (pid: number, ms = 5_000) => {
   return ended(pid);
 };
 /**
- * What a stop that worked reports (owner's decision, 2026-12-17): verified only
- * on Linux, where the marker search can find processes that detached
- * themselves; elsewhere they cannot be ruled out, so unverifiable.
+ * What a stop that worked reports (owner's decision, 2026-12-18, replacing the
+ * one of 2026-12-17): unverifiable on every platform until a server's processes
+ * are contained (Linux cgroups, Windows Job Objects). Every process JARVIS found
+ * and tracked is confirmed terminated; complete cleanup cannot be verified.
  */
-const stopStatus = process.platform === 'linux' ? 'verified' : 'unverifiable';
+const stopStatus = 'unverifiable';
+
+/**
+ * Every process this test starts carries TOKEN on its command line (2026-12-17,
+ * after a Windows CI runner was lost): the cleanup stops only processes it can
+ * show are this test's, by that token and the start time read with it, through
+ * the dev tool's identity-checked stop. It never kills a bare process id: on
+ * Windows an id that ended is soon another program's.
+ */
+const TOKEN = `jarvis-devown-${process.pid}-${Date.now().toString(36)}`;
+const procStart = (pid: number): number | undefined => {
+  try { const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); return st.slice(st.lastIndexOf(')') + 2, st.lastIndexOf(')') + 3) === 'Z' ? undefined : Number(st.slice(st.lastIndexOf(')') + 2).split(' ')[19]); } catch { return undefined; }
+};
+/** This test's processes still running: id and start time (none on macOS, which cannot give one). */
+async function ownProcesses(): Promise<Array<{ pid: number; start?: number | string; ppid?: number }>> {
+  if (process.platform === 'linux') {
+    const out: Array<{ pid: number; start?: number | string; ppid?: number }> = [];
+    for (const d of fs.readdirSync('/proc')) {
+      if (!/^\d+$/.test(d) || Number(d) === process.pid) continue;
+      let cmd = '';
+      try { cmd = fs.readFileSync(`/proc/${d}/cmdline`, 'latin1'); } catch { continue; }
+      const start = cmd.includes(TOKEN) ? procStart(Number(d)) : undefined;
+      if (start !== undefined) out.push({ pid: Number(d), start });
+    }
+    return out;
+  }
+  if (process.platform === 'win32') {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*${TOKEN}*' } | ForEach-Object { $s = ''; try { $s = [System.Diagnostics.Process]::GetProcessById([int]$_.ProcessId).StartTime.ToFileTimeUtc() } catch {}; "$($_.ProcessId),$($_.ParentProcessId),$s" }`],
+      { encoding: 'utf8', timeout: 60_000, windowsHide: true });
+    return `${r.stdout ?? ''}`.split(/\r?\n/).map((l) => /^(\d+),(\d+),(\d*)$/.exec(l.trim())).filter((m): m is RegExpExecArray => !!m)
+      .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), ...(m[3] ? { start: m[3] } : {}) }));
+  }
+  const r = spawnSync('ps', ['-A', '-o', 'pid=,command='], { encoding: 'utf8' });
+  return `${r.stdout ?? ''}`.split('\n').filter((l) => l.includes(TOKEN)).map((l) => ({ pid: Number(l.trim().split(/\s+/)[0]) })).filter((p) => p.pid !== process.pid);
+}
+/**
+ * Stops this test's processes (only `only`, when given), identity-checked; never
+ * a bare id. Linux: a pidfd is taken for each (its start ticks checked as it is
+ * taken) and the stop goes through it; Windows: creation time and parent id
+ * checked on a handle.
+ */
+async function sweep(only?: Array<number | undefined>): Promise<void> {
+  const own = (await ownProcesses()).filter((p) => p.start !== undefined && (!only || only.includes(p.pid)));
+  if (!own.length) return;
+  try {
+    if (process.platform === 'linux') {
+      const binder = typeof devTools['openProcessBinder'] === 'function' ? await devTools['openProcessBinder']() : undefined;
+      if (!binder) return;
+      try {
+        const bound = await binder.bind(own.map((p) => ({ pid: p.pid, start: p.start as number })));
+        const keys = own.map((p) => `${p.pid}:${p.start}`).filter((k) => bound.get(k) === 'bound');
+        if (keys.length) await binder.kill(keys);
+      } finally {
+        binder.close();
+      }
+    } else if (typeof devTools['devToolDeps']?.terminate === 'function') {
+      await devTools['devToolDeps'].terminate(own);
+    }
+  } catch { /* reported by the leftover check */ }
+}
+/** Whether a child this test holds has exited within `ms` (its handle: no id is looked up). */
+const exitedWithin = (c: { exitCode: number | null; signalCode: string | null; once: (e: 'exit', f: () => void) => unknown }, ms: number) =>
+  new Promise<boolean>((resolve) => {
+    if (c.exitCode !== null || c.signalCode !== null) { resolve(true); return; }
+    const t = setTimeout(() => resolve(false), ms);
+    c.once('exit', () => { clearTimeout(t); resolve(true); });
+  });
 
 try {
   // ── 1. JARVIS's own folder ────────────────────────────────────────────────
@@ -409,7 +494,7 @@ try {
       // A server that starts a detached child of its own, as some dev servers do,
       // and writes that child's process id for the test.
       'family.js': `const { spawn } = require('child_process');
-        const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
+        const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '${TOKEN}'], { detached: true, stdio: 'ignore' });
         kid.unref();
         require('fs').writeFileSync('kid.pid', String(kid.pid));
         require('http').createServer((q, a) => a.end('hi')).listen(Number(process.env.PORT), '127.0.0.1', () => console.log('ready on http://localhost:' + process.env.PORT));`,
@@ -433,7 +518,7 @@ try {
     const kidEnded = await endsWithin(kid);
     ok('11a. …and the detached child is gone too', kidEnded, `child ${kid} ${kidEnded ? 'ended' : 'still running'}`);
 
-    // 11b. taskkill (or the group kill) never returns: bounded, then each process is stopped.
+    // 11b. The first kill never returns: bounded, then each process is stopped.
     const replace = devTools['replaceDevToolDeps'];
     const hasKill = typeof replace === 'function' && 'killTree' in (devTools['devToolDeps'] ?? {});
     ok('11b. the kill step can be replaced for this test (devToolDeps.killTree)', hasKill);
@@ -452,7 +537,7 @@ try {
 
       // 11c. Nothing can stop it: reported, never verified.
       ({ s, kid } = await startFamily());
-      restore = replace({ killTree: async () => {}, terminate: () => {} });
+      restore = replace({ killTree: async () => {}, terminate: async () => new Map() });
       try { r = await run({ action: 'stop_server', project: family }); } finally { restore(); }
       ok('11c. a process that cannot be stopped: not verified, said to be still running', !r.success && /still running/.test(r.output), (r.verification?.evidence ?? r.output).slice(0, 200));
       r = await run({ action: 'stop_server', project: family });
@@ -463,7 +548,7 @@ try {
       restore = replace({ processTree: async () => undefined });
       try { r = await run({ action: 'stop_server', project: family }); } finally { restore(); }
       ok('11d. child processes cannot be checked: unverifiable, never verified', r.verification?.status === 'unverifiable' && /could not check/i.test(r.verification?.evidence ?? ''), `${r.verification?.status}: ${r.verification?.evidence ?? r.output.slice(0, 160)}`);
-      try { process.kill(kid, 'SIGKILL'); } catch { /* gone */ }
+      await sweep([kid]);
     }
   }
 
@@ -497,18 +582,18 @@ try {
       if (kid) startedPids.push(kid);
       return { s, r, kid, kidEnded: kid !== undefined && await endsWithin(kid) };
     };
-    const judge = (label: string, x: Awaited<ReturnType<typeof escape>>) => {
+    const judge = async (label: string, x: Awaited<ReturnType<typeof escape>>) => {
       const st = x.r.verification?.status;
       const said = `child ${x.kid} ${x.kidEnded ? 'ended' : 'RUNNING'}; ${st}: ${evidence(x.r).slice(0, 220)}`;
       ok(`${label}: the server started`, x.s.success, evidence(x.s).slice(0, 160));
       ok(`${label}: never "verified" while the child still runs`, x.kid !== undefined && (st !== 'verified' || x.kidEnded), said);
-      if (process.platform === 'linux') ok(`${label}: Linux, found (start marker or process group) and stopped, the stop verified`, x.kidEnded && st === 'verified', said);
+      if (process.platform === 'linux') ok(`${label}: Linux, found (start marker or process group) and stopped: every tracked process confirmed terminated, the stop unverifiable`, x.kidEnded && st === 'unverifiable' && x.r.body?.stops?.[0]?.trackedCleanupVerified === true, said);
       else ok(`${label}: ${process.platform}, cannot be ruled out, so not verified`, st === 'unverifiable' || st === 'failed', said);
-      if (x.kid && !x.kidEnded) { try { process.kill(x.kid, 'SIGKILL'); } catch { /* gone */ } }
+      if (x.kid && !x.kidEnded) await sweep([x.kid]);
     };
     /** The middle process of a double start: starts the child, writes both ids, exits. */
     const middle = (detached: boolean, kidCode: string, clearEnv = false) => JSON.stringify(
-      `const k = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(kidCode)}], { detached: ${detached}, stdio: 'ignore'${clearEnv ? ', env: {}' : ''} }); k.unref();
+      `const k = require('child_process').spawn(process.execPath, ['-e', ${JSON.stringify(kidCode)}, ${JSON.stringify(TOKEN)}], { detached: ${detached}, stdio: 'ignore'${clearEnv ? ', env: {}' : ''} }); k.unref();
        require('fs').writeFileSync('kid.pid', String(k.pid)); require('fs').writeFileSync('mid.pid', String(process.pid));`);
     const middleGone = async (dir: string) => {
       const mid = await readPid(path.join(dir, 'mid.pid'));
@@ -516,30 +601,30 @@ try {
     };
     if (process.platform !== 'win32') {
       // 12a. Created after the tree was read: in the SIGTERM handler, in a new session.
-      judge('12a. a detached child started while the server was being stopped', await escape('late', { 'server.js': `${listenJs}
-        process.on('SIGTERM', () => { const k = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' }); k.unref(); require('fs').writeFileSync('kid.pid', String(k.pid)); process.exit(0); });` }));
+      await judge('12a. a detached child started while the server was being stopped', await escape('late', { 'server.js': `${listenJs}
+        process.on('SIGTERM', () => { const k = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '${TOKEN}'], { detached: true, stdio: 'ignore' }); k.unref(); require('fs').writeFileSync('kid.pid', String(k.pid)); process.exit(0); });` }));
     }
     // 12b. Its parent had exited before the stop (a double start): no parent chain leads to it.
-    judge('12b. a detached grandchild whose parent had already exited', await escape('orphan', { 'server.js': `${listenJs}
-      require('child_process').spawn(process.execPath, ['-e', ${middle(true, 'setInterval(() => {}, 1000)')}], { stdio: 'ignore' });` }, middleGone));
+    await judge('12b. a detached grandchild whose parent had already exited', await escape('orphan', { 'server.js': `${listenJs}
+      require('child_process').spawn(process.execPath, ['-e', ${middle(true, 'setInterval(() => {}, 1000)')}, '${TOKEN}'], { stdio: 'ignore' });` }, middleGone));
     if (process.platform !== 'win32') {
       // 12c. Still in the server's process group, ignores SIGTERM, not in the tree read before the kill.
-      judge('12c. a grandchild in the server\'s group that ignores SIGTERM', await escape('stubborn', { 'server.js': `${listenJs}
-        require('child_process').spawn(process.execPath, ['-e', ${middle(false, "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)")}], { stdio: 'ignore' });` }, middleGone));
+      await judge('12c. a grandchild in the server\'s group that ignores SIGTERM', await escape('stubborn', { 'server.js': `${listenJs}
+        require('child_process').spawn(process.execPath, ['-e', ${middle(false, "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)")}, '${TOKEN}'], { stdio: 'ignore' });` }, middleGone));
       // 12c'. The same, with its environment cleared (no marker): only the group search finds it.
-      judge('12c\'. a grandchild in the server\'s group, with no environment, that ignores SIGTERM', await escape('stubborn-bare', { 'server.js': `${listenJs}
-        require('child_process').spawn(process.execPath, ['-e', ${middle(false, "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)", true)}], { stdio: 'ignore' });` }, middleGone));
+      await judge('12c\'. a grandchild in the server\'s group, with no environment, that ignores SIGTERM', await escape('stubborn-bare', { 'server.js': `${listenJs}
+        require('child_process').spawn(process.execPath, ['-e', ${middle(false, "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)", true)}, '${TOKEN}'], { stdio: 'ignore' });` }, middleGone));
     }
 
-    // 12h. A process that appeared just after the first search (simulated: the first
-    // search misses it) is found by the search that runs again after the stop.
+    // 12h. A process that appeared just after the searches (simulated: the search before
+    // the kill and the first after it miss it) is found by the search that runs again.
     if (typeof replace === 'function' && typeof deps.relatedProcesses === 'function') {
       const realRelated = deps.relatedProcesses;
       let searches = 0;
-      const restore = replace({ relatedProcesses: async (...a: any[]) => (++searches === 1 ? { pids: [], complete: true } : realRelated(...a)) });
+      const restore = replace({ relatedProcesses: async (...a: any[]) => (++searches <= 2 ? { pids: [], complete: true } : realRelated(...a)) });
       try {
-        judge('12h. a detached grandchild the first search missed', await escape('missed', { 'server.js': `${listenJs}
-          require('child_process').spawn(process.execPath, ['-e', ${middle(true, 'setInterval(() => {}, 1000)')}], { stdio: 'ignore' });` }, middleGone));
+        await judge('12h. a detached grandchild the first search missed', await escape('missed', { 'server.js': `${listenJs}
+          require('child_process').spawn(process.execPath, ['-e', ${middle(true, 'setInterval(() => {}, 1000)')}, '${TOKEN}'], { stdio: 'ignore' });` }, middleGone));
       } finally {
         restore();
       }
@@ -570,9 +655,9 @@ try {
         const r = await run({ action: 'stop_server', project: dir });
         if (round === 0) {
           const st = r.body?.stops?.[0];
-          ok('12e. the stop reports the root process, the port and the process tree separately', !!st && st.rootEnded === true && st.portClosed === true && typeof st.treeVerified === 'boolean'
-            && /root process ended/.test(evidence(r)) && /port closed/.test(evidence(r)) && /process tree/.test(evidence(r)), `${JSON.stringify(st)} | ${evidence(r).slice(0, 220)}`);
-          ok(`12e. …the tree counts as verified only on Linux (here: ${stopStatus})`, st?.treeVerified === (process.platform === 'linux') && r.verification?.status === stopStatus, `${r.verification?.status}: ${evidence(r).slice(0, 200)}`);
+          ok('12e. the stop reports the root process, the port and the process tree separately', !!st && st.rootEnded === true && st.portClosed === true && typeof st.trackedCleanupVerified === 'boolean' && st.workloadCleanupVerified === false
+            && /root process ended/.test(evidence(r)) && /port closed/.test(evidence(r)) && /confirmed terminated/.test(evidence(r)), `${JSON.stringify(st)} | ${evidence(r).slice(0, 220)}`);
+          ok(`12e. …every tracked process confirmed terminated, complete cleanup not verified (${stopStatus})`, st?.trackedCleanupVerified === true && r.verification?.status === stopStatus, `${r.verification?.status}: ${evidence(r).slice(0, 200)}`);
         }
         ok(`12f. the marker is in no result (start ${round + 1})`, m.length > 8 && !s.output.includes(m) && !r.output.includes(m), m === 'missing' ? 'marker.txt missing' : 'checked');
       }
@@ -608,9 +693,10 @@ try {
       const crypto = await import('crypto');
       const marker = crypto.randomBytes(16).toString('hex');
       const secret = `planted-secret-${crypto.randomBytes(8).toString('hex')}`;
+      const decoys: Array<{ kill: (s: NodeJS.Signals) => boolean }> = [];
       const spawnWith = (env: Record<string, string>, extra: Record<string, unknown> = {}) => {
-        const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { env, stdio: 'ignore', ...extra });
-        if (c.pid) startedPids.push(c.pid);
+        const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', TOKEN], { env, stdio: 'ignore', ...extra });
+        decoys.push(c);
         return c.pid!;
       };
       const exact = spawnWith({ JARVIS_DEV_SERVER_ID: marker, SECRET_TOKEN: secret });
@@ -659,7 +745,7 @@ try {
       } else {
         console.log('  SKIP: 12g, another user\'s process (needs root to start one)');
       }
-      for (const p of [exact, longer, inside, suffix, foreign]) { if (p) { try { process.kill(p, 'SIGKILL'); } catch { /* gone */ } } }
+      for (const c of decoys) c.kill('SIGKILL'); // through the handles this test holds
     } else if (process.platform !== 'linux') {
       console.log(`  SKIP: 12g, the marker search over real processes (Linux only; ${process.platform} reports unverifiable instead)`);
     }
@@ -698,29 +784,94 @@ try {
     if (typeof replace === 'function' && typeof deps.processState === 'function') {
       const family = project('family13', { dev: 'node family.js' }, {
         'family.js': `const { spawn } = require('child_process');
-          const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });
+          const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '${TOKEN}'], { detached: true, stdio: 'ignore' });
           kid.unref();
           require('fs').writeFileSync('kid.pid', String(kid.pid));
           ${listenJs}`,
       });
       const realState = deps.processState;
-      for (const [as, want] of [['denied', 'failed'], ['unknown', 'unverifiable']] as const) {
+      // Owner's decision (2026-12-18): a known owned process still running is a failure; one whose
+      // end JARVIS cannot confirm is asked through the handle JARVIS holds (and stopped through it),
+      // and only when no handle can answer is the stop unverifiable, naming it.
+      // 13b: EPERM as it really is: its state reads "denied" and a stop through its handle is denied too
+      // (step 7, 2026-12-19: since then the handle is asked first, so the kill is simulated as denied as well).
+      // 13f: "denied" by its id, but its handle shows it ended (its id now names another user's process).
+      const realTerminate13 = deps.terminate;
+      const cases = [
+        { name: '13b', as: 'denied' as const, noHelper: false, denyKill: true },
+        ...(process.platform === 'linux' ? [{ name: '13f', as: 'denied' as const, noHelper: false }] : []),
+        { name: '13c', as: 'unknown' as const, noHelper: false },
+        ...(process.platform === 'linux' ? [{ name: '13c\'', as: 'unknown' as const, noHelper: true }, { name: '13e', as: undefined, noHelper: true }] : []),
+      ];
+      for (const c of cases) {
         fs.rmSync(path.join(family, 'kid.pid'), { force: true });
         await startIn(family);
         const kid = await readPid(path.join(family, 'kid.pid'));
         if (kid) startedPids.push(kid);
-        const restore = replace({ processState: (pid: number) => (pid === kid ? as : realState(pid)) });
+        const restore = replace({
+          processState: (pid: number) => (pid === kid && c.as ? c.as : realState(pid)),
+          ...((c as any).denyKill ? {
+            terminate: async (targets: any[], ...rest: any[]) => {
+              const out = new Map<number, string>();
+              for (const [p, o] of await realTerminate13(targets.filter((x) => x.pid !== kid), ...rest)) out.set(p, o);
+              for (const x of targets.filter((y) => y.pid === kid)) out.set(x.pid, 'denied');
+              return out;
+            },
+          } : {}),
+        });
+        const savedPath = process.env['PATH'];
         let r: any;
-        try { r = await run({ action: 'stop_server', project: family }); } finally { restore(); }
-        const said = `${r.verification?.status}: ${evidence(r).slice(0, 220)}`;
-        if (as === 'denied') {
-          ok('13b. a child JARVIS may not stop (EPERM): never verified, reported still running', !r.success && r.verification?.status !== 'verified' && /still running/.test(evidence(r)) && new RegExp(`${kid}`).test(evidence(r)) && /may not stop/.test(evidence(r)), said);
+        try {
+          if (c.noHelper) process.env['PATH'] = ''; // no python3: no pidfd can be taken, no handle can answer
+          r = await run({ action: 'stop_server', project: family });
+        } finally { process.env['PATH'] = savedPath; restore(); }
+        const said = `${r.verification?.status}: ${evidence(r).slice(0, 260)} | ${JSON.stringify(r.body?.stops?.[0]?.processes ?? null).slice(0, 300)}`;
+        const kidRec = r.body?.stops?.[0]?.processes?.find((p: any) => p.pid === kid);
+        if (c.name === '13b') {
+          ok('13b. a child JARVIS may not stop (EPERM: it exists): failed, reported still running', !r.success && r.verification?.status === 'failed' && /still running/.test(evidence(r)) && new RegExp(`${kid}`).test(evidence(r)) && /may not stop/.test(evidence(r)), said);
+        } else if (c.name === '13f') {
+          const kidEnded = kid !== undefined && await endsWithin(kid);
+          ok('13f. "denied" by its id, but its held pidfd shows it ended: confirmed, not "may not stop"', kidEnded && r.success && r.verification?.status === 'unverifiable'
+            && kidRec?.terminated === 'confirmed' && kidRec?.evidence === 'pidfd' && !/may not stop/.test(evidence(r)), said);
+        } else if (c.name === '13c') {
+          if (process.platform === 'linux' || process.platform === 'win32') {
+            const kidEnded = kid !== undefined && await endsWithin(kid);
+            ok('13c. a child whose state cannot be read: asked through its handle, stopped through it, confirmed', r.success && r.verification?.status === 'unverifiable' && kidEnded
+              && kidRec?.terminated === 'confirmed' && kidRec?.evidence === (process.platform === 'linux' ? 'pidfd' : 'win-handle') && r.body?.stops?.[0]?.trackedCleanupVerified === true, said);
+          }
+        } else if (c.name === '13c\'') {
+          ok('13c\'. state unreadable and no handle to ask: unverifiable (not failed: not known to run), naming it', r.success && r.verification?.status === 'unverifiable'
+            && kidRec?.terminated === 'unconfirmed' && r.body?.stops?.[0]?.trackedCleanupVerified === false
+            && new RegExp(`could not confirm that process ${kid} ended`).test(evidence(r)) && !/: stopped,/.test(evidence(r)), said);
         } else {
-          ok('13c. a child whose state cannot be read: unverifiable, naming it', r.success && r.verification?.status === want && new RegExp(`could not check process ${kid}`).test(evidence(r)), said);
+          ok('13e. its identity cannot be established (no handle), the id still answers: unverifiable, naming it, never stopped by the bare id', r.success && r.verification?.status === 'unverifiable'
+            && kidRec?.terminated === 'unconfirmed' && r.body?.stops?.[0]?.trackedCleanupVerified === false
+            && new RegExp(`could not confirm by a handle that process ${kid} was the same process`).test(evidence(r)) && kid !== undefined && !ended(kid), said);
         }
-        if (kid) { try { process.kill(kid, 'SIGKILL'); } catch { /* gone */ } }
+        await sweep([kid]);
         await run({ action: 'stop_server', project: family }).catch(() => undefined);
       }
+    }
+    // 13g. The started process's state cannot be read and it was not stopped: Node has not seen it exit, so it
+    // is still there; its own entry says "running", as the text does (step 7, 2026-12-19).
+    if (typeof replace === 'function' && typeof deps.processState === 'function') {
+      const dir13g = project('root13g', { dev: 'node server.js' }, { 'server.js': listenJs });
+      const s13 = await startIn(dir13g);
+      const root13 = s13.body?.pid as number;
+      const realState13g = deps.processState;
+      const restore = replace({ processState: (pid: number) => (pid === root13 ? 'unknown' : realState13g(pid)), killTree: async () => {}, terminate: async () => new Map() });
+      let r: any;
+      try { r = await run({ action: 'stop_server', project: dir13g }); } finally { restore(); }
+      ok('13g. a started process not stopped, its state unreadable: failed, "still running"', !r.success && r.verification?.status === 'failed' && /still running/.test(evidence(r)), `${r.verification?.status}: ${evidence(r).slice(0, 200)}`);
+      // The entry itself is visible only when the result is not failed (the registry keeps one sentence then),
+      // so it is read from the tool directly.
+      const restore2 = replace({ processState: (pid: number) => (pid === root13 ? 'unknown' : realState13g(pid)), killTree: async () => {}, terminate: async () => new Map() });
+      let body: any;
+      try { body = JSON.parse(await devTools['devTool'].execute({ action: 'stop_server', pid: root13 })); } finally { restore2(); }
+      const entry = body?.stops?.[0]?.processes?.find((p: any) => p.role === 'root');
+      ok('13g. …and its own entry agrees: "running" (Node holds it and has not seen it exit), not "unconfirmed"', entry?.terminated === 'running', JSON.stringify(entry));
+      await run({ action: 'stop_server', project: dir13g }).catch(() => undefined);
+      if (!(await endsWithin(root13, 3_000))) await sweep([root13]);
     }
     if (process.platform === 'linux' && typeof deps.processTree === 'function') {
       const failing = (pid: number, code: string) => (p: string) => {
@@ -839,9 +990,9 @@ try {
     const treeFrom = devTools['treeFrom'];
     ok('17. parseWin32ProcessTable and treeFrom exist', typeof parseWin === 'function' && typeof treeFrom === 'function');
     if (typeof parseWin === 'function' && typeof treeFrom === 'function') {
-      // pid,ppid,created (ms since 1970; empty when Windows gives none, as for the System process).
-      const t = parseWin('100,4,1797500000000\r\n101,100,1797500001100\r\n\r\nnot a row\r\n102,101,1797500001200\r\n4,0,\r\n');
-      ok('17. the Windows process table: process, parent and creation time', t.size === 4 && t.get(101)?.ppid === 100 && t.get(102)?.start === 1797500001200 && t.get(4)?.start === undefined, JSON.stringify([...t]));
+      // pid,ppid,created (full FILETIME digits; empty when Windows gives none, as for the System process).
+      const t = parseWin('NOW,133795000999999999\r\n100,4,133795000000000000\r\n101,100,133795000000011000\r\n\r\nnot a row\r\n102,101,133795000000012000\r\n4,0,\r\n');
+      ok('17. the Windows process table: process, parent and creation time', t.size === 4 && t.get(101)?.ppid === 100 && t.get(102)?.start === '133795000000012000' && t.get(4)?.start === undefined, JSON.stringify([...t]));
       const sorted = (s: Set<number>) => JSON.stringify([...s].sort((a, b) => a - b));
       // The started process 100 (created at 1000) has ended; Windows gave id 100 to a new
       // process (created at 5000), which started 103. 104 is the server's own orphan.
@@ -850,8 +1001,16 @@ try {
         [100, { ppid: 7, start: 5000 }], [101, { ppid: 100, start: 1100 }], [102, { ppid: 101, start: 1200 }],
         [103, { ppid: 100, start: 5100 }], [104, { ppid: 100, start: 2000 }], [105, { ppid: 101, start: 900 }],
       ]);
+      // (Review 2026-12-18: an exited root's orphans are taken only inside its lifetime, here 1000-3000.)
       ok('17. the started process ended and its id was given again: the new process and its children are not the server\'s',
-        sorted(treeFrom(table, 100, { rootExited: true })) === '[101,102,104]', sorted(treeFrom(table, 100, { rootExited: true })));
+        sorted(treeFrom(table, 100, { rootExited: true, rootCreated: 1000, rootAliveAt: 3000 })) === '[101,102,104]', sorted(treeFrom(table, 100, { rootExited: true, rootCreated: 1000, rootAliveAt: 3000 })));
+      // Exited, and nothing has its id now: only a process started while it lived (Windows
+      // keeps parent ids) is its orphan; one started after it exited names an id that came
+      // and went. Without that window, none.
+      const gone = new Map<number, { ppid: number; start?: number }>([[201, { ppid: 100, start: 1500 }], [202, { ppid: 100, start: 9000 }], [203, { ppid: 201, start: 1600 }]]);
+      ok('17. exited, its id unused: only children started while it lived', sorted(treeFrom(gone, 100, { rootExited: true, rootCreated: 1000, rootAliveAt: 3000 })) === '[201,203]',
+        sorted(treeFrom(gone, 100, { rootExited: true, rootCreated: 1000, rootAliveAt: 3000 })));
+      ok('17. …and without that window, none', treeFrom(gone, 100, { rootExited: true }).size === 0, sorted(treeFrom(gone, 100, { rootExited: true })));
       const alive = new Map(table);
       alive.set(100, { ppid: 7, start: 1000 });
       ok('17. while it runs: it and every younger descendant; never an older process naming a reused parent',
@@ -868,13 +1027,863 @@ try {
       const realTerminate = deps.terminate;
       const restore = replace({
         processState: (pid: number) => (pid === root ? 'running' : realState(pid)),
-        terminate: (pid: number) => { signalled.push(pid); realTerminate(pid); },
+        terminate: async (targets: Array<{ pid: number }>, s?: AbortSignal) => { for (const t of targets ?? []) signalled.push(t.pid); return realTerminate(targets, s); },
       });
       let r: any;
       try { r = await run({ action: 'stop_server', project: dir }); } finally { restore(); }
       ok('17. after the started process exited, its id is not signalled again', typeof root === 'number' && !signalled.includes(root), `root ${root}; signalled: ${JSON.stringify(signalled)}`);
       ok('17. …and the stop says the root process ended', r.body?.stops?.[0]?.rootEnded === true && /root process ended/.test(evidence(r)), `${r.verification?.status}: ${evidence(r).slice(0, 200)}`);
     }
+  }
+
+  // ── 18. Only the process JARVIS recorded is stopped ───────────────────────
+  // 2026-12-17: a Windows CI runner was lost during this test's first run there (no log
+  // was kept; cause not confirmed). Windows gives the id of an ended process to the next
+  // one; stopping "process 1234" seconds later can stop a stranger. A stop names a
+  // process by its id AND its start time, and acts through a handle on it (Linux: a
+  // pidfd; Windows: one .NET process handle), never by a bare id.
+  console.log('\n--- 18. Only the recorded process is stopped (process ids given again) ---');
+  {
+    const { spawn } = await import('child_process');
+    const term = deps.terminate;
+    const startOf = async (pid: number): Promise<number | string | undefined> => (await deps.processTree(pid))?.starts?.get(pid);
+    // Review 2026-12-18: a process is stopped by id only where its identity is proved through a handle:
+    // on Linux a pidfd held since it was recorded (binder), on Windows its full creation time and parent.
+    const opener = devTools['openProcessBinder'];
+    const binder18 = process.platform === 'linux' && typeof opener === 'function' ? await opener() : undefined;
+    const record = async (pid: number) => {
+      const tree = await deps.processTree(pid);
+      const start = tree?.starts?.get(pid);
+      const ppid = tree?.table?.get(pid)?.ppid;
+      if (process.platform !== 'linux') return { pid, start, ppid };
+      const bound = binder18 && typeof start === 'number' ? (await binder18.bind([{ pid, start }])).get(`${pid}:${start}`) : undefined;
+      return { pid, start, ...(bound === 'bound' ? { key: `${pid}:${start}` } : {}) };
+    };
+    const handles: Array<ReturnType<typeof spawn>> = [];
+    const idle = (tagged = true) => { const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', ...(tagged ? [TOKEN] : [])], { stdio: 'ignore' }); handles.push(c); return c; };
+    const exitOf = (c: ReturnType<typeof spawn>) => exitedWithin(c, 10_000);
+    const canIdentify = process.platform === 'linux' || process.platform === 'win32';
+    ok('18. devToolDeps.terminate exists', typeof term === 'function');
+    if (!canIdentify) console.log(`  SKIP: 18a-18e, ${process.platform} gives no start time to tell a process from a later one with its id`);
+    if (canIdentify && typeof term === 'function') {
+      try {
+        // 18a. Normal: a recorded process that still runs is stopped.
+        const x = idle(); await sleep(300);
+        const xr = await record(x.pid!);
+        let out: Map<number, string> | undefined = await term([xr], undefined, binder18);
+        ok('18a. a recorded process that still runs: stopped', xr.start !== undefined && ['stopped', 'signalled'].includes(String(out?.get(x.pid!))) && await exitedWithin(x, 5_000), `${JSON.stringify(xr)}: ${out?.get(x.pid!)}`);
+
+        // 18b. Already exited: nothing is signalled.
+        const y = idle(); await sleep(300);
+        const yr = await record(y.pid!);
+        y.kill('SIGKILL'); await exitOf(y);
+        out = await term([yr], undefined, binder18);
+        ok('18b. a recorded process that has exited: "gone" (or its id taken: "reused"), nothing stopped', ['gone', 'reused'].includes(String(out?.get(y.pid!))), String(out?.get(y.pid!)));
+
+        // 18c. A exited and B got its id (simulated: B is a real process JARVIS never
+        // started; the record still names A, by A's start time).
+        const a = idle(); await sleep(300);
+        const as = await startOf(a.pid!);
+        a.kill('SIGKILL'); await exitOf(a); await sleep(50);
+        const b = idle(false); await sleep(300);
+        const bs = await startOf(b.pid!);
+        const bppid = (await deps.processTree(b.pid!))?.table?.get(b.pid!)?.ppid;
+        ok('18c. (setup) B started after A', as !== undefined && bs !== undefined && bs !== as, `${as} / ${bs}`);
+        // Linux: a pidfd is never taken for B under A's record ("reused"), and without one nothing is stopped.
+        const taken = binder18 && typeof as === 'number' ? (await binder18.bind([{ pid: b.pid!, start: as }])).get(`${b.pid}:${as}`) : undefined;
+        out = await term([{ pid: b.pid!, start: as, ppid: bppid }], undefined, binder18);
+        const refused = process.platform === 'linux' ? taken === 'reused' && out?.get(b.pid!) === 'unverified' : out?.get(b.pid!) === 'reused';
+        ok('18c. A\'s record, with B now holding the id: refused, B still runs', refused && !(await exitedWithin(b, 1_500)), `${taken ?? ''} ${out?.get(b.pid!)}`);
+        await sweep([b.pid!]);
+        ok('18c. …and this test\'s cleanup does not stop B either (not this test\'s process)', !(await exitedWithin(b, 1_000)));
+
+        // 18d. Unknown start time: never stopped by its id.
+        const u = idle(); await sleep(300);
+        out = await term([{ pid: u.pid! }]);
+        ok('18d. a process without a recorded start time: not stopped ("unverified")', out?.get(u.pid!) === 'unverified' && !(await exitedWithin(u, 1_000)), String(out?.get(u.pid!)));
+
+        // 18j. The stop itself: the search reports A's record, but B has A's id now. B is
+        // neither stopped nor counted as still running (it is not the server's process).
+        if (typeof replace === 'function') {
+          const a2 = idle(); await sleep(300);
+          const a2s = await startOf(a2.pid!);
+          a2.kill('SIGKILL'); await exitOf(a2); await sleep(50);
+          const b2 = idle(false); await sleep(300);
+          const realRelated = deps.relatedProcesses;
+          const restore = replace({ relatedProcesses: async (...args: any[]) => {
+            const found = await realRelated(...args);
+            return { ...found, pids: [...found.pids, b2.pid!], starts: { ...(found.starts ?? {}), [b2.pid!]: a2s } };
+          } });
+          const dir2 = project('reused-record', { dev: 'node server.js' }, { 'server.js': listenJs });
+          let r2: any;
+          try { await startIn(dir2); r2 = await run({ action: 'stop_server', project: dir2 }); } finally { restore(); }
+          ok('18j. a stop whose search names A\'s record, with B holding the id: B is not stopped', !(await exitedWithin(b2, 1_500)), evidence(r2).slice(0, 200));
+          ok('18j. …nor counted as still running: the stop is as it would be without it', r2?.success && r2?.verification?.status === 'unverifiable' && !new RegExp(`\\b${b2.pid}\\b`).test(evidence(r2)),
+            `${r2?.verification?.status}: ${evidence(r2).slice(0, 220)}`);
+        }
+
+        // 18k. No way to act through a handle (no python3 or PowerShell found): nothing is
+        // stopped by its id, and the answer says so.
+        const z = idle(); await sleep(300);
+        const zt = await deps.processTree(z.pid!);
+        const savedPath = process.env['PATH'];
+        process.env['PATH'] = '';
+        let noHelper: unknown;
+        try {
+          noHelper = process.platform === 'linux' && typeof opener === 'function' ? await opener() : undefined;
+          out = await term([{ pid: z.pid!, start: zt?.starts?.get(z.pid!), ppid: zt?.table?.get(z.pid!)?.ppid }]);
+        } finally { process.env['PATH'] = savedPath; }
+        ok('18k. no helper to act through a handle (no python3 or PowerShell): none is taken, nothing stopped ("unverified")', noHelper === undefined && out?.get(z.pid!) === 'unverified' && !(await exitedWithin(z, 1_000)), String(out?.get(z.pid!)));
+
+        // 18e. The started process itself: through its handle; once it exited, never again.
+        const dir = project('handle', { dev: 'node server.js' }, { 'server.js': listenJs });
+        const s = await startIn(dir);
+        const root = s.body?.pid;
+        await run({ action: 'stop_server', project: dir });
+        out = await term([{ pid: root, root: true }]);
+        ok('18e. the started process after it exited: "gone", not signalled by its id', typeof root === 'number' && out?.get(root) === 'gone', String(out?.get(root)));
+
+        // 18e2. Off Windows: once the started process exited, its group is not signalled
+        // through it either (a member that outlived it is found and stopped as recorded).
+        if (process.platform !== 'win32') {
+          const gdir = project('group-left', { dev: 'node server.js' }, { 'server.js': `${listenJs}
+            require('child_process').spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); require('fs').writeFileSync('kid.pid', String(process.pid)); setInterval(() => {}, 1000)", '${TOKEN}'], { stdio: 'ignore' });` });
+          const gs = await startIn(gdir);
+          const groot = gs.body?.pid;
+          const gkid = await readPid(path.join(gdir, 'kid.pid'));
+          if (typeof groot === 'number') await deps.killTree(groot); // SIGTERM to the group: the kid ignores it
+          for (let i = 0; i < 50 && (await servers()).some((x: any) => x.pid === groot); i++) await sleep(100);
+          const gout = await term([{ pid: groot, root: true }]);
+          const kidRuns = typeof gkid === 'number' && (await ownProcesses()).some((p) => p.pid === gkid);
+          ok('18e2. after the started process exited: its group is not signalled through it (the member that ignored SIGTERM still runs)', gout?.get(groot) === 'gone' && kidRuns, `${gout?.get(groot)}; kid ${gkid} ${kidRuns ? 'runs' : 'gone'}`);
+          await sweep([gkid]);
+        }
+      } finally {
+        for (const c of handles) c.kill('SIGKILL'); // through the handles this test holds
+      }
+
+      // 18f. A real reused id (Linux, as root): in a new process-id namespace (so nothing
+      // outside it is touched), the kernel is told to give B the id A had.
+      if (process.platform === 'linux' && process.getuid?.() === 0) {
+        const nsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-devown-ns-'));
+        const entry = path.join(nsDir, 'reuse.mts');
+        fs.writeFileSync(entry, `import { spawn } from 'child_process'; import * as fs from 'fs';
+          const { devToolDeps: d } = await import(${JSON.stringify(pathToFileURL(path.join(repo, 'tools', 'devTools.ts')).href)});
+          const idle = () => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+          const exitOf = (c) => new Promise((r) => (c.exitCode !== null || c.signalCode !== null) ? r() : c.once('exit', r));
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const startOf = async (pid) => (await d.processTree(pid))?.starts?.get(pid);
+          const dt = await import(${JSON.stringify(pathToFileURL(path.join(repo, 'tools', 'devTools.ts')).href)});
+          const binder = await dt.openProcessBinder();
+          const a = idle(); await wait(300); const as = await startOf(a.pid);
+          const key = binder && (await binder.bind([{ pid: a.pid, start: as }])).get(a.pid + ':' + as) === 'bound' ? a.pid + ':' + as : undefined;
+          a.kill('SIGKILL'); await exitOf(a); await wait(50);
+          let b;
+          for (let i = 0; i < 20 && !b; i++) {
+            fs.writeFileSync('/proc/sys/kernel/ns_last_pid', String(a.pid - 1));
+            const c = idle();
+            if (c.pid === a.pid) b = c; else { c.kill('SIGKILL'); await exitOf(c); }
+          }
+          if (!b) { console.log('REUSE:' + JSON.stringify({ reused: false })); process.exit(0); }
+          await wait(300);
+          const viaHeld = key ? (await binder.kill([key])).get(key) : 'no pidfd taken';
+          const viaId = (await d.terminate([{ pid: a.pid, start: as }])).get(a.pid);
+          await wait(800);
+          console.log('REUSE:' + JSON.stringify({ reused: true, pid: a.pid, as, bs: await startOf(b.pid), viaHeld, viaId, bRuns: b.exitCode === null && b.signalCode === null }));
+          b.kill('SIGKILL'); binder?.close(); process.exit(0);`);
+        const child = spawnSync('unshare', ['--pid', '--fork', '--mount-proc', process.execPath, tsxCli, entry], {
+          cwd: repo, encoding: 'utf8', timeout: 60_000,
+          env: { ...process.env, JARVIS_WORKSPACE_ROOT: workspace, JARVIS_DATA_ROOT: workspace },
+        });
+        fs.rmSync(nsDir, { recursive: true, force: true });
+        const said = /REUSE:(\{.*\})/.exec(`${child.stdout}`)?.[1];
+        const res = said ? JSON.parse(said) : undefined;
+        if (res?.reused) {
+          ok('18f. a real reused id (the kernel gave B the id A had): A\'s held pidfd stops nothing ("gone"), the id with start ticks is refused; B still runs', res.viaHeld === 'gone' && res.viaId === 'unverified' && res.bRuns === true && res.as !== res.bs, said);
+        } else {
+          console.log(`  SKIP: 18f, no id was given again here (${said ?? `${child.stdout}${child.stderr}`.slice(-160)})`);
+        }
+      } else {
+        console.log('  SKIP: 18f, a real reused id needs Linux and root (a new process-id namespace)');
+      }
+
+      // 18g. A process JARVIS may not signal (another user's): "denied", never stopped.
+      if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+        const one = await record(1);
+        const out = await term([one], undefined, binder18);
+        ok('18g. another user\'s process (process 1), recorded correctly (pidfd held): "denied"', one.start !== undefined && (process.platform !== 'linux' || !!(one as any).key) && out?.get(1) === 'denied', `${JSON.stringify(one)}: ${out?.get(1)}`);
+      } else {
+        console.log('  SKIP: 18g, needs a user that is not root (root may stop any process; on Windows a system process is never targeted by a test)');
+      }
+    }
+
+    // 18h. Windows: the stop's PowerShell, read without Windows.
+    const parse = devTools['parseKillOutcomes'];
+    const script = devTools['win32KillScript'];
+    ok('18h. parseKillOutcomes and win32KillScript exist', typeof parse === 'function' && typeof script === 'function');
+    if (typeof parse === 'function') {
+      const got = parse('1234,stopped\r\n5678,reused\r\n\r\nnot a line\r\n9,denied\r\n10,exploded\r\n');
+      ok('18h. the PowerShell answer: one outcome per process, anything unexpected "unknown"', got.get(1234) === 'stopped' && got.get(5678) === 'reused' && got.get(9) === 'denied' && got.get(10) === 'unknown' && got.size === 4, JSON.stringify([...got]));
+    }
+    if (typeof script === 'function') {
+      const text: string = script([{ pid: 1234, start: '133795000000000000', ppid: 88 }, { pid: 88, start: '133795000000001230', ppid: 4 }]);
+      const at = (s: string) => text.indexOf(s);
+      ok('18h. the PowerShell opens one handle, checks the start time on it, then stops through it',
+        at('GetProcessById') >= 0 && at('.Handle') > at('GetProcessById') && at('StartTime') > at('.Handle') && at('.Kill()') > at('StartTime') && /WaitForExit/.test(text), text.slice(0, 200));
+      ok('18h. …and never stops by a bare id (no taskkill, Stop-Process or -Id)', !/taskkill|Stop-Process|-Id\b/i.test(text));
+      ok('18h. …only digits from the record are put into it', /,@\(1234,'133795000000000000',88\)/.test(text) && /,@\(88,'133795000000001230',4\)/.test(text) && !/,@\(9,/.test(script([{ pid: 9, start: "1'; Remove-Item x; '", ppid: 1 }])));
+    }
+
+    // 18i. The dev tool's own code: no taskkill, no signal by a bare id.
+    const source = fs.readFileSync(path.join(repo, 'tools', 'devTools.ts'), 'utf8');
+    ok('18i. tools/devTools.ts calls no taskkill', !/['"]taskkill['"]/.test(source));
+    ok('18i. …and sends no signal to a bare process id (only a process group, while the started process runs)', !/process\.kill\((?!\s*-)[^,()]+,\s*['"]SIG/.test(source),
+      (/process\.kill\((?!\s*-)[^,()]+,\s*['"]SIG[^)]*\)/.exec(source) ?? [''])[0]);
+
+    binder18?.close();
+    const left = await ownProcesses();
+    ok('18. no process of this test is left after section 18', left.length === 0 || (await sweep(), (await ownProcesses()).length === 0), JSON.stringify(left));
+  }
+
+  // ── 19. Ownership and identity (independent review, 2026-12-18) ───────────
+  // Findings: an exited server's "children" accepted without its lifetime; missing
+  // creation times taken as proof of parentage; a process group attributed after the
+  // server's id was given to another; process identity by ms (Windows) or clock ticks
+  // (Linux) alone. A process is the server's only when that can be shown; otherwise it
+  // is left alone and the stop says it could not check everything.
+  console.log('\n--- 19. Ownership and identity: stale parents, reused ids, missing times, collisions ---');
+  {
+    const { spawn } = await import('child_process');
+    const treeFrom = devTools['treeFrom'];
+    const sorted = (x?: Set<number>) => (x ? JSON.stringify([...x].sort((a, b) => a - b)) : 'none');
+    type E = { ppid: number; start?: number | string };
+    const T = (rows: Array<[number, E]>) => new Map<number, E>(rows);
+    // The server: id 100, created at 1000, last seen running at 3000; then it exited.
+    const life = { rootCreated: 1000, rootAliveAt: 3000 };
+    if (typeof treeFrom === 'function') {
+      // 19a. A stale parent id: 150 names 100 as its parent but is older than the server.
+      const stale = T([[100, { ppid: 7, start: 5000 }], [150, { ppid: 100, start: 500 }], [101, { ppid: 100, start: 1100 }]]);
+      const sa = treeFrom(stale, 100, { rootExited: true, ...life });
+      ok('19a. exited server, id given again: a process older than the server that names its id is not its child', !sa.has(150) && sa.has(101), sorted(sa));
+      ok('19a. …and without the server\'s lifetime, no orphan is assumed', treeFrom(stale, 100, { rootExited: true }).size === 0, sorted(treeFrom(stale, 100, { rootExited: true })));
+      const staleLive = T([[100, { ppid: 7, start: 1000 }], [150, { ppid: 100, start: 500 }], [101, { ppid: 100, start: 1100 }]]);
+      ok('19a. while it runs: an older process that names its id is not its child', sorted(treeFrom(staleLive, 100, { rootExited: false, rootCreated: 1000 })) === '[100,101]', sorted(treeFrom(staleLive, 100, { rootExited: false, rootCreated: 1000 })));
+
+      // 19b. The id given again, twice: R1 (from 3500) started 160 and exited; R2 (from 5000) started 161.
+      const reused = T([[100, { ppid: 7, start: 5000 }], [160, { ppid: 100, start: 3600 }], [161, { ppid: 100, start: 5100 }], [101, { ppid: 100, start: 1100 }], [102, { ppid: 101, start: 1200 }]]);
+      const rb = treeFrom(reused, 100, { rootExited: true, ...life });
+      ok('19b. exited server, its id used again: children of the later owners are not the server\'s', !rb.has(160) && !rb.has(161), sorted(rb));
+      ok('19f. …while its own orphans and their children still are', rb.has(101) && rb.has(102), sorted(rb));
+
+      // 19c. Missing creation times: never proof of parentage.
+      const noRootStart = T([[100, { ppid: 7 }], [101, { ppid: 100, start: 1100 }]]);
+      ok('19c. the server\'s creation time unknown: no child is assumed', sorted(treeFrom(noRootStart, 100, { rootExited: false })) === '[100]', sorted(treeFrom(noRootStart, 100, { rootExited: false })));
+      const noChildStart = T([[100, { ppid: 7, start: 1000 }], [101, { ppid: 100 }], [102, { ppid: 101, start: 1200 }]]);
+      ok('19c. a child without a creation time is not assumed, nor what it started', sorted(treeFrom(noChildStart, 100, { rootExited: false, rootCreated: 1000 })) === '[100]', sorted(treeFrom(noChildStart, 100, { rootExited: false, rootCreated: 1000 })));
+      const noGrandStart = T([[100, { ppid: 7, start: 1000 }], [101, { ppid: 100, start: 1100 }], [102, { ppid: 101 }]]);
+      ok('19c. a grandchild without a creation time is not assumed', sorted(treeFrom(noGrandStart, 100, { rootExited: false, rootCreated: 1000 })) === '[100,101]', sorted(treeFrom(noGrandStart, 100, { rootExited: false, rootCreated: 1000 })));
+      const orphans = T([[101, { ppid: 100 }], [104, { ppid: 100, start: 2000 }]]);
+      ok('19c. exited server: an orphan without a creation time is not assumed; one started in its lifetime is', sorted(treeFrom(orphans, 100, { rootExited: true, ...life })) === '[104]', sorted(treeFrom(orphans, 100, { rootExited: true, ...life })));
+      ok('19c. exited server, end of its lifetime unknown: none', treeFrom(orphans, 100, { rootExited: true, rootCreated: 1000 }).size === 0, sorted(treeFrom(orphans, 100, { rootExited: true, rootCreated: 1000 })));
+
+      // 19f. Genuine descendants of a running server: all found.
+      const genuine = T([[100, { ppid: 7, start: 1000 }], [101, { ppid: 100, start: 1100 }], [102, { ppid: 101, start: 1200 }], [103, { ppid: 102, start: 1300 }]]);
+      ok('19f. genuine descendants of a running server: all of them', sorted(treeFrom(genuine, 100, { rootExited: false, rootCreated: 1000 })) === '[100,101,102,103]', sorted(treeFrom(genuine, 100, { rootExited: false, rootCreated: 1000 })));
+
+      // 19e. Windows creation times (FILETIME, 100 ns) compared in full.
+      const ft = T([[100, { ppid: 7, start: '133795000000000000' }], [101, { ppid: 100, start: '133795000000000001' }], [150, { ppid: 100, start: '133794999999999999' }]]);
+      ok('19e. Windows times in full: one 100 ns tick younger is a child, one tick older is not', sorted(treeFrom(ft, 100, { rootExited: false, rootCreated: '133795000000000000' })) === '[100,101]',
+        sorted(treeFrom(ft, 100, { rootExited: false, rootCreated: '133795000000000000' })));
+    }
+
+    // 19e. Identity: exact creation times, never a tolerance.
+    const same = devTools['sameStart'];
+    ok('19e. sameStart exists (identity compares creation times exactly)', typeof same === 'function');
+    if (typeof same === 'function') {
+      ok('19e. Windows: creation times one 100 ns tick apart are different processes', same('133795000000000000', '133795000000000001') === false);
+      ok('19e. …and 1 ms apart (inside the old ±1 ms tolerance)', same('133795000000000000', '133795000000010000') === false);
+      ok('19e. …the same creation time is the same', same('133795000000000000', '133795000000000000') === true);
+      ok('19e. …an unknown creation time is never the same process', same(undefined, '133795000000000000') === false && same(undefined, undefined) === false);
+    }
+    const winScript = devTools['win32KillScript'];
+    if (typeof winScript === 'function') {
+      const text: string = winScript([{ pid: 1234, start: '133795000000000000', ppid: 88 }]);
+      ok('19e. the Windows stop compares the full creation time (FILETIME) exactly, no tolerance', /ToFileTimeUtc\(\)/.test(text) && /-ne \$want/.test(text) && !/Abs|ToUnixTimeMilliseconds|-gt 1\b/.test(text), text.slice(0, 260));
+      ok('19e. …and the parent id, read while the handle is held, before it stops anything', /ParentProcessId/.test(text) && text.indexOf('ParentProcessId') > text.indexOf('.Handle') && text.indexOf('.Kill()') > text.indexOf('ParentProcessId'));
+      const partial: string = winScript([{ pid: 9, start: '133795000000000000' }, { pid: 10, ppid: 4 }]);
+      ok('19e. …a record without a creation time or a parent id is not put into it', !/,@\(9,/.test(partial) && !/,@\(10,/.test(partial), partial.slice(0, 200));
+    }
+    const parseWin = devTools['parseWin32ProcessTable'];
+    if (typeof parseWin === 'function') {
+      const t = parseWin('NOW,133795000123456789\r\n100,4,133795000000000001\r\n4,0,\r\n');
+      ok('19e. the Windows table keeps the full creation time (all digits) and when it was read', t.get(100)?.start === '133795000000000001' && t.readAt === '133795000123456789' && t.get(4)?.start === undefined,
+        JSON.stringify([...t].map(([k, v]: any) => [k, v.ppid, String(v.start)])) + ` readAt ${t.readAt}`);
+    }
+
+    // 19b (Linux). A process group led by a process not verified as the server.
+    if (process.platform === 'linux' && typeof deps.relatedProcesses === 'function') {
+      const leader = spawn(process.execPath, ['-e', `require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '${TOKEN}'], { stdio: 'ignore' }); setInterval(() => {}, 1000)`, TOKEN], { detached: true, stdio: 'ignore' });
+      try {
+        await sleep(600);
+        const group = fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d)).map(Number).filter((p) => {
+          try { const st = fs.readFileSync(`/proc/${p}/stat`, 'utf8'); return Number(st.slice(st.lastIndexOf(')') + 2).split(' ')[2]) === leader.pid; } catch { return false; }
+        });
+        const since = procStart(leader.pid!);
+        const marker = 'cd'.repeat(16);
+        const notVerified = await deps.relatedProcesses(leader.pid, marker, since, undefined, undefined, false);
+        ok('19b. (setup) a group of two: the leader and its child', group.length === 2, JSON.stringify(group));
+        ok('19b. the group of a process not verified as the server: none of its members is taken', !group.some((p) => notVerified?.pids?.includes(p)), JSON.stringify(notVerified));
+        ok('19b. …they are listed as not attributable, and the search reports it is incomplete', notVerified?.complete === false && group.every((p) => (notVerified?.unattributed ?? []).some((u: any) => u.pid === p)), JSON.stringify(notVerified));
+        const verified = await deps.relatedProcesses(leader.pid, marker, since, undefined, undefined, true);
+        ok('19f. the group of a verified server: its members are found', group.every((p) => verified?.pids?.includes(p)) && verified?.complete === true, JSON.stringify(verified));
+      } finally {
+        leader.kill('SIGKILL');
+        await sweep();
+      }
+    }
+
+    // 19d. Same-tick identity (Linux). pid and start ticks are all a later process with
+    // the same id, started in the same clock tick, would share: they prove nothing.
+    if (process.platform === 'linux' && typeof deps.terminate === 'function') {
+      const b = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); // not this test's: no token
+      try {
+        await sleep(300);
+        const out = await deps.terminate([{ pid: b.pid!, start: procStart(b.pid!) }]);
+        ok('19d. a record that has only an id and start ticks (all a same-tick reuser shares): not stopped, B still runs', out?.get(b.pid!) === 'unverified' && !(await exitedWithin(b, 1_200)), String(out?.get(b.pid!)));
+      } finally {
+        b.kill('SIGKILL');
+      }
+      const opener = devTools['openProcessBinder'];
+      ok('19d. openProcessBinder exists (pidfds held from discovery to stop)', typeof opener === 'function');
+      if (process.getuid?.() === 0) {
+        // Real: in a new process-id namespace, B is given A's id in the same clock tick.
+        const nsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-devown-tick-'));
+        const entry = path.join(nsDir, 'tick.mts');
+        fs.writeFileSync(entry, `import { spawn } from 'child_process'; import * as fs from 'fs';
+          const dt = await import(${JSON.stringify(pathToFileURL(path.join(repo, 'tools', 'devTools.ts')).href)});
+          if (typeof dt.openProcessBinder !== 'function') { console.log('TICK:' + JSON.stringify({ binder: false })); process.exit(0); }
+          const binder = await dt.openProcessBinder();
+          if (!binder) { console.log('TICK:' + JSON.stringify({ binder: false })); process.exit(0); }
+          const tick = (pid) => { try { const s = fs.readFileSync('/proc/' + pid + '/stat', 'utf8'); return Number(s.slice(s.lastIndexOf(')') + 2).split(' ')[19]); } catch { return undefined; } };
+          const idle = () => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+          const exitOf = (c) => new Promise((r) => (c.exitCode !== null || c.signalCode !== null) ? r() : c.once('exit', r));
+          let hit;
+          for (let i = 0; i < 400 && !hit; i++) {
+            const a = idle(); const at = tick(a.pid);
+            const key = (await binder.bind([{ pid: a.pid, start: at }])).get(a.pid + ':' + at) === 'bound' ? a.pid + ':' + at : undefined;
+            a.kill('SIGKILL'); await exitOf(a);
+            fs.writeFileSync('/proc/sys/kernel/ns_last_pid', String(a.pid - 1));
+            const b = idle(); const bt = tick(b.pid);
+            if (key && b.pid === a.pid && bt === at) hit = { a: a.pid, at, key, b };
+            else { b.kill('SIGKILL'); await exitOf(b); }
+          }
+          if (!hit) { console.log('TICK:' + JSON.stringify({ binder: true, hit: false })); binder.close(); process.exit(0); }
+          const viaHeld = (await binder.kill([hit.key])).get(hit.key);
+          const viaId = (await dt.devToolDeps.terminate([{ pid: hit.a, start: hit.at }])).get(hit.a);
+          await new Promise((r) => setTimeout(r, 800));
+          console.log('TICK:' + JSON.stringify({ binder: true, hit: true, pid: hit.a, tick: hit.at, viaHeld, viaId, bRuns: hit.b.exitCode === null && hit.b.signalCode === null }));
+          hit.b.kill('SIGKILL'); binder.close(); process.exit(0);`);
+        const child = spawnSync('unshare', ['--pid', '--fork', '--mount-proc', process.execPath, tsxCli, entry], {
+          cwd: repo, encoding: 'utf8', timeout: 120_000, env: { ...process.env, JARVIS_WORKSPACE_ROOT: workspace, JARVIS_DATA_ROOT: workspace },
+        });
+        fs.rmSync(nsDir, { recursive: true, force: true });
+        const said = /TICK:(\{.*\})/.exec(`${child.stdout}`)?.[1];
+        const res = said ? JSON.parse(said) : undefined;
+        if (res?.binder === false || !res) {
+          ok('19d. a real same-tick reuse: the binder is there to test it', false, said ?? `${child.stdout}${child.stderr}`.slice(-200));
+        } else if (res.hit) {
+          ok('19d. a real same-tick reuse (same id, same clock tick): the held pidfd stops nothing ("gone"), and the id with start ticks is refused; B still runs',
+            res.viaHeld === 'gone' && res.viaId === 'unverified' && res.bRuns === true, said);
+        } else {
+          console.log(`  SKIP: 19d, the kernel did not give the id again within one clock tick here (${said})`);
+        }
+      } else {
+        console.log('  SKIP: 19d (real), needs root for a new process-id namespace');
+      }
+    }
+
+    const left19 = await ownProcesses();
+    ok('19. no process of this test is left after section 19', left19.length === 0 || (await sweep(), (await ownProcesses()).length === 0), JSON.stringify(left19));
+  }
+
+  // ── 20. Cleanup levels (owner's decision, 2026-12-18) ─────────────────────
+  // Three levels: one process confirmed ended through a handle on it; every
+  // process JARVIS found and tracked confirmed ended; the whole workload ended,
+  // proved by containment (Linux cgroups, Windows Job Objects). There is no
+  // containment yet, so a stop never claims the third: a clean stop is
+  // unverifiable, never verified, and says what was and was not confirmed.
+  console.log('\n--- 20. Cleanup levels: one process, every tracked process, the whole workload ---');
+  if (process.platform === 'linux' || process.platform === 'win32') {
+    const TRACKED = /all \d+ process(es)? JARVIS found and tracked for it (was|were) confirmed terminated/i;
+    const WORKLOAD = /complete cleanup could not be verified/i;
+    const OVERCLAIM = /nothing left running|fully checked|all processes stopped/i;
+    const levelsOf = (x: any) => `${x.verification?.status}: ${evidence(x).slice(0, 260)} | ${JSON.stringify(x.body?.stops?.[0] ?? null).slice(0, 400)}`;
+
+    // 20a. A clean stop of a server with a detached child.
+    const dir = project('levels', { dev: 'node family.js' }, { 'family.js': `const k = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '${TOKEN}'], { detached: true, stdio: 'ignore' }); k.unref(); require('fs').writeFileSync('kid.pid', String(k.pid)); ${listenJs}` });
+    const s = await startIn(dir);
+    const kid = await readPid(path.join(dir, 'kid.pid'));
+    if (kid) startedPids.push(kid);
+    ok('20a. (setup) the server and its child started', s.success && kid !== undefined, evidence(s).slice(0, 160));
+    const r = await run({ action: 'stop_server', project: dir });
+    const st = r.body?.stops?.[0];
+    const said = levelsOf(r);
+    const kidEnded = kid !== undefined && await endsWithin(kid);
+    ok('20a. a clean stop (child ended too) is unverifiable, never verified: no containment', r.success && r.verification?.status === 'unverifiable' && kidEnded, said);
+    ok('20a. …the result keeps the three levels apart', st?.trackedCleanupVerified === true && st?.workloadCleanupVerified === false && st?.containment === 'none' && Array.isArray(st?.processes), said);
+    const rootRec = st?.processes?.find((p: any) => p.role === 'root');
+    const kidRec = st?.processes?.find((p: any) => p.pid === kid);
+    ok('20a. …each process listed: the root confirmed ended through Node\'s handle on it', rootRec?.pid === s.body?.pid && rootRec?.terminated === 'confirmed' && rootRec?.evidence === 'node-handle', said);
+    ok('20a. …the child confirmed ended through a handle on that exact process', kidRec?.role === 'tracked' && kidRec?.terminated === 'confirmed' && kidRec?.evidence === (process.platform === 'linux' ? 'pidfd' : 'win-handle'), said);
+    ok('20a. …the explanation: every tracked process confirmed terminated, complete cleanup not verified', TRACKED.test(evidence(r)) && WORKLOAD.test(evidence(r)), said);
+    ok('20a. …and it claims nothing more ("nothing left running", "fully checked")', !OVERCLAIM.test(evidence(r)), said);
+    if (kid && !kidEnded) await sweep([kid]);
+
+    // 20c. The search itself was incomplete, but every tracked process ended: unverifiable, saying both.
+    if (typeof replace === 'function' && typeof deps.relatedProcesses === 'function') {
+      const cdir = project('levels-blind', { dev: 'node server.js' }, { 'server.js': listenJs });
+      await startIn(cdir);
+      const restore = replace({ relatedProcesses: async () => ({ pids: [], complete: false, reason: 'the test made the inspection incomplete' }) });
+      let rc: any;
+      try { rc = await run({ action: 'stop_server', project: cdir }); } finally { restore(); }
+      ok('20c. search incomplete, every tracked process ended: unverifiable, saying both', rc.success && rc.verification?.status === 'unverifiable' && rc.body?.stops?.[0]?.trackedCleanupVerified === true
+        && TRACKED.test(evidence(rc)) && /not fully checked/.test(evidence(rc)) && /inspection incomplete/.test(evidence(rc)) && WORKLOAD.test(evidence(rc)), levelsOf(rc));
+    }
+
+    // 20b. A process started for the server that cleared its environment, left its group and
+    // lost its parent: no search finds it. The stop must not claim it: unverifiable, not verified,
+    // and not failed either (every process JARVIS tracked did end). Linux: setsid -f, env {}.
+    const setsidBin = ['/usr/bin/setsid', '/bin/setsid'].find((f) => fs.existsSync(f));
+    const opener = devTools['openProcessBinder'];
+    if (process.platform === 'linux' && setsidBin && typeof opener === 'function') {
+      const hdir = project('levels-hidden', { dev: 'node server.js' }, { 'server.js': `${listenJs}
+        require('child_process').spawn(${JSON.stringify(setsidBin)}, ['-f', process.execPath, '-e', 'setInterval(() => {}, 1000)', '${TOKEN}-hidden'], { env: {}, stdio: 'ignore' });` });
+      const hs = await startIn(hdir);
+      const hroot = hs.body?.pid;
+      const statOf = (p: number) => { const x = fs.readFileSync(`/proc/${p}/stat`, 'utf8'); return x.slice(x.lastIndexOf(')') + 2).split(' '); };
+      const findHidden = () => {
+        for (const d of fs.readdirSync('/proc')) {
+          if (!/^\d+$/.test(d)) continue;
+          try { if (fs.readFileSync(`/proc/${d}/cmdline`, 'latin1').includes(`${TOKEN}-hidden`)) return Number(d); } catch { /* gone */ }
+        }
+        return undefined;
+      };
+      let hidden: number | undefined;
+      let tree: Set<number> | undefined;
+      for (let i = 0; i < 50; i++) {
+        hidden = findHidden();
+        tree = hroot ? await deps.processTree(hroot) : undefined;
+        if (hidden !== undefined && tree && !tree.has(hidden)) break;
+        await sleep(100);
+      }
+      let f: string[] = [];
+      let marked = true;
+      try { f = statOf(hidden!); marked = fs.readFileSync(`/proc/${hidden}/environ`).includes(Buffer.from(`${MARK}=`)); } catch { /* reported below */ }
+      ok('20b. (setup) a process started for the server, environment cleared, own group, parent gone', hs.success && hidden !== undefined && !!tree && !tree.has(hidden!) && Number(f[2]) !== hroot && !marked,
+        `hidden ${hidden} ppid ${f[1]} pgid ${f[2]} root ${hroot} marked ${marked}`);
+      const binder = hidden !== undefined ? await opener() : undefined;
+      const key = binder && hidden !== undefined && (await binder.bind([{ pid: hidden, start: Number(f[19]) }])).get(`${hidden}:${f[19]}`) === 'bound' ? `${hidden}:${f[19]}` : undefined;
+      const sentinel = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+      try {
+        const rh = await run({ action: 'stop_server', project: hdir });
+        const hsaid = levelsOf(rh);
+        ok('20b. the stop that missed it: unverifiable (not verified; not failed, every tracked process ended)', rh.success && rh.verification?.status === 'unverifiable', hsaid);
+        ok('20b. …says every tracked process was confirmed terminated and complete cleanup was not verified, and claims nothing more', TRACKED.test(evidence(rh)) && WORKLOAD.test(evidence(rh)) && !OVERCLAIM.test(evidence(rh)), hsaid);
+        const stillRuns = key ? (await binder!.alive([key])).get(key) === true : false;
+        ok('20b. (the documented limit) no search found it: it still runs, watched through this test\'s pidfd', stillRuns, String(key));
+        ok('20b. an unrelated process is untouched', !(await exitedWithin(sentinel, 1_000)));
+      } finally {
+        if (key) await binder!.kill([key]);
+        binder?.close();
+        sentinel.kill('SIGKILL'); // through the handle this test holds
+      }
+    } else if (process.platform === 'linux') {
+      console.log('  SKIP: 20b, needs setsid (util-linux) and the pidfd helper');
+    }
+    const left20 = await ownProcesses();
+    ok('20. no process of this test is left after section 20', left20.length === 0 || (await sweep(), (await ownProcesses()).length === 0), JSON.stringify(left20));
+  } else {
+    console.log(`  SKIP: 20, ${process.platform}: descendants are not tracked by identity here`);
+  }
+
+  // ── 21. Windows identity: outcomes by identity, a parent that differs (step 2, 2026-12-19) ──
+  // W1: a stop's outcome is kept per process (id and creation time), never per bare id: a later
+  // process given the same id does not inherit "stopped". W1b: the same creation time with a
+  // different parent is the same process whose ownership is not shown: never "ended", never killed.
+  // Windows is simulated here (process.platform replaced, every lookup replaced; the ids used
+  // cannot exist), so nothing real is signalled. This does not verify Windows itself.
+  console.log('\n--- 21. Windows identity: outcomes by identity, a parent that differs ---');
+  if (process.platform === 'linux' && typeof replace === 'function') {
+    const judgeElse = devTools['judgeRecordElsewhere'];
+    ok('21. judgeRecordElsewhere exists (the Windows/macOS judgement, testable anywhere)', typeof judgeElse === 'function');
+    if (typeof judgeElse === 'function') {
+      const tbl = (entries: Array<[number, number, string]>) => new Map(entries.map(([p, pp, s]) => [p, { ppid: pp, start: s }]));
+      const T1 = '133795000000000000', T2 = '133795000000500000';
+      const rec = { pid: 700, start: T1, ppid: 50 };
+      ok('21a. same creation time, same parent, still listed: running, identified', JSON.stringify(judgeElse(rec, 'running', undefined, tbl([[700, 50, T1]]))) === JSON.stringify({ state: 'running', identified: true }));
+      ok('21a. a later process in the table under that id (creation time differs): this one ended (table)', judgeElse(rec, 'running', undefined, tbl([[700, 50, T2]]))?.state === 'gone' && judgeElse(rec, 'running', undefined, tbl([[700, 50, T2]]))?.evidence === 'process-table');
+      ok('21b. W1b: same creation time, a different parent: running, NOT identified, never "ended"', JSON.stringify(judgeElse(rec, 'running', undefined, tbl([[700, 4, T1]]))) === JSON.stringify({ state: 'running', identified: false }));
+      ok('21b. W1b: the stop through the handle answered "mismatch": running, not identified', JSON.stringify(judgeElse(rec, 'running', 'mismatch', tbl([[700, 50, T1]]))) === JSON.stringify({ state: 'running', identified: false }));
+      ok('21a. stopped through its handle: ended (win-handle)', judgeElse(rec, 'running', 'stopped', tbl([[700, 50, T1]]))?.evidence === 'win-handle' && judgeElse(rec, 'gone', 'stopped', undefined)?.evidence === 'win-handle');
+      ok('21a. no creation time recorded: running, not identified', JSON.stringify(judgeElse({ pid: 700 }, 'running', undefined, tbl([[700, 50, T1]]))) === JSON.stringify({ state: 'running', identified: false }));
+    }
+    const kscript = devTools['win32KillScript'];
+    if (typeof kscript === 'function') {
+      const text: string = kscript([{ pid: 1234, start: '133795000000000000', ppid: 88 }]);
+      ok('21b. W1b: the kill script answers "mismatch" (not "reused") when the creation time matches but the parent differs', /ParentProcessId -ne \$parent\) \{ \$r = 'mismatch' \}/.test(text), text.slice(text.indexOf('ParentProcessId') - 20, text.indexOf('ParentProcessId') + 80));
+    }
+    const parseK = devTools['parseKillOutcomes'];
+    if (typeof parseK === 'function') ok('21b. …and that answer is read as "mismatch", not "unknown"', parseK('5,mismatch\r\n').get(5) === 'mismatch');
+
+    // End to end through stop_server, with Windows simulated.
+    const asPlatform = async <T>(value: string, fn: () => Promise<T>): Promise<T> => {
+      const saved = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      Object.defineProperty(process, 'platform', { value, configurable: true });
+      try { return await fn(); } finally { Object.defineProperty(process, 'platform', saved); }
+    };
+    const NEVER = 2147483000; // above any pid_max: no real process can have this id
+    const realTerminate = deps.terminate;
+    const realState = deps.processState;
+    const opener21 = devTools['openProcessBinder'];
+    /**
+     * Starts a real server, then stops it with Windows simulated. The server's real
+     * descendants (on Linux, npm's children) are listed as Windows records too and
+     * are stopped only through pidfds this test took before the stop; the extra
+     * records use an id no process can have. `plan.trees` are the successive tables.
+     */
+    const stopSimulated = async (name: string, script: (root: number, real: Array<[number, number, string]>) => { trees: Array<Array<[number, number, string]>>; answer: (t: any) => string }) => {
+      const dir = project(name, { dev: 'node server.js' }, { 'server.js': listenJs });
+      const s = await startIn(dir);
+      const root = s.body?.pid as number;
+      await sleep(300);
+      const realTree = await deps.processTree(root);
+      const real: Array<[number, number, string]> = [...(realTree ?? [])].filter((p) => p !== root).map((p) => [p, realTree.table.get(p).ppid, String(realTree.starts.get(p))]);
+      const binder = await opener21();
+      const keys = new Map<number, string>();
+      for (const [p, , st] of real) if ((await binder.bind([{ pid: p, start: Number(st) }])).get(`${p}:${st}`) === 'bound') keys.set(p, `${p}:${st}`);
+      const plan = script(root, real);
+      let reads = 0;
+      const restore = replace({
+        processTree: async () => {
+          const rows = plan.trees[Math.min(reads++, plan.trees.length - 1)]!;
+          const table = new Map(rows.map(([p, pp, st]) => [p, { ppid: pp, start: st }]));
+          return Object.assign(new Set(rows.map(([p]) => p)), { starts: new Map(rows.map(([p, , st]) => [p, st])), table });
+        },
+        relatedProcesses: async () => ({ pids: [], complete: false, reason: 'Windows cannot list processes that detached themselves' }),
+        processState: (pid: number) => (pid === NEVER ? 'running' : realState(pid)),
+        terminate: async (targets: any[], ...rest: any[]) => {
+          const out = new Map<number, string>();
+          const roots = targets.filter((t) => t.root);
+          if (roots.length) for (const [p, o] of await realTerminate(roots, ...rest)) out.set(p, o);
+          for (const t of targets.filter((x) => !x.root)) {
+            const key = keys.get(t.pid);
+            if (key && t.pid !== NEVER) { const k = (await binder.kill([key])).get(key); await sleep(200); out.set(t.pid, k === 'signalled' || k === 'gone' ? 'stopped' : 'unverified'); }
+            else out.set(t.pid, plan.answer(t));
+          }
+          return out;
+        },
+      });
+      let r: any;
+      try { r = await asPlatform('win32', () => run({ action: 'stop_server', project: dir })); } finally { restore(); }
+      const rootEnded = await endsWithin(root);
+      const realGone = keys.size === 0 || [...(await binder.alive([...keys.values()])).values()].every((a) => a === false);
+      if ([...keys.values()].length) await binder.kill([...keys.values()]); // anything left: through this test's pidfds
+      binder.close();
+      if (!rootEnded) await sweep([root]);
+      return { r, rootEnded, realGone, said: `${r.verification?.status}: ${evidence(r).slice(0, 300)} | ${JSON.stringify(r.body?.stops?.[0]?.processes ?? null).slice(0, 300)}` };
+    };
+    const T1 = '133795000000000000', T2 = '133795000000500000';
+    // 21c. W1: X (created T1) is stopped; Windows gives its id to a new child of the server (T2), which runs on.
+    const w1 = await stopSimulated('w1', (root, real) => ({
+      trees: [[[root, 1, '1'], ...real, [NEVER, root, T1]], [[root, 1, '1'], ...real, [NEVER, root, T1]], [...real, [NEVER, root, T2]]],
+      answer: (t) => (String(t.start) === T1 ? 'stopped' : 'unverified'),
+    }));
+    ok('21c. (setup) the started server and its real children ended (stopped through pidfds)', w1.rootEnded && w1.realGone, w1.said);
+    ok('21c. W1: a later process given a stopped process\'s id is not reported ended: failed, named still running', !w1.r.success && w1.r.verification?.status === 'failed' && new RegExp(`still running \\(process(es)? [^)]*\\b${NEVER}\\b`).test(evidence(w1.r)), w1.said);
+    // 21d. W1b: Y has the recorded creation time but another parent; its stop answers "mismatch".
+    const w1b = await stopSimulated('w1b', (root, real) => ({
+      trees: [[[root, 1, '1'], ...real, [NEVER, root, T1]], [[root, 1, '1'], ...real, [NEVER, root, T1]], [...real, [NEVER, 4, T1]]],
+      answer: () => 'mismatch',
+    }));
+    ok('21d. (setup) the started server and its real children ended (stopped through pidfds)', w1b.rootEnded && w1b.realGone, w1b.said);
+    ok('21d. W1b: same creation time, another parent: not ended, not killed; unverifiable, naming it', w1b.r.success && w1b.r.verification?.status === 'unverifiable'
+      && new RegExp(`could not confirm by a handle that process ${NEVER} was the same process`).test(evidence(w1b.r))
+      && w1b.r.body?.stops?.[0]?.processes?.find((p: any) => p.pid === NEVER)?.terminated === 'unconfirmed', w1b.said);
+  } else {
+    console.log('  SKIP: 21, the Windows simulation runs on Linux only (it replaces process.platform)');
+  }
+
+  // ── 22. The search rounds (step 3, 2026-12-19) ──────────────────────────────
+  // D2a: a process found only by a later tree read is stopped, not left running.
+  // D2b: after the last round, one more search; if processes were still being started,
+  // the stop says the search is incomplete (never a clean claim).
+  console.log('\n--- 22. The search rounds: late tree finds, and the round limit ---');
+  if (process.platform === 'linux' && typeof replace === 'function' && typeof deps.relatedProcesses === 'function' && typeof deps.processTree === 'function') {
+    const realTree = deps.processTree;
+    const realRelated = deps.relatedProcesses;
+    const exitOf22 = (c: ReturnType<typeof spawn>) => exitedWithin(c, 3_000);
+    const ticksOf = (p: number) => procStart(p);
+
+    // 22a. D2a.
+    {
+      const dir = project('rounds-tree', { dev: 'node server.js' }, { 'server.js': listenJs });
+      await startIn(dir);
+      const x = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', TOKEN], { stdio: 'ignore' });
+      await sleep(300);
+      const xt = ticksOf(x.pid!);
+      let reads = 0;
+      const restore = replace({
+        relatedProcesses: async () => ({ pids: [], complete: true }),
+        processTree: async (root: number, ...rest: any[]) => {
+          const tree = await realTree(root, ...rest);
+          if (++reads < 3 || !tree || xt === undefined) return tree;
+          // From the first round on, a tree read also names X (a real process) as the server's, with its true
+          // parent (this test): since step 5 the parent recorded is re-checked when its pidfd is taken.
+          tree.add(x.pid!); tree.starts?.set(x.pid!, xt); tree.table?.set(x.pid!, { ppid: process.pid, start: xt });
+          return tree;
+        },
+      });
+      let r: any;
+      try { r = await run({ action: 'stop_server', project: dir }); } finally { restore(); }
+      const xEnded = await exitOf22(x);
+      ok('22a. D2a: a process first found by a later tree read is stopped (through its pidfd), and the stop is not failed', xEnded && r.success && r.verification?.status === 'unverifiable', `x ${xEnded ? 'ended' : 'RUNNING'}; ${r.verification?.status}: ${evidence(r).slice(0, 220)}`);
+      if (!xEnded) x.kill('SIGKILL');
+    }
+
+    // 22b. D2b: a process with the server's marker appears after every search.
+    {
+      const dir = project('rounds-cap', { dev: 'node server.js' }, { 'server.js': listenJs });
+      const s = await startIn(dir);
+      const root = s.body?.pid as number;
+      await sleep(300);
+      let marker: string | undefined;
+      try {
+        const env = fs.readFileSync(`/proc/${root}/environ`, 'latin1').split('\0');
+        marker = env.find((e) => e.startsWith(`${MARK}=`))?.slice(MARK.length + 1);
+      } catch { /* reported below */ }
+      ok('22b. (setup) the server\'s marker could be read for the test', !!marker);
+      const late: Array<ReturnType<typeof spawn>> = [];
+      const restore = replace({
+        relatedProcesses: async (...a: any[]) => {
+          const found = await realRelated(...a);
+          const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', TOKEN], { env: { ...process.env, [MARK]: marker }, detached: true, stdio: 'ignore' });
+          late.push(c);
+          await new Promise((res) => c.once('spawn', res));
+          return found;
+        },
+      });
+      let r: any;
+      try { r = await run({ action: 'stop_server', project: dir }); } finally { restore(); }
+      const ended = await Promise.all(late.map((c) => exitOf22(c)));
+      const said = `${late.length} late processes, ended: ${ended.map((e) => (e ? 'y' : 'n')).join('')}; ${r.verification?.status}: ${evidence(r).slice(0, 260)}`;
+      ok('22b. D2b: after the last round one more search runs, and what it found is stopped too', late.length >= 6 && ended.slice(0, late.length - 1).every(Boolean), said);
+      ok('22b. …and the stop says the search is incomplete (processes were still being started), never a clean claim', r.verification?.status === 'unverifiable' && /still being started/.test(evidence(r)) && /still being started/.test(String(r.body?.stops?.[0]?.searchIncomplete ?? '')), said);
+      for (const [i, c] of late.entries()) if (!ended[i]) c.kill('SIGKILL'); // through the handles this test holds
+    }
+    const left22 = await ownProcesses();
+    ok('22. no process of this test is left after section 22', left22.length === 0 || (await sweep(), (await ownProcesses()).length === 0), JSON.stringify(left22));
+  } else {
+    console.log('  SKIP: 22, needs Linux and the replaceable lookups');
+  }
+
+  // ── 23. A hung pidfd helper and the stop's deadline (step 4, 2026-12-19) ─────
+  // The helper answers its first question, then never again. With a 3 s budget and a 2 s
+  // grace, the stop must still give a definite result (never the sandbox's "outcome unknown").
+  console.log('\n--- 23. A hung pidfd helper within the stop\'s deadline ---');
+  if (process.platform === 'linux') {
+    const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-devown-hung-'));
+    // One process carrying TOKEN (so this test's own cleanup finds it): answers the probe, then never again.
+    const stubJs = "let n = 0; process.stdin.on('data', () => { if (n++ === 0) console.log(JSON.stringify({ pidfd: true })); }); setInterval(() => {}, 1000);";
+    fs.writeFileSync(path.join(stubDir, 'python3'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} -e ${JSON.stringify(stubJs)} ${TOKEN}-hung\n`, { mode: 0o755 });
+    const dir = project('hung-helper', { dev: 'node server.js' }, { 'server.js': listenJs });
+    const s = await startIn(dir);
+    const root = s.body?.pid as number;
+    const savedPath = process.env['PATH'];
+    process.env['JARVIS_TOOL_BUDGET_MEDIUM_MS'] = '3000';
+    process.env['JARVIS_TOOL_STOP_GRACE_MS'] = '2000';
+    const t0 = Date.now();
+    let r: any;
+    try {
+      process.env['PATH'] = `${stubDir}:${savedPath}`;
+      r = await run({ action: 'stop_server', project: dir });
+    } finally {
+      process.env['PATH'] = savedPath;
+      delete process.env['JARVIS_TOOL_BUDGET_MEDIUM_MS'];
+      delete process.env['JARVIS_TOOL_STOP_GRACE_MS'];
+    }
+    const took = Date.now() - t0;
+    ok('23. a helper that stops answering: the stop still ends with a definite result, within budget and grace', !/outcome unknown/i.test(r.output) && !!r.verification && took < 5_000 + 1_000, `${took} ms: ${r.output.slice(0, 220)}`);
+    await sleep(2_500); // the stop's own close() ends the stand-in through its handle
+    const leftStub = fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d)).filter((d) => { try { return fs.readFileSync(`/proc/${d}/cmdline`, 'latin1').includes(`${TOKEN}-hung`); } catch { return false; } });
+    ok('23. …and the stand-in helper is not left running', leftStub.length === 0, JSON.stringify(leftStub));
+    if (!(await endsWithin(root, 1_000))) await sweep([root]);
+    await sweep();
+    fs.rmSync(stubDir, { recursive: true, force: true });
+  } else {
+    console.log('  SKIP: 23, the pidfd helper is Linux only');
+  }
+
+  // ── 24. Attribution re-checked on the pinned process (step 5, 2026-12-19) ─────
+  // A process found by a search (tree: its parent; group: its process group; marker: the
+  // server's start marker) is bound only if, once its pidfd is held, at least one of the
+  // reasons it was taken still holds. A later process given its id (even in the same tick)
+  // lacks them, so it is never bound and never stopped.
+  console.log('\n--- 24. Attribution re-checked on the pinned process ---');
+  const opener24 = devTools['openProcessBinder'];
+  if (process.platform === 'linux' && typeof opener24 === 'function') {
+    const binder = await opener24();
+    const kids: Array<ReturnType<typeof spawn>> = [];
+    const mk = (env?: Record<string, string>, detached = false) => { const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', TOKEN], { stdio: 'ignore', detached, ...(env ? { env: { ...process.env, ...env } } : {}) }); kids.push(c); return c; };
+    try {
+      const b = mk();
+      const marked = mk({ [MARK]: 'ab'.repeat(16) }, true);
+      await sleep(400);
+      const bs = procStart(b.pid!)!, ms = procStart(marked.pid!)!;
+      const bind1 = async (p: number, st: number, checks?: any) => (await binder.bind([{ pid: p, start: st, ...(checks ? { checks } : {}) }])).get(`${p}:${st}`);
+      ok('24a. its parent is not the one recorded: not bound ("unattributed")', await bind1(b.pid!, bs, { ppid: 1 }) === 'unattributed');
+      ok('24a. …the recorded parent: bound', await bind1(b.pid!, bs, { ppid: process.pid }) === 'bound');
+      ok('24b. the marker searched is not in its environment: not bound', await bind1(marked.pid!, ms, { marker: [MARK, 'cd'.repeat(16)] }) === 'unattributed');
+      ok('24b. …its own process group (detached): bound', await bind1(marked.pid!, ms, { pgid: marked.pid! }) === 'bound');
+      const marked2 = mk({ [MARK]: 'ef'.repeat(16) }, true);
+      await sleep(400);
+      const m2s = procStart(marked2.pid!)!;
+      ok('24b. another group recorded: not bound', await bind1(marked2.pid!, m2s, { pgid: 999_999 }) === 'unattributed');
+      ok('24b. …the marker it carries: bound', await bind1(marked2.pid!, m2s, { marker: [MARK, 'ef'.repeat(16)] }) === 'bound');
+    } finally {
+      binder?.close();
+      for (const c of kids) c.kill('SIGKILL'); // through the handles this test holds
+    }
+
+    // 24c. In a stop: the marker search names X (real, without the marker, in its own group),
+    // as a stale read would. X keeps its start ticks, so only the attribution re-check stops it being taken.
+    if (typeof replace === 'function' && typeof deps.relatedProcesses === 'function') {
+      const realRelated = deps.relatedProcesses;
+      const x = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', TOKEN], { stdio: 'ignore', detached: true });
+      await sleep(400);
+      const xt = procStart(x.pid!)!;
+      const dir = project('attribution', { dev: 'node server.js' }, { 'server.js': listenJs });
+      await startIn(dir);
+      const restore = replace({
+        relatedProcesses: async (...a: any[]) => {
+          const found = await realRelated(...a);
+          return { ...found, pids: [...found.pids, x.pid], starts: { ...(found.starts ?? {}), [x.pid!]: xt }, via: { ...(found.via ?? {}), [x.pid!]: 'marker' } };
+        },
+      });
+      let r: any;
+      try { r = await run({ action: 'stop_server', project: dir }); } finally { restore(); }
+      const xRuns = !(await exitedWithin(x, 1_500));
+      const said = `x ${xRuns ? 'runs' : 'STOPPED'}; ${r.verification?.status}: ${evidence(r).slice(0, 260)}`;
+      ok('24c. a process named by a search whose reason no longer holds is never stopped', xRuns, said);
+      ok('24c. …and it is not claimed: unverifiable, naming it as not shown to be the same process', r.verification?.status === 'unverifiable' && new RegExp(`could not confirm by a handle that process ${x.pid} was the same process`).test(evidence(r)), said);
+      x.kill('SIGKILL'); // through the handle this test holds
+    }
+    const left24 = await ownProcesses();
+    ok('24. no process of this test is left after section 24', left24.length === 0 || (await sweep(), (await ownProcesses()).length === 0), JSON.stringify(left24));
+  } else {
+    console.log('  SKIP: 24, the pidfd helper is Linux only');
+  }
+
+  // ── 25. Windows lifetimes: children made just before their parent ended (step 6, 2026-12-19) ──
+  // The started process's lifetime ends when Node saw it exit (Node holds its handle until then, so
+  // Windows gives its id to no other process before). A known process that has ended keeps a lifetime
+  // too (from its creation to the last moment it was certainly running), so its children are found.
+  console.log('\n--- 25. Windows lifetimes: children made just before their parent ended ---');
+  {
+    const ft = devTools['filetimeFromMs'];
+    ok('25a. filetimeFromMs exists', typeof ft === 'function');
+    if (typeof ft === 'function') ok('25a. …the Unix epoch and one second after, as FILETIME digits', ft(0) === '116444736000000000' && ft(1000) === '116444736010000000', `${ft(0)} ${ft(1000)}`);
+    const later = devTools['windowsRootAliveAt'];
+    ok('25b. windowsRootAliveAt exists', typeof later === 'function');
+    if (typeof later === 'function') {
+      ok('25b. the started process\'s lifetime ends when Node saw it exit, if that is later than the last table read', later({ aliveAt: '1000', exitedAt: '5000' }) === '5000' && later({ aliveAt: '6000', exitedAt: '5000' }) === '6000' && later({ aliveAt: '1000' }) === '1000' && later({}) === undefined);
+    }
+    const tf = devTools['treeFrom'];
+    if (typeof tf === 'function') {
+      const table = (rows: Array<[number, number, string]>) => new Map(rows.map(([p, pp, s]) => [p, { ppid: pp, start: s }]));
+      // Root 100 exited (created 500, seen running until 3000). Known process K=200 (created 1000) ended; certainly running until 2000.
+      const dead = new Map([[200, { start: '1000', until: '2000' }]]);
+      const rows: Array<[number, number, string]> = [[201, 200, '1500'], [202, 200, '2500'], [203, 201, '1600']];
+      const got = [...tf(table(rows), 100, { rootExited: true, rootCreated: '500', rootAliveAt: '3000', deadParents: dead })].sort();
+      ok('25c. a child of an ended known process, made in its lifetime, is found, and what it started', JSON.stringify(got) === '[201,203]', JSON.stringify(got));
+      const reused = [...tf(table([...rows, [200, 4, '1200']]), 100, { rootExited: true, rootCreated: '500', rootAliveAt: '3000', deadParents: dead })].sort();
+      ok('25c. …not one made after a later process took its id', !reused.includes(201) && !reused.includes(202), JSON.stringify(reused));
+      const alive = [...tf(table([...rows, [200, 4, '1000']]), 100, { rootExited: true, rootCreated: '500', rootAliveAt: '3000', deadParents: dead })].sort();
+      ok('25c. …and none through a parent that still runs but is not the server\'s', !alive.includes(201), JSON.stringify(alive));
+      const nodead = [...tf(table(rows), 100, { rootExited: true, rootCreated: '500', rootAliveAt: '3000' })].sort();
+      ok('25c. without that lifetime, none (as before)', nodead.length === 0, JSON.stringify(nodead));
+    }
+
+    // 25d. With Windows simulated: after JARVIS stopped K through its handle, later tree reads get K's lifetime.
+    if (process.platform === 'linux' && typeof replace === 'function') {
+      const NEVER = 2147483000;
+      const realTerminate = deps.terminate;
+      const realState = deps.processState;
+      const dir = project('lifetimes', { dev: 'node server.js' }, { 'server.js': listenJs });
+      const s = await startIn(dir);
+      const root = s.body?.pid as number;
+      await sleep(300);
+      const realTree = await deps.processTree(root);
+      const real: Array<[number, number, string]> = [...(realTree ?? [])].filter((p) => p !== root).map((p) => [p, realTree.table.get(p).ppid, String(realTree.starts.get(p))]);
+      const binder = await devTools['openProcessBinder']();
+      const keys = new Map<number, string>();
+      for (const [p, , st] of real) if ((await binder.bind([{ pid: p, start: Number(st) }])).get(`${p}:${st}`) === 'bound') keys.set(p, `${p}:${st}`);
+      const seen: any[] = [];
+      let reads = 0;
+      let kStopped = false;
+      const saved = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      const restore = replace({
+        processTree: async (_root: number, _signal: any, _read: any, extra: any) => {
+          seen.push(extra?.deadParents ? [...extra.deadParents.entries()] : null);
+          const rows: Array<[number, number, string]> = reads++ < 2 ? [[root, 1, '1'], ...real, [NEVER, root, '133795000000000000']] : [...real];
+          const table = Object.assign(new Map(rows.map(([p, pp, st]) => [p, { ppid: pp, start: st }])), { readAt: '133795000100000000' });
+          return Object.assign(new Set(rows.map(([p]) => p)), { starts: new Map(rows.map(([p, , st]) => [p, st])), table });
+        },
+        relatedProcesses: async () => ({ pids: [], complete: false, reason: 'Windows cannot list processes that detached themselves' }),
+        processState: (pid: number) => (pid === NEVER ? (kStopped ? 'gone' : 'running') : realState(pid)),
+        terminate: async (targets: any[], ...rest: any[]) => {
+          const out = new Map<number, string>();
+          const roots = targets.filter((t) => t.root);
+          if (roots.length) for (const [p, o] of await realTerminate(roots, ...rest)) out.set(p, o);
+          for (const t of targets.filter((x) => !x.root)) {
+            const key = keys.get(t.pid);
+            if (key) { await binder.kill([key]); await sleep(200); }
+            if (t.pid === NEVER) kStopped = true;
+            out.set(t.pid, 'stopped');
+          }
+          return out;
+        },
+      });
+      let r: any;
+      try {
+        Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+        r = await run({ action: 'stop_server', project: dir });
+      } finally { Object.defineProperty(process, 'platform', saved); restore(); }
+      const k = seen.slice(2).find((d) => d && d.some(([p]: [number]) => p === NEVER));
+      ok('25d. after K was stopped through its handle, a later tree read is given K\'s lifetime (creation to a moment it certainly ran)', !!k && k.find(([p]: [number]) => p === NEVER)?.[1]?.start === '133795000000000000' && /^\d+$/.test(String(k.find(([p]: [number]) => p === NEVER)?.[1]?.until)),
+        `${JSON.stringify(seen).slice(0, 300)} | ${r?.verification?.status}`);
+      if ([...keys.values()].length) await binder.kill([...keys.values()]);
+      binder.close();
+      if (!(await endsWithin(root, 1_000))) await sweep([root]);
+    }
+  }
+
+  // ── 26. A failed stop keeps its per-process result (A9, protected registry, 2026-12-19) ──
+  console.log('\n--- 26. A failed stop keeps its per-process result ---');
+  if (typeof replace === 'function') {
+    const dir = project('failed-details', { dev: 'node server.js' }, { 'server.js': listenJs });
+    const s = await startIn(dir);
+    const root = s.body?.pid as number;
+    const restore = replace({ killTree: async () => {}, terminate: async () => new Map() });
+    let r: any;
+    try { r = await run({ action: 'stop_server', project: dir }); } finally { restore(); }
+    let d: any;
+    try { d = JSON.parse((r as any).details ?? ''); } catch { /* reported below */ }
+    const st = d?.stops?.[0];
+    ok('26. a failed stop: the caller still gets each process and the cleanup levels (details)', !r.success && r.verification?.status === 'failed' && Array.isArray(st?.processes)
+      && st?.processes?.some((p: any) => p.role === 'root' && p.terminated === 'running') && st?.trackedCleanupVerified === false && Array.isArray(st?.stillRunning) && st.stillRunning.includes(root),
+      `${r.verification?.status} | ${String((r as any).details).slice(0, 200)}`);
+    await run({ action: 'stop_server', project: dir }).catch(() => undefined);
+    if (!(await endsWithin(root, 3_000))) await sweep([root]);
   }
 } catch (err) {
   console.error('  FAIL: the test stopped:', err);
@@ -883,12 +1892,13 @@ try {
   for (const p of [...new Set([...(await servers()).map((s: any) => s.pid), ...startedPids])]) {
     await run({ action: 'stop_server', pid: p }).catch(() => undefined);
   }
-  // Last resort, whatever the code under test did: every process this test started or
-  // recorded (servers' own children are not JARVIS servers, so stop_server refuses them).
-  for (const p of startedPids) {
-    if (process.platform !== 'win32') { try { process.kill(-p, 'SIGKILL'); } catch { /* not a group, or gone */ } }
-    try { process.kill(p, 'SIGKILL'); } catch { /* gone */ }
-  }
+  // Last resort, whatever the code under test did: this test's own processes, found by
+  // TOKEN and stopped identity-checked (never by a bare id: one that ended may be another
+  // program's now; a Windows CI runner was lost after a cleanup that did that, 2026-12-17).
+  await sweep();
+  let left = await ownProcesses();
+  for (let i = 0; i < 50 && left.length; i++) { await sleep(100); left = await ownProcesses(); }
+  ok('no process of this test is left running', left.length === 0, JSON.stringify(left));
   try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* Windows: a child may still hold it */ }
 }
 
