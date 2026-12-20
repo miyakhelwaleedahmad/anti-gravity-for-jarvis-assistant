@@ -324,5 +324,7 @@ const CAPABILITIES = JSON.stringify({ success: true, groups: ['apps', 'browser',
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
-fs.rmSync(workspace, { recursive: true, force: true });
+// Leave the folder before removing it (Windows refuses to remove the current folder: EBUSY, CI 2026-12-20).
+process.chdir(os.tmpdir());
+try { fs.rmSync(workspace, { recursive: true, force: true }); } catch { /* a temp folder; the OS cleans it */ }
 process.exit(failed > 0 ? 1 : 0);
