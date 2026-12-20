@@ -132,7 +132,16 @@ const listen = async (port = 0): Promise<net.Server> => {
   return s;
 };
 const portOf = (s: net.Server) => (s.address() as net.AddressInfo).port;
-const freePort = async () => { const s = await listen(); const p = portOf(s); await new Promise((r) => s.close(r)); return p; };
+// A port is free only when picked; the kernel can give the same port to two picks in a row
+// (seen in CI: one test server then listened twice on it and exited with EADDRINUSE), so a port
+// already handed out in this run is never handed out again.
+const handedOut = new Set<number>();
+const freePort = async (): Promise<number> => {
+  for (;;) {
+    const s = await listen(); const p = portOf(s); await new Promise((r) => s.close(r));
+    if (!handedOut.has(p)) { handedOut.add(p); return p; }
+  }
+};
 function project(name: string, scripts: Record<string, string>, files: Record<string, string> = {}): string {
   const dir = path.join(projects, name);
   fs.mkdirSync(dir, { recursive: true });
