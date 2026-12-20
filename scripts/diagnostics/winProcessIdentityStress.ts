@@ -43,6 +43,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFile, spawn, type ChildProcess } from 'child_process';
 import { promisify } from 'util';
+import { isProtectedSystemPath } from '../../core/workspaceRoot.js';
 
 const OUT = path.resolve(process.env['WIN_DIAG_OUT'] ?? 'win-process-identity');
 const SERVERS = Math.max(1, Number(process.env['WIN_DIAG_SERVERS'] ?? 40));
@@ -51,7 +52,12 @@ const FORBIDDEN_PORT = 9000; // the real JARVIS's port: never used here
 
 // A scratch JARVIS environment, set up as tests/devServerOwnershipTest.ts does: nothing of the real JARVIS is
 // read or written. The real path (Windows can give the temp folder a short 8.3 name), as the test uses.
-const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-win-identity-')));
+// On Windows the user's temp folder is under AppData, which JARVIS treats as a system folder and refuses to run
+// scripts in (run #2: all 40 starts "project path rejected"). tests/runAll.ts then gives the tests a folder of
+// their own in the home folder; the same one is used here. JARVIS's own rules are unchanged.
+const tempRoot = isProtectedSystemPath(os.tmpdir()) ? path.join(os.homedir(), '.jarvis-test-tmp') : os.tmpdir();
+fs.mkdirSync(tempRoot, { recursive: true });
+const base = fs.realpathSync(fs.mkdtempSync(path.join(tempRoot, 'jarvis-win-identity-')));
 const workspace = path.join(base, 'jarvis');
 const projects = path.join(base, 'projects');
 for (const dir of [workspace, path.join(workspace, 'memory'), path.join(workspace, 'data'), projects]) fs.mkdirSync(dir, { recursive: true });
