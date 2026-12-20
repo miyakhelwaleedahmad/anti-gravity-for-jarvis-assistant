@@ -19,6 +19,13 @@
  *   E4  Processes that ended: spawned, stopped through their own handle, then
  *       looked up (exit code and signal recorded).
  *
+ * Setup (2026-12-20 correction): as tests/devServerOwnershipTest.ts sets it up:
+ * a real-path scratch folder, the same JARVIS_* settings, the working folder in
+ * the scratch workspace, all tools registered, and the dev tool called through
+ * toolRegistryV2.execute() with approvals answered yes. E1 is INVALID unless
+ * every configured server started, gave its id and was stopped: only then were
+ * ids recorded as exited servers, and only then are children spawned for it.
+ *
  * Safety: only processes it starts (scratch `node` servers on free local ports,
  * never 9000, and idle `node` children); each is stopped through its own Node
  * handle or the dev tool's checked stop_server, never by a bare id; leftovers are
@@ -42,18 +49,31 @@ const SERVERS = Math.max(1, Number(process.env['WIN_DIAG_SERVERS'] ?? 40));
 const ROUNDS = Math.max(1, Number(process.env['WIN_DIAG_ROUNDS'] ?? 20));
 const FORBIDDEN_PORT = 9000; // the real JARVIS's port: never used here
 
-// A scratch JARVIS environment, as the tests set one up: nothing of the real JARVIS is read or written.
-const base = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-win-identity-'));
+// A scratch JARVIS environment, set up as tests/devServerOwnershipTest.ts does: nothing of the real JARVIS is
+// read or written. The real path (Windows can give the temp folder a short 8.3 name), as the test uses.
+const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-win-identity-')));
 const workspace = path.join(base, 'jarvis');
 const projects = path.join(base, 'projects');
 for (const dir of [workspace, path.join(workspace, 'memory'), path.join(workspace, 'data'), projects]) fs.mkdirSync(dir, { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
 process.env['JARVIS_DATA_ROOT'] = workspace;
 process.env['JARVIS_PROJECT_DIRS'] = base;
+process.env['JARVIS_LEVEL2_POLICY'] = 'ask';
 process.env['JARVIS_DEV_SERVER_START_MS'] = '15000';
+// It calls the dev tool more than 20 times a minute (the level-2 limit), as the test does.
+process.env['JARVIS_TOOL_RATE_LIMITS'] = '0,0,0,0,0';
+// Not set: JARVIS_TEST_DEPS. The test sets it to replace lookups; nothing is replaced here, and it has no effect
+// outside tests/ anyway (replaceDevToolDeps refuses).
 fs.mkdirSync(OUT, { recursive: true });
+process.chdir(workspace);
 
+const { registerAllTools } = await import('../../core/tools/index.js');
+const { toolRegistryV2 } = await import('../../core/toolRegistryV2.js');
+const { approvalGate } = await import('../../security/approvalGate.js');
 const dev: Record<string, any> = await import('../../tools/devTools.js');
+registerAllTools();
+// A stop is level 2 and would wait for an answer; the test answers yes the same way.
+(approvalGate as unknown as { requestApproval: (...a: unknown[]) => Promise<boolean> }).requestApproval = async () => true;
 const processTree = dev['devToolDeps'].processTree as (pid: number) => Promise<(Set<number> & { starts?: Map<number, unknown>; table?: Map<number, { ppid: number; start?: unknown; startError?: string }> }) | undefined>;
 const parse = dev['parseWin32ProcessTable'] as (text: string) => Map<number, { ppid: number; start?: string; startError?: string }>;
 const WIN32_PROCESSES = dev['WIN32_PROCESSES'] as string;
@@ -116,55 +136,104 @@ async function freePort(): Promise<number> {
     if (p !== FORBIDDEN_PORT && !usedPorts.has(p)) { usedPorts.add(p); return p; }
   }
 }
-async function devCall(args: Record<string, unknown>): Promise<any> {
-  try { return JSON.parse(await dev['devTool'].execute(args)); } catch (err) { return { success: false, error: (err as Error).name }; }
+// The dev tool through the registry, as the test calls it. The body is the tool's JSON: in its output, or, when
+// the registry's check failed (VERIFICATION_FAILED), in `details`.
+async function devCall(args: Record<string, unknown>): Promise<{ success: boolean; status?: string; body: any; text: string }> {
+  try {
+    const r = await toolRegistryV2.execute('dev', args) as { success: boolean; output: string; details?: string; error?: string; verification?: { status?: string } };
+    let body: any = null;
+    for (const raw of [r.output, r.details]) { if (body || typeof raw !== 'string') continue; try { body = JSON.parse(raw); } catch { /* a sentence */ } }
+    return { success: r.success, status: r.verification?.status, body, text: [body?.error, r.error, r.output].filter((x) => typeof x === 'string').join(' ') };
+  } catch (err) {
+    return { success: false, body: null, text: `thrown ${(err as Error).name}` };
+  }
+}
+
+// Why a server start failed, as a category only: the message itself (paths, ports, ids) is never recorded.
+type StartOutcome = 'started' | 'project path rejected' | 'package file missing' | 'script missing or rejected' | 'port already occupied'
+  | 'process-list lookup failed' | 'process spawn failed' | 'started but verification failed' | 'unexpected error';
+function startOutcome(r: Awaited<ReturnType<typeof devCall>>): { outcome: StartOutcome; detail?: string; pid?: number } {
+  const pid = typeof r.body?.pid === 'number' ? r.body.pid : undefined;
+  if (pid !== undefined && r.status !== 'failed' && r.success) return { outcome: 'started', detail: r.status ?? 'unknown', pid };
+  if (pid !== undefined) {
+    return { outcome: 'started but verification failed', detail: /stopped at once/.test(r.text) ? 'exited at once' : /no port of its own/.test(r.text) ? 'no port of its own' : 'other' };
+  }
+  const s = r.text;
+  if (/only in the project folders|characters a folder name/.test(s)) return { outcome: 'project path rejected' };
+  if (/has no package\.json/.test(s)) return { outcome: 'package file missing' };
+  if (/script|second copy/i.test(s)) return { outcome: 'script missing or rejected' };
+  if (/already in use/.test(s)) return { outcome: 'port already occupied' };
+  if (/process list|list processes|listeners|netstat/i.test(s)) return { outcome: 'process-list lookup failed' };
+  if (/did not start|spawn|ENOENT|EACCES/.test(s)) return { outcome: 'process spawn failed' };
+  return { outcome: 'unexpected error', detail: /ran out|TIMEOUT/.test(s) ? 'time ran out' : /Refused by safety policy/.test(s) ? 'registry refused' : /thrown/.test(s) ? 'exception' : 'other' };
 }
 
 const summary: Record<string, unknown> = { platform: process.platform, servers: SERVERS, rounds: ROUNDS };
 let leftovers = 0;
 try {
   // ── E1: reused ids (H1) ──
-  console.log(`E1: ${SERVERS} servers started and stopped, then ${ROUNDS} rounds of children`);
+  console.log(`E1: ${SERVERS} servers started and stopped, then (only if all were) ${ROUNDS} rounds of children`);
   const serverIds = new Set<number>();
-  let startsFailed = 0;
+  const startOutcomes = new Map<string, number>();
+  const stopOutcomes = new Map<string, number>();
+  let fullyCycled = 0;
   for (let i = 0; i < SERVERS; i++) {
     const dir = path.join(projects, `s${i}`);
     fs.mkdirSync(dir, { recursive: true });
     const port = await freePort();
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: `s${i}`, version: '1.0.0', private: true, scripts: { dev: 'node server.js' } }));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: `s${i}`, version: '1.0.0', private: true, scripts: { dev: 'node server.js' } }, null, 2));
     fs.writeFileSync(path.join(dir, 'server.js'), `require('http').createServer((q, s) => s.end('ok')).listen(${port}, '127.0.0.1', () => console.log('ready on http://localhost:${port}'));`);
-    const s = await devCall({ action: 'start_server', project: dir, script: 'dev', port });
-    const pid = typeof s.pid === 'number' ? s.pid : undefined;
-    if (pid !== undefined) serverIds.add(pid); else startsFailed++;
-    const st = await devCall({ action: 'stop_server', project: dir });
-    record({ kind: 'server', i, started: s.success === true, recorded: pid !== undefined, stopped: st.success === true });
-  }
-  summary['e1ServersRecorded'] = serverIds.size;
-  summary['e1ServerStartsWithoutId'] = startsFailed;
-
-  let e1Children = 0, collisions = 0, treeMissWithCollision = 0, treeMissWithoutCollision = 0, collisionStartPresent = 0;
-  const e1TableMiss = new Map<string, number>();
-  for (let round = 0; round < ROUNDS; round++) {
-    const size = [1, 5, 20][round % 3]!;
-    const batch = Array.from({ length: size }, () => idle());
-    const spawnedAt = Date.now();
-    await sleep(300);
-    const table = await readTable('E1');
-    for (const c of batch) {
-      e1Children++;
-      const pid = c.pid;
-      const collided = pid !== undefined && serverIds.has(pid);
-      const tree = pid === undefined ? undefined : await processTree(pid);
-      const treeStart = pid === undefined ? undefined : tree?.starts?.get(pid);
-      const tableReason = reason(table, pid);
-      if (tableReason) e1TableMiss.set(tableReason, (e1TableMiss.get(tableReason) ?? 0) + 1);
-      if (collided) { collisions++; if (treeStart === undefined) treeMissWithCollision++; else collisionStartPresent++; }
-      else if (treeStart === undefined) treeMissWithoutCollision++;
-      record({ kind: 'e1', round, size, pid, collided, treeStart: treeStart !== undefined, tableStart: !tableReason, tableReason: tableReason ?? null, msAfterSpawn: Date.now() - spawnedAt });
+    const s = startOutcome(await devCall({ action: 'start_server', project: dir, script: 'dev', port }));
+    const key = s.detail ? `${s.outcome} (${s.detail})` : s.outcome;
+    startOutcomes.set(key, (startOutcomes.get(key) ?? 0) + 1);
+    let stopResult = 'not attempted (nothing started)';
+    if (s.outcome === 'started' || s.outcome === 'started but verification failed') {
+      const st = await devCall({ action: 'stop_server', project: dir });
+      stopResult = st.success ? `stopped (${st.status ?? 'unknown'})` : /started no server/.test(st.text) ? 'already gone' : 'stop failed';
     }
-    for (const c of batch) record({ kind: 'e1-exit', pid: c.pid, ...(await stop(c)) });
+    stopOutcomes.set(stopResult, (stopOutcomes.get(stopResult) ?? 0) + 1);
+    // The id comes from the start's own result. It counts only when the start succeeded and the stop worked, and the
+    // server is no longer among the running ones (a stopped server leaves that list): then its id is free for reuse.
+    const pid = s.pid;
+    const listed = await devCall({ action: 'servers' });
+    const stillListed = Array.isArray(listed.body?.servers) && listed.body.servers.some((x: { pid?: number }) => x.pid === pid);
+    const ok = s.outcome === 'started' && stopResult.startsWith('stopped') && pid !== undefined && !stillListed;
+    if (ok) { serverIds.add(pid!); fullyCycled++; }
+    record({ kind: 'server', i, start: s.outcome, startDetail: s.detail ?? null, stop: stopResult, idRecorded: pid !== undefined, stillListed, cycled: ok });
   }
-  Object.assign(summary, { e1Children, collisions, treeMissWithCollision, treeMissWithoutCollision, collisionStartPresent, e1TableMiss: Object.fromEntries(e1TableMiss) });
+  const e1Valid = fullyCycled === SERVERS && serverIds.size === SERVERS;
+  Object.assign(summary, {
+    e1Status: e1Valid ? 'VALID' : 'INVALID', e1ServersFullyCycled: fullyCycled, e1ServersRequired: SERVERS, e1DistinctIds: serverIds.size,
+    e1StartOutcomes: Object.fromEntries(startOutcomes), e1StopOutcomes: Object.fromEntries(stopOutcomes),
+  });
+
+  if (!e1Valid) {
+    console.log(`E1 INVALID: ${fullyCycled} of ${SERVERS} servers started, gave an id and stopped; the reused-id rounds were not run`);
+  } else {
+    let e1Children = 0, collisions = 0, treeMissWithCollision = 0, treeMissWithoutCollision = 0, collisionStartPresent = 0;
+    const e1TableMiss = new Map<string, number>();
+    for (let round = 0; round < ROUNDS; round++) {
+      const size = [1, 5, 20][round % 3]!;
+      const batch = Array.from({ length: size }, () => idle());
+      const spawnedAt = Date.now();
+      await sleep(300);
+      const table = await readTable('E1');
+      for (const c of batch) {
+        e1Children++;
+        const pid = c.pid;
+        const collided = pid !== undefined && serverIds.has(pid);
+        const tree = pid === undefined ? undefined : await processTree(pid);
+        const treeStart = pid === undefined ? undefined : tree?.starts?.get(pid);
+        const tableReason = reason(table, pid);
+        if (tableReason) e1TableMiss.set(tableReason, (e1TableMiss.get(tableReason) ?? 0) + 1);
+        if (collided) { collisions++; if (treeStart === undefined) treeMissWithCollision++; else collisionStartPresent++; }
+        else if (treeStart === undefined) treeMissWithoutCollision++;
+        record({ kind: 'e1', round, size, pid, collided, treeStart: treeStart !== undefined, tableStart: !tableReason, tableReason: tableReason ?? null, msAfterSpawn: Date.now() - spawnedAt });
+      }
+      for (const c of batch) record({ kind: 'e1-exit', pid: c.pid, ...(await stop(c)) });
+    }
+    Object.assign(summary, { e1Children, collisions, treeMissWithCollision, treeMissWithoutCollision, collisionStartPresent, e1TableMiss: Object.fromEntries(e1TableMiss) });
+  }
 
   // ── E2: start-time reads by delay, batch size and parallel reads (H2) ──
   console.log('E2: delays 0/50/300/1000 ms, batches 1/5/20, 0 or 2 reads at once');
@@ -204,7 +273,7 @@ try {
   for (const c of children) await stop(c);
   leftovers = children.filter((c) => c.exitCode === null && c.signalCode === null).length;
   const servers = await devCall({ action: 'servers' });
-  const running = Array.isArray(servers.servers) ? servers.servers.filter((s: { running?: boolean }) => s.running).length : 0;
+  const running = Array.isArray(servers.body?.servers) ? servers.body.servers.filter((s: { running?: boolean }) => s.running).length : 0;
   summary['leftoverChildren'] = leftovers;
   summary['leftoverServers'] = running;
   // ── E3: the list reads (H3) ──
@@ -217,10 +286,12 @@ try {
   await new Promise<void>((r) => events.end(() => r()));
   fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(summary, null, 2));
   const s = summary as Record<string, any>;
-  const verdict = s.collisions === undefined ? 'E1 did not finish'
-    : s.collisions === 0 ? 'H1 inconclusive: no id collided with a recorded server id'
-    : s.treeMissWithoutCollision === 0 && s.collisionStartPresent === 0 ? 'H1 supported: every collision lost its start through processTree, and nothing else did'
-    : 'H1 refuted or incomplete: see treeMissWithoutCollision and collisionStartPresent';
+  const verdict = s.e1Status !== 'VALID'
+    ? `INVALID: the prerequisite failed (${s.e1ServersFullyCycled ?? 0} of ${SERVERS} servers started, gave an id and stopped); the reused-id experiment was not conducted`
+    : s.collisions === undefined ? 'INVALID: E1 did not finish'
+    : s.collisions === 0 ? 'INCONCLUSIVE: the experiment ran, but no child id collided with a recorded server id'
+    : s.treeMissWithoutCollision === 0 && s.collisionStartPresent === 0 ? 'H1 SUPPORTED: every collision lost its start time through processTree, and nothing else did'
+    : 'H1 REFUTED: a start time was lost without a collision, or a collision kept its start time';
   const md = [
     '# Windows process-identity experiment', '',
     `Platform: ${process.platform}. Duration: ${s.seconds} s.`, '',
@@ -229,6 +300,7 @@ try {
   ].join('\n');
   fs.writeFileSync(path.join(OUT, 'summary.md'), md);
   console.log(md);
+  process.chdir(os.tmpdir()); // Windows refuses to remove the current folder (EBUSY)
   try { fs.rmSync(base, { recursive: true, force: true }); } catch { /* scratch folder */ }
 }
 // Fails only when the experiment itself is unsafe or broken: a process it started still runs.
