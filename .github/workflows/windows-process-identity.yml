@@ -1,0 +1,36 @@
+# Windows process-identity experiment (owner-approved, 2026-12-20).
+# Diagnostics only: runs scripts/diagnostics/winProcessIdentityStress.ts and keeps
+# its measurements as an artifact, also when nothing fails. Separate from ci.yml.
+name: windows-process-identity
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/win-process-identity-experiment']
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Process-identity experiment
+        env:
+          WIN_DIAG_OUT: win-process-identity
+        run: npx tsx scripts/diagnostics/winProcessIdentityStress.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: win-process-identity
+          path: win-process-identity/
+          if-no-files-found: warn
