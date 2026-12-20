@@ -31,6 +31,7 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
+import { freePort } from './chromeHelper.js'; // never hands out the same port twice
 
 // ── Openers: recorded and replaced before JARVIS's modules load ──────────────
 const childProcess = createRequire(import.meta.url)('child_process');
@@ -83,13 +84,6 @@ async function load<T>(spec: string): Promise<T | undefined> {
   try { return (await import(spec)) as T; } catch (err) { console.error(`  (cannot load ${spec}: ${(err as Error).message.split('\n')[0]})`); return undefined; }
 }
 
-const freePort = async (): Promise<number> => {
-  const s = net.createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
-  const p = (s.address() as net.AddressInfo).port;
-  await new Promise<void>((r) => s.close(() => r()));
-  return p;
-};
 const answers = (port: number) => fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1_000) }).then((r) => r.ok).catch(() => false);
 
 // ── A fake Chrome: DevTools HTTP endpoints and the browser WebSocket ────────

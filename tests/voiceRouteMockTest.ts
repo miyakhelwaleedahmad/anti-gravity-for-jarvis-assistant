@@ -29,6 +29,7 @@
 import { createRequire, syncBuiltinESMExports } from 'module';
 import * as net from 'net';
 import { promisify } from 'util';
+import { freePort } from './chromeHelper.js'; // never hands out the same port twice
 
 // Child processes, recorded (not replaced) before JARVIS's modules load.
 const childProcess = createRequire(import.meta.url)('child_process');
@@ -64,7 +65,6 @@ function isBrowserLaunch(cmd: string): boolean {
   });
 }
 
-const freePort = async () => { const s = net.createServer(); await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r())); const p = (s.address() as net.AddressInfo).port; await new Promise<void>((r) => s.close(() => r())); return p; };
 const TOKEN = 'test-bridge-token-voice-route-0123456789';
 // Set before the bridge loads; .env does not override them (the owner's PC).
 process.env['BRIDGE_HOST'] = '127.0.0.1';

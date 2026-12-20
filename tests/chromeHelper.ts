@@ -73,12 +73,18 @@ export function pwshMissingReason(): string {
     + 'open a new CMD window and check with: pwsh -v. Or set JARVIS_TEST_PWSH to the full path of pwsh.exe.';
 }
 
+// A port is free only when picked, and the kernel can give the same port to two picks in a row,
+// so a port already handed out in this process is never handed out again (a test that picks two
+// ports would otherwise, rarely, get one port twice).
+const handedOut = new Set<number>();
 export async function freePort(): Promise<number> {
-  const s = net.createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
-  const port = (s.address() as net.AddressInfo).port;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
+  for (;;) {
+    const s = net.createServer();
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
+    const port = (s.address() as net.AddressInfo).port;
+    await new Promise<void>((r) => s.close(() => r()));
+    if (!handedOut.has(port)) { handedOut.add(port); return port; }
+  }
 }
 
 export interface RunningChrome {

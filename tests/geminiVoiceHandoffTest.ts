@@ -32,6 +32,7 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { freePort } from './chromeHelper.js'; // never hands out the same port twice
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function blocked(reason: string): never {
@@ -50,7 +51,6 @@ if (probe.status !== 0) blocked(`${python} cannot import pygame and websockets: 
 // ── A workspace, ports, the bridge token ─────────────────────────────────────
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-gemini-voice-')));
 for (const d of ['memory', 'data', path.join('data', 'logs'), 'logs']) fs.mkdirSync(path.join(root, d), { recursive: true });
-const freePort = async () => { const s = net.createServer(); await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r())); const p = (s.address() as net.AddressInfo).port; await new Promise<void>((r) => s.close(() => r())); return p; };
 const TOKEN = 'test-bridge-token-gemini-voice-0123456789';
 const KEY = 'sk-or-v1-gemini-voice-test-key';
 process.env['JARVIS_WORKSPACE_ROOT'] = root;

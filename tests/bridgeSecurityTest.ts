@@ -20,16 +20,10 @@ import { spawn } from 'child_process';
 import { createRequire } from 'module';
 import * as net from 'net';
 import { fileURLToPath } from 'url';
+import { freePort } from './chromeHelper.js'; // never hands out the same port twice
 
 const mode = process.env['BRIDGE_TEST_MODE'];
 
-async function freePort(): Promise<number> {
-  const s = net.createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
-  const port = (s.address() as net.AddressInfo).port;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
 
 if (!mode) {
   // Parent: one child per mode.
