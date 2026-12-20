@@ -1233,7 +1233,7 @@ async function listListeners(signal?: AbortSignal): Promise<Listeners | undefine
 }
 
 /** A process's parent and, where the system says, when it started (comparable only within one table). */
-interface ProcEntry { ppid: number; start?: Start }
+interface ProcEntry { ppid: number; start?: Start; startError?: string }
 /** Every process with its parent and start time; `readAt` (Windows): when it was read, as a FILETIME (the clock creation times use). */
 type ProcTable = Map<number, ProcEntry> & { readAt?: Start };
 /** Reads a /proc file (a parameter so a test can make one unreadable). */
@@ -1254,8 +1254,11 @@ export function parseWin32ProcessTable(text: string): ProcTable {
   for (const line of text.split(/\r?\n/)) {
     const now = /^\s*NOW,(\d+)\s*$/.exec(line);
     if (now) { out.readAt = now[1]!; continue; }
-    const m = /^\s*(\d+),(\d+),(\d*)\s*$/.exec(line);
-    if (m) out.set(Number(m[1]), { ppid: Number(m[2]), ...(m[3] ? { start: m[3] } : {}) });
+    const m = /^\s*(\d+),(\d+),(\d*)(?:,(.*?))?\s*$/.exec(line);
+    if (!m) continue;
+    // Why a start time is missing (2026-12-20): the exception's type and Win32 code, reduced to safe characters.
+    const why = !m[3] && m[4] ? (m[4].replace(/[^\w.:-]/g, '').slice(0, 80) || 'unreadable') : undefined;
+    out.set(Number(m[1]), { ppid: Number(m[2]), ...(m[3] ? { start: m[3] } : {}), ...(why ? { startError: why } : {}) });
   }
   return out;
 }
@@ -1264,9 +1267,11 @@ export function parseWin32ProcessTable(text: string): ProcTable {
  * The time first (any process listed after it was running at that time or
  * later), then the parents (CIM), then each process's full creation time
  * (System.Diagnostics.Process.StartTime: CIM's CreationDate stops at
- * microseconds).
+ * microseconds). Where the start time cannot be read, the reason is written
+ * instead (2026-12-20): the innermost exception's type, its Win32 error code
+ * where it has one, or "null"; never the exception's message.
  */
-const WIN32_PROCESSES = '$now = [DateTime]::UtcNow.ToFileTimeUtc(); $parents = @{}; Get-CimInstance Win32_Process | ForEach-Object { $parents[[int]$_.ProcessId] = [int]$_.ParentProcessId }; "NOW,$now"; foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { $s = \'\'; try { $s = $p.StartTime.ToFileTimeUtc() } catch {}; if ($parents.ContainsKey($p.Id)) { "$($p.Id),$($parents[$p.Id]),$s" }; $p.Dispose() }';
+export const WIN32_PROCESSES = '$now = [DateTime]::UtcNow.ToFileTimeUtc(); $parents = @{}; Get-CimInstance Win32_Process | ForEach-Object { $parents[[int]$_.ProcessId] = [int]$_.ParentProcessId }; "NOW,$now"; foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { $s = \'\'; $why = \'\'; $t = $null; try { $t = $p.StartTime } catch { $why = \'error\'; $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $why = $e.GetType().Name; if ($e -is [System.ComponentModel.Win32Exception]) { $why = $why + \':\' + $e.NativeErrorCode } }; if (-not $why) { if ($null -eq $t) { $why = \'null\' } else { $s = $t.ToFileTimeUtc() } }; if ($parents.ContainsKey($p.Id)) { if ($why) { "$($p.Id),$($parents[$p.Id]),,$why" } else { "$($p.Id),$($parents[$p.Id]),$s" } }; $p.Dispose() }';
 
 /** Every process with its parent (and start time where known); undefined if it cannot be read completely. */
 async function processTable(signal?: AbortSignal, read: ReadFile = readProcFile): Promise<ProcTable | undefined> {

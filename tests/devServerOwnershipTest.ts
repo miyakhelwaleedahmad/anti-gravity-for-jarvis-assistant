@@ -1069,7 +1069,9 @@ try {
       const tree = await deps.processTree(pid);
       const start = tree?.starts?.get(pid);
       const ppid = tree?.table?.get(pid)?.ppid;
-      if (process.platform !== 'linux') return { pid, start, ppid };
+      // Windows: why the start time is missing, when it is, so a failure below shows it (2026-12-20).
+      const startError = start === undefined ? tree?.table?.get(pid)?.startError : undefined;
+      if (process.platform !== 'linux') return { pid, start, ppid, ...(startError ? { startError } : {}) };
       const bound = binder18 && typeof start === 'number' ? (await binder18.bind([{ pid, start }])).get(`${pid}:${start}`) : undefined;
       return { pid, start, ...(bound === 'bound' ? { key: `${pid}:${start}` } : {}) };
     };
