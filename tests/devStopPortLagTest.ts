@@ -33,6 +33,7 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
+import { freePort } from './chromeHelper.js'; // never hands out the same port twice
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-dev-port-lag-')));
 const workspace = path.join(base, 'jarvis');
@@ -67,13 +68,6 @@ async function run(tool: string, args: Record<string, unknown>) {
   try { body = JSON.parse(r.output); } catch { /* not JSON */ }
   return { ...r, body };
 }
-const freePort = async () => {
-  const s = net.createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
-  const port = (s.address() as net.AddressInfo).port;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-};
 
 // The port lag, on every OS: a helper started by THIS test (so it is outside
 // the server's process tree: on Windows JARVIS stops a server with
