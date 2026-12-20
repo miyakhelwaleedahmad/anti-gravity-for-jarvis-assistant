@@ -81,6 +81,42 @@ if (process.platform === 'win32' && typeof script === 'string' && typeof parse =
   console.log('\n  SKIP: 4, needs Windows PowerShell');
 }
 
+// ── 5. Reproduction (Windows, 2026-12-20): fresh processes, as devServerOwnershipTest section 18 makes them ──
+// Section 18 failed in about 1 run in 4 because a process started 300 ms earlier had no start time in the
+// list. Here many such processes are started and the list is read repeatedly, so the failure shows up in
+// every run with its reason, instead of rarely and without one.
+if (process.platform === 'win32' && typeof script === 'string' && typeof parse === 'function') {
+  console.log('\n--- 5. Fresh processes (Windows) ---');
+  const { spawn } = await import('child_process');
+  const readList = async () => parse((await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 })).stdout);
+  const children: Array<ReturnType<typeof spawn>> = [];
+  const missing = new Map<string, number>();
+  let looked = 0;
+  try {
+    for (let round = 0; round < 8; round++) {
+      // One started alone, read 300 ms later (section 18's pattern), and a batch of five started together.
+      const batch = Array.from({ length: round % 2 === 0 ? 1 : 5 }, () => spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }));
+      children.push(...batch);
+      await new Promise((r) => setTimeout(r, 300));
+      const table = await readList();
+      for (const c of batch) {
+        looked++;
+        const e = c.pid === undefined ? undefined : table.get(c.pid);
+        if (e?.start !== undefined) continue;
+        const why = e === undefined ? 'not listed' : e.startError ?? 'no reason given';
+        missing.set(why, (missing.get(why) ?? 0) + 1);
+      }
+    }
+  } finally {
+    for (const c of children) { try { c.kill(); } catch { /* already ended */ } }
+  }
+  console.log(`  (fresh processes looked at: ${looked}; without a start time, by reason: ${JSON.stringify(Object.fromEntries(missing))})`);
+  ok('5. every freshly started process has a start time in the list', missing.size === 0 && looked > 0,
+    `${[...missing.values()].reduce((a, b) => a + b, 0)} of ${looked} without one: ${JSON.stringify(Object.fromEntries(missing))}`);
+} else {
+  console.log('  SKIP: 5, needs Windows PowerShell');
+}
+
 try { fs.rmSync(workspace, { recursive: true, force: true }); } catch { /* ignore */ }
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
 process.exit(failed > 0 ? 1 : 0);
