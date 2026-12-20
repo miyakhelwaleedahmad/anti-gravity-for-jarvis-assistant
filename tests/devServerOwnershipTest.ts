@@ -1060,7 +1060,15 @@ try {
   {
     const { spawn } = await import('child_process');
     const term = deps.terminate;
-    const startOf = async (pid: number): Promise<number | string | undefined> => (await deps.processTree(pid))?.starts?.get(pid);
+    // Windows: why a start time is missing, kept so a failure below can show it (2026-12-20).
+    const noStart = new Map<number, string>();
+    const startOf = async (pid: number): Promise<number | string | undefined> => {
+      const tree = await deps.processTree(pid);
+      const start = tree?.starts?.get(pid);
+      if (start === undefined) noStart.set(pid, tree === undefined ? 'no table' : tree.table?.get(pid)?.startError ?? (tree.table?.has(pid) ? 'no reason given' : 'not listed'));
+      return start;
+    };
+    const why = (...pids: number[]) => pids.filter((p) => noStart.has(p)).map((p) => `${p}: ${noStart.get(p)}`).join('; ');
     // Review 2026-12-18: a process is stopped by id only where its identity is proved through a handle:
     // on Linux a pidfd held since it was recorded (binder), on Windows its full creation time and parent.
     const opener = devTools['openProcessBinder'];
@@ -1104,7 +1112,7 @@ try {
         const b = idle(false); await sleep(300);
         const bs = await startOf(b.pid!);
         const bppid = (await deps.processTree(b.pid!))?.table?.get(b.pid!)?.ppid;
-        ok('18c. (setup) B started after A', as !== undefined && bs !== undefined && bs !== as, `${as} / ${bs}`);
+        ok('18c. (setup) B started after A', as !== undefined && bs !== undefined && bs !== as, `${as} / ${bs}${why(a.pid!, b.pid!) ? ` (no start time: ${why(a.pid!, b.pid!)})` : ''}`);
         // Linux: a pidfd is never taken for B under A's record ("reused"), and without one nothing is stopped.
         const taken = binder18 && typeof as === 'number' ? (await binder18.bind([{ pid: b.pid!, start: as }])).get(`${b.pid}:${as}`) : undefined;
         out = await term([{ pid: b.pid!, start: as, ppid: bppid }], undefined, binder18);
@@ -1135,7 +1143,7 @@ try {
           try { await startIn(dir2); r2 = await run({ action: 'stop_server', project: dir2 }); } finally { restore(); }
           ok('18j. a stop whose search names A\'s record, with B holding the id: B is not stopped', !(await exitedWithin(b2, 1_500)), evidence(r2).slice(0, 200));
           ok('18j. …nor counted as still running: the stop is as it would be without it', r2?.success && r2?.verification?.status === 'unverifiable' && !new RegExp(`\\b${b2.pid}\\b`).test(evidence(r2)),
-            `${r2?.verification?.status}: ${evidence(r2).slice(0, 220)}`);
+            `${r2?.verification?.status}: ${evidence(r2).slice(0, 220)}${why(a2.pid!) ? ` (no start time: ${why(a2.pid!)})` : ''}`);
         }
 
         // 18k. No way to act through a handle (no python3 or PowerShell found): nothing is
