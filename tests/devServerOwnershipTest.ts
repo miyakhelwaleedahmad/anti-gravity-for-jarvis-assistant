@@ -231,6 +231,17 @@ async function sweep(only?: Array<number | undefined>): Promise<void> {
     }
   } catch { /* reported by the leftover check */ }
 }
+// A test process's start time and parent, as section 18 reads them (2026-12-21): from the process table that
+// processTree() returns, not from its `starts`. `starts` holds only the tree's members, and when Windows gives a
+// test process the id of a server this run started and stopped, processTree() treats the id as that exited server
+// and leaves it out (Windows experiment run #3: 3 of 3 such ids lost their start time there, and no other
+// process did; section 18 failed this way in about 1 Windows run in 4). Section 18 reads the entry while the
+// process runs and this test holds its handle, so the id is still that process's.
+type TreeRead = (Set<number> & { starts?: Map<number, number | string>; table?: Map<number, { ppid: number; start?: number | string; startError?: string }> }) | undefined;
+function processEntry(tree: TreeRead, pid: number): { start?: number | string; ppid?: number; startError?: string; listed: boolean } {
+  const entry = tree?.table?.get(pid);
+  return { start: entry?.start, ppid: entry?.ppid, startError: entry?.startError, listed: !!entry };
+}
 /** Whether a child this test holds has exited within `ms` (its handle: no id is looked up). */
 const exitedWithin = (c: { exitCode: number | null; signalCode: string | null; once: (e: 'exit', f: () => void) => unknown }, ms: number) =>
   new Promise<boolean>((resolve) => {
@@ -1060,16 +1071,23 @@ try {
   {
     const { spawn } = await import('child_process');
     const term = deps.terminate;
-    const startOf = async (pid: number): Promise<number | string | undefined> => (await deps.processTree(pid))?.starts?.get(pid);
+    // Windows: why a start time is missing, kept so a failure below can show it (2026-12-20).
+    const noStart = new Map<number, string>();
+    const startOf = async (pid: number): Promise<number | string | undefined> => {
+      const tree = await deps.processTree(pid);
+      const { start, startError, listed } = processEntry(tree, pid);
+      if (start === undefined) noStart.set(pid, tree === undefined ? 'no table' : startError ?? (listed ? 'no reason given' : 'not listed'));
+      return start;
+    };
+    const why = (...pids: number[]) => pids.filter((p) => noStart.has(p)).map((p) => `${p}: ${noStart.get(p)}`).join('; ');
     // Review 2026-12-18: a process is stopped by id only where its identity is proved through a handle:
     // on Linux a pidfd held since it was recorded (binder), on Windows its full creation time and parent.
     const opener = devTools['openProcessBinder'];
     const binder18 = process.platform === 'linux' && typeof opener === 'function' ? await opener() : undefined;
     const record = async (pid: number) => {
-      const tree = await deps.processTree(pid);
-      const start = tree?.starts?.get(pid);
-      const ppid = tree?.table?.get(pid)?.ppid;
-      if (process.platform !== 'linux') return { pid, start, ppid };
+      const { start, ppid, startError } = processEntry(await deps.processTree(pid), pid);
+      // Windows: why the start time is missing, when it is, so a failure below shows it (2026-12-20).
+      if (process.platform !== 'linux') return { pid, start, ppid, ...(startError ? { startError } : {}) };
       const bound = binder18 && typeof start === 'number' ? (await binder18.bind([{ pid, start }])).get(`${pid}:${start}`) : undefined;
       return { pid, start, ...(bound === 'bound' ? { key: `${pid}:${start}` } : {}) };
     };
@@ -1077,6 +1095,23 @@ try {
     const idle = (tagged = true) => { const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', ...(tagged ? [TOKEN] : [])], { stdio: 'ignore' }); handles.push(c); return c; };
     const exitOf = (c: ReturnType<typeof spawn>) => exitedWithin(c, 10_000);
     const canIdentify = process.platform === 'linux' || process.platform === 'win32';
+    // 18l. A test process given the id of a server this run started and stopped (Windows reuses ids): processTree()
+    // treats the id as that exited server and leaves it out of its tree, so its start time is not in `starts`
+    // (Windows experiment run #3, 2026-12-20). Built here as processTree() builds it, with the real treeFrom().
+    {
+      const treeFrom = devTools['treeFrom'];
+      ok('18l. (setup) treeFrom is exported', typeof treeFrom === 'function');
+      if (typeof treeFrom === 'function') {
+        const pid = 4556, ppid = 5840, start = '134422500000000000';
+        const table = new Map<number, { ppid: number; start?: string }>([[pid, { ppid, start }], [ppid, { ppid: 1, start: '134422400000000000' }]]);
+        const members: Set<number> = treeFrom(table, pid, { rootExited: true, rootCreated: '134422300000000000', rootAliveAt: '134422350000000000' });
+        const starts = new Map<number, string>();
+        for (const p of members) { const s = table.get(p)?.start; if (s !== undefined) starts.set(p, s); }
+        const entry = processEntry(Object.assign(members, { starts, table }), pid);
+        ok('18l. (setup) the id of an exited server of this run: processTree() leaves the process out of its tree', members.size === 0 && !starts.has(pid), JSON.stringify([...members]));
+        ok('18l. …its start time and parent are still read, from the process table', entry.start === start && entry.ppid === ppid && entry.listed, JSON.stringify(entry));
+      }
+    }
     ok('18. devToolDeps.terminate exists', typeof term === 'function');
     if (!canIdentify) console.log(`  SKIP: 18a-18e, ${process.platform} gives no start time to tell a process from a later one with its id`);
     if (canIdentify && typeof term === 'function') {
@@ -1102,7 +1137,7 @@ try {
         const b = idle(false); await sleep(300);
         const bs = await startOf(b.pid!);
         const bppid = (await deps.processTree(b.pid!))?.table?.get(b.pid!)?.ppid;
-        ok('18c. (setup) B started after A', as !== undefined && bs !== undefined && bs !== as, `${as} / ${bs}`);
+        ok('18c. (setup) B started after A', as !== undefined && bs !== undefined && bs !== as, `${as} / ${bs}${why(a.pid!, b.pid!) ? ` (no start time: ${why(a.pid!, b.pid!)})` : ''}`);
         // Linux: a pidfd is never taken for B under A's record ("reused"), and without one nothing is stopped.
         const taken = binder18 && typeof as === 'number' ? (await binder18.bind([{ pid: b.pid!, start: as }])).get(`${b.pid}:${as}`) : undefined;
         out = await term([{ pid: b.pid!, start: as, ppid: bppid }], undefined, binder18);
@@ -1133,7 +1168,7 @@ try {
           try { await startIn(dir2); r2 = await run({ action: 'stop_server', project: dir2 }); } finally { restore(); }
           ok('18j. a stop whose search names A\'s record, with B holding the id: B is not stopped', !(await exitedWithin(b2, 1_500)), evidence(r2).slice(0, 200));
           ok('18j. …nor counted as still running: the stop is as it would be without it', r2?.success && r2?.verification?.status === 'unverifiable' && !new RegExp(`\\b${b2.pid}\\b`).test(evidence(r2)),
-            `${r2?.verification?.status}: ${evidence(r2).slice(0, 220)}`);
+            `${r2?.verification?.status}: ${evidence(r2).slice(0, 220)}${why(a2.pid!) ? ` (no start time: ${why(a2.pid!)})` : ''}`);
         }
 
         // 18k. No way to act through a handle (no python3 or PowerShell found): nothing is
@@ -1145,7 +1180,8 @@ try {
         let noHelper: unknown;
         try {
           noHelper = process.platform === 'linux' && typeof opener === 'function' ? await opener() : undefined;
-          out = await term([{ pid: z.pid!, start: zt?.starts?.get(z.pid!), ppid: zt?.table?.get(z.pid!)?.ppid }]);
+          const ze = processEntry(zt, z.pid!);
+          out = await term([{ pid: z.pid!, start: ze.start, ppid: ze.ppid }]);
         } finally { process.env['PATH'] = savedPath; }
         ok('18k. no helper to act through a handle (no python3 or PowerShell): none is taken, nothing stopped ("unverified")', noHelper === undefined && out?.get(z.pid!) === 'unverified' && !(await exitedWithin(z, 1_000)), String(out?.get(z.pid!)));
 
