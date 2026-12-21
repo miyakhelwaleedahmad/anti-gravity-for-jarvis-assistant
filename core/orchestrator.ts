@@ -65,7 +65,7 @@ import { LOW_RISK_TOOLS, SIMPLE_REPLY_TOOLS } from './toolNameLists.js';
 import { openAppWindowNotice } from './browserChoice.js';
 import { redact } from '../security/redactor.js';
 import { CONSOLE_NOTE, SPOKEN_MAX_SENTENCES, SpokenStream, stripInternalMarkup, stripMarkdown } from './spokenText.js';
-import { NO_ACTION_NOTE, claimsAction, noActionReply, onlyLooks, requestedAction } from './actionHonesty.js';
+import { NO_ACTION_NOTE, TERMINAL_COMMAND_REPLY, checkReply, claimsAction, claimsCompletion, evidenceNote, gatherEvidence, honestSummary, isTerminalCommand, noActionReply, requestedAction, stepActed, streamable } from './actionHonesty.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1470,9 +1470,10 @@ export class JarvisOrchestrator {
           // Direct answer text. No tool ran: it may not say an action was done.
           reply = stripInternalMarkup(reply).trim();
           const asked = requestedAction(input);
-          if (asked && !isClarifyingQuestion(reply) && claimsAction(reply, asked)) {
+          // Any completion claim, whatever the request's verb (owner's PC, 2026-12-13).
+          if (!isClarifyingQuestion(reply) && ((asked && claimsAction(reply, asked)) || claimsCompletion(reply))) {
             console.log(`[Orchestrator] The answer said it was done, but no tool ran: "${reply}"`);
-            reply = noActionReply(asked, false);
+            reply = isTerminalCommand(input) ? TERMINAL_COMMAND_REPLY : asked ? noActionReply(asked, false) : honestSummary(gatherEvidence([]));
           }
           console.log(`\n🤖 JARVIS: ${reply}\n`);
           await agentMemory.addConversationMessage('assistant', reply);
@@ -1658,15 +1659,22 @@ export class JarvisOrchestrator {
     // The reply model says what was found, and a reply that still claims the
     // action is replaced (core/actionHonesty.ts).
     const verb = requestedAction(originalInput);
-    const noAction = !!verb && !nodes.some(n => n.status === 'done' && !onlyLooks(toolRegistryV2.getMeta(n.tool), toolRegistryV2.riskOf(n.tool, n.args ?? {})));
+    // What the steps show (core/actionHonesty.ts): a reply may claim only what was done and checked.
+    const evidence = gatherEvidence(nodes.map(n => ({
+      tool: n.tool, args: n.args, status: n.status, result: n.result, error: n.error, verification: n.verification,
+      acted: stepActed(n.tool, n.args, toolRegistryV2.getMeta(n.tool), toolRegistryV2.riskOf(n.tool, n.args ?? {})),
+    })));
+    const noAction = !!verb && evidence.verified.length + evidence.unconfirmed.length === 0;
     if (noAction) console.log(`[Orchestrator] Only read-only tools ran (${toolsUsed.join(', ') || 'none'}) for "${originalInput}": the reply may not say "${verb}" was done.`);
+    const notRun = evidence.notRun.length > 0;
+    if (notRun) console.log(`[Orchestrator] ${evidence.notRun.map(s => s.tool).join(', ')} did not run: the reply may not say it was done.`);
 
     // OPT-SYNTH-1: Expanded bypass list — all single-action tools that produce
     // self-contained output don't need a second LLM call to "explain" the result.
     const simpleTools = SIMPLE_REPLY_TOOLS;
     const onlySimpleTools = toolsUsed.every(t => simpleTools.includes(t));
 
-    if (onlySimpleTools && !noAction) {
+    if (onlySimpleTools && !noAction && !notRun) {
       console.log('[Orchestrator] Simple tool(s) succeeded. Bypassing LLM synthesis.');
       const firstNode = nodes[0];
       let reply = 'Task completed, sir.';
@@ -1734,7 +1742,7 @@ export class JarvisOrchestrator {
     // it directly and skip the second LLM round-trip entirely.
     // Saves 500–3000ms on the majority of single-tool non-complex requests.
     const completedNodes = nodes.filter(n => n.status === 'done' && n.result);
-    if (completedNodes.length === 1 && !noAction) {
+    if (completedNodes.length === 1 && !noAction && !notRun) {
       const singleResult = completedNodes[0].result!;
       const looksNatural = (
         singleResult.length <= 280 &&
@@ -1766,7 +1774,7 @@ export class JarvisOrchestrator {
     const synthesisMessages: ILLMMessage[] = [
       {
         role: 'system',
-        content: `You are JARVIS. Convert the tool results into a single concise natural-language response. Address the user as "sir". Be brief and direct. Say only what the tool results show was done; never write tool results, tags or tool names yourself.${noAction ? ` ${NO_ACTION_NOTE}` : ''} ${UNTRUSTED_RULE}`,
+        content: `You are JARVIS. Convert the tool results into a single concise natural-language response. Address the user as "sir". Be brief and direct. Say only what the tool results show was done; never write tool results, tags or tool names yourself.${noAction ? ` ${NO_ACTION_NOTE}` : ''} ${evidenceNote(evidence)} ${UNTRUSTED_RULE}`,
       },
       { role: 'user', content: originalInput },
       {
@@ -1789,15 +1797,17 @@ export class JarvisOrchestrator {
         max_tokens: 200,  // OPT-SYNTH-4: cap synthesis at 200 tokens — just a sentence or two
       };
 
-      // Not streamed when nothing acted: the reply is checked before it is said.
-      if (this.config.streamingEnabled && !noAction) {
+      // Streamed only when every step that acted was checked; any other reply
+      // is checked against what the steps show before it is said (2026-12-13).
+      if (this.config.streamingEnabled && streamable(evidence)) {
         await this.streamSynthesis(synthesisRequest, originalInput);
       } else {
         const resp = await modelRouter.chat({ ...synthesisRequest, category: 'conversation' });
         let reply = stripInternalMarkup((resp.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')).trim();
-        if (noAction && verb && claimsAction(reply, verb)) {
-          console.log(`[Orchestrator] The reply said it was done, but nothing acted: "${reply}"`);
-          reply = noActionReply(verb);
+        const checkedReply = checkReply(reply, evidence, originalInput);
+        if (checkedReply.changed) {
+          console.log(`[Orchestrator] The reply was checked against what the steps show: "${reply}" → "${checkedReply.reply}"`);
+          reply = checkedReply.reply;
         }
         console.log(`\n🤖 JARVIS: ${reply}\n`);
         await agentMemory.addConversationMessage('assistant', reply, FROM_TOOLS);
@@ -1809,13 +1819,10 @@ export class JarvisOrchestrator {
     } catch (err) {
       console.error('[Orchestrator] Synthesis error:', err);
       // Fall back to raw tool output
-      // Nothing acted: the fallback below would claim it was done.
-      if (noAction && verb) {
-        this.speak(noActionReply(verb));
-        return;
-      }
-      const raw = toolOutputs.substring(0, 500);
-      this.speak(`I completed the task. Here are the results: ${raw}`);
+      // Never "I completed the task": what the steps show, said from the steps alone.
+      const fallback = noAction && verb ? (isTerminalCommand(originalInput) ? TERMINAL_COMMAND_REPLY : noActionReply(verb)) : honestSummary(evidence);
+      await agentMemory.addConversationMessage('assistant', fallback, FROM_TOOLS);
+      this.speak(fallback);
     }
   }
 
