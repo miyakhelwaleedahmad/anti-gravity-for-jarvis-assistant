@@ -103,6 +103,8 @@ process.env['JARVIS_DEV_SERVER_START_MS'] = '15000';
 process.env['JARVIS_TOOL_RATE_LIMITS'] = '0,0,0,0,0';
 // The dev tool's lookups may be replaced only when this is set (section 9).
 process.env['JARVIS_TEST_DEPS'] = '1';
+// This file is about a server that runs without a Windows job (with one: tests/serverContainmentTest.ts).
+process.env['JARVIS_DEV_CONTAINMENT'] = 'off';
 process.chdir(workspace);
 
 const { registerAllTools } = await import('../core/tools/index.js');

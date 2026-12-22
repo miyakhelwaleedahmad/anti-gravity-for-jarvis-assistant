@@ -52,9 +52,18 @@ comes from the lock file (pnpm, yarn, else npm); the script name must be in
 |---|---|---|
 | scripts | lists the scripts and what JARVIS does with each | — |
 | run | `test`, `build`, `lint`, `typecheck`, `check` (and `test:…` etc.); up to 10 min (`JARVIS_DEV_RUN_TIMEOUT_MS`) | the exit code (a failing test run is reported, not hidden) |
-| start_server | `dev`, `start`, `serve`, `preview`; optional `port` (passed as `PORT`) | a port answers within 30 s (`JARVIS_DEV_SERVER_START_MS`), from the output's address or a newly open dev port; otherwise JARVIS stops it |
-| stop_server | by pid or project — only servers JARVIS started | the processes JARVIS found are gone and the port closed. Per server an `outcome`: `timeout` (JARVIS's time ran out first), `failed`, or `unverifiable` (nothing known is left, but nothing contains the server's processes yet), with the time of each step |
+| start_server | `dev`, `start`, `serve`, `preview`; optional `port` (passed as `PORT`) | a port answers within 30 s (`JARVIS_DEV_SERVER_START_MS`), from the output's address or a newly open dev port; otherwise JARVIS stops it. The answer says when the server is not protected (below) |
+| stop_server | by pid or project — only servers JARVIS started | the processes JARVIS found are gone and the port closed. Per server an `outcome`: `forced` (it ran in a Windows job and everything in it was seen to end: verified), `timeout` (JARVIS's time ran out first), `failed`, or `unverifiable` (nothing known is left, but it did not run in a job, or the job could not be read), with the time of each step |
 | servers | lists them, and (P13) under `stopped` the ones that have stopped since: how (by itself with its exit code, from outside with a signal, or by JARVIS) and their last output lines, redacted | — |
+
+**On Windows a server ends with JARVIS** (2026-12-22). It runs in a Windows job
+whose only handle JARVIS holds, so Windows ends the server and everything it
+started when JARVIS closes or crashes; one that ends by itself takes what it
+left running with it. When the job cannot be made, `JARVIS_DEV_CONTAINMENT`
+decides: `auto` (default) starts the server all the same and says it is not
+protected, `require` refuses, `off` does not try. Not covered: a process that
+another program makes for the server (a Windows service, a scheduled task, WMI);
+scripts under `run`; and Linux and macOS, where a server can outlive JARVIS.
 
 The list of servers JARVIS started is kept in memory: after JARVIS restarts it
 cannot stop one it started before. The diagnosis ([SCENARIOS.md](SCENARIOS.md))

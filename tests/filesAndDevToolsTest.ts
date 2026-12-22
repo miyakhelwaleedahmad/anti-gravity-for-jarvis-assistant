@@ -292,8 +292,8 @@ r = await run('dev', { action: 'stop_server', project: app });
 let gone = false;
 try { process.kill(serverPid, 0); } catch { gone = true; }
 ok('stop the server JARVIS started: level 2 asked, process gone, port closed (checked)', r.success && approvals[0]?.risk === 2 && gone
-  // Unverifiable on every platform (owner's decision, 2026-12-18): no containment, so complete cleanup cannot be verified.
-  && r.verification?.status === 'unverifiable' && !(await fetch(`http://127.0.0.1:${port}/`).then(() => true).catch(() => false)), r.verification?.evidence);
+  // Verified only where a Windows job held the server's processes; elsewhere complete cleanup cannot be verified (owner's decision, 2026-12-18).
+  && r.verification?.status === (process.platform === 'win32' ? 'verified' : 'unverifiable') && !(await fetch(`http://127.0.0.1:${port}/`).then(() => true).catch(() => false)), r.verification?.evidence);
 
 console.log('\n--- 5. Planner ---');
 {
