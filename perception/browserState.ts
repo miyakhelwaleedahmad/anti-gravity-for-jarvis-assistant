@@ -44,9 +44,9 @@ async function tabDetails(target: CdpTarget, port: number): Promise<BrowserTab> 
       // The window comes from the browser, the visibility from the page: a
       // frozen page still gets its window.
       const [visibility, win, health] = await Promise.allSettled([
-        evaluateFixed<string>(session, VISIBILITY_SCRIPT, PER_TAB_MS),
+        evaluateFixed<string>(session, VISIBILITY_SCRIPT, PER_TAB_MS, { reads: true }),
         session.send<{ windowId?: number }>('Browser.getWindowForTarget', { targetId: target.id }, PER_TAB_MS),
-        evaluateFixed<{ status?: unknown; error?: unknown }>(session, TAB_HEALTH_SCRIPT, PER_TAB_MS),
+        evaluateFixed<{ status?: unknown; error?: unknown }>(session, TAB_HEALTH_SCRIPT, PER_TAB_MS, { reads: true }),
       ]);
       tab.visible = visibility.status === 'fulfilled' && visibility.value === 'visible';
       if (win.status === 'fulfilled' && typeof win.value.windowId === 'number') tab.windowId = win.value.windowId;
@@ -144,7 +144,7 @@ function withRefs(raw: any, tabId: string): PageStructure {
 }
 
 export async function readPageText(target: CdpTarget, port = cdpPort(), timeoutMs = 5_000): Promise<PageText> {
-  return redactDeep(await withPage(target, (s) => evaluateFixed<PageText>(s, PAGE_TEXT_SCRIPT, timeoutMs), port));
+  return redactDeep(await withPage(target, (s) => evaluateFixed<PageText>(s, PAGE_TEXT_SCRIPT, timeoutMs, { reads: true }), port));
 }
 
 /**
@@ -153,7 +153,7 @@ export async function readPageText(target: CdpTarget, port = cdpPort(), timeoutM
  * replaces its earlier references.
  */
 export async function readPageStructure(target: CdpTarget, port = cdpPort(), timeoutMs = 5_000): Promise<PageStructure> {
-  const raw = await withPage(target, (s) => evaluateFixed<unknown>(s, PAGE_STRUCTURE_SCRIPT, timeoutMs), port);
+  const raw = await withPage(target, (s) => evaluateFixed<unknown>(s, PAGE_STRUCTURE_SCRIPT, timeoutMs, { reads: true }), port);
   return redactDeep(withRefs(raw, target.id));
 }
 
