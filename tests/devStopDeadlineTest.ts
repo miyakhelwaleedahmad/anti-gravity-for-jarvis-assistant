@@ -167,7 +167,7 @@ try {
   // ── 1. The grace, by the sandbox's own rule ─────────────────────────────────
   console.log('\n--- 1. The stop grace is the sandbox\'s ---');
   {
-    const source = fs.readFileSync(path.join(repo, 'core', 'toolExecutionSandbox.ts'), 'utf8');
+    const source = fs.readFileSync(path.join(repo, 'core', 'toolExecutionSandbox.ts'), 'utf8').replace(/\r\n/g, '\n'); // Windows checkouts have CRLF
     const rule = /function stopGraceMs\(\): number \{\n([\s\S]*?)\n\}/.exec(source)?.[1];
     ok('1. the sandbox still has the rule this test compares with (stopGraceMs)', !!rule);
     const mine = devTools['stopGraceMs'];
@@ -320,11 +320,19 @@ try {
       killTree: async (pid: number) => {
         await deps['killTree'](pid);
         await endsWithin(s.node);
-        await new Promise<void>((r) => other.listen(s.port, '127.0.0.1', () => r()));
+        // On a busy machine the port may not be free at once.
+        for (let i = 0; i < 100 && !other.listening; i++) {
+          await new Promise<void>((done) => {
+            other.once('error', () => done());
+            other.listen(s.port, '127.0.0.1', () => done());
+          });
+          other.removeAllListeners('error');
+          if (!other.listening) await sleep(20);
+        }
       },
     });
     let r: any;
-    try { r = await withLimits(process.platform === 'win32' ? 8_000 : 1_500, '2000', () => run({ action: 'stop_server', project: dir })); } finally { restore(); await new Promise<void>((done) => other.close(() => done())); }
+    try { r = await withLimits(process.platform === 'win32' ? 8_000 : 1_500, '2000', () => run({ action: 'stop_server', project: dir })); } finally { restore(); await new Promise<void>((done) => { other.close(() => done()); }); }
     if (process.platform === 'win32') console.log('  SKIP: 5, the port kept open (on Windows the server outlives its npm wrapper)');
     else ok('5. the time runs out while waiting for the port: "timeout"', !r.success && stopsOf(r)[0]?.outcome === 'timeout' && stopsOf(r)[0]?.portClosed === false && /timed out/.test(evidence(r)), `${stopsOf(r)[0]?.outcome}: ${evidence(r).slice(-160)}`);
     await sweep(s.node);
