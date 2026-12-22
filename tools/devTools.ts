@@ -381,30 +381,120 @@ function alive(pid: number): boolean {
 const exited = (s: Server | undefined) => !!s && (s.child.exitCode !== null || s.child.signalCode !== null);
 
 /**
- * Waits until `done()` holds or the step's limit passes: `normal` ms, or
- * `quick` ms once the call's time has run out (`signal` aborted), counted
- * from the step's start. True when `done()` held.
+ * How long JARVIS still waits for a tool once its time ran out: the rule of core/toolExecutionSandbox.ts
+ * (protected, not exported). tests/devStopDeadlineTest.ts fails when the two differ.
  */
-async function waitFor(done: () => boolean | Promise<boolean>, normal: number, quick: number, signal?: AbortSignal): Promise<boolean> {
-  const t0 = Date.now();
-  for (;;) {
-    if (await done()) return true;
-    if (Date.now() - t0 >= (signal?.aborted ? quick : normal)) return done();
-    await sleep(100);
+export function stopGraceMs(): number {
+  const v = Number(process.env['JARVIS_TOOL_STOP_GRACE_MS']);
+  return Number.isFinite(v) && v >= 0 ? v : 5_000;
+}
+
+/** Kept free at the end of the grace to put the result together. */
+const RESULT_MS = 300;
+/** One look at a port (perception/devProbe.ts, portOpen). */
+const PROBE_MS = 300;
+/** Kept free after the forced stop to see the processes end. */
+const CONFIRM_MS = 500;
+/**
+ * What the forced stop may always take, also when the grace is shorter: without it a server's processes are left
+ * running. On Windows it is a PowerShell run; elsewhere one request to the pidfd helper.
+ */
+const forceMs = () => (process.platform === 'win32' ? 1_500 : 500);
+
+/** The one deadline of a call: unknown while its budget runs (it pauses while the owner answers), fixed when its signal aborts. */
+interface CallClock { deadline(): number | undefined }
+const callClocks = new WeakMap<AbortSignal, CallClock>();
+/** The clock of a call's signal. Made when the call starts, so the moment it aborts is known to every step. */
+function clockOf(signal: AbortSignal | undefined): CallClock {
+  if (!signal) return { deadline: () => undefined };
+  const had = callClocks.get(signal);
+  if (had) return had;
+  let at: number | undefined;
+  const mark = () => { at ??= performance.now() + stopGraceMs() - RESULT_MS; };
+  if (signal.aborted) mark(); else signal.addEventListener('abort', mark, { once: true });
+  const clock: CallClock = { deadline: () => { if (signal.aborted) mark(); return at; } };
+  callClocks.set(signal, clock);
+  return clock;
+}
+
+/** How long each kind of read took here lately (ms), to see whether another one still fits. */
+const lately = new Map<string, number[]>();
+function tookLately(what: string): number | undefined {
+  const all = [...(lately.get(what) ?? [])].sort((a, b) => a - b);
+  return all.length ? all[Math.floor(all.length / 2)] : undefined;
+}
+const tookNow = (what: string, ms: number) => { lately.set(what, [...(lately.get(what) ?? []), Math.round(ms)].slice(-5)); };
+const FORCED_STOP = 'forced stop';
+const PROCESS_LIST = 'process list';
+
+/**
+ * The time one stop has (2026-12-22): every step takes its limit from the call's one deadline, less `keep`,
+ * what must stay free for the steps after it. Before, each step had its own limit after the deadline, about
+ * 6.3 s together against a grace of 5 s (or the 2 s of a test): on the owner's PC the result came too late.
+ */
+class StopTime {
+  keep = 0;
+  /** Each step with its time, for the report ("process list: 2160 ms"). */
+  readonly steps: string[] = [];
+  private readonly clock: CallClock;
+  constructor(private readonly signal?: AbortSignal) { this.clock = clockOf(signal); this.search(); }
+  /** Before the forced stop: leave it the time it takes here. */
+  search(): void {
+    this.keep = Math.max(forceMs(), tookLately(FORCED_STOP) ?? 0) + CONFIRM_MS + PROBE_MS;
   }
+  /** What a step that may take `cap` ms may take now. */
+  limit(cap: number): number {
+    const end = this.clock.deadline();
+    return end === undefined ? cap : Math.max(0, Math.min(cap, end - this.keep - performance.now()));
+  }
+  /** The call's time ran out and nothing is left for a step. */
+  spent(): boolean { return this.limit(1) === 0; }
+  /** Whether a read that takes what it took here lately can still end in time. */
+  fits(what: string): boolean { const ms = tookLately(what); return ms === undefined ? !this.spent() : this.limit(ms) >= ms; }
+  /** Waits until `done()` holds, at most `cap` ms and never past the deadline. True when it held. */
+  async waitFor(done: () => boolean | Promise<boolean>, cap: number): Promise<boolean> {
+    const t0 = performance.now();
+    for (;;) {
+      if (await done()) return true;
+      const left = Math.min(cap - (performance.now() - t0), this.limit(cap));
+      if (left <= 0) return done();
+      await sleep(Math.min(100, left));
+    }
+  }
+  /** Runs `fn` with a signal that aborts at its limit, but not before `floor` ms; undefined when it did not end by then. */
+  async within<T>(cap: number, fn: (s: AbortSignal) => Promise<T>, floor = 0): Promise<T | undefined> {
+    const ac = new AbortController();
+    const t0 = performance.now();
+    let timer: NodeJS.Timeout | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      const left = Math.min(cap - (performance.now() - t0), Math.max(floor - (performance.now() - t0), this.limit(cap)));
+      timer = setTimeout(() => ac.abort(), Math.max(0, left));
+    };
+    this.signal?.addEventListener('abort', arm, { once: true });
+    arm();
+    const cut = new Promise<undefined>((resolve) => { ac.signal.addEventListener('abort', () => setTimeout(() => resolve(undefined), 0), { once: true }); });
+    try {
+      const work = fn(ac.signal);
+      work.catch(() => undefined); // it may end after it was cut off
+      return await Promise.race([work, cut]);
+    } finally {
+      clearTimeout(timer);
+      this.signal?.removeEventListener('abort', arm);
+    }
+  }
+  /** within(), noted in the report with its time. */
+  async step<T>(what: string, cap: number, fn: (s: AbortSignal) => Promise<T>, floor = 0): Promise<T | undefined> {
+    const t0 = performance.now();
+    let ended = false;
+    const got = await this.within(cap, async (s) => { const v = await fn(s); ended = !s.aborted; return v; }, floor);
+    const ms = Math.round(performance.now() - t0);
+    if (ended && got !== undefined) tookNow(what, ms);
+    this.steps.push(`${what}: ${ms} ms${ended ? (got === undefined ? ', failed' : '') : ', cut off'}`);
+    return got;
+  }
+  skip(what: string): void { this.steps.push(`${what}: not started, no time left for it`); }
 }
-
-/** A signal for one lookup: aborted after `normal` ms, or `quick` ms after the call's own signal aborts. */
-function stepSignal(normal: number, quick: number, signal?: AbortSignal): { signal: AbortSignal; done: () => void } {
-  const ac = new AbortController();
-  const timers = [setTimeout(() => ac.abort(), normal)];
-  const onAbort = () => { timers.push(setTimeout(() => ac.abort(), quick)); };
-  if (signal?.aborted) onAbort(); else signal?.addEventListener('abort', onAbort, { once: true });
-  return { signal: ac.signal, done: () => { for (const t of timers) clearTimeout(t); signal?.removeEventListener('abort', onAbort); } };
-}
-
-/** The limits of a stop's steps once the call's time has run out (a few seconds in all, within the stop grace). */
-const QUICK = { kill: 1_200, root: 800, tree: 1_500, rest: 500, port: 300 } as const;
 
 /** How long the first kill may take (JARVIS_DEV_KILL_MS); after that each process is stopped directly. */
 function killMs(): number {
@@ -444,14 +534,10 @@ function portCloseMs(): number {
   return Number.isFinite(ms) && ms >= 0 ? ms : 5000;
 }
 
-/** True once nothing answers on the port; false if it still does after `ms` (QUICK.port once the call's time ran out). */
-async function portClosedWithin(port: number, ms: number, signal?: AbortSignal): Promise<boolean> {
-  const t0 = Date.now();
-  for (;;) {
-    if (!(await portOpen(port))) return true;
-    if (Date.now() - t0 >= (signal?.aborted ? Math.min(ms, QUICK.port) : ms)) return false;
-    await sleep(100);
-  }
+/** True once nothing answers on the port; false if it still does after `ms`, or when the stop's time is over. Looks at least once. */
+function portClosedWithin(port: number, ms: number, time: StopTime): Promise<boolean> {
+  time.keep = PROBE_MS;
+  return time.waitFor(async () => !(await portOpen(port)), ms);
 }
 
 /**
@@ -645,10 +731,10 @@ export interface ProcessBinder {
 
 /**
  * Starts the pidfd helper (Linux, python3); undefined where it cannot run, and then nothing is stopped by its id.
- * Each request waits at most LIST_MS, and once `signal` (the stop's deadline) has aborted at most
- * HELPER_QUICK_MS more (step 4, 2026-12-19): a helper that stops answering never holds a stop past its grace.
+ * Each request waits at most LIST_MS and never past the stop's deadline (`time`; step 4, 2026-12-19): a helper that
+ * stops answering never holds a stop past its grace.
  */
-export async function openProcessBinder(signal?: AbortSignal): Promise<ProcessBinder | undefined> {
+export async function openProcessBinder(time: StopTime = new StopTime()): Promise<ProcessBinder | undefined> {
   if (process.platform !== 'linux') return undefined;
   let child: ChildProcess;
   try {
@@ -672,19 +758,17 @@ export async function openProcessBinder(signal?: AbortSignal): Promise<ProcessBi
       waiting.shift()?.(line);
     }
   });
-  const ask = (request: object): Promise<Record<string, unknown> | undefined> => new Promise((resolve) => {
-    if (broken) { resolve(undefined); return; }
-    const giveUp = () => { fail(); child.kill('SIGKILL'); resolve(undefined); };
-    let timer = setTimeout(giveUp, signal?.aborted ? HELPER_QUICK_MS : LIST_MS);
-    const onAbort = () => { clearTimeout(timer); timer = setTimeout(giveUp, HELPER_QUICK_MS); };
-    if (!signal?.aborted) signal?.addEventListener('abort', onAbort, { once: true });
-    waiting.push((line) => {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-      try { resolve(line === undefined ? undefined : JSON.parse(line) as Record<string, unknown>); } catch { resolve(undefined); }
-    });
-    child.stdin?.write(`${JSON.stringify(request)}\n`);
-  });
+  const ask = async (request: object): Promise<Record<string, unknown> | undefined> => {
+    if (broken) return undefined;
+    let answered = false;
+    // A helper that works answers in a few ms: it gets HELPER_MS also when the stop's time is over.
+    const line = await time.within(LIST_MS, () => new Promise<string | undefined>((resolve) => {
+      waiting.push((l) => { answered = true; resolve(l); });
+      child.stdin?.write(`${JSON.stringify(request)}\n`);
+    }), HELPER_MS);
+    if (!answered) { fail(); child.kill('SIGKILL'); }
+    try { return line === undefined ? undefined : JSON.parse(line) as Record<string, unknown>; } catch { return undefined; }
+  };
   const close = () => {
     if (!broken) { try { child.stdin?.end(`${JSON.stringify({ op: 'close' })}\n`); } catch { /* gone */ } }
     // Through Node's handle on the helper, if it has not left by itself.
@@ -778,17 +862,18 @@ async function stopRecordedWindows(targets: ProcessRecord[], signal?: AbortSigna
   const out = new Map<number, KillOutcome>(targets.map((t) => [t.pid, 'unverified']));
   if (!targets.length) return out;
   // Its own limit (Windows CI, 2026-12-19): with the call's signal itself, a stop after the call's time ran out
-  // never ran, and the server's children were left running. After the deadline it may take WIN_KILL_QUICK_MS.
-  const step = stepSignal(LIST_MS + 2_500, WIN_KILL_QUICK_MS, signal);
-  try {
-    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', win32KillScript(targets)],
-      { timeout: LIST_MS + 2_500, signal: step.signal, windowsHide: true, env: childEnv() });
-    for (const [pid, o] of parseKillOutcomes(stdout)) out.set(pid, o);
-  } catch {
-    // PowerShell missing or failed: nothing is touched, and the stop says so.
-  } finally {
-    step.done();
-  }
+  // never ran, and the server's children were left running. It always gets forceMs().
+  const time = new StopTime(signal);
+  time.keep = PROBE_MS;
+  await time.within(LIST_MS + 2_500, async (s) => {
+    try {
+      const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', win32KillScript(targets)],
+        { timeout: LIST_MS + 2_500, signal: s, windowsHide: true, env: childEnv() });
+      for (const [pid, o] of parseKillOutcomes(stdout)) out.set(pid, o);
+    } catch {
+      // PowerShell missing, failed or cut off: what it did not answer for stays "unverified", and the stop says so.
+    }
+  }, forceMs());
   return out;
 }
 
@@ -912,20 +997,16 @@ interface StopOutcome {
  * now has, is never touched. The started process is stopped through Node's
  * handle only. The search runs again after the processes were stopped, since
  * one may have started another as it was told to stop. When `signal` aborts
- * (the call's time ran out), the remaining steps use the QUICK limits and the
- * stop still returns what it found.
+ * (the call's time ran out), the remaining steps share what is left of the
+ * grace (StopTime) and the stop still returns what it found.
  */
-async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOutcome> {
+async function stopAndWait(server: Server, signal?: AbortSignal, time = new StopTime(signal)): Promise<StopOutcome> {
   const pid = server.pid;
   const linux = process.platform === 'linux';
   const rootExited = () => exited(server);
   const rootRuns = () => !rootExited() && activeDeps.processState(pid) !== 'gone';
-  const lookup = async <T>(fn: (s: AbortSignal) => Promise<T>): Promise<T> => {
-    const step = stepSignal(LIST_MS, QUICK.tree, signal);
-    try { return await fn(step.signal); } finally { step.done(); }
-  };
   // Linux: pidfds held from the moment each process is found until the stop ends (review, 2026-12-18).
-  const binder = linux ? await openProcessBinder(signal) : undefined;
+  const binder = linux ? await openProcessBinder(time) : undefined;
   /** Every process found to belong to the server ("pid@start"): what may be stopped, and only that. */
   const known = new Map<string, ProcessRecord & { lost?: 'gone' | 'reused' | 'unattributed' | 'unverified'; via?: { ppid?: number; group?: boolean; marker?: boolean } }>();
   const recordKey = (p: number, start: Start | undefined) => `${p}@${start ?? '?'}`;
@@ -959,7 +1040,18 @@ async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOu
     const cur = lifetimes.get(p);
     if (!cur || startCmp(at, cur.until) > 0) lifetimes.set(p, { start, until: at });
   };
-  const readTree = (s: AbortSignal) => activeDeps.processTree(pid, s, undefined, { deadParents: lifetimes });
+  let firstRead = true;
+  const readTree = async (): Promise<ProcTree | undefined> => {
+    // The first list says which processes to stop: always read, with the time a forced stop always gets. A later
+    // one is not started when it cannot end in time: it would only take the time the forced stop needs.
+    const first = firstRead;
+    firstRead = false;
+    if (!first && !time.fits(PROCESS_LIST)) { time.skip(PROCESS_LIST); return undefined; }
+    return time.step(PROCESS_LIST, LIST_MS, (s) => activeDeps.processTree(pid, s, undefined, { deadParents: lifetimes }), first ? forceMs() : 0);
+  };
+  const readRelated = async (): Promise<Related> =>
+    await time.within(LIST_MS, (s) => activeDeps.relatedProcesses(pid, server.marker, server.startTicks, s, undefined, !rootExited()))
+      ?? { pids: [], complete: false, reason: "JARVIS's time for this step ran out before it could search for processes that detached themselves" };
   /** Records a tree read; true when it named a process not recorded before (step 3, D2a). */
   const note = (tree: ProcTree | undefined): boolean => {
     if (!tree) return false;
@@ -1032,35 +1124,37 @@ async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOu
   const live = (r: ProcessRecord) => { const st = stateOf(r); return st === 'running' || st === 'denied' || st === 'unknown'; };
 
   try {
-    const before = await lookup(readTree);
+    const before = await readTree();
     note(before);
     await bindNew();
     // The process group, while the started process is still the one Node holds: then the group id is certainly its.
-    absorb(await lookup((s) => activeDeps.relatedProcesses(pid, server.marker, server.startTicks, s, undefined, !rootExited())));
+    absorb(await readRelated());
     await bindNew();
     let killed = false;
     const settle = () => { killed = true; };
-    await Promise.race([activeDeps.killTree(pid).then(settle, settle), waitFor(() => killed, killMs(), Math.min(killMs(), QUICK.kill), signal)]);
-    await waitFor(() => !rootRuns(), 3_000, QUICK.root, signal);
+    await Promise.race([activeDeps.killTree(pid).then(settle, settle), time.waitFor(() => killed, killMs())]);
+    await time.waitFor(() => !rootRuns(), 3_000);
     // Windows and macOS (CI, 2026-12-19): each tree read is a PowerShell (or ps) run of a second or more, so once
     // the call's time ran out no further one is made; what is known is stopped, and the search is reported cut short.
     const noMoreReads = () => !linux && !!signal?.aborted;
     const timeCut = "JARVIS's time for this step ran out before it could search the process tree again";
     const cutShort = () => { if (related.reason?.includes(timeCut)) return; related.complete = false; related.reason = related.reason ? `${related.reason}; ${timeCut}` : timeCut; };
-    const after = noMoreReads() && before !== undefined ? (cutShort(), undefined) : await lookup(readTree);
+    const after = noMoreReads() && before !== undefined ? (cutShort(), undefined) : await readTree();
     note(after);
     await bindNew();
     const treeRead = before !== undefined && (after !== undefined || noMoreReads());
     /** One search: the tree (after the first round) and the group/marker search; true when either found a new process (step 3, D2a). */
     const search = async (withTree: boolean): Promise<boolean> => {
       let fresh = false;
-      if (withTree) fresh = note(await lookup(readTree));
-      fresh = absorb(await lookup((s) => activeDeps.relatedProcesses(pid, server.marker, server.startTicks, s, undefined, !rootExited()))) || fresh;
+      time.search();
+      if (withTree) fresh = note(await readTree());
+      fresh = absorb(await readRelated()) || fresh;
       await bindNew();
       await refresh();
       return fresh;
     };
     /** Stops every record still to be stopped (and the started process if it runs); false when there was none. */
+    let forced = false;
     const stopLive = async (): Promise<boolean> => {
       const running = [...known.values()].filter(live);
       if (running.length === 0 && !rootRuns()) return false;
@@ -1072,26 +1166,29 @@ async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOu
       }
       const targets: KillTarget[] = [...byPid.values(), ...(rootRuns() ? [{ pid, root: true }] : [])];
       const calledAt = filetimeFromMs(Date.now());
-      const result = await activeDeps.terminate(targets, signal, binder);
+      // Always tried, also when the time is over; the time it may take beyond the deadline is given once.
+      time.keep = PROBE_MS;
+      const result = await time.step(FORCED_STOP, LIST_MS + 3_000, () => activeDeps.terminate(targets, signal, binder), forced ? 0 : forceMs() + 50);
+      forced = true;
       for (const t of targets) {
         const o = t.root ? undefined : result?.get(t.pid);
         if (o) outcomes.set(recordKey(t.pid, t.start), o);
         // Stopped through a handle it opened during that call: it ran when the call started (step 6).
         if (o === 'stopped' && t.start !== undefined) lived(t.pid, t.start, calledAt);
       }
-      await waitFor(async () => { await refresh(); return !rootRuns() && running.every((r) => !live(r)); }, 2_000, QUICK.rest, signal);
+      await time.waitFor(async () => { await refresh(); return !rootRuns() && running.every((r) => !live(r)); }, 2_000);
       return true;
     };
     let exhausted = true;
     for (let round = 0; round < 4; round++) {
-      if (round > 0 && noMoreReads()) { cutShort(); exhausted = false; break; }
+      if (round > 0 && (noMoreReads() || time.spent())) { cutShort(); exhausted = false; break; }
       const fresh = await search(round > 0);
       if (round > 0 && !fresh) { exhausted = false; break; }
       if (!(await stopLive()) && round > 0) { exhausted = false; break; }
     }
     // Every round found new processes: one more search after the last (step 3, D2b). If it finds more,
     // they are stopped too, but more may still be starting: the search is reported incomplete.
-    if (exhausted && !noMoreReads() && (await search(true))) {
+    if (exhausted && !noMoreReads() && !time.spent() && (await search(true))) {
       await stopLive();
       const still = 'processes were still being started after 4 search rounds (one more search found more)';
       related.complete = false;
@@ -1101,9 +1198,9 @@ async function stopAndWait(server: Server, signal?: AbortSignal): Promise<StopOu
     // A process may look ended (its main thread a zombie) a moment before its pidfd says so, while its other
     // threads still exit: wait briefly for the pidfd, so the end is confirmed through the handle when it can be.
     const pidfdBehind = () => [...known.values()].some((r) => !!r.key && held.get(r.key) === true && activeDeps.processState(r.pid) === 'gone');
-    if (pidfdBehind()) await waitFor(async () => { await refresh(); return !pidfdBehind(); }, 1_000, QUICK.rest, signal);
+    if (pidfdBehind()) await time.waitFor(async () => { await refresh(); return !pidfdBehind(); }, 1_000);
     // The started process ended: wait briefly for Node to see it, so its end is confirmed through Node's handle.
-    if (!rootRuns() && !rootExited()) await waitFor(() => rootExited(), 1_000, QUICK.rest, signal);
+    if (!rootRuns() && !rootExited()) await time.waitFor(() => rootExited(), 1_000);
     const judged = [...known.values()].map((r) => ({ r, ...judge(r) }));
     // Owner's decision (2026-12-18): known to be running (or there and not JARVIS's to signal) is a survivor;
     // not confirmed ended (state unreadable with no handle to ask, or identity not established) is unconfirmed.
@@ -1148,10 +1245,35 @@ const URL_PORT = /(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})/g;
 
 const run = promisify(execFile);
 const LIST_MS = 10_000;
-/** How long a pidfd-helper request may still take once the stop's deadline has passed (step 4). */
-const HELPER_QUICK_MS = 500;
-/** Windows: how long the stop through handles (one PowerShell run) may take once the call's time ran out. */
-const WIN_KILL_QUICK_MS = 1_500;
+/** What one pidfd-helper request may always take (step 4). */
+const HELPER_MS = 300;
+
+/** Told why a read gave no answer. */
+type Problem = (what: string) => void;
+/**
+ * How a program JARVIS read from failed, and after how long (2026-12-22: a start on the owner's PC was
+ * "unverifiable", and nothing said whether netstat or PowerShell had failed). Only the kind of failure: never
+ * the command, its output or its error message.
+ */
+export function readProblem(err: unknown, ms: number): string {
+  const e = (err ?? {}) as { name?: string; code?: unknown; killed?: boolean };
+  const after = `after ${(ms / 1000).toFixed(1)} s`;
+  if (e.name === 'AbortError') return `cut off ${after}: the call's time ran out`;
+  if (e.code === 'ENOENT' || e.code === 'EACCES') return `could not run (${e.code})`;
+  if (e.killed) return `timed out ${after}`;
+  const how = typeof e.code === 'number' ? `exit code ${e.code}` : typeof e.code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(e.code) ? e.code : undefined;
+  return `failed ${after}${how ? ` (${how})` : ''}`;
+}
+/** Runs a program to read from it; when it fails, `problem` hears which read it was and how it failed. */
+async function readFrom(what: string, file: string, args: string[], signal: AbortSignal | undefined, problem: Problem | undefined): Promise<string> {
+  const t0 = performance.now();
+  try {
+    return (await run(file, args, { windowsHide: true, timeout: LIST_MS, signal })).stdout;
+  } catch (err) {
+    problem?.(`${what} ${readProblem(err, performance.now() - t0)}`);
+    throw err;
+  }
+}
 
 /** Port → every process that holds a listening socket on it (a socket can be shared or inherited). */
 type Listeners = Map<number, number[]>;
@@ -1183,12 +1305,12 @@ export function parseNetstatListeners(text: string): Listeners {
 }
 
 /** TCP ports listening now, with the processes that hold each where the system says; undefined if it cannot be read. */
-async function listListeners(signal?: AbortSignal): Promise<Listeners | undefined> {
+async function listListeners(signal?: AbortSignal, problem?: Problem): Promise<Listeners | undefined> {
   try {
     if (process.platform === 'win32') {
       const out: Listeners = new Map();
       for (const proto of ['TCP', 'TCPv6']) {
-        const { stdout } = await run('netstat', ['-ano', '-p', proto], { windowsHide: true, timeout: LIST_MS, signal });
+        const stdout = await readFrom(`port list (netstat, ${proto})`, 'netstat', ['-ano', '-p', proto], signal, problem);
         for (const [port, pids] of parseNetstatListeners(stdout)) for (const pid of pids) hold(out, port, pid);
       }
       return out;
@@ -1218,7 +1340,7 @@ async function listListeners(signal?: AbortSignal): Promise<Listeners | undefine
       }
       return out;
     }
-    const { stdout } = await run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pn'], { timeout: LIST_MS, signal });
+    const stdout = await readFrom('port list (lsof)', 'lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pn'], signal, problem);
     const out: Listeners = new Map();
     let pid: number | undefined;
     for (const line of stdout.split('\n')) {
@@ -1274,7 +1396,7 @@ export function parseWin32ProcessTable(text: string): ProcTable {
 export const WIN32_PROCESSES = '$now = [DateTime]::UtcNow.ToFileTimeUtc(); $parents = @{}; Get-CimInstance Win32_Process | ForEach-Object { $parents[[int]$_.ProcessId] = [int]$_.ParentProcessId }; "NOW,$now"; foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { $s = \'\'; $why = \'\'; $t = $null; try { $t = $p.StartTime } catch { $why = \'error\'; $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $why = $e.GetType().Name; if ($e -is [System.ComponentModel.Win32Exception]) { $why = $why + \':\' + $e.NativeErrorCode } }; if (-not $why) { if ($null -eq $t) { $why = \'null\' } else { $s = $t.ToFileTimeUtc() } }; if ($parents.ContainsKey($p.Id)) { if ($why) { "$($p.Id),$($parents[$p.Id]),,$why" } else { "$($p.Id),$($parents[$p.Id]),$s" } }; $p.Dispose() }';
 
 /** Every process with its parent (and start time where known); undefined if it cannot be read completely. */
-async function processTable(signal?: AbortSignal, read: ReadFile = readProcFile): Promise<ProcTable | undefined> {
+async function processTable(signal?: AbortSignal, read: ReadFile = readProcFile, problem?: Problem): Promise<ProcTable | undefined> {
   try {
     if (process.platform === 'linux') {
       const table: ProcTable = new Map();
@@ -1284,6 +1406,7 @@ async function processTable(signal?: AbortSignal, read: ReadFile = readProcFile)
           f = statFields(read(`/proc/${pid}/stat`).toString('utf8'));
         } catch (err) {
           if (endedDuringRead(err)) continue;
+          problem?.('process list (/proc) has an entry that could not be read');
           return undefined; // an entry that cannot be read (2026-12-17): the table is incomplete, not "read"
         }
         table.set(pid, { ppid: Number(f[1]), start: Number(f[19]) });
@@ -1291,10 +1414,9 @@ async function processTable(signal?: AbortSignal, read: ReadFile = readProcFile)
       return table;
     }
     if (process.platform === 'win32') {
-      const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN32_PROCESSES], { windowsHide: true, timeout: LIST_MS, signal });
-      return parseWin32ProcessTable(stdout);
+      return parseWin32ProcessTable(await readFrom('process list (PowerShell)', 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN32_PROCESSES], signal, problem));
     }
-    const { stdout } = await run('ps', ['-A', '-o', 'pid=,ppid='], { timeout: LIST_MS, signal });
+    const stdout = await readFrom('process list (ps)', 'ps', ['-A', '-o', 'pid=,ppid='], signal, problem);
     const table: ProcTable = new Map();
     for (const line of stdout.split('\n')) {
       const [pid, ppid] = line.trim().split(/\s+/).map(Number);
@@ -1364,8 +1486,8 @@ export type ProcTree = Set<number> & { starts?: Map<number, Start>; table?: Proc
  * from the first table read while Node still held it), and on Windows the
  * last time a table showed it running: the two ends of its lifetime.
  */
-async function processTree(root: number, signal?: AbortSignal, read: ReadFile = readProcFile, extra: { deadParents?: ReadonlyMap<number, { start: Start; until: Start }> } = {}): Promise<ProcTree | undefined> {
-  const table = await processTable(signal, read);
+async function processTree(root: number, signal?: AbortSignal, read: ReadFile = readProcFile, extra: { deadParents?: ReadonlyMap<number, { start: Start; until: Start }>; problem?: Problem } = {}): Promise<ProcTree | undefined> {
+  const table = await processTable(signal, read, extra.problem);
   if (!table) return undefined;
   const server = started.get(root);
   const ended = exited(server);
@@ -1605,6 +1727,9 @@ async function startServer(project: string, script: string, portArg: unknown, si
   let port: number | undefined;
   /** The process that holds the port, when the system says; null: it could not be read. */
   let owner: number | null | undefined;
+  /** Why the holder could not be read: which read failed, and how. */
+  let unknownOwner = '';
+  const problem: Problem = (what) => { unknownOwner = what; };
   /** Ports the output named that answered before the start, and new ones another process holds. */
   const usedBefore = new Set<number>();
   const othersHold = new Map<number, number>();
@@ -1626,10 +1751,11 @@ async function startServer(project: string, script: string, portArg: unknown, si
       const open = await portOpen(candidate);
       if (signal?.aborted) break;
       if (!open) continue;
-      let now = await activeDeps.listeners(signal);
+      unknownOwner = '';
+      let now = await activeDeps.listeners(signal, problem);
       if (signal?.aborted) break;
       // The system cannot say who holds ports: the start can only be unverifiable.
-      if (!now || !ownersReported(now)) { port = candidate; owner = null; break; }
+      if (!now || !ownersReported(now)) { unknownOwner ||= now ? 'the port list names no process' : 'the port list could not be read'; port = candidate; owner = null; break; }
       let holders = now.get(candidate) ?? [];
       if (!holders.length) {
         // Listed with no owner: its socket may have closed between the two
@@ -1637,14 +1763,16 @@ async function startServer(project: string, script: string, portArg: unknown, si
         const still = await portOpen(candidate);
         if (signal?.aborted) break;
         if (!still) continue;
-        now = await activeDeps.listeners(signal);
+        now = await activeDeps.listeners(signal, problem);
         if (signal?.aborted) break;
         holders = now?.get(candidate) ?? [];
         if (!holders.length) continue;
       }
-      const tree = await activeDeps.processTree(server.pid, signal);
+      const readAt = performance.now();
+      const tree = await activeDeps.processTree(server.pid, signal, undefined, { problem });
       if (signal?.aborted) break;
-      if (!tree) { port = candidate; owner = null; break; }
+      if (tree) tookNow(PROCESS_LIST, performance.now() - readAt);
+      if (!tree) { unknownOwner ||= 'the process list could not be read'; port = candidate; owner = null; break; }
       const mine = holders.find((h) => tree.has(h));
       if (mine !== undefined) { port = candidate; owner = mine; break; }
       othersHold.set(candidate, holders[0]!);
@@ -1676,8 +1804,21 @@ async function startServer(project: string, script: string, portArg: unknown, si
     project, script, pid: server.pid, port, did,
     check: owner
       ? verified(`it answers on port ${port}${http ? ` (HTTP ${http.status})` : ''}, held by process ${owner}, started for this server`)
-      : unverifiable(`${answers} since the start, but JARVIS could not tell which process holds it`),
+      : unverifiable(`${answers} since the start, but JARVIS could not tell which process holds it: ${unknownOwner}`),
   };
+}
+
+/**
+ * How a stop ended, in one word (containment design v3, 3.4). "timeout": the call's time ran out before every
+ * process JARVIS tracked was confirmed ended and the port closed. "failed": with time left, or because JARVIS may
+ * not stop it, something still runs or the port stays open. "unverifiable": nothing known is left, but only
+ * containment can show that nothing else is. A success ("graceful", "forced") needs that containment (PR 3).
+ */
+export type StopResult = 'timeout' | 'failed' | 'unverifiable';
+function stopResult(stop: StopOutcome, confirmed: boolean, done: boolean): StopResult {
+  if (stop.denied.length) return 'failed';
+  if (stop.timedOut && !(confirmed && done)) return 'timeout';
+  return done ? 'unverifiable' : 'failed';
 }
 
 /** What is never claimed until a server's processes are contained (Linux cgroups, Windows Job Objects). */
@@ -1735,19 +1876,22 @@ async function stopServer(pidArg: unknown, projectArg: unknown, signal?: AbortSi
   const outcomes = await Promise.all(pids.map(async (pid) => {
     const server = (servers.get(pid) ?? started.get(pid))!;
     server.stopping = true;
-    const stop = await stopAndWait(server, signal);
+    const time = new StopTime(signal);
+    const stop = await stopAndWait(server, signal, time);
     const stopped = stop.rootEnded && stop.survivors.length === 0;
-    const portClosed = server.port ? await portClosedWithin(server.port, stopped ? portCloseMs() : 0, signal) : true;
+    const portClosed = server.port ? await portClosedWithin(server.port, stopped ? portCloseMs() : 0, time) : true;
+    stop.timedOut ||= !!signal?.aborted; // also when it ran out while waiting for the port
     if (stopped) servers.delete(pid);
     // The second level: every process JARVIS found and tracked confirmed terminated (owner's decision, 2026-12-18).
     // The third, the whole workload, needs containment, which JARVIS does not have yet: never claimed.
     const trackedCleanupVerified = stopped && stop.processes.every((p) => p.terminated === 'confirmed');
+    const outcome = stopResult(stop, trackedCleanupVerified, stopped && portClosed);
     const running = stop.survivors.length
       ? ` (process${stop.survivors.length === 1 ? '' : 'es'} ${stop.survivors.join(', ')}${stop.denied.length ? `; JARVIS may not stop ${stop.denied.length === 1 ? `process ${stop.denied[0]}` : `processes ${stop.denied.join(', ')}`}` : ''})`
       : '';
     const text = `process ${pid}${server.port ? ` (port ${server.port})` : ''}: ${trackedCleanupVerified ? 'stopped' : stopped ? 'stop not fully confirmed' : `still running${running}`}${server.port ? `, port ${portClosed ? 'closed' : 'still open'}` : ''}`
-      + ` (root process ${stop.rootEnded ? 'ended' : 'still running'}; ${treeFinding(stop)}${stop.timedOut ? "; JARVIS's time for this step ran out during the stop" : ''})`;
-    return { pid, port: server.port, stopped, portClosed, trackedCleanupVerified, stop, text };
+      + ` (root process ${stop.rootEnded ? 'ended' : 'still running'}; ${treeFinding(stop)}${stop.timedOut ? `; JARVIS's time for this step ran out during the stop${outcome === 'timeout' ? ', so the stop timed out and is not confirmed' : ''}` : ''})`;
+    return { pid, port: server.port, stopped, portClosed, trackedCleanupVerified, outcome, steps: time.steps, stop, text };
   }));
   const results = outcomes.map((o) => o.text).join('; ');
   // Failed: a process known to be the server's still runs (or may not be stopped), or a port stays open. A process
@@ -1756,12 +1900,13 @@ async function stopServer(pidArg: unknown, projectArg: unknown, signal?: AbortSi
   return {
     stopped: pids, did: `stopped ${pids.length} server${pids.length === 1 ? '' : 's'}`,
     stops: outcomes.map((o) => ({
-      pid: o.pid, ...(o.port ? { port: o.port } : {}), rootEnded: o.stop.rootEnded, portClosed: o.portClosed,
+      pid: o.pid, ...(o.port ? { port: o.port } : {}), outcome: o.outcome, rootEnded: o.stop.rootEnded, portClosed: o.portClosed,
       processes: o.stop.processes,
       trackedCleanupVerified: o.trackedCleanupVerified,
       workloadCleanupVerified: false, containment: 'none',
       ...(!o.stop.treeRead ? { searchIncomplete: 'the process tree could not be read' } : !o.stop.related.complete ? { searchIncomplete: o.stop.related.reason ?? 'some processes could not be inspected' } : {}),
       stillRunning: o.stop.survivors,
+      steps: o.steps,
     })),
     // Never verified: that would claim the whole workload ended, which only containment can show.
     check: !allDone ? failed(results) : unverifiable(results),
@@ -1813,6 +1958,7 @@ export const devTool: AgentTool = {
   verify: ownCheck,
   async execute(args, signal) {
     const action = typeof args['action'] === 'string' ? args['action'].toLowerCase() : '';
+    clockOf(signal); // from the start of the call: the moment its time runs out counts for every later step
     try {
       let body: Record<string, unknown>;
       switch (action) {
