@@ -46,6 +46,8 @@ process.env['JARVIS_LEVEL2_POLICY'] = 'ask';
 process.env['JARVIS_DEV_SERVER_START_MS'] = '20000';
 process.env['JARVIS_DEV_PORT_CLOSE_MS'] = '2500';
 process.env['JARVIS_TEST_DEPS'] = '1';
+// This file is about a server that runs without a Windows job (with one: tests/serverContainmentTest.ts).
+process.env['JARVIS_DEV_CONTAINMENT'] = 'off';
 process.chdir(workspace);
 
 const { registerAllTools } = await import('../core/tools/index.js');

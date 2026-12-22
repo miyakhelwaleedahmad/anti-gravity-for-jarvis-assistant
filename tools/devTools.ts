@@ -27,8 +27,9 @@
  * reports three facts: root process ended, port closed, and the server's
  * processes. Owner's decision, 2026-12-18 (replacing "verified on Linux"): a
  * stop reports three levels (one process, every tracked process, the whole
- * workload); the last needs containment (Linux cgroups, Windows Job Objects),
- * which JARVIS does not have, so a stop that worked is unverifiable. A cancelled
+ * workload); the last needs containment. Since 2026-12-22 a server runs in a
+ * Windows job (system/processContainer.ts) and a stop can show it; where there
+ * is no job, a stop that worked is unverifiable. A cancelled
  * call never reports a start, and a stop reacts to the call's budget. Server
  * scripts that reach jarvis.ts through other scripts are refused.
  */
@@ -47,6 +48,8 @@ import { getWorkspaceRoot, isPathInside } from '../core/workspaceRoot.js';
 import { realPathOf } from '../security/fsPolicy.js';
 import { redact } from '../security/redactor.js';
 import { childEnv } from '../system/childEnv.js';
+import { containmentPolicy, NotContained, startContained, type ServerContainer } from '../system/processContainer.js';
+import { windowsJobs } from '../system/windowsJob.js';
 
 type CheckStatus = 'verified' | 'failed' | 'unverifiable';
 interface Check { status: CheckStatus; evidence: string }
@@ -251,6 +254,10 @@ interface Server {
    * its id to no other process before: a process naming it as parent and made before then was made by it.
    */
   exitedAt?: Start;
+  /** The job that holds it and everything it starts. */
+  container?: ServerContainer;
+  /** Why it has none. */
+  uncontained?: string;
 }
 
 /** A time in ms since 1970 as a Windows FILETIME (100 ns since 1601), as decimal digits (step 6). */
@@ -981,6 +988,52 @@ interface StopOutcome {
   treeRead: boolean;
   related: { complete: boolean; reason?: string };
   timedOut: boolean;
+  /** It ran in a job and was stopped through it: whether the job was seen empty, or why it could not be read. */
+  job?: { ended: boolean; unreadable?: string };
+}
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/**
+ * Stops a server through its job: one call ends every process in it, and no process list is read. Undefined when
+ * Windows refused that call: the job is then closed, which ends its processes too, and the stop goes the way of a
+ * server without a job.
+ */
+async function stopContained(server: Server, box: ServerContainer, signal: AbortSignal | undefined, time: StopTime): Promise<StopOutcome | undefined> {
+  time.keep = PROBE_MS;
+  const t0 = performance.now();
+  try {
+    box.terminate();
+  } catch (err) {
+    box.close();
+    delete server.container;
+    server.uncontained = `Windows did not stop its job: ${messageOf(err)}`;
+    time.steps.push(`job stop: refused (${messageOf(err)})`);
+    time.search();
+    return undefined;
+  }
+  let unreadable: string | undefined;
+  const ended = await time.waitFor(() => {
+    try { unreadable = undefined; return box.ended(); } catch (err) { unreadable = messageOf(err); return true; }
+  }, 10_000) && unreadable === undefined;
+  // Wait briefly for Node to see it, so its exit is recorded as this stop's.
+  if (!exited(server)) await time.waitFor(() => exited(server), 1_000);
+  time.steps.push(`job stop: ${Math.round(performance.now() - t0)} ms`);
+  const all = box.processes();
+  if (ended) box.close(); else box.finish();
+  const processes = all.map((p): ProcessReport => ({
+    pid: p.pid, role: p.pid === server.pid ? 'root' : 'tracked',
+    ...(p.ended ? { terminated: 'confirmed', evidence: 'win-handle' } : p.ended === false ? { terminated: 'running' } : { terminated: 'unconfirmed', reason: 'state-unreadable' }),
+  }));
+  return {
+    processes,
+    rootEnded: ended || exited(server),
+    survivors: all.filter((p) => p.ended === false).map((p) => p.pid),
+    denied: [], unknown: [], unconfirmed: processes.filter((p) => p.terminated === 'unconfirmed').map((p) => p.pid),
+    treeRead: true, related: { complete: true },
+    timedOut: !!signal?.aborted,
+    job: { ended, ...(unreadable !== undefined ? { unreadable } : {}) },
+  };
 }
 
 /**
@@ -1001,6 +1054,10 @@ interface StopOutcome {
  * grace (StopTime) and the stop still returns what it found.
  */
 async function stopAndWait(server: Server, signal?: AbortSignal, time = new StopTime(signal)): Promise<StopOutcome> {
+  if (server.container) {
+    const stop = await stopContained(server, server.container, signal, time);
+    if (stop) return stop;
+  }
   const pid = server.pid;
   const linux = process.platform === 'linux';
   const rootExited = () => exited(server);
@@ -1641,11 +1698,11 @@ async function relatedProcesses(root: number, marker: string | undefined, since:
 }
 
 /** How the server's port is found and its owner checked (the real functions; frozen). */
-export const devToolDeps = Object.freeze({ listeners: listListeners, processTree, killTree, terminate, processState, relatedProcesses });
+export const devToolDeps = Object.freeze({ listeners: listListeners, processTree, killTree, terminate, processState, relatedProcesses, jobDriver: windowsJobs });
 /** What startServer and stopServer use: devToolDeps, unless a test replaced a part. */
 const activeDeps: {
   listeners: typeof listListeners; processTree: typeof processTree; killTree: typeof killTree; terminate: typeof terminate;
-  processState: typeof processState; relatedProcesses: typeof relatedProcesses;
+  processState: typeof processState; relatedProcesses: typeof relatedProcesses; jobDriver: typeof windowsJobs;
 } = { ...devToolDeps };
 
 /** The repository's tests folder: a test is a program started from a file in it. */
@@ -1671,6 +1728,40 @@ export function replaceDevToolDeps(parts: Partial<typeof activeDeps>): () => voi
   return () => { Object.assign(activeDeps, saved); };
 }
 
+/**
+ * Starts the server's command: in a job when one can be used, else as before, with the reason (owner's choice,
+ * 2026-12-22). With JARVIS_DEV_CONTAINMENT=require a server that cannot be contained is not started.
+ */
+async function spawnServer(file: string, args: string[], cwd: string, extraEnv: Record<string, string>, signal?: AbortSignal): Promise<{ child: ChildProcess; container?: ServerContainer; uncontained?: string }> {
+  const policy = containmentPolicy();
+  let uncontained = 'it is turned off (JARVIS_DEV_CONTAINMENT=off)';
+  if (policy !== 'off') {
+    const driver = await activeDeps.jobDriver();
+    if (signal?.aborted) throw new NotDone("JARVIS's time for this step ran out before the server was started; nothing was started.");
+    if ('unavailable' in driver) uncontained = driver.unavailable;
+    else {
+      try {
+        return startContained(driver, { file, args, cwd, extraEnv });
+      } catch (err) {
+        if (!(err instanceof NotContained)) throw err;
+        uncontained = err.message;
+      }
+    }
+    if (policy === 'require') throw new NotDone(`JARVIS could not contain the server (${uncontained}), and JARVIS_DEV_CONTAINMENT=require: nothing was started.`);
+  }
+  // Detached only off Windows, where the process group is what killTree
+  // stops. On Windows a detached `cmd /c npm run …` gets no console of its
+  // own, and the server it starts wrote nowhere JARVIS could read: Windows CI
+  // showed 0 output lines while the server ran, so a crash could not be
+  // explained. Stops go through Node's handle and identity-checked handles,
+  // not `taskkill /T` (2026-12-17; killTree, terminate).
+  // A Ctrl+C in JARVIS's console now also reaches these servers on Windows.
+  return { child: spawn(file, args, { cwd, detached: process.platform !== 'win32', windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv(extraEnv) }), uncontained };
+}
+
+/** Said with every start that is not contained. */
+const notProtected = (why: string) => `not protected: if JARVIS crashes or closes, this server may keep running (${why})`;
+
 async function startServer(project: string, script: string, portArg: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const requested = Number.isInteger(portArg) && (portArg as number) > 0 && (portArg as number) < 65536 ? (portArg as number) : undefined;
   if (requested && await portOpen(requested)) throw new NotDone(`Port ${requested} is already in use.`);
@@ -1683,18 +1774,9 @@ async function startServer(project: string, script: string, portArg: unknown, si
   if (signal?.aborted) throw new NotDone("JARVIS's time for this step ran out before the server was started; nothing was started.");
   const { file, args } = scriptCommand(project, script);
   const marker = randomBytes(16).toString('hex');
-  // Detached only off Windows, where the process group is what killTree
-  // stops. On Windows a detached `cmd /c npm run …` gets no console of its
-  // own, and the server it starts wrote nowhere JARVIS could read: Windows CI
-  // showed 0 output lines while the server ran, so a crash could not be
-  // explained. Stops go through Node's handle and identity-checked handles,
-  // not `taskkill /T` (2026-12-17; killTree, terminate).
-  // A Ctrl+C in JARVIS's console now also reaches these servers on Windows.
-  const child = spawn(file, args, {
-    cwd: project, detached: process.platform !== 'win32', windowsHide: true, shell: false, stdio: ['ignore', 'pipe', 'pipe'],
-    // Only start_server children get the marker; "run" (tests, builds) does not.
-    env: childEnv({ ...(requested ? { PORT: String(requested) } : {}), BROWSER: 'none', FORCE_COLOR: '0', [DEV_SERVER_MARKER]: marker }),
-  });
+  // Only start_server children get the marker; "run" (tests, builds) does not.
+  const { child, container, uncontained } = await spawnServer(file, args, project,
+    { ...(requested ? { PORT: String(requested) } : {}), BROWSER: 'none', FORCE_COLOR: '0', [DEV_SERVER_MARKER]: marker }, signal);
   if (!child.pid) throw new NotDone('The server process did not start.');
   let markClosed!: () => void;
   const closed = new Promise<void>((r) => { markClosed = r; });
@@ -1702,7 +1784,7 @@ async function startServer(project: string, script: string, portArg: unknown, si
   if (process.platform === 'linux') {
     try { startTicks = Number(statFields(fs.readFileSync(`/proc/${child.pid}/stat`, 'utf8'))[19]); } catch { startTicks = undefined; }
   }
-  const server: Server = { pid: child.pid, project, script, startedAt: new Date().toISOString(), child, output: [], closed, marker, ...(Number.isFinite(startTicks) ? { startTicks, created: startTicks } : {}) };
+  const server: Server = { pid: child.pid, project, script, startedAt: new Date().toISOString(), child, output: [], closed, marker, ...(Number.isFinite(startTicks) ? { startTicks, created: startTicks } : {}), ...(container ? { container } : { uncontained }) };
   started.set(server.pid, server);
   const keep = (data: Buffer) => {
     server.output.push(...data.toString().split(/\r?\n/).filter((l) => l.trim()));
@@ -1719,7 +1801,7 @@ async function startServer(project: string, script: string, portArg: unknown, si
     entry.exit ??= { code, signal, at: new Date().toISOString(), by: server.stopping ? 'jarvis' : 'itself' };
     entry.lastLines = lastLines(server.output);
   };
-  child.on('exit', (code, signal) => { server.exitedAt = filetimeFromMs(Date.now()); exitCode = code; servers.delete(server.pid); noteExit(code, signal); });
+  child.on('exit', (code, signal) => { server.exitedAt = filetimeFromMs(Date.now()); exitCode = code; servers.delete(server.pid); noteExit(code, signal); server.container?.finish(); });
   child.on('close', (code, signal) => { noteExit(code, signal); markClosed(); });
   servers.set(server.pid, server);
 
@@ -1768,6 +1850,15 @@ async function startServer(project: string, script: string, portArg: unknown, si
         holders = now?.get(candidate) ?? [];
         if (!holders.length) continue;
       }
+      if (server.container) {
+        // No process list needed: Windows says which processes are in the server's job.
+        try {
+          const mine = holders.find((h) => server.container!.has(h));
+          if (mine !== undefined) { port = candidate; owner = mine; break; }
+        } catch (err) { unknownOwner = `the server's job could not be read (${messageOf(err)})`; port = candidate; owner = null; break; }
+        othersHold.set(candidate, holders[0]!);
+        continue;
+      }
       const readAt = performance.now();
       const tree = await activeDeps.processTree(server.pid, signal, undefined, { problem });
       if (signal?.aborted) break;
@@ -1799,12 +1890,14 @@ async function startServer(project: string, script: string, portArg: unknown, si
   }
   server.port = port;
   known.set(port, { project, script, pid: server.pid, lastLines: [] });
+  const unprotected = server.uncontained === undefined ? '' : `; ${notProtected(server.uncontained)}`;
   const answers = `port ${port} answers${http ? ` (HTTP ${http.status})` : ''}`;
   return {
     project, script, pid: server.pid, port, did,
+    containment: server.container ? 'job' : 'none', ...(server.uncontained !== undefined ? { notContained: server.uncontained } : {}),
     check: owner
-      ? verified(`it answers on port ${port}${http ? ` (HTTP ${http.status})` : ''}, held by process ${owner}, started for this server`)
-      : unverifiable(`${answers} since the start, but JARVIS could not tell which process holds it: ${unknownOwner}`),
+      ? verified(`it answers on port ${port}${http ? ` (HTTP ${http.status})` : ''}, held by process ${owner}, started for this server${unprotected}`)
+      : unverifiable(`${answers} since the start, but JARVIS could not tell which process holds it: ${unknownOwner}${unprotected}`),
   };
 }
 
@@ -1812,17 +1905,19 @@ async function startServer(project: string, script: string, portArg: unknown, si
  * How a stop ended, in one word (containment design v3, 3.4). "timeout": the call's time ran out before every
  * process JARVIS tracked was confirmed ended and the port closed. "failed": with time left, or because JARVIS may
  * not stop it, something still runs or the port stays open. "unverifiable": nothing known is left, but only
- * containment can show that nothing else is. A success ("graceful", "forced") needs that containment (PR 3).
+ * containment can show that nothing else is. "forced", the one success: the server ran in a job, Windows ended
+ * everything in it, each process's end was confirmed through a handle, and the port closed.
  */
-export type StopResult = 'timeout' | 'failed' | 'unverifiable';
+export type StopResult = 'forced' | 'timeout' | 'failed' | 'unverifiable';
 function stopResult(stop: StopOutcome, confirmed: boolean, done: boolean): StopResult {
+  if (stop.job?.ended && confirmed && done) return 'forced';
   if (stop.denied.length) return 'failed';
   if (stop.timedOut && !(confirmed && done)) return 'timeout';
   return done ? 'unverifiable' : 'failed';
 }
 
-/** What is never claimed until a server's processes are contained (Linux cgroups, Windows Job Objects). */
-const WORKLOAD_UNVERIFIED = "complete cleanup could not be verified: JARVIS cannot yet contain a server's processes, so a process that detached itself and hid from the search cannot be ruled out";
+/** What is never claimed for a server that ran without a job. */
+const WORKLOAD_UNVERIFIED = "complete cleanup could not be verified: this server's processes were not contained, so a process that detached itself and hid from the search cannot be ruled out";
 const HANDLE_EVIDENCE: readonly EndEvidence[] = ['node-handle', 'pidfd', 'win-handle'];
 
 /**
@@ -1832,6 +1927,14 @@ const HANDLE_EVIDENCE: readonly EndEvidence[] = ['node-handle', 'pidfd', 'win-ha
  * cleanup is not verified. Never "nothing left running".
  */
 function treeFinding(stop: StopOutcome): string {
+  if (stop.job) {
+    const n = stop.processes.length;
+    const all = `${n === 1 ? 'the one process' : `all ${n} processes`} in its Windows job`;
+    if (stop.job.unreadable !== undefined) return `complete cleanup could not be verified: Windows was told to end everything in its job, but the job could not be read afterwards (${stop.job.unreadable})`;
+    if (!stop.job.ended) return 'complete cleanup could not be verified: Windows was told to end everything in its job, but not all of it was seen to end';
+    if (stop.unconfirmed.length) return `its Windows job is empty, but JARVIS could not confirm through a handle that ${stop.unconfirmed.length === 1 ? 'process' : 'processes'} ${stop.unconfirmed.join(', ')} ended`;
+    return `${all} ${n === 1 ? 'was' : 'were'} confirmed terminated, ${n === 1 ? '' : 'each '}through a handle on that exact process`;
+  }
   const parts: string[] = [];
   for (const p of stop.processes) {
     if (p.reason === 'state-unreadable') parts.push(`JARVIS could not confirm that process ${p.pid} ended: its state could not be read and no handle could answer`);
@@ -1856,12 +1959,11 @@ function treeFinding(stop: StopOutcome): string {
  * whether its port closed, and the three cleanup levels (owner's decision,
  * 2026-12-18): each process (`processes`, confirmed through a handle on it),
  * every process JARVIS found and tracked (`trackedCleanupVerified`), and the
- * whole workload (`workloadCleanupVerified`: always false until a server's
- * processes are contained). Failed when a process known to be the server's
+ * whole workload (`workloadCleanupVerified`: only for a server that ran in a
+ * Windows job, found empty: then the stop is verified). Failed when a process known to be the server's
  * still runs or may not be stopped, or a port stays open; unverifiable when
  * a process's end could not be confirmed (no handle could answer, or its
- * identity could not be established) or the workload cannot be proved ended;
- * never verified.
+ * identity could not be established) or the workload cannot be proved ended.
  */
 async function stopServer(pidArg: unknown, projectArg: unknown, signal?: AbortSignal): Promise<Record<string, unknown>> {
   let pids: number[];
@@ -1878,12 +1980,13 @@ async function stopServer(pidArg: unknown, projectArg: unknown, signal?: AbortSi
     server.stopping = true;
     const time = new StopTime(signal);
     const stop = await stopAndWait(server, signal, time);
-    const stopped = stop.rootEnded && stop.survivors.length === 0;
+    // In a job, also: seen empty, or not readable (then nothing known still runs).
+    const stopped = stop.rootEnded && stop.survivors.length === 0 && (!stop.job || stop.job.ended || stop.job.unreadable !== undefined);
     const portClosed = server.port ? await portClosedWithin(server.port, stopped ? portCloseMs() : 0, time) : true;
     stop.timedOut ||= !!signal?.aborted; // also when it ran out while waiting for the port
     if (stopped) servers.delete(pid);
     // The second level: every process JARVIS found and tracked confirmed terminated (owner's decision, 2026-12-18).
-    // The third, the whole workload, needs containment, which JARVIS does not have yet: never claimed.
+    // The third, the whole workload, only for a server that ran in a job, whose job is empty ("forced").
     const trackedCleanupVerified = stopped && stop.processes.every((p) => p.terminated === 'confirmed');
     const outcome = stopResult(stop, trackedCleanupVerified, stopped && portClosed);
     const running = stop.survivors.length
@@ -1903,13 +2006,13 @@ async function stopServer(pidArg: unknown, projectArg: unknown, signal?: AbortSi
       pid: o.pid, ...(o.port ? { port: o.port } : {}), outcome: o.outcome, rootEnded: o.stop.rootEnded, portClosed: o.portClosed,
       processes: o.stop.processes,
       trackedCleanupVerified: o.trackedCleanupVerified,
-      workloadCleanupVerified: false, containment: 'none',
+      workloadCleanupVerified: o.outcome === 'forced', containment: o.stop.job ? 'job' : 'none',
       ...(!o.stop.treeRead ? { searchIncomplete: 'the process tree could not be read' } : !o.stop.related.complete ? { searchIncomplete: o.stop.related.reason ?? 'some processes could not be inspected' } : {}),
       stillRunning: o.stop.survivors,
       steps: o.steps,
     })),
-    // Never verified: that would claim the whole workload ended, which only containment can show.
-    check: !allDone ? failed(results) : unverifiable(results),
+    // Verified claims that the whole workload ended, which only a job can show.
+    check: !allDone ? failed(results) : outcomes.every((o) => o.outcome === 'forced') ? verified(results) : unverifiable(results),
   };
 }
 
@@ -1918,7 +2021,7 @@ async function listServers(): Promise<Record<string, unknown>> {
   return {
     servers: await Promise.all([...servers.values()].map(async (s) => ({
       pid: s.pid, project: s.project, script: s.script, port: s.port, startedAt: s.startedAt,
-      running: alive(s.pid), answering: s.port ? await portOpen(s.port) : false,
+      running: alive(s.pid), answering: s.port ? await portOpen(s.port) : false, containment: s.container ? 'job' : 'none',
     }))),
     // Servers JARVIS started that have stopped since: how, and their last lines.
     stopped: knownServers().filter((k) => !k.running).map(({ running: _running, ...k }) => k),
