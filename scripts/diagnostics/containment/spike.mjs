@@ -45,7 +45,8 @@ function newDir(...flags) {
 }
 const readMember = (dir, name) => JSON.parse(fs.readFileSync(path.join(dir, `${name}.json`), 'utf8'));
 async function members(dir, names) {
-  await until(() => names.every((n) => fs.existsSync(path.join(dir, `${n}.json`))), 60_000, `members ${names.join(', ')}`);
+  const absent = () => names.filter((n) => !fs.existsSync(path.join(dir, `${n}.json`)));
+  if (await until(() => absent().length === 0, 30_000) === undefined) throw new Error(`these members never reported: ${absent().join(', ')}`);
   return Object.fromEntries(names.map((n) => [n, readMember(dir, n).pid]));
 }
 
@@ -120,14 +121,16 @@ if (win) {
     w32.terminateJob(job);
     const callMs = Date.now() - t0;
     const zeroMs = await until(() => w32.accounting(job).active === 0, GONE_WITHIN_MS);
-    const leftAtZero = running(w);
+    const leftAtZero = running(w); // first run: the count was 0 while processes still ran
+    const listedAtZero = w32.jobPids(job).length;
     await until(() => running(w).length === 0, GONE_WITHIN_MS);
+    const allEndedMs = Date.now() - t0;
     const left = running(w);
     const ok = alive.length === Object.keys(pids).length && Object.values(inJob).every(Boolean) && Object.values(pids).every((p) => listed.includes(p))
       && count.active === listed.length && selfOut && zeroMs !== undefined && left.length === 0;
     note('T1', ok ? 'PASS' : 'FAIL', 'every descendant is in the job and counted; TerminateJobObject ends them all', {
-      inJob, active: count.active, listed: listed.length, others, thisProcessOutside: selfOut,
-      terminate: { callMs, activeReachedZeroMs: zeroMs, stillRunningWhenZero: leftAtZero, left },
+      alive, inJob, active: count.active, listed: listed.length, others, thisProcessOutside: selfOut,
+      terminate: { callMs, activeReachedZeroMs: zeroMs, stillRunningWhenZero: leftAtZero, listedAtZero, allEndedMs, left },
     });
     stop(dir); closeAll(w); w32.closeHandle(job);
   });
@@ -160,6 +163,9 @@ if (win) {
 async function crash(mode, detached) {
   const dir = newDir(...(detached ? ['with-detached'] : []));
   const host = spawn(process.execPath, [path.join(here, 'host.mjs'), dir, mode], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  try { return await crashOf(host, dir, detached); } catch (e) { host.kill('SIGKILL'); stop(dir); throw e; }
+}
+async function crashOf(host, dir, detached) {
   const line = await new Promise((resolve, reject) => {
     let t = ''; host.stdout.on('data', (d) => { t += d; if (t.includes('\n')) resolve(JSON.parse(t)); });
     host.once('exit', (c) => reject(new Error(`host exited early (${c})`)));

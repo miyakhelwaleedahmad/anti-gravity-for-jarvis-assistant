@@ -33,7 +33,12 @@ if (name === 'A') {
   if (has('with-detached')) await child('C', { detached: true });
   await child('X');
 } else if (name === 'B') await child('D');
-else if (name === 'X') { await child('E'); report(); process.exit(0); }
+else if (name === 'X') {
+  // On Windows libuv kills a process's ordinary children when it exits, so an orphan must be detached
+  // (first run of this spike: E was gone at once). Elsewhere detached would put E in its own session.
+  await child('E', { detached: process.platform === 'win32' });
+  report(); process.exit(0);
+}
 
 if (process.platform === 'win32' && name === 'A' && has('breakaway')) {
   const { createWithBreakaway } = await import('./win32.mjs');
