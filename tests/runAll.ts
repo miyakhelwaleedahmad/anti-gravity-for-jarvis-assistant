@@ -170,9 +170,23 @@ const SLOW_TEST_LIMIT_MS: Record<string, number> = {
   codeRepairPhase3Test: 250_000,
   // 124.5 s on Linux (2026-12-18): real servers, and five cases that wait out the
   // 15 s start limit on purpose to show a port is never accepted (about 75 s).
-  devServerOwnershipTest: 310_000,
+  // 380 s on the owner's PC (2026-12-22), which the limit of 310 s then stopped.
+  devServerOwnershipTest: 950_000,
+  // 101 s on the owner's PC (2026-12-22).
+  devStopDeadlineTest: 250_000,
 };
 const timeLimitFor = (name: string): number => Math.max(TIMEOUT_MS, SLOW_TEST_LIMIT_MS[name] ?? 0);
+/**
+ * Tests that need this host's own Redis: memoryCacheTest has checks only a real one can answer (its entries are
+ * kept apart by its data folder), and the dashboards report on it.
+ */
+const USES_HOST_REDIS = new Set(['memoryCacheTest', 'dashboardAccuracyTest', 'dashboardHealthSystemTest']);
+/**
+ * Every other test finds no Redis, as in CI: whatever starts the memory manager connected to the one on this host,
+ * which on the owner's PC is JARVIS's live cache (2026-12-21). Seven tests sent it 79 writes and 184 deletes. A test
+ * that wants a Redis starts its own and sets these itself.
+ */
+const NO_REDIS = { REDIS_HOST: '127.0.0.1', REDIS_PORT: '1' };
 /** The exit code a test uses for "my environment is not available" (with a BLOCKED: line). */
 const BLOCKED_EXIT = 3;
 
@@ -220,6 +234,7 @@ function runOne(file: string, name: string): Promise<Result> {
       env: {
         ...process.env, JARVIS_DATA_ROOT: dataRoot, JARVIS_VECTOR_STORE_DIR: path.join(dataRoot, 'data', 'vector'),
         JARVIS_CHROME_AUTOSTART: 'off', JARVIS_CHROME_PROFILE: path.join(dataRoot, 'chrome-profile'),
+        ...(USES_HOST_REDIS.has(name) ? {} : NO_REDIS),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
