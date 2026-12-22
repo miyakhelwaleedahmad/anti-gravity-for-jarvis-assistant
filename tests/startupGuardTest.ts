@@ -223,7 +223,7 @@ try {
       const calls = readTrace(path.join(d, 'trace.json'));
       ok(`5. ${label}: not started (the server stopped at once)`, r.check?.status === 'failed' && /stopped at once/.test(r.check?.evidence ?? ''), `${took} ms: ${JSON.stringify(r.check ?? r.error).slice(0, 200)}`);
       ok(`5. ${label}: stopped by the startup guard, which says why`, /second copy/.test(String(r.output ?? '')), String(r.output ?? r.error).slice(-300));
-      ok(`5. ${label}: JARVIS's code did nothing before it stopped`, Array.isArray(calls) && calls.length === 0, JSON.stringify(calls).slice(0, 200));
+      ok(`5. ${label}: JARVIS's code did nothing before it stopped`, Array.isArray(calls) && calls.length === 0, `${calls === undefined ? 'no trace: the server program never ran' : JSON.stringify(calls).slice(0, 200)}`);
       if (r.pid) await run({ action: 'stop_server', pid: r.pid }).catch(() => undefined);
     }
     const harmless = project('harmless', { dev: `${node} ok.mts` });
