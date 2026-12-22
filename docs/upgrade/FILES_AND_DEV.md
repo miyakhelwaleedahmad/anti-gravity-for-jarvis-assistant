@@ -53,7 +53,7 @@ comes from the lock file (pnpm, yarn, else npm); the script name must be in
 | scripts | lists the scripts and what JARVIS does with each | — |
 | run | `test`, `build`, `lint`, `typecheck`, `check` (and `test:…` etc.); up to 10 min (`JARVIS_DEV_RUN_TIMEOUT_MS`) | the exit code (a failing test run is reported, not hidden) |
 | start_server | `dev`, `start`, `serve`, `preview`; optional `port` (passed as `PORT`) | a port answers within 30 s (`JARVIS_DEV_SERVER_START_MS`), from the output's address or a newly open dev port; otherwise JARVIS stops it |
-| stop_server | by pid or project — only servers JARVIS started | the process is gone and its port closed |
+| stop_server | by pid or project — only servers JARVIS started | the processes JARVIS found are gone and the port closed. Per server an `outcome`: `timeout` (JARVIS's time ran out first), `failed`, or `unverifiable` (nothing known is left, but nothing contains the server's processes yet), with the time of each step |
 | servers | lists them, and (P13) under `stopped` the ones that have stopped since: how (by itself with its exit code, from outside with a signal, or by JARVIS) and their last output lines, redacted | — |
 
 The list of servers JARVIS started is kept in memory: after JARVIS restarts it
