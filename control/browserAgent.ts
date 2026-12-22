@@ -152,7 +152,7 @@ async function withSession<T>(target: CdpTarget, fn: (s: CdpSession) => Promise<
 }
 
 async function pageState(target: CdpTarget, timeoutMs = 3_000): Promise<PageState> {
-  return withSession(target, (s) => evaluateFixed<PageState>(s, PAGE_STATE_SCRIPT, timeoutMs));
+  return withSession(target, (s) => evaluateFixed<PageState>(s, PAGE_STATE_SCRIPT, timeoutMs, { reads: true }));
 }
 
 /** Reads the tab until `done` holds or time runs out; the last reading either way. */
@@ -525,7 +525,7 @@ export async function tab(args: { action?: unknown; url?: unknown; tab?: unknown
       if (action === 'switch') {
         await activateTab(target.id, port);
         await sleep(150);
-        const visibility = await withSession(target, (s) => evaluateFixed<string>(s, VISIBILITY_SCRIPT, 2_000));
+        const visibility = await withSession(target, (s) => evaluateFixed<string>(s, VISIBILITY_SCRIPT, 2_000, { reads: true }));
         return {
           target: title,
           did: `switched to the tab "${title}"`,

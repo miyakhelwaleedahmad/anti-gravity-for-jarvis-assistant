@@ -286,18 +286,43 @@ function scriptFailure(details: NonNullable<EvaluateResult<unknown>['exceptionDe
   return new Error(`The page script failed: ${detail}`);
 }
 
+/** How often a reading is tried when the tab changes to another document under it. */
+const READ_TRIES = 3;
+/** The tab changed to another document: JARVIS's world, or the frame it was to be made in, is gone. */
+const documentGone = (err: unknown): boolean =>
+  /Cannot find context with specified id|No frame (?:for|with) given id found/i.test(err instanceof Error ? err.message : '');
+
 /**
  * Evaluate one of the fixed scripts in `perception/cdpScripts.ts` and return
  * its value, in a new isolated world. Callers pass only those scripts: the
  * expression never comes from the model. `timeoutMs` bounds the whole call;
  * a busy or frozen page fails with a plain message.
+ *
+ * `reads`: the script only reads. When the tab changes to another document
+ * between making the world and running the script (Windows CI, 2026-12-22:
+ * "Cannot find context with specified id", said as an unexpected error), it is
+ * read again in the new one. Never set it for a script that acts: Chrome gives
+ * the same answer when the script itself had already run.
  */
 export async function evaluateFixed<T>(
   session: CdpSession,
   expression: string,
   timeoutMs = 5_000,
   /** userGesture: run as if the user had clicked (media play()); awaitPromise: wait for a promise the script returns. */
-  opts: { userGesture?: boolean; awaitPromise?: boolean } = {},
+  opts: { userGesture?: boolean; awaitPromise?: boolean; reads?: boolean } = {},
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await evaluateOnce<T>(session, expression, Math.max(1, deadline - Date.now()), opts);
+    } catch (err) {
+      if (!opts.reads || attempt >= READ_TRIES || Date.now() >= deadline || !documentGone(err)) throw err;
+    }
+  }
+}
+
+async function evaluateOnce<T>(
+  session: CdpSession, expression: string, timeoutMs: number, opts: { userGesture?: boolean; awaitPromise?: boolean },
 ): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   const left = () => Math.max(1, deadline - Date.now());
