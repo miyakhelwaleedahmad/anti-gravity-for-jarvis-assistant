@@ -52,7 +52,11 @@ ends the whole tree (60 of 60 crash runs, Windows 10 build 19045 and Server 2025
 | Full suite on Linux | 340 pass, 1 unexpected failure, then fixed (that test and every dev-server test were run again and pass; the whole suite was not): `childEnvCoverageTest` could not see that the server's environment was filtered (it was). The filter is now applied where each program is started, and the new test starts a server with fake keys set |
 | The same test with the code broken in eight ways | fails each time, in the section meant for it |
 | `devServerOwnershipTest`, `devStopDeadlineTest`, `devStopPortLagTest`, unchanged | pass; they now set `off`, to keep testing servers without a job on Windows too |
-| Real jobs (section 5: T1, T2, T4, T5, T5b, T6, T18, T24, T25) | **not run yet**: Windows only |
-| The owner's PC (T5b, T21, T22, T25) | **not run yet** |
+| Real jobs (section 5: T1, T2, T4, T5, T5b, T6, T18, T24, T25) on Windows CI, commit `c39d7f9` | pass (59 s); the whole suite there: 344 pass, 0 fail |
+| The same test on the owner's PC (Windows 10), `c39d7f9` | pass (169 s) |
+| The first start after a reboot (T21), and with JARVIS itself instead of a stand-in, on the owner's PC | **not run** |
+
+The runner prints only pass or fail for a passing test, so two details are not known: whether T4's outer job refused
+ours or allowed it (both are accepted), and whether T25 saw a console host before the stop or crash.
 
 `filesAndDevToolsTest` now expects a verified stop on Windows.
