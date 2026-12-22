@@ -191,16 +191,44 @@ async function times(n, ...a) {
   return out;
 }
 
+/**
+ * T5's cause, separately: only our job's handle is closed and nothing is killed, so libuv's own
+ * kill-on-close job (which our job is nested in, and which ends the tree in every crash run, even
+ * with a leaked handle) cannot be what ends the tree.
+ */
+async function closeOnly(leak) {
+  const dir = newDir('with-detached'); const holderDir = newDir();
+  const job = w32.createJob();
+  const l = await launch(treeRequest(dir), job);
+  const tree = watchAll({ launcher: l.pid, command: l.started, ...await members(dir, ['A', 'B', 'C', 'D', 'E']) });
+  if (running(tree).length !== 7) throw new Error('part of the tree was not running before the close');
+  if (leak) {
+    w32.makeInheritable(job);
+    spawn(process.execPath, [path.join(here, 'member.mjs'), holderDir, 'holder'], { stdio: 'ignore', detached: true, windowsHide: true });
+    await members(holderDir, ['holder']);
+  }
+  const ended = async (ms) => { const t0 = Date.now(); await until(() => running(tree).length === 0, ms); return { ms: Date.now() - t0, survivors: running(tree) }; };
+  w32.closeHandle(job);
+  const out = { afterOurHandleClosed: await ended(leak ? 3_000 : GONE_WITHIN_MS) };
+  if (leak) { stop(holderDir); out.afterTheOtherHolderExited = await ended(GONE_WITHIN_MS); }
+  stop(dir); await ended(GONE_WITHIN_MS); closeAll(tree);
+  return out;
+}
+
 await attempt('T5', 'when JARVIS is killed, what it started ends', async () => {
   if (win) {
+    // One after the other, and before the crash runs: another spawn meanwhile would inherit the leaked handle.
+    const ourHandle = await closeOnly(false); const leakedHandle = await closeOnly(true);
+    const oursAlone = ourHandle.afterOurHandleClosed.survivors.length === 0
+      && leakedHandle.afterOurHandleClosed.survivors.length === 7 && leakedHandle.afterTheOtherHolderExited.survivors.length === 0;
     const contained = await times(RUNS, 'contained', true);
     const today = await times(CONTROL_RUNS, 'uncontained', true);
     const leaked = await times(CONTROL_RUNS, 'leaked', true);
     const held = contained.every((r) => r.survivors.length === 0 && r.bystandersRunning === 2);
     // Without the job something must survive, or the clean result above would prove nothing.
     const controlled = today.every((r) => r.survivors.length > 0);
-    note('T5', !held ? 'FAIL' : controlled ? 'PASS' : 'INCONCLUSIVE', 'the kernel ends the whole tree when JARVIS is killed, and nothing else', {
-      contained, controlWithoutOurJob: today, controlInheritableHandle: leaked,
+    note('T5', !held ? 'FAIL' : controlled && oursAlone ? 'PASS' : 'INCONCLUSIVE', 'the kernel ends the whole tree when JARVIS is killed, and nothing else', {
+      closingOnlyOurHandle: ourHandle, sameButAnotherProcessHoldsIt: leakedHandle, contained, controlWithoutOurJob: today, crashWithLeakedHandle: leaked,
     });
   } else {
     const inGroup = await times(RUNS, 'group', false);
