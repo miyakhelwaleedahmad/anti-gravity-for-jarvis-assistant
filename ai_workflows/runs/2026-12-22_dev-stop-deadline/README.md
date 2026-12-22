@@ -58,4 +58,12 @@ and a time-out while waiting for the port is a "timeout".
 - **Linux, full suite:** 338 passed, 0 failed, 1 blocked (needs Windows), 5 failed as expected on a host without
   Windows, Redis, the voice environment or an API key, 3 skipped.
 - **Break checks:** four parts of the change undone one at a time; the new test failed each time.
-- **Windows:** simulated only (stand-ins for PowerShell and netstat). Not run on Windows CI or on the owner's PC.
+- **CI on `cb582ee`:** Windows (Server 2025) 341 passed, 0 failed; Linux 339 passed, 0 failed.
+- **CI on `83dd074`, Windows:** 2 failed.
+  - `devStopDeadlineTest`: a fault in the test (CRLF checkout), fixed in `cb582ee`.
+  - `errorRecoveryTest`: "DevTools: Cannot find context", in browser code this change does not touch. It did not come
+    back on `cb582ee` and is **not fixed**: `evaluateFixed` (`perception/cdpClient.ts`) makes a world in the page and
+    then runs a script in it, and the page can change in between. Likely, not proven. A separate change.
+- **Owner's PC** (Windows 10 build 19045, `cb582ee`): `devServerOwnershipTest`, `devStopDeadlineTest` and
+  `devStopPortLagTest` pass. Section 15 of the first is finding A. It took 380 s, with the runner's limit raised for
+  that run: the normal limit (310 s) stopped it before section 15.
