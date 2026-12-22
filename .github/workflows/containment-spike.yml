@@ -1,0 +1,36 @@
+# Containment evidence spike (owner-approved, 2026-12-22). Diagnostics only, on this branch only.
+# Runs scripts/diagnostics/containment/spike.mjs and prints its evidence to the log.
+name: containment-spike
+
+on:
+  push:
+    branches: ['claude/containment-evidence-spike']
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        # pnpm: started as JARVIS is; shell: started directly
+        via: [pnpm, shell]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install scripts pnpm did not run (T23)
+        run: pnpm ignored-builds
+      - name: Containment spike
+        env:
+          SPIKE_VIA: ${{ matrix.via }}
+        run: ${{ matrix.via == 'pnpm' && 'pnpm exec node' || 'node' }} scripts/diagnostics/containment/spike.mjs
