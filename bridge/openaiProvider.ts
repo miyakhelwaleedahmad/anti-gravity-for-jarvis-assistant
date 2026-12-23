@@ -20,6 +20,31 @@ import type { ILLMProvider, ILLMRequest, ILLMResponse, ILLMToolCall, ProviderCap
 
 const DEFAULT_TIMEOUT_MS = Number(process.env['JARVIS_LLM_TIMEOUT_MS'] ?? 10_000);
 
+/**
+ * Tokens asked for on top of the caller's limit (2026-12-23). A model that thinks first spends the limit on
+ * thinking: with a spoken reply's 200 the owner heard half a sentence, or nothing. JARVIS_FALLBACK_THINKING_TOKENS.
+ */
+function thinkingRoom(): number {
+  const raw = (process.env['JARVIS_FALLBACK_THINKING_TOKENS'] ?? '').trim();
+  return /^\d+$/.test(raw) ? Number(raw) : 1_000;
+}
+
+/** The text without the model's thinking, also when it was cut off inside it. */
+const withoutThinking = (text: string) => text.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').trim();
+
+/** The text up to the end of its last whole sentence; '' when it has none. */
+function wholeSentences(text: string): string {
+  let end = 0;
+  for (const m of text.matchAll(/[.!?…]+["'”’)\]*]*(?=\s|$)/g)) {
+    const before = text.slice(0, m.index);
+    const after = m.index + m[0].length;
+    // "1." at the start of a line is a list number, and "2." at the very end may be the start of "2.5".
+    if (/\d$/.test(before) && (/(?:^|\n)\s*\d+$/.test(before) || after === text.length)) continue;
+    end = after;
+  }
+  return text.slice(0, end);
+}
+
 export class OpenAICompatibleProvider implements ILLMProvider {
   private client: AxiosInstance | null = null;
 
@@ -67,6 +92,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       throw new Error('[OpenAIProvider] Not configured — set JARVIS_FALLBACK_API_KEY or JARVIS_FALLBACK_BASE_URL.');
     }
 
+    const maxTokens = request.max_tokens === undefined ? 1500 : request.max_tokens + thinkingRoom();
     const body: Record<string, unknown> = {
       // Always this provider's own model. request.model names a model of the
       // primary provider ("gemini-3.5-flash", "qwen/qwen3-32b"), which this
@@ -74,7 +100,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       model: this.model,
       messages: request.messages,
       temperature: request.temperature ?? 0.7,
-      max_tokens: request.max_tokens ?? 1500,
+      max_tokens: maxTokens,
     };
     if (request.tools?.length) {
       body['tools'] = request.tools;
@@ -91,8 +117,22 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       ? message.tool_calls
       : undefined;
 
+    let content: string = message.content ?? '';
+    if (!toolCalls) {
+      const cutOff = choice?.finish_reason === 'length';
+      let said = withoutThinking(content);
+      // A reply that is spoken never stops inside a sentence. Other text (a plan in JSON) is passed on as it came.
+      if (cutOff && request.category === 'conversation') content = said = wholeSentences(said);
+      // No text is not an answer: said as an error, as for the main provider, JARVIS can answer in its own words.
+      if (!said) {
+        throw new Error(cutOff
+          ? `The backup model used the whole max_tokens budget (${maxTokens}) before answering. Raise JARVIS_FALLBACK_THINKING_TOKENS, or use a model that thinks less.`
+          : `The backup model returned empty content (finish_reason=${choice?.finish_reason ?? 'none'}).`);
+      }
+    }
+
     return {
-      content: message.content ?? '',
+      content,
       // The model the endpoint reports it used (never the configured one copied over).
       ...(typeof res.data?.model === 'string' && res.data.model ? { model: res.data.model } : {}),
       ...(toolCalls ? { tool_calls: toolCalls } : {}),
