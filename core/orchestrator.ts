@@ -41,7 +41,7 @@ import { recordFailure } from './issueStore.js';
 import { captureInFlight, noteInFlight } from './selfCheck.js';
 import { selectPlanningToolNames, shouldUseHeavyContext } from './planningToolSelection.js';
 import {
-  describeCommandResult, describeWeatherResult, desktopReply, devStatusReply, parseJson, repairFailure, systemStatusReply, trendingReply,
+  describeCommandResult, describeMemoryResult, describeWeatherResult, desktopReply, devStatusReply, parseJson, repairFailure, systemStatusReply, trendingReply,
 } from './replyText.js';
 import { isClarifyingQuestion } from './clarification.js';
 import { creativeLength } from './creativeRequest.js';
@@ -1678,6 +1678,9 @@ export class JarvisOrchestrator {
       console.log('[Orchestrator] Simple tool(s) succeeded. Bypassing LLM synthesis.');
       const firstNode = nodes[0];
       let reply = 'Task completed, sir.';
+      // The facts, said in words; the full list with importance and ids in the console.
+      const recalled = firstNode?.tool === 'search_memory' ? nodes.flatMap(n => (n.tool === 'search_memory' && n.result ? [n.result] : [])) : [];
+      const memoryReply = describeMemoryResult(...recalled);
 
       if (firstNode && firstNode.tool === 'open_app') {
         // What happened, not "Opening" for every success (phase A5e, owner Q3; A5d review D1).
@@ -1699,6 +1702,9 @@ export class JarvisOrchestrator {
         console.log(`[Orchestrator] get_weather result:\n${firstNode.result}`);
         reply = describeWeatherResult(firstNode.result)
           ?? (firstNode.result.length < 150 ? firstNode.result : 'The weather report is in the console, sir.');
+      } else if (memoryReply) {
+        console.log(`[Orchestrator] search_memory result:\n${recalled.join('\n')}`);
+        reply = memoryReply;
       } else if (firstNode && firstNode.result) {
         try {
           const parsed = JSON.parse(firstNode.result);

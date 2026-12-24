@@ -145,6 +145,109 @@ export function describeWeatherResult(result: string): string | null {
   return `In ${place} it is ${now}${unit}${what}${feel}, sir.`;
 }
 
+/** Verbs a relation may be stored with as they are said to the owner ("User LIKE Tea"). */
+const PLAIN_VERBS = new Set(['like', 'love', 'hate', 'dislike', 'prefer', 'enjoy', 'want', 'need', 'have', 'own', 'use', 'work', 'worked',
+  'live', 'lived', 'study', 'studied', 'speak', 'play', 'know', 'can', 'cannot', 'will']);
+const IRREGULAR: Record<string, string> = { is: 'are', was: 'were', has: 'have', does: 'do', goes: 'go', isnt: 'are not', doesnt: 'do not', dont: 'do not' };
+const PREPOSITION = /^(?:of|to|with|in|at|by|from|for|on)$/;
+/** One fact or note is said up to this many characters. */
+const SPOKEN_FACT_CHARS = 220;
+const SPOKEN_FACTS = 4;
+
+/** "likes" → "like", as said to the owner; null when the word is not a verb this knows. */
+function verbForYou(verb: string): string | null {
+  if (IRREGULAR[verb]) return IRREGULAR[verb]!;
+  if (PLAIN_VERBS.has(verb)) return verb;
+  return /[^s]s$/.test(verb) ? verb.replace(/ies$/, 'y').replace(/(ch|sh|ss|x)es$/, '$1').replace(/([^s])s$/, '$1') : null;
+}
+
+/** "User LIVES_IN Lahore" → "you live in Lahore"; null when the text is not a stored relation (relationFact()). */
+function sayRelation(fact: string): string | null {
+  const [, who, relation, what] = /^(\S.*?) ([A-Z]+(?:_[A-Z]+)*) (\S.*)$/.exec(fact) ?? [];
+  if (!who || !relation || !what) return null;
+  const words = relation.toLowerCase().split('_');
+  const isA = relation === 'IS_A' || relation === 'IS_AN';
+  const rest = isA ? `${/^(?:an?|the) /i.test(what) ? '' : /^[aeiou]/i.test(what) ? 'an ' : 'a '}${what}` : [...words.slice(1), what].join(' ');
+  if (!/^(?:the )?(?:user|owner)$/i.test(who)) {
+    // Capitals alone are not a relation here: "The PDF failed".
+    return words.length > 1 || /s$/.test(words[0]!) ? `${who} ${words[0]} ${rest}` : null;
+  }
+  // "NEVER_EATS", "NO_LONGER_LIKES", "NOT_LIKES", "NOT".
+  const not = /^(never|no longer|not)\b ?(.*)$/.exec(words.join(' '));
+  if (not) {
+    const [verb = '', ...after] = (not[2] ?? '').split(' ');
+    const said = verbForYou(verb);
+    return ['you', not[1] === 'not' ? (said && said !== 'are' ? 'do not' : 'are not') : not[1], said === 'are' && not[1] === 'not' ? '' : said ?? verb, ...after, what].filter(Boolean).join(' ');
+  }
+  const said = verbForYou(words[0]!);
+  if (said) return `you ${said} ${rest}`;
+  // No verb: "ALLERGIC_TO nuts", "FAVORITE_COLOR blue".
+  return PREPOSITION.test(words[words.length - 1]!) ? `you are ${words.join(' ')} ${what}` : `your ${words.join(' ')} is ${what}`;
+}
+
+/** Cut at a word, with "…", when it is too long to say. */
+function sayable(text: string): string {
+  const line = text.replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
+  return line.length <= SPOKEN_FACT_CHARS ? line : `${line.slice(0, SPOKEN_FACT_CHARS + 1).replace(/\s+\S*$/, '')}…`;
+}
+
+/** The numbered lines of one search_memory result (core/tools/memoryTool.ts); null for any other text. */
+function parseMemoryResult(result: string): { origin: string; fact: string }[] | null {
+  const found: { origin: string; fact: string }[] = [];
+  for (const line of result.split(/\r?\n/)) {
+    const [, n, origin, fact] = /^(\d+)\. \[importance: [^,\]]*, id: [^,\]]*, ([^\]]*)\] (.*)$/.exec(line) ?? [];
+    // Only the next number starts a fact: a line break inside a note does not.
+    if (origin !== undefined && Number(n) === found.length + 1) found.push({ origin, fact: fact ?? '' });
+    else if (found.length) found[found.length - 1]!.fact += ` ${line}`;
+    else return null;
+  }
+  return found;
+}
+
+/**
+ * What to say after search_memory: the facts in words ("you are a
+ * Vegetarian"), without their importance and id; how many more there are, when
+ * the console has them. A result over 150 characters used to be only printed,
+ * and a shorter one was read out with its id (PC run 2026-12-24). Research and
+ * other notes are counted, and said only when nothing else was found, as not
+ * checked. The search returns the closest facts, whether or not they answer
+ * the question, so the reply says where they are from: "In my memory".
+ * null when the text is not a search_memory result (an error is spoken as it is).
+ */
+export function describeMemoryResult(...results: string[]): string | null {
+  const found: { origin: string; fact: string }[] = [];
+  for (const result of results) {
+    if (/^No relevant facts found/.test(result)) continue;
+    const list = parseMemoryResult(result);
+    if (!list) return null;
+    found.push(...list);
+  }
+  if (!found.length) return results.length ? 'I found nothing about that in my memory, sir.' : null;
+
+  const facts: string[] = [];
+  const notes: string[] = [];
+  for (const { origin, fact } of found) {
+    // A fact changed by a similar later one: "A (Update: B)" (memoryManager).
+    const parts = fact.split(/ \(Update: /).map((p, i) => (i ? p.replace(/\)$/, '') : p).trim());
+    const said = parts.map(sayRelation);
+    if (!origin.startsWith('from research') && (origin === 'from you' || said[0])) facts.push(parts.map((p, i) => said[i] ?? p).join(', later: '));
+    else notes.push(fact);
+  }
+
+  // Distinct: two searches of one request may find the same fact.
+  const about = [...new Set(facts)];
+  const other = [...new Set(notes)];
+  const now = about.length ? about.slice(0, SPOKEN_FACTS).map(sayable) : [sayable(other[0]!.replace(/^Research \([\d-]+\) ".*?": /, ''))];
+  const counted = (n: number, what: string): string => (n > 0 ? `${n} more ${what}${n === 1 ? '' : 's'}` : '');
+  const left = about.length ? [about.length - now.length, other.length] : [0, other.length - 1];
+  const more = [counted(left[0]!, 'fact'), counted(left[1]!, 'note')].filter(Boolean).join(' and ');
+  const where = more ? ` ${more} ${left[0]! + left[1]! === 1 ? 'is' : 'are'} in the console.`
+    : now.some((s) => s.endsWith('…')) ? ' The rest is in the console.' : '';
+  const lead = about.length ? 'In my memory, sir: ' : 'The closest I have is a note from research or my own work, sir, not checked: ';
+  const text = now.join('; ');
+  return `${lead}${text}${/[…!?]$/.test(text) ? '' : '.'}${where}`;
+}
+
 /**
  * What to say after run_command. Its output starts "Exit code: N"; a failed
  * command with long output used to be reported as "Task completed, sir."

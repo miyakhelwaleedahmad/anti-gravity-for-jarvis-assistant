@@ -320,6 +320,12 @@
       ],
       "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), fast route and state machine run; only tts.py is replaced by a stand-in that reports playback, so the spoken reply can be read."
     },
+    "tests/memoryReplyTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), task graph, search_memory and memory manager run (keyword search, no vector service); only tts.py is replaced by a stand-in that reports playback, so the spoken reply can be read."
+    },
     "tests/weatherReplyTest.ts": {
       "replaces": [
         "installFakeTts"
