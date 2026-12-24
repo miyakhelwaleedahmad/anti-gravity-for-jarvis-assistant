@@ -63,6 +63,29 @@ _model_ready_event = _threading.Event()   # set once Whisper is loaded
 _imports_ready_event = _threading.Event() # set once pyaudio + sr are loaded
 
 
+def _import_whisper() -> Any:
+    """faster_whisper's WhisperModel, loaded without PyTorch.
+
+    ctranslate2 before 4.8.2 imports torch and transformers, only for its model converters. On the owner's PC
+    that is 11.0 s instead of 1.1 s, and on a first start 144 s, read from a hard disk while vectorMemory.py
+    reads the same files (2026-12-23). Both are optional there, so they are hidden during this import only.
+    """
+    hidden = [name for name in ("torch", "transformers") if name not in sys.modules]
+    for name in hidden:
+        sys.modules[name] = None  # type: ignore[assignment]  # "import torch" now raises ImportError
+    try:
+        from faster_whisper import WhisperModel
+        return WhisperModel
+    except Exception as e:
+        print(f"[STT] faster_whisper did not load without PyTorch ({e}); loading it the usual way.")
+    finally:
+        for name in hidden:
+            if name in sys.modules and sys.modules[name] is None:
+                del sys.modules[name]
+    from faster_whisper import WhisperModel
+    return WhisperModel
+
+
 def _load_all_bg() -> None:
     """Background thread: import heavy libraries + load Whisper model.
     This runs IN PARALLEL with the WebSocket connection to NodeBridge.
@@ -86,15 +109,15 @@ def _load_all_bg() -> None:
     # Phase 2: Import faster_whisper and load model
     t1 = time.time()
     try:
-        from faster_whisper import WhisperModel as _WhisperModelClass
+        _WhisperModelClass = _import_whisper()
         print(f"[STT] faster_whisper imported in {time.time()-t1:.1f}s")
         t2 = time.time()
 
         device = "cpu"
         compute_type = "int8"
         try:
-            import torch
-            if torch.cuda.is_available():
+            import ctranslate2  # what runs Whisper: it knows its own GPUs
+            if ctranslate2.get_cuda_device_count() > 0:
                 device = "cuda"
                 compute_type = "float16"
                 print("[STT] CUDA detected. Attempting Whisper model load on GPU (float16)...")
@@ -102,7 +125,12 @@ def _load_all_bg() -> None:
             pass
 
         try:
-            model = _WhisperModelClass("tiny", device=device, compute_type=compute_type)
+            loaded = _WhisperModelClass("tiny", device=device, compute_type=compute_type)
+            if device != "cpu":
+                # A GPU whose CUDA libraries are missing loads the model and fails at the first command: tried here.
+                import numpy as np
+                list(loaded.transcribe(np.zeros(16000, dtype=np.float32), language="en")[0])
+            model = loaded
             print(f"[STT] Whisper model loaded on {device} ({compute_type}) in {time.time()-t2:.1f}s")
         except Exception as gpu_err:
             if device != "cpu":
@@ -471,9 +499,8 @@ class STTEngine:
 
         if model is None:
             try:
-                from faster_whisper import WhisperModel
                 print("[STT] Synchronous fallback load for Whisper model...")
-                model = WhisperModel("tiny", device="cpu", compute_type="int8")
+                model = _import_whisper()("tiny", device="cpu", compute_type="int8")
                 _model_ready_event.set()
             except Exception as load_err:
                 log.error(f"[STT] Whisper model load failed completely: {load_err}")
