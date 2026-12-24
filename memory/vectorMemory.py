@@ -1,7 +1,8 @@
 """
 memory/vectorMemory.py
 ─────────────────────────────────────────────────────────────────────────────
-Real vector memory using sentence-transformers, FastAPI, and numpy.
+Real vector memory using a sentence embedding model (memory/miniLm.py, or
+sentence-transformers), FastAPI, and numpy.
 
 Phase 3 — Memory System Stabilization additions:
   - /batch_embed endpoint: embed multiple texts in a single model call
@@ -169,13 +170,33 @@ _embed_queue: asyncio.Queue = asyncio.Queue()
 _queue_worker_running = False
 
 
+def _load_without_torch(model_name: str):
+    """The model run by NumPy (memory/miniLm.py), or None, with the reason in the log.
+
+    Loading PyTorch was most of a 195 s first start on the owner's PC (2026-12-23).
+    """
+    if os.environ.get("JARVIS_VECTOR_TORCH", "").strip().lower() == "true":
+        log.info("JARVIS_VECTOR_TORCH=true: loading the model with sentence-transformers.")
+        return None
+    try:
+        import miniLm
+        model = miniLm.load(model_name)
+        log.info("Embedding model loaded, without PyTorch.")
+        return model
+    except Exception as exc:
+        log.info(f"Not loaded without PyTorch ({exc}); loading the model with sentence-transformers.")
+        return None
+
+
 def _get_model():
     global _model
     if _model is None:
+        model_name = os.environ.get("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+        log.info(f"Loading embedding model: {model_name}")
+        _model = _load_without_torch(model_name)
+    if _model is None:
         try:
             from sentence_transformers import SentenceTransformer
-            model_name = os.environ.get("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
-            log.info(f"Loading embedding model: {model_name}")
             # Cached copy first. Without local_files_only every start made ~25
             # requests to huggingface.co just to confirm the cached files are
             # current — minutes on a slow connection, before the server could

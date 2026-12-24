@@ -35,6 +35,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "memory"))
+os.environ["JARVIS_VECTOR_TORCH"] = "true"  # its stand-in for sentence-transformers is used, also on a PC with the real model
 
 passed = failed = 0
 
