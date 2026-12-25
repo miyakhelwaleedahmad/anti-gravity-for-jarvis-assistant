@@ -142,10 +142,17 @@ function routerWith(order: string[], providers: Array<{ name: string; provider: 
   const limited = counted('limited', rateLimited);
   const backup = counted('backup', answer('backup'));
   const r = routerWith(['limited', 'backup'], [limited, backup]);
+  // The guard reads this clock: with the real one, a GitHub runner that stood still for 164 ms passed the 80 ms
+  // open period between two calls, and the test failed (2026-12-25).
+  let clock = 1_000_000;
+  (r as any).guardFor('limited').now = () => clock;
   for (let i = 0; i < 3; i++) await settle(r.chat({ messages: msg() }));
   ok('after two rate limits the provider is skipped', limited.calls === 2, `${limited.calls} call(s) to it`);
   ok('…and failover answers every call', backup.calls === 3, `${backup.calls} call(s) to the backup`);
-  await tick(120);
+  clock += 79;
+  await settle(r.chat({ messages: msg() }));
+  ok('…and still is just before the open period ends', limited.calls === 2, `${limited.calls} call(s) to it`);
+  clock += 1;
   await settle(r.chat({ messages: msg() }));
   ok('after the open period one trial call goes through', limited.calls === 3, `${limited.calls} call(s)`);
   await settle(r.chat({ messages: msg() }));
