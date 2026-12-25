@@ -121,6 +121,29 @@ jobs:
       - name: Live provider tests
         run: pnpm test -- --ci --filter=finalIntegrationSuite && pnpm test -- --ci --filter=successfulExecutionLifecycleAudit
 
+  # The native window (interface/): Rust, on the system it is made for. The
+  # program is kept as an artifact so it can be tried without building it.
+  interface:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: interface
+    steps:
+      - uses: actions/checkout@v7
+      # interface/rust-toolchain.toml names the exact Rust version.
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --locked --release --bins
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jarvis-interface-windows
+          path: interface/target/release/jarvis-interface.exe
+
   python-checks:
     runs-on: ubuntu-latest
     steps:
