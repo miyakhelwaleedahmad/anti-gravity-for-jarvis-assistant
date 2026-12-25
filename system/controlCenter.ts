@@ -9,7 +9,8 @@
  *   - show secrets: every answer passes the redactor, and the page never
  *     receives a key or token (the login token is typed by the owner)
  *   - run commands: there is no terminal and no free tool call; the actions
- *     are a fixed list
+ *     are a fixed list. A message typed in the native window (/api/message)
+ *     goes to JARVIS like a line typed in its own window, with all its checks
  *   - decide anything itself: each action runs through toolRegistryV2.execute,
  *     so the permission level, the risk engine and the approval gate apply as
  *     for a spoken request. A dangerous action (turning on full control) still
@@ -32,6 +33,9 @@ import { fileURLToPath } from 'url';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { redact, redactDeep } from '../security/redactor.js';
 import { assertLoopbackBind } from '../security/remoteAccess.js';
+import { FEED_MAX_WAIT_MS, InterfaceFeed, jarvisSources } from './interfaceFeed.js';
+import { approvalWaits, jarvisViews, readView, sendToJarvis, type ViewSet } from './interfaceViews.js';
+import { hasNoWords } from '../core/cliInput.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -39,6 +43,7 @@ export const CONTROL_CENTER_DEFAULT_PORT = 7790;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1']);
 const SESSION_IDLE_MS = 30 * 60_000;
 const MAX_BODY_BYTES = 16 * 1024;
+const MAX_MESSAGE = 4000;
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 60_000;
 
@@ -63,6 +68,14 @@ export interface ControlCenterOptions {
   tools?: ToolRunner;
   /** Extra read-only status (LLM provider state). Redacted before it is sent. */
   extraStatus?: () => Promise<Record<string, unknown>> | Record<string, unknown>;
+  /** The live feed of the native window; JARVIS's own by default, made at the first request. */
+  feed?: () => Promise<InterfaceFeed>;
+  /** The native window's screens; JARVIS's own by default, made at the first request. */
+  views?: () => Promise<ViewSet>;
+  /** Where a message typed in the window goes; JARVIS by default. */
+  message?: { send(text: string): Promise<void>; approvalWaits(): Promise<boolean> };
+  /** Shuts JARVIS down; by default the same as Ctrl+C in its own window. */
+  shutDown?: () => void;
   log?: (message: string) => void;
 }
 
@@ -115,6 +128,9 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   const sessions = new Map<string, Session>();
   let loginFailures: number[] = [];
   let port = opts.port ?? CONTROL_CENTER_DEFAULT_PORT;
+  let feed: Promise<InterfaceFeed> | undefined;
+  let views: Promise<ViewSet> | undefined;
+  const makeFeed = opts.feed ?? (async () => new InterfaceFeed(await jarvisSources()));
 
   const send = (res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
     const isText = typeof body === 'string';
@@ -231,6 +247,27 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
 
       if (method === 'GET' && url.pathname === '/api/status') return send(res, 200, await status());
 
+      // What JARVIS is doing now, for the native window (system/interfaceFeed.ts). Reading only.
+      if (method === 'GET' && url.pathname === '/api/live') {
+        const number = (name: string, max: number) => {
+          const n = Number(url.searchParams.get(name) ?? 0);
+          return Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 0), max) : 0;
+        };
+        const gone = new AbortController();
+        res.on('close', () => gone.abort());
+        // A start that failed is tried again at the next request.
+        feed ??= makeFeed().catch((err) => { feed = undefined; throw err; });
+        const live = await (await feed).live(number('after', Number.MAX_SAFE_INTEGER), number('wait', FEED_MAX_WAIT_MS), gone.signal);
+        if (gone.signal.aborted) return;
+        return live ? send(res, 200, live) : send(res, 429, { error: 'Too many windows are waiting.' });
+      }
+
+      if (method === 'GET' && url.pathname === '/api/view') {
+        views ??= (opts.views ?? jarvisViews)().catch((err) => { views = undefined; throw err; });
+        const view = await readView((await views).views, url.searchParams.get('name') ?? '');
+        return view ? send(res, 200, view) : send(res, 404, { error: 'There is no such screen.' });
+      }
+
       if (method !== 'POST') return send(res, 405, { error: 'Not allowed.' });
       const csrf = String(req.headers['x-csrf-token'] ?? '');
       if (!csrf || !sameSecret(csrf, session.csrf)) return send(res, 403, { error: 'Missing or wrong CSRF token.' });
@@ -238,6 +275,36 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
       if (url.pathname === '/api/logout') {
         sessions.delete(session.id);
         return send(res, 200, { ok: true }, { 'Set-Cookie': 'jcc_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' });
+      }
+      // A message typed in the window: the same as a line typed in JARVIS's own
+      // window, with the same risk checks. It is never the answer to an approval.
+      if (url.pathname === '/api/message') {
+        const body = await readJson(req);
+        const text = typeof body?.['text'] === 'string' ? body['text'].trim() : '';
+        if (!text || hasNoWords(text)) return send(res, 400, { error: 'Type a message first.' });
+        if (text.length > MAX_MESSAGE) return send(res, 400, { error: `A message can have at most ${MAX_MESSAGE} characters.` });
+        if (/^(?:exit|quit)$/i.test(text)) return send(res, 409, { error: 'JARVIS is not stopped from here. Type exit in its own window.' });
+        const message = opts.message ?? { send: sendToJarvis, approvalWaits };
+        if (await message.approvalWaits()) return send(res, 409, { error: 'JARVIS is waiting for your approval. Answer that first.' });
+        log(`[ControlCenter] Message from the window (${text.length} characters).`);
+        message.send(text).catch((err) => log(`[ControlCenter] The message failed: ${redact(err instanceof Error ? err.message : String(err)).slice(0, 200)}`));
+        return send(res, 202, { accepted: true });
+      }
+      // The same as saying or typing "stop". Allowed while an approval waits:
+      // the request is then withdrawn, which counts as not approved.
+      if (url.pathname === '/api/stop') {
+        log('[ControlCenter] Stop, from the window.');
+        (opts.message?.send ?? sendToJarvis)('stop').catch((err) => log(`[ControlCenter] Stop failed: ${redact(err instanceof Error ? err.message : String(err)).slice(0, 200)}`));
+        return send(res, 202, { accepted: true });
+      }
+      if (url.pathname === '/api/shutdown') {
+        const body = await readJson(req);
+        if (body?.['sure'] !== true) return send(res, 400, { error: 'Not confirmed.' });
+        log('[ControlCenter] Shut down, from the window.');
+        send(res, 202, { accepted: true });
+        // After the answer is out: shutting down closes this server.
+        setTimeout(opts.shutDown ?? (() => { process.emit('SIGINT'); }), 200);
+        return;
       }
       if (url.pathname === '/api/action') {
         const body = await readJson(req);
@@ -265,6 +332,12 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   return {
     server,
     port,
-    close: () => new Promise<void>((resolve) => { sessions.clear(); server.close(() => resolve()); server.closeAllConnections?.(); }),
+    close: async () => {
+      sessions.clear();
+      const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+      for (const part of [feed, views]) if (part) await part.then((p) => p.close(), () => { /* it never started */ });
+      server.closeAllConnections?.();
+      await closed;
+    },
   };
 }

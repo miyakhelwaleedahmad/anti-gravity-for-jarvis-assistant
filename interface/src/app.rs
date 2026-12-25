@@ -1,94 +1,53 @@
 //! The windows: main window and small desktop orb, in one program.
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, ViewportBuilder, ViewportCommand, ViewportId};
 use eframe::glow::HasContext as _;
 
-use crate::energy::{Core, CoreState};
+use crate::companion::{self, Animated, Companion, Did, Given};
+use crate::desk::{Desk, Sent, Urgent};
+use crate::energy::CoreState;
+use crate::link::{self, Follower, Link, Place};
+use crate::live::{Approval, Shown};
 use crate::orb::{self, Design, Quality};
+use crate::parts;
 use crate::pc_check::{Check, Graphics, ORDER, OrbLook, Report, Step, quality_name};
+use crate::screens;
+use crate::settings::{self, Settings};
 use crate::smooth::Governor;
 use crate::theme;
+use crate::views::{Page, Screen};
 
-const ORB_SIZE: f32 = 96.0;
 const FULL_RATE: Duration = Duration::from_millis(33);
 /// Slow looks do not need more.
 const CALM_RATE: Duration = Duration::from_millis(50);
 const REST_RATE: Duration = Duration::from_millis(66);
-const ORB_RATE: Duration = Duration::from_millis(50);
-
-/// The screens of phases 4 to 6. They open when they have real data to show.
-pub const SCREENS: [&str; 15] = [
-    "Overview",
-    "Conversation",
-    "Voice",
-    "Tasks",
-    "Agents",
-    "Tools and skills",
-    "Browser",
-    "PC control",
-    "Memory",
-    "Goals and projects",
-    "System health",
-    "Approvals",
-    "Activity",
-    "Notifications",
-    "Settings",
-];
-
-/// How the owner wants the quality chosen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum QualityChoice {
-    Automatic,
-    Fixed(Quality),
-}
-
-/// The energy core with its own clock. Each window has one.
-struct Animated {
-    core: Core,
-    last: Option<Instant>,
-}
-
-impl Animated {
-    fn new(state: CoreState) -> Self {
-        Self {
-            core: Core::new(state),
-            last: None,
-        }
-    }
-
-    /// Moves on to now; returns the time since the last picture.
-    fn advance(&mut self, state: CoreState, movement: bool) -> Duration {
-        let now = Instant::now();
-        let gap = self.last.map_or(Duration::ZERO, |last| now - last);
-        self.last = Some(now);
-        self.core.set(state);
-        self.core.advance(gap.as_secs_f32(), movement);
-        gap
-    }
-}
-
-/// What the small orb reads. It draws on its own, also while the main window is minimized.
-struct Shared {
-    state: Mutex<CoreState>,
-    moving: AtomicBool,
-    small: Mutex<Animated>,
-}
 
 pub struct JarvisApp {
-    shared: Arc<Shared>,
+    companion: Arc<Companion>,
+    panel_place: Option<egui::Pos2>,
     started: Instant,
     core: Animated,
     quality: Quality,
-    quality_choice: QualityChoice,
+    settings: Settings,
+    settings_file: Option<PathBuf>,
+    follower: Option<Follower>,
+    desk: Option<Desk>,
+    screen: Screen,
+    filter: String,
+    draft: String,
+    approval: Option<Approval>,
+    link: Link,
+    shown: Shown,
+    folder_text: String,
+    folder_refused: bool,
     governor: Governor,
-    /// The look chosen in the demo row, until JARVIS itself is connected (phase 3).
-    demo: CoreState,
+    /// A look chosen by hand, clearly marked as a demo; `None` shows the real state.
+    demo: Option<CoreState>,
     play_since: Option<Instant>,
-    show_orb: bool,
     orb_position: Option<egui::Pos2>,
     frames_waited: u32,
     check: Option<Check>,
@@ -100,23 +59,34 @@ pub struct JarvisApp {
 const PLAY_STEP: f32 = 3.5;
 
 impl JarvisApp {
-    pub fn new(ctx: &egui::Context, graphics: Graphics) -> Self {
+    /// `settings_file`: where choices are kept; `None` keeps nothing.
+    pub fn new(ctx: &egui::Context, graphics: Graphics, settings_file: Option<PathBuf>) -> Self {
         theme::apply(ctx);
-        let first = CoreState::Ready;
+        let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
+        let offline = Shown {
+            state: CoreState::Offline,
+            detail: None,
+            short: false,
+        };
         Self {
-            shared: Arc::new(Shared {
-                state: Mutex::new(first),
-                moving: AtomicBool::new(true),
-                small: Mutex::new(Animated::new(first)),
-            }),
+            companion: Arc::new(Companion::new()),
+            panel_place: None,
             started: Instant::now(),
-            core: Animated::new(first),
-            quality: Quality::Normal,
-            quality_choice: QualityChoice::Automatic,
+            core: Animated::new(CoreState::Offline),
+            quality: settings.quality.unwrap_or(Quality::Normal),
             governor: Governor::default(),
-            demo: first,
+            follower: None,
+            desk: None,
+            screen: Screen::Overview,
+            filter: String::new(),
+            draft: String::new(),
+            approval: None,
+            link: Link::Starting,
+            shown: offline,
+            folder_text: String::new(),
+            folder_refused: false,
+            demo: None,
             play_since: None,
-            show_orb: true,
             orb_position: None,
             frames_waited: 0,
             check: None,
@@ -125,39 +95,147 @@ impl JarvisApp {
                 ..Report::default()
             },
             copied: false,
+            settings,
+            settings_file,
         }
+    }
+
+    /// Starts following JARVIS.
+    pub fn follow(&mut self, ctx: &egui::Context) {
+        let (news, pages) = (ctx.clone(), ctx.clone());
+        let follower = Follower::start(self.place(), move || news.request_repaint());
+        self.desk = Some(Desk::start(follower.clone(), move || pages.request_repaint()));
+        self.follower = Some(follower);
+    }
+
+    fn place(&self) -> Place {
+        let named = self
+            .settings
+            .jarvis_folder
+            .clone()
+            .filter(|f| link::is_jarvis_folder(f));
+        Place {
+            folder: named.or_else(|| link::find_folder(link::usual_places())),
+            port: self.settings.port,
+        }
+    }
+
+    fn keep_settings(&self) {
+        if let Some(file) = &self.settings_file
+            && let Err(err) = self.settings.save(file)
+        {
+            eprintln!("The settings could not be saved: {err}");
+        }
+    }
+
+    /// What JARVIS is doing, or that it cannot be reached. Never a guess.
+    fn read_news(&mut self) {
+        let Some(follower) = &self.follower else { return };
+        let news = follower.news();
+        self.shown = match &news.live {
+            Some((live, at)) if news.link == Link::Connected => live.shown(at.elapsed()),
+            _ => Shown {
+                state: CoreState::Offline,
+                detail: news.link.help(),
+                short: false,
+            },
+        };
+        self.approval = news.live.and_then(|(live, _)| live.approval);
+        self.link = news.link;
     }
 
     fn movement(&self) -> bool {
-        self.shared.moving.load(Ordering::Relaxed)
+        self.settings.movement
     }
 
-    /// Passes the state on to the small orb, which may be standing still.
-    fn show_state(&self, ctx: &egui::Context, state: CoreState) {
-        let mut shared = locked(&self.shared.state);
-        if *shared != state {
-            *shared = state;
-            ctx.request_repaint_of(orb_window());
-        }
+    /// Hands the state to the small orb and its panel. They never play the
+    /// demo: while the main window is away they are all that is seen.
+    fn inform_companion(&self, ctx: &egui::Context) {
+        let messages = match self.desk.as_ref().and_then(|d| d.page(Screen::Conversation)).as_deref() {
+            Some(Page::Conversation(c)) if self.panel_place.is_some() => {
+                c.messages.iter().rev().take(8).rev().cloned().collect()
+            }
+            _ => Vec::new(),
+        };
+        self.companion.give(
+            ctx,
+            Given {
+                shown: self.shown.clone(),
+                movement: self.movement(),
+                connected: self.link == Link::Connected,
+                approval: self.approval.is_some(),
+                messages,
+                sent: self.desk.as_ref().and_then(|d| d.sent()),
+                done: self.desk.as_ref().and_then(|d| d.done()),
+            },
+        );
     }
 
-    fn move_on(&mut self, ctx: &egui::Context, focused: bool) {
-        if let Some(since) = self.play_since {
-            let step = (since.elapsed().as_secs_f32() / PLAY_STEP) as usize;
-            match CoreState::ALL.get(step) {
-                Some(state) => self.demo = *state,
-                None => {
-                    self.play_since = None;
-                    self.demo = CoreState::Ready;
+    /// Does what was clicked on the small orb and its panel.
+    fn obey_companion(&mut self, ctx: &egui::Context) {
+        let screen = ctx.input(|i| i.viewport().monitor_size);
+        for did in self.companion.take() {
+            match did {
+                Did::TogglePanel if self.panel_place.is_none() => {
+                    let orb = self.companion.orb_place().or(self.orb_position).unwrap_or_default();
+                    self.panel_place = Some(companion::panel_place(orb, screen.unwrap_or(egui::vec2(1280.0, 720.0))));
+                }
+                Did::TogglePanel | Did::ClosePanel => self.panel_place = None,
+                Did::OpenWindow => self.bring_back(ctx),
+                Did::SeeRequest => {
+                    self.open(Screen::Approvals);
+                    self.bring_back(ctx);
+                }
+                Did::HideOrb => {
+                    self.settings.small_orb = false;
+                    self.panel_place = None;
+                    self.keep_settings();
+                    // Without the orb, the window is the only way back.
+                    self.bring_back(ctx);
+                }
+                Did::Moved(at) => {
+                    self.settings.orb_place = Some([at.x, at.y]);
+                    self.orb_position = Some(at); // so that hiding and showing it keeps the place
+                    self.keep_settings();
+                }
+                Did::Say(text) => {
+                    if let Some(desk) = &self.desk {
+                        desk.say(text);
+                    }
+                }
+                Did::Stop => {
+                    if let Some(desk) = &self.desk {
+                        desk.urgent(Urgent::Stop);
+                    }
                 }
             }
         }
-        self.show_state(ctx, self.demo);
+    }
+
+    fn bring_back(&mut self, ctx: &egui::Context) {
+        self.panel_place = None;
+        ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Focus);
+    }
+
+    fn move_on(&mut self, focused: bool) {
+        self.read_news();
+        if let Some(since) = self.play_since {
+            let step = (since.elapsed().as_secs_f32() / PLAY_STEP) as usize;
+            self.demo = CoreState::ALL.get(step).copied();
+            if self.demo.is_none() {
+                self.play_since = None;
+            }
+        }
         let testing = self.check.is_some();
         // The speed test measures a busy look, not a calm one.
-        let state = if testing { CoreState::Working } else { self.demo };
+        let state = if testing {
+            CoreState::Working
+        } else {
+            self.demo.unwrap_or(self.shown.state)
+        };
         let gap = self.core.advance(state, testing || self.movement());
-        if testing || !focused || self.quality_choice != QualityChoice::Automatic {
+        if testing || !focused || self.settings.quality.is_some() {
             self.governor.reset();
         } else if let Some(lower) = self.governor.picture(gap, self.rate(focused), self.quality) {
             self.quality = lower;
@@ -188,102 +266,282 @@ impl JarvisApp {
                 self.report.speeds = check.speeds;
                 self.report.cpu_percent = check.cpu_percent;
                 self.report.memory_mb = memory_stats::memory_stats().map(|m| m.physical_mem as f32 / 1_048_576.0);
-                self.quality = match self.quality_choice {
-                    QualityChoice::Automatic => check.best_quality(),
-                    QualityChoice::Fixed(q) => q,
-                };
+                self.quality = self.settings.quality.unwrap_or_else(|| check.best_quality());
                 self.check = None;
             }
         }
     }
 
-    fn header(ui: &mut egui::Ui) {
+    fn header(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("JARVIS").size(24.0).color(theme::CYAN).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new("Not connected to JARVIS").color(theme::OFFLINE));
+                let connected = self.link == Link::Connected;
+                let colour = if connected { theme::GREEN } else { theme::OFFLINE };
+                if ui
+                    .add_enabled(connected, egui::Button::new(RichText::new("Stop").strong()))
+                    .clicked()
+                    && let Some(desk) = &self.desk
+                {
+                    desk.urgent(Urgent::Stop);
+                }
+                ui.add_space(8.0);
+                ui.label(RichText::new(self.link.words()).color(colour));
                 let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), Sense::hover());
-                ui.painter()
-                    .circle_stroke(r.center(), 5.0, egui::Stroke::new(2.0, theme::OFFLINE));
+                // Filled when connected, only a ring when not.
+                if connected {
+                    ui.painter().circle_filled(r.center(), 5.0, colour);
+                } else {
+                    ui.painter()
+                        .circle_stroke(r.center(), 5.0, egui::Stroke::new(2.0, colour));
+                }
             });
         });
     }
 
-    fn screens(ui: &mut egui::Ui) {
-        ui.label(RichText::new("Screens").color(theme::TEXT_DIM));
-        for name in SCREENS {
-            ui.horizontal(|ui| {
-                ui.label(name);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new("Planned").small().color(theme::TEXT_DIM));
-                });
-            });
+    fn menu(&mut self, ui: &mut egui::Ui) {
+        ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for screen in Screen::ALL {
+                // The number says it as well as the colour does.
+                let waiting = screen == Screen::Approvals && self.approval.is_some();
+                let title = if waiting {
+                    format!("{} (1 waiting)", screen.title())
+                } else {
+                    screen.title().to_owned()
+                };
+                let title = if waiting {
+                    RichText::new(title).color(theme::AMBER)
+                } else {
+                    RichText::new(title)
+                };
+                if ui.selectable_label(self.screen == screen, title).clicked() {
+                    self.open(screen);
+                }
+            }
+        });
+    }
+
+    fn open(&mut self, screen: Screen) {
+        self.screen = screen;
+        self.filter.clear();
+        if let Some(desk) = &self.desk {
+            desk.clear_done();
         }
     }
 
-    fn core(&mut self, ui: &mut egui::Ui) {
-        let space = ui.available_size();
-        // The demo buttons need more rows in a narrow window.
-        let demo_height = if space.x < 420.0 { 310.0 } else { 190.0 };
-        let side = space.x.min(space.y - demo_height).clamp(120.0, 760.0);
-        ui.add_space(((space.y - side - demo_height) * 0.5).max(0.0));
-        let state = self.core.core.state();
-        ui.vertical_centered(|ui| {
-            let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), Sense::hover());
-            response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Energy core demo: {}", state.words()))
+    /// The open screen's contents, or why there are none.
+    fn page(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new(self.screen.title()).size(22.0));
+        match self.desk.as_ref().and_then(Desk::done) {
+            Some(Sent::Sending) => parts::status(ui, parts::Tone::Busy, "Sending"),
+            Some(Sent::Accepted(Some(words))) => parts::status(ui, parts::Tone::Good, &words),
+            Some(Sent::Refused(why)) => parts::status(ui, parts::Tone::Warn, &why),
+            _ => {}
+        }
+        ui.add_space(6.0);
+        let page = self.desk.as_ref().and_then(|d| d.page(self.screen));
+        let chat = self.screen == Screen::Conversation;
+        if chat {
+            egui::Panel::bottom("say")
+                .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 8)))
+                .show(ui, |ui| {
+                    self.say_box(ui);
+                });
+        }
+        egui::ScrollArea::vertical().id_salt(self.screen).stick_to_bottom(chat).auto_shrink(false).show(ui, |ui| {
+            egui::Frame::new().inner_margin(egui::Margin { right: 12, ..Default::default() }).show(ui, |ui| {
+                if self.screen == Screen::Settings {
+                    self.settings_page(ui);
+                } else if let Some(page) = page {
+                    let act = screens::show(ui, &page, &mut self.filter, self.approval.as_ref());
+                    if let (Some(act), Some(desk)) = (act, &self.desk) {
+                        desk.act(act);
+                    }
+                } else if self.link == Link::Connected {
+                    parts::nothing(ui, "Loading.");
+                } else {
+                    parts::card(ui, "Not connected", |ui| {
+                        parts::nothing(ui, "This screen shows real data from JARVIS, so it is empty until JARVIS is connected.");
+                    });
+                }
             });
-            let light = orb::build(Design::Fusion, self.quality, self.core.core.scene());
-            ui.painter()
-                .add(egui::Shape::mesh(light.to_mesh(rect.center(), side * 0.52)));
-            ui.label(
-                RichText::new(state.words())
-                    .size(22.0)
-                    .color(theme::state_colour(state)),
-            );
-            ui.label(RichText::new("Demo. This is not what JARVIS is doing yet.").color(theme::TEXT_DIM));
         });
-        ui.add_space(4.0);
-        egui::ScrollArea::vertical().show(ui, |ui| {
+    }
+
+    fn say_box(&mut self, ui: &mut egui::Ui) {
+        let sent = self.desk.as_ref().and_then(|d| d.sent());
+        let text = companion::say_box(ui, self.link == Link::Connected, sent.as_ref(), &mut self.draft);
+        if let (Some(text), Some(desk)) = (text, &self.desk) {
+            desk.say(text);
+        }
+    }
+
+    fn speed_test(&mut self, ui: &mut egui::Ui, step: Step) {
+        let words = match step {
+            Step::Speed(q) => format!("Testing {} quality", quality_name(q).to_lowercase()),
+            Step::NormalUse(_) => "Measuring normal use".to_owned(),
+        };
+        let side = ui
+            .available_width()
+            .min(ui.available_height() - 150.0)
+            .clamp(160.0, 760.0);
+        ui.vertical_centered(|ui| {
+            self.core(ui, side);
+            ui.label(format!(
+                "Speed test: {words}. It takes about 20 seconds. Please leave the mouse still."
+            ));
+        });
+    }
+
+    /// The orb with its words, beside every screen.
+    fn companion(&mut self, ui: &mut egui::Ui) {
+        let side = ui.available_width().min(ui.available_height() * 0.6);
+        ui.vertical_centered(|ui| self.core(ui, side));
+    }
+
+    fn overview(&mut self, ui: &mut egui::Ui) {
+        let space = ui.available_size();
+        let orb = (space.x * 0.5).min(620.0);
+        egui::Panel::left("core")
+            .frame(egui::Frame::new())
+            .resizable(false)
+            .exact_size(orb)
+            .show_separator_line(false)
+            .show(ui, |ui| {
+                let side = (orb - 12.0).min(space.y - 170.0).max(160.0);
+                ui.add_space(((space.y - side - 170.0) * 0.5).max(0.0));
+                ui.vertical_centered(|ui| self.core(ui, side));
+            });
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new())
+            .show(ui, |ui| self.page(ui));
+    }
+
+    fn settings_page(&mut self, ui: &mut egui::Ui) {
+        parts::card(ui, "Window", |ui| self.choices(ui));
+        parts::card(ui, "JARVIS folder", |ui| {
+            match self.place().folder {
+                Some(f) => ui.label(f.display().to_string()),
+                None => ui.label("Not found."),
+            };
+            self.ask_folder(ui);
+        });
+        parts::card(ui, "Shut down JARVIS", |ui| {
+            parts::dim(
+                ui,
+                "Closing this window does not stop JARVIS. This does, the same way as typing exit in its CMD window.",
+            );
+            ui.horizontal_wrapped(|ui| {
+                let connected = self.link == Link::Connected;
+                ui.add_enabled_ui(connected, |ui| {
+                    if screens::sure(ui, "jarvis", "Shut down JARVIS", "Shut JARVIS down now?")
+                        && let Some(desk) = &self.desk
+                    {
+                        desk.urgent(Urgent::ShutDown);
+                    }
+                });
+            });
+        });
+        parts::card(ui, "PC check", |ui| self.check_card(ui));
+        parts::card(ui, "Orb looks (demo)", |ui| self.demo_card(ui));
+    }
+
+    fn core(&mut self, ui: &mut egui::Ui, side: f32) {
+        let state = self.core.core.state();
+        let demo = self.demo.is_some() || self.check.is_some();
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(side, side), Sense::hover());
+        let kind = if demo { "Energy core demo" } else { "Energy core" };
+        response
+            .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("{kind}: {}", state.words())));
+        // Fine detail cannot be seen on a small orb; the speed test must measure what it says.
+        let quality = if side < 280.0 && self.check.is_none() {
+            Quality::Low
+        } else {
+            self.quality
+        };
+        let light = orb::build(Design::Fusion, quality, self.core.core.scene());
+        ui.painter()
+            .add(egui::Shape::mesh(light.to_mesh(rect.center(), side * 0.52)));
+        ui.label(
+            RichText::new(state.words())
+                .size(22.0)
+                .color(theme::state_colour(state)),
+        );
+        if demo {
+            ui.label(RichText::new("Demo. This is not what JARVIS is doing.").color(theme::TEXT_DIM));
+        } else if let Some(detail) = &self.shown.detail {
+            ui.label(RichText::new(detail).color(theme::TEXT_DIM));
+        }
+        if !demo && self.link == Link::NoFolder {
+            self.ask_folder(ui);
+        }
+        if !demo
+            && self.approval.is_some()
+            && self.screen != Screen::Approvals
+            && ui.button("See the request").clicked()
+        {
+            self.open(Screen::Approvals);
+        }
+    }
+
+    fn ask_folder(&mut self, ui: &mut egui::Ui) {
+        let field = egui::TextEdit::singleline(&mut self.folder_text)
+            .hint_text("JARVIS folder")
+            .desired_width(340.0);
+        let entered = ui.add(field).lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if ui.button("Use this folder").clicked() || entered {
+            // Windows' "Copy as path" puts quotes around it.
+            let folder = PathBuf::from(self.folder_text.trim().trim_matches('"'));
+            self.folder_refused = !link::is_jarvis_folder(&folder);
+            if !self.folder_refused {
+                self.settings.jarvis_folder = Some(folder);
+                self.keep_settings();
+                if let Some(follower) = &self.follower {
+                    follower.set_place(self.place());
+                }
+            }
+        }
+        if self.folder_refused {
+            ui.label(
+                RichText::new("JARVIS is not in that folder. Its folder has the file jarvis.ts.").color(theme::AMBER),
+            );
+        }
+    }
+
+    fn demo_card(&mut self, ui: &mut egui::Ui) {
+        {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
                 ui.spacing_mut().button_padding = egui::vec2(9.0, 4.0);
                 for state in CoreState::ALL {
-                    let words = RichText::new(state.words()).small();
-                    if ui.selectable_label(self.demo == state, words).clicked() {
-                        self.demo = state;
+                    if ui
+                        .selectable_label(self.demo == Some(state), RichText::new(state.words()).small())
+                        .clicked()
+                    {
+                        self.demo = Some(state);
                         self.play_since = None;
                     }
                 }
-                let playing = self.play_since.is_some();
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Play all").clicked() {
+                    self.play_since = Some(Instant::now());
+                }
                 if ui
-                    .button(RichText::new(if playing { "Stop demo" } else { "Play all" }).small())
+                    .add_enabled(self.demo.is_some(), egui::Button::new("Back to the real state"))
                     .clicked()
                 {
-                    self.play_since = if playing { None } else { Some(Instant::now()) };
+                    self.demo = None;
+                    self.play_since = None;
                 }
             });
-        });
+        }
     }
 
     fn check_card(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("PC check").size(20.0));
         ui.label(RichText::new("1. Speed").strong());
-        if let Some(step) = self.check.as_ref().and_then(Check::step) {
-            let now = match step {
-                Step::Speed(q) => format!("Testing {} quality", quality_name(q).to_lowercase()),
-                Step::NormalUse(_) => "Measuring normal use".to_owned(),
-            };
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(now);
-            });
-            ui.label(
-                RichText::new("Takes about 20 seconds. Please leave the mouse still.")
-                    .small()
-                    .color(theme::TEXT_DIM),
-            );
-        } else if ui.button("Start speed test").clicked() {
+        if ui.button("Start speed test").clicked() {
             self.copied = false;
             self.check = Some(Check::start(self.started.elapsed()));
         }
@@ -321,34 +579,34 @@ impl JarvisApp {
         if self.copied {
             ui.label("Copied. Paste it in your chat with Claude.");
         }
-
-        ui.add_space(6.0);
-        ui.separator();
-        ui.checkbox(&mut self.show_orb, "Show the small orb");
-        let mut moving = self.movement();
-        if ui.checkbox(&mut moving, "Movement").changed() {
-            self.shared.moving.store(moving, Ordering::Relaxed);
-            ui.ctx().request_repaint_of(orb_window());
-        }
-        ui.label(RichText::new("Quality").strong());
-        let before = self.quality_choice;
-        let automatic = format!("Automatic (now {})", quality_name(self.quality).to_lowercase());
-        ui.radio_value(&mut self.quality_choice, QualityChoice::Automatic, automatic);
-        for q in ORDER {
-            ui.radio_value(&mut self.quality_choice, QualityChoice::Fixed(q), quality_name(q));
-        }
-        if self.quality_choice != before && self.check.is_none() {
-            self.quality = match self.quality_choice {
-                QualityChoice::Automatic => Quality::Normal,
-                QualityChoice::Fixed(q) => q,
-            };
-        }
     }
 
-    /// The small orb. It has its own drawing clock, so it keeps moving when
-    /// the main window is minimized.
-    fn small_orb(&mut self, ctx: &egui::Context) {
-        if !self.show_orb {
+    fn choices(&mut self, ui: &mut egui::Ui) {
+        let before = self.settings.clone();
+        ui.checkbox(&mut self.settings.small_orb, "Show the small orb");
+        if ui.button("Put the small orb back in the corner").clicked() {
+            self.reset_orb(ui.ctx());
+            return;
+        }
+        ui.checkbox(&mut self.settings.movement, "Movement");
+        ui.label(RichText::new("Quality").strong());
+        let automatic = format!("Automatic (now {})", quality_name(self.quality).to_lowercase());
+        ui.radio_value(&mut self.settings.quality, None, automatic);
+        for q in ORDER {
+            ui.radio_value(&mut self.settings.quality, Some(q), quality_name(q));
+        }
+        if self.settings == before {
+            return;
+        }
+        if self.settings.quality != before.quality && self.check.is_none() {
+            self.quality = self.settings.quality.unwrap_or(Quality::Normal);
+        }
+        self.keep_settings();
+    }
+
+    /// The small orb and its panel. They keep moving while this window is minimized.
+    fn small_windows(&mut self, ctx: &egui::Context) {
+        if !self.settings.small_orb {
             return;
         }
         // The screen size can be missing in the first pictures.
@@ -356,62 +614,31 @@ impl JarvisApp {
             let screen = ctx.input(|i| i.viewport().monitor_size);
             self.frames_waited += 1;
             match screen {
-                Some(size) if size.x > ORB_SIZE => self.orb_position = Some(first_position(size)),
+                Some(size) if size.x > companion::ORB_SIZE => {
+                    self.orb_position = Some(companion::start_place(self.settings.orb_place, size));
+                }
                 _ if self.frames_waited < 20 => return,
                 _ => self.orb_position = Some(egui::pos2(40.0, 40.0)),
             }
         }
-        let shared = Arc::clone(&self.shared);
-        let builder = ViewportBuilder::default()
-            .with_title("JARVIS orb")
-            .with_inner_size([ORB_SIZE, ORB_SIZE])
-            .with_position(self.orb_position.unwrap_or_default())
-            .with_resizable(false)
-            .with_decorations(false)
-            .with_transparent(true)
-            .with_has_shadow(false)
-            .with_taskbar(false)
-            .with_always_on_top();
-        ctx.show_viewport_deferred(orb_window(), builder, move |ui, _| {
-            let rect = ui.ctx().content_rect();
-            let response = ui.interact(rect, ui.scope_id().with("orb"), Sense::drag());
-            let state = *locked(&shared.state);
-            let movement = shared.moving.load(Ordering::Relaxed);
-            let mut small = locked(&shared.small);
-            small.advance(state, movement);
-            response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::Image, true, format!("JARVIS orb demo: {}", state.words()))
-            });
-            if response.drag_started() {
-                ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
-            }
-            let radius = rect.width().min(rect.height()) * 0.5 / 0.93;
-            let light = orb::build(Design::Companion, Quality::Low, small.core.scene());
-            ui.painter().add(orb::backing_disc(rect.center(), radius));
-            ui.painter()
-                .add(egui::Shape::mesh(light.to_mesh(rect.center(), radius)));
-            if small.core.is_moving(movement) {
-                ui.ctx().request_repaint_after(ORB_RATE);
-            }
-        });
+        self.companion.show_orb(ctx, self.orb_position.unwrap_or_default());
+        if let Some(at) = self.panel_place {
+            self.companion.show_panel(ctx, at);
+        }
     }
-}
 
-fn orb_window() -> ViewportId {
-    ViewportId::from_hash_of("jarvis-orb")
-}
-
-/// A crash in one window's drawing must not take the other one down with it.
-fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Bottom right, clear of the taskbar.
-fn first_position(screen: egui::Vec2) -> egui::Pos2 {
-    egui::pos2(
-        (screen.x - ORB_SIZE - 28.0).max(0.0),
-        (screen.y - ORB_SIZE - 72.0).max(0.0),
-    )
+    /// Back to the corner, for example when a second screen is gone.
+    fn reset_orb(&mut self, ctx: &egui::Context) {
+        let screen = ctx
+            .input(|i| i.viewport().monitor_size)
+            .unwrap_or(egui::vec2(1280.0, 720.0));
+        let at = companion::first_place(screen);
+        self.settings.orb_place = None;
+        self.settings.small_orb = true;
+        self.orb_position = Some(at);
+        self.keep_settings();
+        ctx.send_viewport_cmd_to(companion::orb_window(), ViewportCommand::OuterPosition(at));
+    }
 }
 
 impl eframe::App for JarvisApp {
@@ -440,40 +667,56 @@ impl JarvisApp {
         self.report.scale = scale;
         self.report.screen = screen.map(|s| (s.x * scale, s.y * scale));
         self.run_check();
-        self.move_on(&ctx, focused);
+        self.move_on(focused);
+        self.obey_companion(&ctx);
+        self.inform_companion(&ctx);
 
         let area = |fill: Color32| egui::Frame::new().fill(fill).inner_margin(16);
         egui::Panel::top("header")
             .frame(area(theme::PANEL))
-            .show(ui, Self::header);
-        egui::Panel::left("screens")
+            .show(ui, |ui| self.header(ui));
+        if let Some(desk) = &self.desk {
+            let mut seen = if minimized { vec![] } else { vec![self.screen] };
+            if self.panel_place.is_some() && !seen.contains(&Screen::Conversation) {
+                seen.push(Screen::Conversation);
+            }
+            desk.look_at(seen);
+        }
+        egui::Panel::left("menu")
             .frame(area(theme::BACKGROUND))
             .resizable(false)
-            .exact_size(220.0)
+            .exact_size(216.0)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, Self::screens);
+                egui::ScrollArea::vertical().show(ui, |ui| self.menu(ui));
             });
-        egui::Panel::right("check")
-            .frame(area(theme::BACKGROUND))
-            .resizable(false)
-            .exact_size(360.0)
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    theme::card().show(ui, |ui| self.check_card(ui));
-                });
-            });
-        egui::CentralPanel::default()
-            .frame(area(theme::BACKGROUND))
-            .show(ui, |ui| self.core(ui));
-        self.small_orb(&ctx);
+        if let Some(step) = self.check.as_ref().and_then(Check::step) {
+            // The test has to draw the orb as large as it really gets.
+            egui::CentralPanel::default()
+                .frame(area(theme::BACKGROUND))
+                .show(ui, |ui| self.speed_test(ui, step));
+        } else if self.screen == Screen::Overview {
+            egui::CentralPanel::default()
+                .frame(area(theme::BACKGROUND))
+                .show(ui, |ui| self.overview(ui));
+        } else {
+            egui::Panel::right("companion")
+                .frame(area(theme::BACKGROUND))
+                .resizable(false)
+                .exact_size(250.0)
+                .show(ui, |ui| self.companion(ui));
+            egui::CentralPanel::default()
+                .frame(area(theme::BACKGROUND))
+                .show(ui, |ui| self.page(ui));
+        }
+        self.small_windows(&ctx);
 
         match self.check.as_ref().and_then(Check::step) {
             Some(Step::Speed(_)) => ctx.request_repaint(),
             Some(Step::NormalUse(_)) => ctx.request_repaint_after(FULL_RATE),
-            None if minimized => {}
+            None if minimized && !self.shown.short => {}
+            // A short look ends by itself, also when nothing moves.
             None if self.core.core.is_moving(self.movement()) => ctx.request_repaint_after(self.rate(focused)),
-            // Standing still: only "Play all" needs another picture.
-            None if self.play_since.is_some() => ctx.request_repaint_after(REST_RATE),
+            None if self.play_since.is_some() || self.shown.short => ctx.request_repaint_after(REST_RATE),
             None => {}
         }
     }
@@ -519,7 +762,11 @@ pub fn run() -> eframe::Result {
     let result = eframe::run_native(
         "jarvis-interface",
         options,
-        Box::new(|cc| Ok(Box::new(JarvisApp::new(&cc.egui_ctx, read_graphics(cc.gl.as_ref()))))),
+        Box::new(|cc| {
+            let mut app = JarvisApp::new(&cc.egui_ctx, read_graphics(cc.gl.as_ref()), settings::default_file());
+            app.follow(&cc.egui_ctx);
+            Ok(Box::new(app))
+        }),
     );
     if let Err(err) = &result {
         explain_failure(&err.to_string());
@@ -537,19 +784,5 @@ fn explain_failure(reason: &str) {
     let file = std::env::temp_dir().join("jarvis-interface-problem.txt");
     if std::fs::write(&file, text).is_ok() && cfg!(windows) {
         let _ = std::process::Command::new("notepad.exe").arg(&file).spawn();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn small_orb_starts_inside_the_screen() {
-        for (w, h) in [(1920.0, 1080.0), (1280.0, 720.0), (100.0, 100.0)] {
-            let p = first_position(egui::vec2(w, h));
-            assert!(p.x >= 0.0 && p.y >= 0.0);
-            assert!(w < 200.0 || (p.x + ORB_SIZE < w && p.y + ORB_SIZE < h - 40.0));
-        }
     }
 }

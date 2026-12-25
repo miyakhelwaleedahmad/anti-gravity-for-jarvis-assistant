@@ -45,7 +45,7 @@ graphics card, and whether transparency works on it. Phase 1 answers both.
 | File | Change | Protected? |
 |---|---|---|
 | `system/interfaceFeed.ts` (new) | Listens to existing events and reads existing status. Decides nothing | No |
-| `system/controlCenter.ts` | A snapshot, a live feed, "send a message", "stop", "shut down" | No |
+| `system/controlCenter.ts` | A live feed (phase 3), "send a message", "stop", "shut down" | No |
 | `jarvis.ts` | None needed. Opening the window together with JARVIS would need it: optional, asked for separately in phase 8 | **Yes** |
 | `.env` | Never edited by Claude. The owner adds `JARVIS_CONTROL_CENTER=1` | Owner only |
 
@@ -156,3 +156,8 @@ JARVIS tests through the runner.
 | 2026-12-25 | 1 | Built and unit tested (12 tests). Windows program built in the cloud and opened under Wine. Transparency seen on a Linux test desktop only; Wine cannot show it. **Waiting for the check on the owner's PC** |
 | 2026-12-25 | 2 | Built and unit tested: 14 looks with words and an outline shape, smooth changes, movement switch, automatic quality. The states show a demo until phase 3. Standing still uses no processor time (measured on the cloud test machine). **Waiting for the look and speed on the owner's PC** |
 | 2026-12-25 | all | The owner asked Claude to continue alone, including merging. Not included: protected files, `.env`, letting the window approve actions |
+| 2026-12-25 | 3 | Built and tested: `system/interfaceFeed.ts` (reads only), `GET /api/live` in the Control Center, login, waiting for news, reconnect, offline with an explanation, settings. The window followed JARVIS's real state objects through the real Control Center on the cloud machine. **Waiting for JARVIS on the owner's PC**, which needs `JARVIS_CONTROL_CENTER=1` in `.env` |
+| 2026-12-25 | 4 and 5 | Built and tested together: 16 screens from JARVIS's own modules (`system/interfaceViews.ts`, reads only), typed messages (`POST /api/message`, refused while an approval waits). Every screen opened against the real modules on the cloud machine. A test keeps the fields on both sides the same. Not available from JARVIS, and said so on screen: microphone level, open tabs, projects. **Waiting for the owner's PC** |
+| 2026-12-25 | 6 | Built and tested: Stop (the same as saying "stop"; a waiting approval is then withdrawn as not approved, checked with the real gate), pause, resume and cancel goals, stop agents, end full control, shut down with a second click. Requests are shown in full. **Approving from the window is left out: the owner decides** |
+| 2026-12-25 | 7 | Built and tested by real clicks on a Linux test desktop: one click opens the small panel, double click brings the window back, dragging with a remembered place, messages while minimized, hide, "put back in the corner". A place on a second screen is not kept after a restart, because the toolkit cannot tell whether that screen is still there. **Waiting for the owner's PC** |
+| 2026-12-25 | 8 | Drawing one picture costs 19 to 35% less processor time, measured on the cloud machine, with the same look. Manual in `interface/README.md`. **Open: speed on the owner's PC, and opening the window together with JARVIS (needs `jarvis.ts`, protected)** |
