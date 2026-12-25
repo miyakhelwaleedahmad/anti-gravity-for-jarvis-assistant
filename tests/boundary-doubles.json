@@ -338,6 +338,12 @@
       ],
       "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), model router and backup provider run, the provider against a local HTTP stand-in; only tts.py is replaced by a stand-in that reports playback."
     },
+    "tests/voiceApprovalTimingTest.ts": {
+      "replaces": [
+        "speakToClients"
+      ],
+      "reason": "The answer time depends on when the speaker starts and ends: this test needs a question said 11 s late, one never said and one that never ends. The approval gate, its clock and the reading of answers are real; the real speaker hand-off is covered by realTtsHandoffTest."
+    },
     "tests/weatherReplyTest.ts": {
       "replaces": [
         "installFakeTts"
