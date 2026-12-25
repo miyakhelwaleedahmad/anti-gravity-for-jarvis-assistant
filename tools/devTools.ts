@@ -2058,6 +2058,8 @@ export const devTool: AgentTool = {
     pid: { type: 'number', description: 'stop_server: the process JARVIS started.', required: false },
   },
   fallbacks: [],
+  // The time a server has to answer, and room for the checks before and after it.
+  timeNeededMs: (args) => (String(args['action'] ?? '').toLowerCase() === 'start_server' ? SERVER_START_MS + 15_000 : undefined),
   verify: ownCheck,
   async execute(args, signal) {
     const action = typeof args['action'] === 'string' ? args['action'].toLowerCase() : '';

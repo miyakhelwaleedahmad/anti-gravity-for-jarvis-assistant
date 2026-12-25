@@ -172,6 +172,12 @@ export class ApprovalGate {
     return { from: p.listeningFrom, until: p.expiresAt };
   }
 
+  /** A spoken request is on display and JARVIS has not finished asking it: no spoken answer counts yet. */
+  stillAsking(): boolean {
+    const p = this.pending;
+    return !!p?.voice && !(Date.now() >= p.listeningFrom);
+  }
+
   /**
    * The CLI loop owns stdin and hands typed lines to `offerConsoleAnswer`.
    * Without it, the gate reads one line itself (a second reader on stdin would
@@ -440,7 +446,14 @@ export class ApprovalGate {
       answer,
       settle: pending.settle,
       isSettled: () => settled,
+      /** The question is being said after all: no answer counts and no time runs until startClock(). */
+      stopClock: () => {
+        if (timer) clearTimeout(timer);
+        pending.listeningFrom = Number.POSITIVE_INFINITY;
+        pending.expiresAt = Number.POSITIVE_INFINITY;
+      },
       startClock: (timeoutMs: number, listeningFrom = Date.now()) => {
+        if (timer) clearTimeout(timer);
         pending.listeningFrom = listeningFrom;
         pending.expiresAt = listeningFrom + timeoutMs + afterWithdrawal;
         timer = setTimeout(() => pending.settle(null), Math.max(0, pending.expiresAt - Date.now()));
@@ -549,10 +562,27 @@ export class ApprovalGate {
       if (elapsed >= SPEECH_MAX_MS) break;
       await sleep(100);
     }
-    if (!pending.isSettled()) {
+    const listen = (): void => {
+      if (pending.isSettled()) return;
       pending.startClock(timeoutMs, Math.max(Date.now(), nodeBridge.ttsEndedMs + ECHO_TAIL_MS));
       const w = this.voiceAnswerWindow();
       if (w) for (const fn of this.answerWindowListeners) { try { fn(w); } catch { /* a listener's fault is not the request's */ } }
+    };
+    listen();
+    // Nothing had said the question in time. If it is said after all (the online voice failed and the offline
+    // one took over after 11 s, owner's PC, 2026-12-24), the answer time starts again when it has been said.
+    if (!queuedBehind && nodeBridge.ttsStartedMs < askedAt) {
+      void (async () => {
+        let saying = false;
+        while (!pending.isSettled() && Date.now() - askedAt < SPEECH_MAX_MS) {
+          if (nodeBridge.ttsStartedMs >= askedAt) {
+            if (nodeBridge.ttsEndedMs >= nodeBridge.ttsStartedMs) return listen();
+            if (!saying) { saying = true; pending.stopClock(); }
+          }
+          await sleep(100);
+        }
+        if (saying) listen(); // it never ended: the wait does
+      })();
     }
 
     const answer = await pending.answer;

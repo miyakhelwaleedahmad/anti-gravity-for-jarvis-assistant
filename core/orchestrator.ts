@@ -1286,7 +1286,8 @@ export class JarvisOrchestrator {
     if (toolOverview) messages.push({ role: 'system', content: toolOverview });
 
     // ── 2. Optimized Tool Selection & Fast Token Estimate (Zero Serialization) 
-    const selectedToolNames = this.selectPlanningToolNames(input);
+    // With JARVIS's last reply: "red" may answer its question about what to remember.
+    const selectedToolNames = this.selectPlanningToolNames(input, this.lastLines());
     const tools = selectedToolNames.length > 0
       ? toolRegistryV2.getLLMDefinitions(selectedToolNames)
       : [];
@@ -2152,9 +2153,14 @@ export class JarvisOrchestrator {
     return shouldUseHeavyContext(input);
   }
 
+  /** The conversation's last lines; none when memory is not ready, so that planning goes on. */
+  private lastLines(): { role: string; content: string }[] {
+    try { return agentMemory.getConversationHistory(4); } catch { return []; }
+  }
+
   /** The tools offered to the planner (core/planningToolSelection.ts). */
-  private selectPlanningToolNames(input: string): string[] {
-    return selectPlanningToolNames(input);
+  private selectPlanningToolNames(input: string, history: { role: string; content: string }[] = []): string[] {
+    return selectPlanningToolNames(input, false, history);
   }
 
   /**
