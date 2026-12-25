@@ -1,0 +1,27 @@
+# Temporary: runs one test many times on Windows, to find why it failed once (2026-12-20).
+# Only on this branch; never merged. Reads the code, has no secrets, changes nothing.
+name: desktop test experiment
+on:
+  push:
+    branches: [claude/desktop-test-experiment]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the test 40 times
+        shell: bash
+        run: bash .github/repeat-desktop-test.sh 40
