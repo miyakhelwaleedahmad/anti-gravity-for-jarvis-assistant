@@ -326,6 +326,12 @@
       ],
       "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), task graph, search_memory and memory manager run (keyword search, no vector service); only tts.py is replaced by a stand-in that reports playback, so the spoken reply can be read."
     },
+    "tests/neverSilentTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), task graph, evidence and speech path run; only tts.py is replaced by a stand-in that reports playback, so that silence can be seen."
+    },
     "tests/weatherReplyTest.ts": {
       "replaces": [
         "installFakeTts"
