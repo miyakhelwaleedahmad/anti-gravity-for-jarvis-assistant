@@ -47,6 +47,7 @@ const cc = await startControlCenter({
   port: 0, token, log: (m) => logs.push(m), tools: { execute: async () => ({ success: true, output: '' }) },
   views: async () => ({ close: () => {}, views: { good: () => ({ n: 1, key: SECRET }), broken: () => { throw new Error('Memory is not ready'); } } }),
   message: { send: async (t) => { sent.push(t); }, approvalWaits: async () => gate.waits },
+  shutDown: () => { sent.push('SHUTDOWN'); },
 });
 const base = `http://127.0.0.1:${cc.port}`;
 const signIn = async (b: string) => {
@@ -93,6 +94,20 @@ ok('not JSON: refused', (await say(null, me, '{')).status === 400);
 gate.waits = true;
 for (const text of ['approve', 'yes', 'APPROVE 1234', 'open notepad']) ok(`"${text}" while an approval waits: refused`, await say({ text }).then((r) => r.status === 409 && /approval/.test(r.error)));
 ok('JARVIS saw none of these', sent.length === 0, JSON.stringify(sent));
+
+console.log('\n--- Stop and shut down ---');
+const post = async (p: string, body: unknown, headers: Record<string, string>) =>
+  (await fetch(`${base}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).status;
+for (const p of ['/api/stop', '/api/shutdown']) {
+  ok(`${p} needs the login and the CSRF token`, await post(p, { sure: true }, {}) === 401 && await post(p, { sure: true }, { Cookie: me.Cookie }) === 403);
+}
+ok('shutting down needs a clear yes', await post('/api/shutdown', {}, me) === 400 && await post('/api/shutdown', { sure: 'true' }, me) === 400);
+await new Promise((r) => setTimeout(r, 300));
+ok('nothing happened so far', sent.length === 0, JSON.stringify(sent));
+ok('stop is accepted, also while an approval waits, and is only "stop"', await post('/api/stop', { text: 'approve' }, me) === 202 && sent.join() === 'stop', JSON.stringify(sent));
+ok('shutting down is accepted and done after the answer', await post('/api/shutdown', { sure: true }, me) === 202 && !sent.includes('SHUTDOWN'));
+await new Promise((r) => setTimeout(r, 400));
+ok('…once', sent.filter((x) => x === 'SHUTDOWN').length === 1);
 await cc.close();
 
 console.log('\n--- 5. The real screens ---');
@@ -185,6 +200,21 @@ const last = await lastJsonLines(log, 3);
 ok('the newest whole lines come first', last.map((l) => l['i']).join() === '3999,3998,3997', JSON.stringify(last.map((l) => l['i'])));
 ok('a missing log is empty', (await lastJsonLines(path.join(root, 'none.jsonl'), 3)).length === 0);
 const listening = taskGraphEngine.listenerCount('graph_started');
+// The real thing: a call that waits for approval is stopped and stays not approved.
+console.log('\n--- Stop withdraws a waiting approval ---');
+const { approvalGate } = await import('../security/approvalGate.js');
+const { sendToJarvis } = await import('../system/interfaceViews.js');
+const { orchestrator } = await import('../core/orchestrator.js');
+let answer: boolean | undefined;
+const calledOff = new AbortController();
+(orchestrator as any).currentAbortController = calledOff;
+approvalGate.attachConsole();
+void (approvalGate as any).ask({ id: 'req-stop', action: 'Delete file', target: 'x', why: '', expectedEffect: '', risk: 3, reversibility: 'no', source: 'cli', strong: false, createdAt: Date.now() }, 30, calledOff.signal).then((a: boolean) => { answer = a; });
+await new Promise((r) => setTimeout(r, 50));
+ok('a request waits', approvalGate.pendingRequest()?.id === 'req-stop');
+await Promise.race([sendToJarvis('stop'), new Promise((r) => setTimeout(r, 8000))]);
+await new Promise((r) => setTimeout(r, 50));
+ok('stop withdraws it, not approved', answer === false && approvalGate.pendingRequest() === undefined && approvalGate.recentDecisions().at(-1)?.by === 'cancelled', JSON.stringify([answer, approvalGate.recentDecisions().at(-1)]));
 await cc2.close();
 ok('closing stops listening', taskGraphEngine.listenerCount('graph_started') === listening - 1);
 

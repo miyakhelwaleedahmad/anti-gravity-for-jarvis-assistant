@@ -18,6 +18,8 @@ pub struct Settings {
     pub quality: Option<Quality>,
     pub movement: bool,
     pub small_orb: bool,
+    /// Where the owner put the small orb.
+    pub orb_place: Option<[f32; 2]>,
 }
 
 impl Default for Settings {
@@ -28,6 +30,7 @@ impl Default for Settings {
             quality: None,
             movement: true,
             small_orb: true,
+            orb_place: None,
         }
     }
 }

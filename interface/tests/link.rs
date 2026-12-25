@@ -7,8 +7,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use jarvis_interface::desk::{Desk, Sent};
+use jarvis_interface::desk::{Desk, Sent, Urgent};
 use jarvis_interface::link::{Follower, Link, Place, find_folder, is_jarvis_folder};
+use jarvis_interface::screens::Act;
 use jarvis_interface::settings::Settings;
 use jarvis_interface::views::{Page, Screen};
 
@@ -102,7 +103,7 @@ fn server(script: &Arc<Mutex<Script>>) -> u16 {
                         } else if head.starts_with("GET /api/view") {
                             let (st, b) = s.view.clone().unwrap();
                             (st, b, false)
-                        } else if head.starts_with("POST /api/message") {
+                        } else if head.starts_with("POST /api/") {
                             let (st, b) = s.message.clone().unwrap();
                             (st, b, false)
                         } else if s.live.len() > 1 {
@@ -385,7 +386,7 @@ fn only_the_open_screen_is_loaded_and_old_data_goes_when_jarvis_goes() {
             .count()
     };
     assert_eq!(views(), 0, "nothing is loaded that nobody looks at");
-    desk.look_at(Some(Screen::Memory));
+    desk.look_at(vec![Screen::Memory]);
     wait(
         "the page",
         || matches!(desk.page(Screen::Memory).as_deref(), Some(Page::Memory(m)) if m.fact_count == 3),
@@ -428,7 +429,7 @@ fn a_message_is_sent_once_with_the_login() {
     until(&f, "connected", |f| f.news().link == Link::Connected);
     script.lock().unwrap().seen.clear();
     desk.say("open \"notepad\"\nplease".into());
-    wait("accepted", || desk.sent() == Some(Sent::Accepted));
+    wait("accepted", || desk.sent() == Some(Sent::Accepted(None)));
     std::thread::sleep(Duration::from_millis(300));
     let sent: Vec<String> = script
         .lock()
@@ -448,4 +449,52 @@ fn a_message_is_sent_once_with_the_login() {
     wait("the reason", || {
         desk.sent() == Some(Sent::Refused("JARVIS is waiting for your approval.".into()))
     });
+}
+
+#[test]
+fn buttons_ask_for_exactly_what_they_say() {
+    let folder = Folder::jarvis("buttons", Some(TOKEN));
+    let script = Arc::new(Mutex::new(Script {
+        live: [news(1, "IDLE")].into(),
+        message: Some((200, r#"{"success":true,"output":"Goal paused."}"#.into())),
+        ..Script::default()
+    }));
+    let port = server(&script);
+    let f = Follower::start(
+        Place {
+            folder: Some(folder.0.clone()),
+            port,
+        },
+        || {},
+    );
+    let desk = Desk::start(f.clone(), || {});
+    until(&f, "connected", |f| f.news().link == Link::Connected);
+    script.lock().unwrap().seen.clear();
+    desk.act(Act::PauseGoal("g1".into()));
+    wait("the answer", || {
+        desk.done() == Some(Sent::Accepted(Some("Goal paused.".into())))
+    });
+    desk.urgent(Urgent::Stop);
+    wait("stopped", || {
+        desk.done() == Some(Sent::Accepted(Some("JARVIS was told to stop.".into())))
+    });
+    let posts: Vec<String> = script
+        .lock()
+        .unwrap()
+        .seen
+        .iter()
+        .filter(|s| s.starts_with("POST"))
+        .cloned()
+        .collect();
+    assert_eq!(posts.len(), 2, "{posts:?}");
+    assert!(
+        posts[0].starts_with("POST /api/action ") && posts[0].ends_with(r#"{"action":"pause_goal","goal":"g1"}"#),
+        "{}",
+        posts[0]
+    );
+    assert!(
+        posts[1].starts_with("POST /api/stop ") && posts[1].ends_with("{}"),
+        "{}",
+        posts[1]
+    );
 }

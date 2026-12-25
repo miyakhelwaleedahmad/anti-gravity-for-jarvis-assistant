@@ -2,6 +2,7 @@
 //! this program only shows what JARVIS reports.
 
 pub mod app;
+pub mod companion;
 pub mod desk;
 pub mod energy;
 pub mod link;

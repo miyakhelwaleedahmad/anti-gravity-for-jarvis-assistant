@@ -34,7 +34,11 @@ fn words(page: &Page, width: f32, filter: &str, approval: Option<&Approval>) -> 
                 ..Default::default()
             },
             |ui| {
-                screens::show(ui, page, &mut filter, approval);
+                assert_eq!(
+                    screens::show(ui, page, &mut filter, approval),
+                    None,
+                    "nothing was clicked"
+                );
             },
         );
         output.textures_delta.clear();
@@ -210,4 +214,29 @@ fn times_and_words_are_plain() {
     assert_eq!(parts::plain(""), "Unknown");
     assert_eq!(Tone::of("FAILED"), Tone::Bad);
     assert_eq!(Tone::of("something new"), Tone::Off);
+}
+
+#[test]
+fn a_finished_goal_has_no_buttons_and_cancelling_asks_first() {
+    let goal = |status: &str| {
+        let data =
+            serde_json::json!({ "ok": true, "data": { "goals": [{ "id": "g", "title": "T", "status": status }] } });
+        words(&Page::read(Screen::Goals, &data.to_string()).unwrap(), 700.0, "", None)
+    };
+    assert!(goal("executing").contains("Pause") && goal("executing").contains("Cancel this goal"));
+    assert!(goal("paused").contains("Resume") && !goal("paused").contains("Pause\n"));
+    assert!(!goal("completed").contains("Cancel this goal"));
+}
+
+#[test]
+fn the_approvals_screen_offers_no_way_to_approve() {
+    let a = Approval {
+        action: "Delete file".into(),
+        risk: 1,
+        ..Approval::default()
+    };
+    let text = words(&page(Screen::Approvals), 760.0, "", Some(&a));
+    for button in ["Approve\n", "Yes\n", "Allow\n"] {
+        assert!(!text.contains(button), "found {button:?} in:\n{text}");
+    }
 }

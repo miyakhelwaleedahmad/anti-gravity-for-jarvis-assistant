@@ -74,6 +74,8 @@ export interface ControlCenterOptions {
   views?: () => Promise<ViewSet>;
   /** Where a message typed in the window goes; JARVIS by default. */
   message?: { send(text: string): Promise<void>; approvalWaits(): Promise<boolean> };
+  /** Shuts JARVIS down; by default the same as Ctrl+C in its own window. */
+  shutDown?: () => void;
   log?: (message: string) => void;
 }
 
@@ -286,6 +288,22 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
         log(`[ControlCenter] Message from the window (${text.length} characters).`);
         message.send(text).catch((err) => log(`[ControlCenter] The message failed: ${redact(err instanceof Error ? err.message : String(err)).slice(0, 200)}`));
         return send(res, 202, { accepted: true });
+      }
+      // The same as saying or typing "stop". Allowed while an approval waits:
+      // the request is then withdrawn, which counts as not approved.
+      if (url.pathname === '/api/stop') {
+        log('[ControlCenter] Stop, from the window.');
+        (opts.message?.send ?? sendToJarvis)('stop').catch((err) => log(`[ControlCenter] Stop failed: ${redact(err instanceof Error ? err.message : String(err)).slice(0, 200)}`));
+        return send(res, 202, { accepted: true });
+      }
+      if (url.pathname === '/api/shutdown') {
+        const body = await readJson(req);
+        if (body?.['sure'] !== true) return send(res, 400, { error: 'Not confirmed.' });
+        log('[ControlCenter] Shut down, from the window.');
+        send(res, 202, { accepted: true });
+        // After the answer is out: shutting down closes this server.
+        setTimeout(opts.shutDown ?? (() => { process.emit('SIGINT'); }), 200);
+        return;
       }
       if (url.pathname === '/api/action') {
         const body = await readJson(req);

@@ -10,19 +10,62 @@ use crate::views::{
     Overview, Page, Pc, Permission, Pipeline, Task, Tasks, Tools, Voice,
 };
 
-/// Draws a page. `filter` is the search text of long lists; `approval` waits for an answer now.
-pub fn show(ui: &mut Ui, page: &Page, filter: &mut String, approval: Option<&Approval>) {
+/// Something the owner clicked. JARVIS decides about it with its own checks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Act {
+    PauseGoal(String),
+    ResumeGoal(String),
+    CancelGoal(String),
+    StopAgents,
+    EndFullControl,
+}
+
+impl Act {
+    /// The request to the Control Center (`CONTROL_CENTER_ACTIONS`).
+    pub fn body(&self) -> serde_json::Value {
+        use serde_json::json;
+        match self {
+            Self::PauseGoal(id) => json!({ "action": "pause_goal", "goal": id }),
+            Self::ResumeGoal(id) => json!({ "action": "resume_goal", "goal": id }),
+            Self::CancelGoal(id) => json!({ "action": "cancel_goal", "goal": id }),
+            Self::StopAgents => json!({ "action": "stop_agents" }),
+            Self::EndFullControl => json!({ "action": "disable_full_control" }),
+        }
+    }
+}
+
+/// A button that needs a second click, for what cannot be taken back.
+pub fn sure(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, words: &str, question: &str) -> bool {
+    let id = ui.make_persistent_id(("sure", id));
+    let asked: bool = ui.data(|d| d.get_temp(id)).unwrap_or(false);
+    if !asked {
+        if ui.button(words).clicked() {
+            ui.data_mut(|d| d.insert_temp(id, true));
+        }
+        return false;
+    }
+    ui.label(RichText::new(question).color(theme::AMBER));
+    let yes = ui.button("Yes").clicked();
+    if yes || ui.button("No").clicked() {
+        ui.data_mut(|d| d.insert_temp(id, false));
+    }
+    yes
+}
+
+/// Draws a page and returns what was clicked. `filter` is the search text of long lists; `approval` waits for an answer now.
+pub fn show(ui: &mut Ui, page: &Page, filter: &mut String, approval: Option<&Approval>) -> Option<Act> {
+    let mut act = None;
     match page {
         Page::Overview(p) => overview(ui, p),
         Page::Conversation(p) => conversation(ui, p),
         Page::Voice(p) => voice(ui, p),
         Page::Tasks(p) => tasks(ui, p),
-        Page::Agents(p) => agents(ui, p),
+        Page::Agents(p) => agents(ui, p, &mut act),
         Page::Tools(p) => tools(ui, p, filter),
         Page::Browser(p) => browser(ui, p),
-        Page::Pc(p) => pc(ui, p),
+        Page::Pc(p) => pc(ui, p, &mut act),
         Page::Memory(p) => memory(ui, p, filter),
-        Page::Goals(p) => goals(ui, p),
+        Page::Goals(p) => goals(ui, p, &mut act),
         Page::Health(p) => health(ui, p),
         Page::Approvals(p) => approvals(ui, p, approval),
         Page::Activity(p) => activity(ui, p),
@@ -33,6 +76,7 @@ pub fn show(ui: &mut Ui, page: &Page, filter: &mut String, approval: Option<&App
             dim(ui, format!("Reason: {why}"));
         }),
     }
+    act
 }
 
 /// Two columns side by side, or one when the window is narrow.
@@ -288,7 +332,7 @@ fn tasks(ui: &mut Ui, p: &Tasks) {
     });
 }
 
-fn agents(ui: &mut Ui, p: &Agents) {
+fn agents(ui: &mut Ui, p: &Agents, act: &mut Option<Act>) {
     let n = columns(ui);
     ui.columns(n, |c| {
         card(&mut c[0], "Working now", |ui| {
@@ -303,6 +347,8 @@ fn agents(ui: &mut Ui, p: &Agents) {
             fact(ui, "Most at once", p.counts.limit.to_string());
             if p.agents.is_empty() {
                 nothing(ui, "No agent is working.");
+            } else if ui.button("Stop all agents").clicked() {
+                *act = Some(Act::StopAgents);
             }
             for a in &p.agents {
                 let mut details: Vec<String> = a.task.iter().cloned().collect();
@@ -444,8 +490,11 @@ fn browser(ui: &mut Ui, p: &Browser) {
     });
 }
 
-fn pc(ui: &mut Ui, p: &Pc) {
+fn pc(ui: &mut Ui, p: &Pc, act: &mut Option<Act>) {
     permission_card(ui, &p.permission);
+    if p.permission.level >= 2 && ui.button("End full control now").clicked() {
+        *act = Some(Act::EndFullControl);
+    }
     card(ui, "Actions on this PC", |ui| {
         if p.actions.is_empty() {
             nothing(ui, "No action is recorded.");
@@ -508,7 +557,7 @@ fn memory(ui: &mut Ui, p: &Memory, filter: &mut String) {
     }
 }
 
-fn goals(ui: &mut Ui, p: &Goals) {
+fn goals(ui: &mut Ui, p: &Goals, act: &mut Option<Act>) {
     if p.goals.is_empty() {
         card(ui, "Goals", |ui| {
             nothing(ui, "No background goals. Ask JARVIS to work on something for you.")
@@ -550,6 +599,21 @@ fn goals(ui: &mut Ui, p: &Goals) {
                         format!("In {}", parts::lasts(left))
                     },
                 );
+            }
+            let over = matches!(g.status.as_str(), "completed" | "failed" | "cancelled" | "expired");
+            if !over {
+                ui.horizontal_wrapped(|ui| {
+                    if g.status == "paused" {
+                        if ui.button("Resume").clicked() {
+                            *act = Some(Act::ResumeGoal(g.id.clone()));
+                        }
+                    } else if ui.button("Pause").clicked() {
+                        *act = Some(Act::PauseGoal(g.id.clone()));
+                    }
+                    if sure(ui, &g.id, "Cancel this goal", "Cancel it for good?") {
+                        *act = Some(Act::CancelGoal(g.id.clone()));
+                    }
+                });
             }
             for t in &g.tasks {
                 let word = format!("{}, {}", plain(&t.status), plain(&t.by));
