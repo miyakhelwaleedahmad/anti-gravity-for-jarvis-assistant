@@ -16,6 +16,7 @@
  */
 
 import axios, { type AxiosInstance } from 'axios';
+import { redact } from '../security/redactor.js';
 import type { ILLMProvider, ILLMRequest, ILLMResponse, ILLMToolCall, ProviderCapabilities } from './llmTypes.js';
 
 const DEFAULT_TIMEOUT_MS = Number(process.env['JARVIS_LLM_TIMEOUT_MS'] ?? 10_000);
@@ -43,6 +44,22 @@ function wholeSentences(text: string): string {
     end = after;
   }
   return text.slice(0, end);
+}
+
+/**
+ * The error without the request. An axios error carries the whole request: the
+ * Authorization header with the API key, and the conversation. Printed with
+ * console.error it showed both (owner's PC, 2026-12-24). Kept is what the router
+ * and the status line read: name, message, HTTP status and code.
+ */
+function withoutRequest(err: unknown): Error {
+  const e = err as { name?: unknown; message?: unknown; status?: unknown; code?: unknown; response?: { status?: unknown } } | null;
+  const clean = new Error(redact(String(e?.message ?? err ?? 'unknown error'))) as Error & { status?: number; code?: string };
+  if (typeof e?.name === 'string' && e.name) clean.name = e.name;
+  const status = e?.status ?? e?.response?.status;
+  if (typeof status === 'number') clean.status = status;
+  if (typeof e?.code === 'string') clean.code = e.code;
+  return clean;
 }
 
 export class OpenAICompatibleProvider implements ILLMProvider {
@@ -109,7 +126,7 @@ export class OpenAICompatibleProvider implements ILLMProvider {
 
     const res = await this.getClient().post('/chat/completions', body, {
       ...(request.signal ? { signal: request.signal } : {}),
-    });
+    }).catch((err: unknown) => { throw withoutRequest(err); });
 
     const choice = res.data?.choices?.[0];
     const message = choice?.message ?? {};
