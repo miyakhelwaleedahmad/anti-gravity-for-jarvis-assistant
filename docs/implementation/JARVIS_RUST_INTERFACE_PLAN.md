@@ -154,3 +154,5 @@ JARVIS tests through the runner.
 |---|---|---|
 | 2026-12-25 | Read-only check | Done. Six orb previews drawn. No JARVIS code changed |
 | 2026-12-25 | 1 | Built and unit tested (12 tests). Windows program built in the cloud and opened under Wine. Transparency seen on a Linux test desktop only; Wine cannot show it. **Waiting for the check on the owner's PC** |
+| 2026-12-25 | 2 | Built and unit tested: 14 looks with words and an outline shape, smooth changes, movement switch, automatic quality. The states show a demo until phase 3. Standing still uses no processor time (measured on the cloud test machine). **Waiting for the look and speed on the owner's PC** |
+| 2026-12-25 | all | The owner asked Claude to continue alone, including merging. Not included: protected files, `.env`, letting the window approve actions |

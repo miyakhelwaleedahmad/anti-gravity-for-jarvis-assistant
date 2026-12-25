@@ -43,15 +43,13 @@ fn it_says_plainly_that_nothing_is_connected() {
         }
         for part in [
             "Not connected to JARVIS",
-            "Offline",
-            "It does not show what JARVIS is doing yet",
+            "Demo. This is not what JARVIS is doing yet.",
+            "Needs your approval",
+            "Play all",
             "Card X",
             "Start speed test",
         ] {
-            assert!(
-                text.contains(part),
-                "{size:?}: missing {part:?} in:\n{text}"
-            );
+            assert!(text.contains(part), "{size:?}: missing {part:?} in:\n{text}");
         }
         assert_eq!(
             text.matches("Planned").count(),

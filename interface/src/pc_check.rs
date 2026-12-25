@@ -69,13 +69,9 @@ impl Check {
 
     /// The highest quality that stays smooth here; low when none does.
     pub fn best_quality(&self) -> Quality {
-        let smooth = |i: &usize| {
-            self.speeds[*i].is_some_and(|s| s.fps >= SMOOTH_FPS && s.slow_ms <= 2000.0 / SMOOTH_FPS)
-        };
-        (0..ORDER.len())
-            .rev()
-            .find(smooth)
-            .map_or(Quality::Low, |i| ORDER[i])
+        let smooth =
+            |i: &usize| self.speeds[*i].is_some_and(|s| s.fps >= SMOOTH_FPS && s.slow_ms <= 2000.0 / SMOOTH_FPS);
+        (0..ORDER.len()).rev().find(smooth).map_or(Quality::Low, |i| ORDER[i])
     }
 
     /// Call once for each picture drawn. `cpu` is this program's processor time so far.
@@ -165,16 +161,8 @@ impl Report {
                 s.trim().to_owned()
             }
         };
-        let mut t = format!(
-            "JARVIS interface PC check, version {}\n",
-            env!("CARGO_PKG_VERSION")
-        );
-        let _ = writeln!(
-            t,
-            "System: {} {}",
-            std::env::consts::OS,
-            std::env::consts::ARCH
-        );
+        let mut t = format!("JARVIS interface PC check, version {}\n", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(t, "System: {} {}", std::env::consts::OS, std::env::consts::ARCH);
         let _ = writeln!(t, "Graphics card: {}", or_unknown(&self.graphics.card));
         let _ = writeln!(t, "Graphics maker: {}", or_unknown(&self.graphics.maker));
         let _ = writeln!(t, "OpenGL: {}", or_unknown(&self.graphics.opengl));
@@ -185,18 +173,12 @@ impl Report {
         for (q, s) in ORDER.iter().zip(self.speeds) {
             let line = s.map_or_else(
                 || "Not measured".to_owned(),
-                |s| {
-                    format!(
-                        "{:.0} pictures a second (slowest {:.0} ms)",
-                        s.fps, s.slow_ms
-                    )
-                },
+                |s| format!("{:.0} pictures a second (slowest {:.0} ms)", s.fps, s.slow_ms),
             );
             let _ = writeln!(t, "{} quality: {line}", quality_name(*q));
         }
-        let number = |v: Option<f32>, unit: &str| {
-            v.map_or_else(|| "Not measured".to_owned(), |v| format!("{v:.1}{unit}"))
-        };
+        let number =
+            |v: Option<f32>, unit: &str| v.map_or_else(|| "Not measured".to_owned(), |v| format!("{v:.1}{unit}"));
         let _ = writeln!(
             t,
             "Processor in normal use: {}",

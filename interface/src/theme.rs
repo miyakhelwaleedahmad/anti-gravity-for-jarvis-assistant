@@ -2,6 +2,8 @@
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Stroke, TextStyle};
 
+use crate::energy::CoreState;
+
 pub const BACKGROUND: Color32 = Color32::from_rgb(3, 7, 13);
 pub const PANEL: Color32 = Color32::from_rgb(8, 17, 27);
 pub const PANEL_EDGE: Color32 = Color32::from_rgb(24, 58, 78);
@@ -11,6 +13,7 @@ pub const TEXT: Color32 = Color32::from_rgb(214, 236, 245);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(136, 168, 184);
 pub const CYAN: Color32 = Color32::from_rgb(62, 208, 240);
 pub const AMBER: Color32 = Color32::from_rgb(245, 178, 72);
+pub const GREEN: Color32 = Color32::from_rgb(84, 222, 178);
 pub const RED: Color32 = Color32::from_rgb(255, 118, 108);
 pub const OFFLINE: Color32 = Color32::from_rgb(150, 160, 168);
 
@@ -47,6 +50,17 @@ pub fn apply(ctx: &egui::Context) {
             state.corner_radius = CornerRadius::same(8);
         }
     });
+}
+
+/// The colour of a state's words. The words themselves carry the meaning.
+pub fn state_colour(state: CoreState) -> Color32 {
+    match state {
+        CoreState::Offline | CoreState::Stopped => OFFLINE,
+        CoreState::NeedsApproval | CoreState::Warning | CoreState::Fixing => AMBER,
+        CoreState::Error => RED,
+        CoreState::Done => GREEN,
+        _ => CYAN,
+    }
 }
 
 /// A framed area for one group of information.

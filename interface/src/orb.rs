@@ -8,16 +8,20 @@ use std::f32::consts::{PI, TAU};
 
 use eframe::egui::{Color32, Mesh, Pos2, Shape};
 
+use crate::energy::{Marker, Scene};
+
+pub type Rgb = [f32; 3];
 type V3 = [f32; 3];
 
-/// One full breath, in seconds. The picture at `time` and `time + PERIOD` is the same.
+/// One round of the calm movement, in seconds. The end joins the start.
 pub const PERIOD: f32 = 12.0;
 
-const AMBER: V3 = [1.0, 0.56, 0.14];
-const CYAN: V3 = [0.08, 0.78, 1.0];
+pub const AMBER: Rgb = [1.0, 0.56, 0.14];
+pub const CYAN: Rgb = [0.08, 0.78, 1.0];
 const BLUE: V3 = [0.06, 0.30, 1.0];
 const LAVENDER: V3 = [0.44, 0.56, 1.0];
-const TEAL: V3 = [0.06, 0.92, 0.80];
+pub const TEAL: Rgb = [0.06, 0.92, 0.80];
+pub const RED: Rgb = [1.0, 0.16, 0.12];
 const WHITE: V3 = [0.86, 0.95, 1.0];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,22 +103,16 @@ impl Lights {
         for (r, i) in FADE {
             for s in 0..sides {
                 let (sin, cos) = (s as f32 / sides as f32 * TAU).sin_cos();
-                self.push(
-                    x + cos * r * radius,
-                    y + sin * r * radius,
-                    scale(colour, strength * i),
-                );
+                self.push(x + cos * r * radius, y + sin * r * radius, scale(colour, strength * i));
             }
         }
         let n = sides as u32;
         for s in 0..n {
             let t = (s + 1) % n;
-            self.indices
-                .extend([centre, centre + 1 + s, centre + 1 + t]);
+            self.indices.extend([centre, centre + 1 + s, centre + 1 + t]);
             for ring in 0..FADE.len() as u32 - 1 {
                 let (a, b) = (centre + 1 + ring * n, centre + 1 + (ring + 1) * n);
-                self.indices
-                    .extend([a + s, b + s, a + t, a + t, b + s, b + t]);
+                self.indices.extend([a + s, b + s, a + t, a + t, b + s, b + t]);
             }
         }
     }
@@ -126,20 +124,8 @@ impl Lights {
         for (dx, dy) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
             self.push(x + dx * radius, y + dy * radius, [0.0; 3]);
         }
-        self.indices.extend([
-            c,
-            c + 1,
-            c + 2,
-            c,
-            c + 2,
-            c + 3,
-            c,
-            c + 3,
-            c + 4,
-            c,
-            c + 4,
-            c + 1,
-        ]);
+        self.indices
+            .extend([c, c + 1, c + 2, c, c + 2, c + 3, c, c + 3, c + 4, c, c + 4, c + 1]);
     }
 
     /// A thin line with soft edges through `points`.
@@ -258,22 +244,13 @@ fn noise(p: V3) -> f32 {
     let smooth = |t: f32| t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
     let f = p.map(f32::floor);
     let [x, y, z] = f.map(|v| v as i32);
-    let (u, v, w) = (
-        smooth(p[0] - f[0]),
-        smooth(p[1] - f[1]),
-        smooth(p[2] - f[2]),
-    );
+    let (u, v, w) = (smooth(p[0] - f[0]), smooth(p[1] - f[1]), smooth(p[2] - f[2]));
     let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
     let plane = |k: i32| {
         let row = |j: i32| lerp(hash(x, y + j, z + k), hash(x + 1, y + j, z + k), u);
         lerp(row(0), row(1), v)
     };
     lerp(plane(0), plane(1), w) * 2.0 - 1.0
-}
-
-/// The clock as an angle; whole turns keep the movement endless.
-fn phase(time: f32) -> f32 {
-    time.rem_euclid(PERIOD) / PERIOD * TAU
 }
 
 fn crystal(l: &mut Lights, a: f32, radius: f32, quality: Quality, gain: f32) {
@@ -314,10 +291,7 @@ fn crystal(l: &mut Lights, a: f32, radius: f32, quality: Quality, gain: f32) {
         // Fine grain gives the skin its gauze look.
         let count = (quality.grains() as f32 * share) as usize;
         for i in 0..count {
-            let (h1, h2) = (
-                hash(i as i32, 11, shell as i32),
-                hash(i as i32, 13, shell as i32),
-            );
+            let (h1, h2) = (hash(i as i32, 11, shell as i32), hash(i as i32, 13, shell as i32));
             let (p, colour, vein) = surface(shell, h1, (1.0 - 2.0 * h2).acos() / PI);
             l.grain(
                 p[0],
@@ -432,13 +406,9 @@ fn glass_ring(l: &mut Lights, a: f32, quality: Quality, gain: f32) {
         .map(|r| {
             let radius = inner + (outer - inner) * r as f32 / (rows - 1) as f32;
             // Reaches zero at both edges, so no border shows.
-            let edge = ((radius - inner) / 0.05)
-                .min((outer - radius) / 0.05)
-                .clamp(0.0, 1.0);
+            let edge = ((radius - inner) / 0.05).min((outer - radius) / 0.05).clamp(0.0, 1.0);
             let fine = 0.06f32.min(1.5 * (outer - inner) / rows as f32);
-            std::array::from_fn(|i| {
-                edge * (-((radius - RING[i].radius) / RING[i].width.max(fine)).powi(2)).exp()
-            })
+            std::array::from_fn(|i| edge * (-((radius - RING[i].radius) / RING[i].width.max(fine)).powi(2)).exp())
         })
         .collect();
     let around: Vec<(f32, f32, [f32; RING.len()], f32)> = (0..cols)
@@ -456,10 +426,8 @@ fn glass_ring(l: &mut Lights, a: f32, quality: Quality, gain: f32) {
     for (r, cross_section) in across.iter().enumerate() {
         let radius = inner + (outer - inner) * r as f32 / (rows - 1) as f32;
         for (cos, sin, part, th) in &around {
-            let streak = 0.72
-                + 0.28
-                    * (radius * 150.0 + 1.6 * (th * 2.0 + a).sin()).sin()
-                    * (0.5 + 0.5 * (th * 3.0 - a).cos());
+            let streak =
+                0.72 + 0.28 * (radius * 150.0 + 1.6 * (th * 2.0 + a).sin()).sin() * (0.5 + 0.5 * (th * 3.0 - a).cos());
             let mut light = [0.0; 3];
             for (i, arc) in RING.iter().enumerate() {
                 let k = cross_section[i] * part[i] * streak * gain;
@@ -489,13 +457,9 @@ fn silk(l: &mut Lights, a: f32, radius: f32, quality: Quality, gain: f32) {
                 let w = 0.52 * (u * 2.0 + a + shift).sin()
                     + 0.24 * (u * 3.0 - a * 2.0 + v * 2.4).sin()
                     + v * (0.55 + 0.42 * (u + a + shift).sin());
-                let q = turn(
-                    [u.cos() * w.cos(), w.sin(), u.sin() * w.cos()],
-                    tilt,
-                    shift + a * way,
-                );
+                let q = turn([u.cos() * w.cos(), w.sin(), u.sin() * w.cos()], tilt, shift + a * way);
                 let depth = 0.35 + 0.65 * (q[2] * 0.5 + 0.5);
-                let edge = 1.0 - (v * 2.0).powi(2) * 0.75;
+                let edge = 1.0 - (v * 2.0).powi(2);
                 (
                     scale(q, radius),
                     scale(mix(from, to, 0.5 + 0.5 * (u + v * 3.0).sin()), depth * edge),
@@ -529,10 +493,7 @@ fn circling_lights(l: &mut Lights, a: f32, radius: f32, quality: Quality, gain: 
                 let depth = 0.4 + 0.6 * (q[2] * 0.5 + 0.5);
                 (
                     [q[0] * r, q[1] * r],
-                    scale(
-                        mix(colour, WHITE, tail * 0.7),
-                        (0.16 + 0.85 * tail) * depth * gain,
-                    ),
+                    scale(mix(colour, WHITE, tail * 0.7), (0.16 + 0.85 * tail) * depth * gain),
                 )
             })
             .collect();
@@ -563,22 +524,108 @@ fn particles(l: &mut Lights, a: f32, quality: Quality, gain: f32) {
     }
 }
 
-/// The orb's light at `time` seconds.
-pub fn build(design: Design, quality: Quality, time: f32) -> Lights {
-    let a = phase(time);
+/// Soft circles that travel outward (speaking) or inward (understanding).
+fn waves(l: &mut Lights, scene: &Scene, quality: Quality, width: f32) {
+    let sides = if quality == Quality::Low { 48 } else { 96 };
+    for i in 0..3 {
+        let step = (scene.beat / TAU + i as f32 / 3.0).fract();
+        let way = if scene.look.waves_inward { 1.0 - step } else { step };
+        let light = scale(CYAN, scene.look.waves * 0.55 * (step * PI).sin());
+        circle(l, 0.36 + 0.56 * way, width, 0.0, TAU, sides, |_| light);
+    }
+}
+
+/// Part of a circle with soft edges; `light` gets the way along it, 0 to 1.
+fn circle(l: &mut Lights, radius: f32, width: f32, from: f32, length: f32, sides: usize, light: impl Fn(f32) -> V3) {
+    let first = l.next();
+    for s in 0..=sides {
+        let part = s as f32 / sides as f32;
+        let (sin, cos) = (from + part * length).sin_cos();
+        // Straight across the circle at every point, so a full circle closes without a gap.
+        for (r, bright) in [(radius - width, 0.0), (radius, 1.0), (radius + width, 0.0)] {
+            l.push(cos * r, sin * r, scale(light(part), bright));
+        }
+    }
+    l.join_grid(first, sides + 1, 3);
+}
+
+/// Two lights that run around the glass ring while JARVIS works.
+fn runner(l: &mut Lights, scene: &Scene, quality: Quality, width: f32) {
+    let sides = if quality == Quality::Low { 24 } else { 48 };
+    for i in 0..2 {
+        let head = -scene.beat + i as f32 * PI;
+        let strength = scene.look.runner;
+        circle(l, 0.655, width, head, 1.7, sides, |part| {
+            scale(mix(WHITE, CYAN, part * 2.0), 1.1 * strength * (1.0 - part).powi(2))
+        });
+        l.glow(
+            head.cos() * 0.655,
+            head.sin() * 0.655,
+            width * 2.2,
+            WHITE,
+            1.2 * strength,
+            16,
+        );
+    }
+}
+
+fn marker(l: &mut Lights, m: Marker, strength: f32, width: f32) {
+    let part = TAU / m.parts as f32;
+    let sides = (96 / m.parts as usize).max(6);
+    for i in 0..m.parts {
+        // The first part is centred at the top.
+        let from = PI / 2.0 - part * m.filled / 2.0 + i as f32 * part;
+        let light = scale(m.colour, 0.9 * strength);
+        circle(l, 0.945, width, from, part * m.filled, sides, |_| light);
+    }
+}
+
+/// Greys and tints everything drawn so far, keeping its brightness.
+fn recolour(l: &mut Lights, colour: f32, tint: V3, tinted: f32) {
+    if colour >= 1.0 && tinted <= 0.0 {
+        return;
+    }
+    for v in &mut l.vertices {
+        let bright = v.light[0] * 0.35 + v.light[1] * 0.45 + v.light[2] * 0.30;
+        v.light = mix(mix([bright; 3], v.light, colour), scale(tint, bright * 1.7), tinted);
+    }
+}
+
+/// One picture of the orb.
+pub fn build(design: Design, quality: Quality, scene: &Scene) -> Lights {
+    let (a, look) = (scene.flow, &scene.look);
+    let throb = 1.0 + 0.05 * look.pulse * (scene.beat * 3.0).sin();
+    let glow = 1.0 + 0.22 * look.pulse * (scene.beat * 3.0).sin();
     let mut l = Lights::default();
+    // Lines must stay visible on an orb that is only 96 pixels wide.
+    let thin = match design {
+        Design::Fusion => 0.018,
+        Design::Companion => 0.045,
+    };
     match design {
         Design::Fusion => {
-            glass_ring(&mut l, a, quality, 1.9);
-            silk(&mut l, a, 0.50, quality, 1.7);
-            circling_lights(&mut l, a, 0.90, quality, 0.8);
-            crystal(&mut l, a, 0.31, quality, 1.0);
-            particles(&mut l, a, quality, 0.9);
+            glass_ring(&mut l, a, quality, 1.9 * look.ring);
+            silk(&mut l, a, 0.50, quality, 1.7 * look.silk);
+            if look.lights > 0.01 {
+                circling_lights(&mut l, a, 0.90, quality, 0.8 * look.lights);
+                particles(&mut l, a, quality, 0.9 * look.lights);
+            }
+            crystal(&mut l, a, 0.31 * throb, quality, look.core * glow);
         }
         Design::Companion => {
-            glass_ring(&mut l, a, quality, 2.1);
-            crystal(&mut l, a, 0.35, quality, 1.15);
+            glass_ring(&mut l, a, quality, 2.1 * look.ring);
+            crystal(&mut l, a, 0.35 * throb, quality, 1.15 * look.core * glow);
         }
+    }
+    if look.waves > 0.01 {
+        waves(&mut l, scene, quality, thin * 1.6);
+    }
+    if look.runner > 0.01 {
+        runner(&mut l, scene, quality, thin * 1.8);
+    }
+    recolour(&mut l, look.colour, look.tint, look.tinted);
+    if let Some(m) = look.marker {
+        marker(&mut l, m, scene.marker_strength, thin);
     }
     l
 }

@@ -22,11 +22,7 @@ fn a_fast_pc_gets_high_quality() {
     assert_eq!(c.best_quality(), Quality::High);
     assert!((c.speeds[0].unwrap().fps - 100.0).abs() < 1.0);
     // 10% of one processor out of four.
-    assert!(
-        (c.cpu_percent.unwrap() - 2.5).abs() < 0.2,
-        "{:?}",
-        c.cpu_percent
-    );
+    assert!((c.cpu_percent.unwrap() - 2.5).abs() < 0.2, "{:?}", c.cpu_percent);
 }
 
 #[test]
@@ -87,6 +83,7 @@ fn all_text_is_easy_to_read() {
         ("amber", theme::AMBER),
         ("red", theme::RED),
         ("offline", theme::OFFLINE),
+        ("green", theme::GREEN),
     ] {
         for back in [theme::BACKGROUND, theme::PANEL, theme::CONTROL] {
             assert!(

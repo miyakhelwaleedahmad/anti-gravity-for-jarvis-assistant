@@ -1,4 +1,5 @@
 //! How long the processor needs to calculate one picture of the orb.
+use jarvis_interface::energy::{Core, CoreState};
 use jarvis_interface::orb::{Design, Quality, build};
 use std::time::Instant;
 
@@ -9,10 +10,12 @@ fn main() {
         (Design::Fusion, Quality::Normal),
         (Design::Fusion, Quality::High),
     ] {
+        let mut core = Core::new(CoreState::Working);
         let start = Instant::now();
         let mut points = 0;
-        for i in 0..200 {
-            let l = build(d, q, i as f32 * 0.05);
+        for _ in 0..200 {
+            core.advance(0.05, true);
+            let l = build(d, q, core.scene());
             points = l.vertices.len();
             std::hint::black_box(l.to_mesh(eframe::egui::Pos2::ZERO, 300.0));
         }
