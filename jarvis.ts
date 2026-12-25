@@ -40,7 +40,7 @@ import { evaluateEcho }    from './core/voiceEchoFilter.js';
 import { voiceWhileBusy }  from './core/deterministicRoutes.js';
 import { mergePendingVoiceContinuation, shouldUseContinuationContext, accumulateContinuationFragment } from './core/voiceContinuation.js';
 import { queuedCommandMaxAgeMs, DROPPED_COMMAND_NOTICE, followUpSeconds, visionEnabled } from './core/voiceSettings.js';
-import { answerListenSeconds, wakeWordDuringApproval } from './core/voiceApprovalListen.js';
+import { answerListenSeconds, earlyApproval, HELD_WAKE_MS, wakeWordDuringApproval, wakeWordWhileAsking } from './core/voiceApprovalListen.js';
 import { followUpRejection } from './core/followUpFilter.js';
 
 // Compat shim — unchanged API surface
@@ -521,41 +521,13 @@ async function startJarvis() {
           log: (m) => console.log(m),
         })) return;
 
-        const cur = agentStateMachine.currentState;
-        const isSpeaking = conversationBus.isSpeaking || cur === AgentState.SPEAKING;
-        const BUSY_STATES: AgentState[] = [
-          AgentState.PLANNING,
-          AgentState.EXECUTING,
-          AgentState.OBSERVING,
-          AgentState.REFLECTING,
-          AgentState.REPAIRING,
-        ];
-
-        if (isSpeaking || BUSY_STATES.includes(cur)) {
-          console.log(`[JARVIS] Wake word accepted as barge-in/interrupt during state=${cur}`);
-          // Stop TTS
-          nodeBridge.sendToRole('tts', { type: 'command', payload: { action: 'stop' } });
-          // Pause/clear WakeWord
-          nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'clear' } });
-          nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'pause' } });
-          // Clear voice queue
-          voiceInputQueue.length = 0;
-
-          // Transition to INTERRUPTED safely
-          agentStateMachine.interrupt();
-
-          if (!hasCommand) {
-            isSttListening = true;
-            takeMic(MicOwner.STT, 'interrupt_listen');
-            tryTransition(AgentState.LISTENING, 'resume listening');
-            console.log('[JARVIS] Requesting STT listen_start after interrupt');
-            const listenStarted = nodeBridge.sendListenStart();
-            if (!listenStarted) {
-              activateWakeWordContinuation('stt_not_ready_after_interrupt');
-            }
-          }
+        // Still asking: the words after "Jarvis" decide (stt_result below).
+        if (wakeWordWhileAsking(!!hasCommand, approvalGate.stillAsking(), (m) => console.log(m))) {
+          heldWakeAt = Date.now();
           return;
         }
+
+        if (interruptForWakeWord(!!hasCommand)) return;
 
         console.log('[JARVIS] 🗣️  Wake word detected — pausing WakeWord & signalling STT...');
         nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'pause' } });
@@ -578,6 +550,49 @@ async function startJarvis() {
         // If hasCommand=true, wakeWords.py already sent stt_result inline — no listen_start needed
       }
     });
+
+    /** When "Jarvis …" was heard while JARVIS asked for an approval; 0 once its words have come. */
+    let heldWakeAt = 0;
+
+    /** A wake word while JARVIS speaks or works stops that. False when it does neither. */
+    const interruptForWakeWord = (hasCommand: boolean): boolean => {
+      const cur = agentStateMachine.currentState;
+      const isSpeaking = conversationBus.isSpeaking || cur === AgentState.SPEAKING;
+      const BUSY_STATES: AgentState[] = [
+        AgentState.PLANNING,
+        AgentState.EXECUTING,
+        AgentState.OBSERVING,
+        AgentState.REFLECTING,
+        AgentState.REPAIRING,
+      ];
+
+      if (isSpeaking || BUSY_STATES.includes(cur)) {
+        console.log(`[JARVIS] Wake word accepted as barge-in/interrupt during state=${cur}`);
+        // Stop TTS
+        nodeBridge.sendToRole('tts', { type: 'command', payload: { action: 'stop' } });
+        // Pause/clear WakeWord
+        nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'clear' } });
+        nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'pause' } });
+        // Clear voice queue
+        voiceInputQueue.length = 0;
+
+        // Transition to INTERRUPTED safely
+        agentStateMachine.interrupt();
+
+        if (!hasCommand) {
+          isSttListening = true;
+          takeMic(MicOwner.STT, 'interrupt_listen');
+          tryTransition(AgentState.LISTENING, 'resume listening');
+          console.log('[JARVIS] Requesting STT listen_start after interrupt');
+          const listenStarted = nodeBridge.sendListenStart();
+          if (!listenStarted) {
+            activateWakeWordContinuation('stt_not_ready_after_interrupt');
+          }
+        }
+        return true;
+      }
+      return false;
+    };
 
     /**
      * A listen session that produced nothing (stt_no_speech, or the LISTENING
@@ -639,6 +654,17 @@ async function startJarvis() {
         nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
         return;
       }
+      // "Jarvis …" said while JARVIS was still asking: an early "approve" approves nothing and stops nothing;
+      // any other words are the interruption the wake word was held for.
+      const heldWake = heldWakeAt > 0 && Date.now() - heldWakeAt < HELD_WAKE_MS;
+      heldWakeAt = 0;
+      if ((heldWake || approvalGate.stillAsking()) && earlyApproval(rawText)) {
+        console.log(`[JARVIS] "${rawText.slice(0, 60)}" heard before JARVIS had finished asking: it does not count yet. Say it again after the question.`);
+        sttJsLog('STT_APPROVAL_TOO_EARLY', rawText, 'JARVIS had not finished asking');
+        nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
+        return;
+      }
+      if (heldWake) interruptForWakeWord(true);
       // An extra safeguard for the English-only local voice (core/followUpFilter.ts).
       if (viaFollowUp) {
         const notACommand = followUpRejection(rawText);

@@ -107,6 +107,22 @@ const NEGATION = /\b(?:not|no|nothing|never|none|cannot|unable)\b|n't\b/;
 const POLITE_NEGATION = /\b(?:no worries|no problem|not to worry)\b/g;
 
 /**
+ * The reply, lowercase, without promises that wait for the owner: "tell me the
+ * name and I'll save it", "I'll save it once you tell me". Nothing was done
+ * yet, and the reply says so (owner's PC, 2026-12-24). Only when something is
+ * asked for ("give me a second" is not), only within one sentence, only the
+ * promise itself, and not one for "now".
+ */
+function withoutPromises(reply: string): string {
+  const promise = "(?:i|we)(?:'ll| will)\\b(?![^.!?\\n]*\\bnow\\b)[^.!?\\n,;:]*?";
+  const waits = "(?:once|when|if|after|as soon as|the moment) you(?:'ve| have)? (?:tell|told|give|given|say|said|fill|filled|name|choose|chosen|pick|picked|send|sent|share|shared|answer|confirm|approve|let me know)\\b";
+  const asks = `(?:(?:tell me|give me|say|fill in|let me know) (?:the|your|its|his|her|what|which|who|where|when|how)\\b|${waits})`;
+  return reply.toLowerCase().replace(/[‘’]/g, "'")
+    .replace(new RegExp(`\\b(${asks}[^.!?\\n]*?(?:[,;—–-]|\\b(?:and|then|so)\\b)\\s*(?:then )?)${promise}(?=[.!?\\n,;:]|\\b(?:and|but|so)\\b|$)`, 'g'), '$1')
+    .replace(new RegExp(`\\b${promise}\\b(?=${waits})`, 'g'), '');
+}
+
+/**
  * Whether the reply says the action was done or is being done: a part of a
  * sentence with the verb's past form ("closed"), its -ing form ("closing
  * the tab now", "opening YouTube for you" — JARVIS's own wording for a
@@ -119,7 +135,7 @@ export function claimsAction(reply: string, verb: string): boolean {
   const forms = [pastForm(verb), ingForm(verb), `(?:will|'ll|going to|about to) ${verb}`, 'done', 'completed', 'successfully', 'all set'];
   if (verb === 'open') forms.push('now open');
   const claim = new RegExp(`\\b(?:${forms.join('|')})\\b`);
-  return reply.toLowerCase()
+  return withoutPromises(reply)
     .split(/[.;,:!?\n]|\b(?:but|and|so)\b/)
     .some((part) => claim.test(part) && !NEGATION.test(part.replace(POLITE_NEGATION, '')));
 }
@@ -157,7 +173,7 @@ const DONE_OPENING = /^\s*(?:sir\s+)?(?:done|all set|task completed|completed)\b
  */
 export function claimsCompletion(reply: string): boolean {
   if (/\?["')\]]*\s*$/.test(reply.trim())) return false;
-  return reply.toLowerCase().replace(/[’]/g, "'")
+  return withoutPromises(reply)
     .split(/[.;,:!\n]|\b(?:but|and|so)\b/)
     .some((part) => {
       if (NEGATION.test(part.replace(POLITE_NEGATION, ''))) return false;
@@ -244,6 +260,7 @@ export function honestSummary(e: Evidence): string {
   for (const s of e.unconfirmed) parts.push(`The ${stepName(s)} step ran, but I couldn't confirm that it worked.`);
   for (const s of e.notRun) parts.push(`The ${stepName(s)} step did not run.`);
   for (const s of e.failed) parts.push(`The ${stepName(s)} step failed.`);
+  if (!parts.length && !e.read.length) return "I haven't done anything yet, sir.";
   if (!parts.length) return "I didn't change anything, sir. I only checked what is there.";
   return `Sir, ${parts[0]!.charAt(0).toLowerCase()}${parts[0]!.slice(1)}${parts.length > 1 ? ` ${parts.slice(1).join(' ')}` : ''}`;
 }

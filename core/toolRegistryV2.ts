@@ -156,6 +156,8 @@ export interface AgentTool {
    * (review INDEPENDENT_REVIEW_SAVE_RELATION_CONFIRM.md M-2).
    */
   asksOwner?: boolean;
+  /** The time this call needs, in ms, when its risk level's budget is too short for it (core/toolExecutionSandbox.ts). */
+  timeNeededMs?(args: Record<string, unknown>): number | undefined;
   /**
    * Minimum permission level required to dispatch this tool (JARVIS-005).
    *
