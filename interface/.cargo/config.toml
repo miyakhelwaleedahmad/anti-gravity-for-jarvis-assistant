@@ -1,0 +1,4 @@
+# JARVIS's checks and file search already leave folders named "dist" out as
+# build output; Rust's usual "target" would be read as if it were source.
+[build]
+target-dir = "dist"

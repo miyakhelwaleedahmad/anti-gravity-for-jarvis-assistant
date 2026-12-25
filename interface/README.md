@@ -61,4 +61,6 @@ cargo test
 cargo build --release
 ```
 
+The program is then `interface/dist/release/jarvis-interface.exe`.
+
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.

@@ -142,7 +142,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: jarvis-interface-windows
-          path: interface/target/release/jarvis-interface.exe
+          path: interface/dist/release/jarvis-interface.exe
 
   python-checks:
     runs-on: ubuntu-latest
