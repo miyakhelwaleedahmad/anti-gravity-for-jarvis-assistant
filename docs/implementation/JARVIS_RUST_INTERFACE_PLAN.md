@@ -146,7 +146,8 @@ JARVIS tests through the runner.
    it uses the chosen design, simplified.
 3. May the interface answer approvals, or only show them? (needed for phase 6)
    Today's rule in `controlCenter.ts` is that a click does not approve.
-4. Should the window open together with JARVIS? (phase 8, needs `jarvis.ts`)
+4. Should the window open together with JARVIS? Answered 2026-12-25: yes. It
+   turned out not to need `jarvis.ts`: the Control Center opens it.
 
 ## 9. Log
 
@@ -161,3 +162,5 @@ JARVIS tests through the runner.
 | 2026-12-25 | 6 | Built and tested: Stop (the same as saying "stop"; a waiting approval is then withdrawn as not approved, checked with the real gate), pause, resume and cancel goals, stop agents, end full control, shut down with a second click. Requests are shown in full. **Approving from the window is left out: the owner decides** |
 | 2026-12-25 | 7 | Built and tested by real clicks on a Linux test desktop: one click opens the small panel, double click brings the window back, dragging with a remembered place, messages while minimized, hide, "put back in the corner". A place on a second screen is not kept after a restart, because the toolkit cannot tell whether that screen is still there. **Waiting for the owner's PC** |
 | 2026-12-25 | 8 | Drawing one picture costs 19 to 35% less processor time, measured on the cloud machine, with the same look. Manual in `interface/README.md`. **Open: speed on the owner's PC, and opening the window together with JARVIS (needs `jarvis.ts`, protected)** |
+| 2026-12-25 | 9 | The window opened on the owner's PC (their words: "i see the jarvis ui"). Its PC check result is still to come |
+| 2026-12-25 | 8 | The window opens with JARVIS (`system/interfaceWindow.ts`), one window at a time (`src/single.rs`). Tried with the Windows program under Wine and on a Linux test desktop. **Waiting for the owner's PC** |

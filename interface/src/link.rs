@@ -81,6 +81,14 @@ pub fn find_folder(starts: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf>
         .find_map(|start| start.ancestors().find(|f| is_jarvis_folder(f)).map(Path::to_path_buf))
 }
 
+/// The port JARVIS names when it opens this window, else the one in the settings.
+pub fn port(from_jarvis: Option<&str>, settings: u16) -> u16 {
+    from_jarvis
+        .and_then(|p| p.trim().parse().ok())
+        .filter(|p| *p != 0)
+        .unwrap_or(settings)
+}
+
 /// Around this program and the folder it was started from.
 pub fn usual_places() -> Vec<PathBuf> {
     [std::env::current_exe().ok(), std::env::current_dir().ok()]

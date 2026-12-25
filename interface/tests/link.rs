@@ -498,3 +498,12 @@ fn buttons_ask_for_exactly_what_they_say() {
         posts[1]
     );
 }
+
+#[test]
+fn the_port_jarvis_names_comes_first() {
+    use jarvis_interface::link::port;
+    assert_eq!(port(Some("7801"), 7790), 7801);
+    for odd in [None, Some(""), Some("0"), Some("abc"), Some("99999")] {
+        assert_eq!(port(odd, 7790), 7790, "{odd:?}");
+    }
+}

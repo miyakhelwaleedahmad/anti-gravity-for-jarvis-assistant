@@ -12,6 +12,7 @@ pub mod parts;
 pub mod pc_check;
 pub mod screens;
 pub mod settings;
+pub mod single;
 pub mod smooth;
 pub mod theme;
 pub mod views;

@@ -9,7 +9,12 @@ or click.
 
 1. Add this line to JARVIS's `.env` file, once: `JARVIS_CONTROL_CENTER=1`
 2. Start JARVIS as usual: `pnpm run dev`
-3. Double-click `jarvis-interface.exe`. If it asks, type the JARVIS folder.
+3. The window opens by itself when `jarvis-interface.exe` is in JARVIS's folder
+   `interface\dist`. From anywhere else, double-click it; it may ask for the
+   JARVIS folder.
+
+`JARVIS_INTERFACE=off` in `.env` stops JARVIS from opening the window. Only one
+window opens: starting the program again brings the open one to the front.
 
 | You do | It does |
 |---|---|
@@ -39,6 +44,7 @@ saved by the window. Its own choices are in
 | Live state | `system/interfaceFeed.ts`, `src/link.rs`, `src/live.rs` |
 | Screens | `system/interfaceViews.ts`, `src/views.rs`, `src/screens.rs`, `src/parts.rs` |
 | Messages and buttons | `src/desk.rs` |
+| Opening with JARVIS, one window only | `system/interfaceWindow.ts`, `src/single.rs` |
 | Small orb and panel | `src/companion.rs` |
 | Energy core | `src/energy.rs` (states), `src/orb.rs` (drawing), `src/smooth.rs` (quality) |
 | PC check | `src/pc_check.rs` |

@@ -236,6 +236,7 @@ function runOne(file: string, name: string): Promise<Result> {
       // profile: browser tests point JARVIS_CDP_PORT at their own headless one.
       env: {
         ...process.env, JARVIS_DATA_ROOT: dataRoot, JARVIS_VECTOR_STORE_DIR: path.join(dataRoot, 'data', 'vector'),
+        JARVIS_INTERFACE: 'off', // no JARVIS window opens during the tests
         JARVIS_CHROME_AUTOSTART: 'off', JARVIS_CHROME_PROFILE: path.join(dataRoot, 'chrome-profile'),
         ...(USES_HOST_REDIS.has(name) ? {} : NO_REDIS),
       },
