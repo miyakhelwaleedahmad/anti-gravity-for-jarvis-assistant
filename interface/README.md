@@ -1,0 +1,64 @@
+# The JARVIS window
+
+A native Windows program (Rust) that shows what JARVIS is doing: the energy
+core, 16 screens, and a small orb on the desktop. JARVIS itself stays in
+charge. The window only shows what JARVIS reports and passes on what you type
+or click.
+
+## Use it
+
+1. Add this line to JARVIS's `.env` file, once: `JARVIS_CONTROL_CENTER=1`
+2. Start JARVIS as usual: `pnpm run dev`
+3. Double-click `jarvis-interface.exe`. If it asks, type the JARVIS folder.
+
+| You do | It does |
+|---|---|
+| Click the small orb | Opens or closes the small panel |
+| Double-click the small orb | Brings the window back |
+| Drag the small orb | Moves it; the place is remembered |
+| Stop | The same as saying "stop" |
+| Ctrl and + or - | Makes everything larger or smaller |
+| Close the window | Closes the window and the orb. JARVIS keeps running |
+
+Approvals are shown, not answered, in the window: answer by voice or in the
+JARVIS CMD window.
+
+If it says "Not connected", the text under the orb says what to do. Without
+the window, JARVIS works as before.
+
+## How it is connected
+
+It talks to JARVIS's Control Center on this PC only (`127.0.0.1:7790`,
+`system/controlCenter.ts`), and logs in with the token JARVIS keeps in
+`data/security/control_center_token`. The token is never shown, logged or
+saved by the window. Its own choices are in
+`%APPDATA%\JarvisInterface\settings.json`.
+
+| Part | File |
+|---|---|
+| Live state | `system/interfaceFeed.ts`, `src/link.rs`, `src/live.rs` |
+| Screens | `system/interfaceViews.ts`, `src/views.rs`, `src/screens.rs`, `src/parts.rs` |
+| Messages and buttons | `src/desk.rs` |
+| Small orb and panel | `src/companion.rs` |
+| Energy core | `src/energy.rs` (states), `src/orb.rs` (drawing), `src/smooth.rs` (quality) |
+| PC check | `src/pc_check.rs` |
+
+`tests/views.json` holds one real answer for each screen. The JARVIS test
+`interfaceViewsTest` and the Rust tests both read it, so a field that changes
+on one side fails a test.
+
+## Build and test
+
+The GitHub job `interface` builds the program on Windows and keeps it as
+`jarvis-interface-windows`. To build it yourself you need Rust and, on
+Windows, the Visual Studio C++ build tools:
+
+```
+cd interface
+cargo fmt --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test
+cargo build --release
+```
+
+`cargo run --release --example orb_sheet -- main` shows all looks side by side.

@@ -255,14 +255,15 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
         };
         const gone = new AbortController();
         res.on('close', () => gone.abort());
-        feed ??= makeFeed();
+        // A start that failed is tried again at the next request.
+        feed ??= makeFeed().catch((err) => { feed = undefined; throw err; });
         const live = await (await feed).live(number('after', Number.MAX_SAFE_INTEGER), number('wait', FEED_MAX_WAIT_MS), gone.signal);
         if (gone.signal.aborted) return;
         return live ? send(res, 200, live) : send(res, 429, { error: 'Too many windows are waiting.' });
       }
 
       if (method === 'GET' && url.pathname === '/api/view') {
-        views ??= (opts.views ?? jarvisViews)();
+        views ??= (opts.views ?? jarvisViews)().catch((err) => { views = undefined; throw err; });
         const view = await readView((await views).views, url.searchParams.get('name') ?? '');
         return view ? send(res, 200, view) : send(res, 404, { error: 'There is no such screen.' });
       }

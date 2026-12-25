@@ -135,6 +135,13 @@ await Promise.all(many);
 ok('closing releases every waiting caller', Date.now() - t7 < 1500, `${Date.now() - t7} ms`);
 ok('…and stops listening to JARVIS', fake.stopped === 1, String(fake.stopped));
 
+let tries = 0;
+const ccRetry = await startControlCenter({ port: 0, token, tools, log: () => {}, feed: async () => { if (tries++ === 0) throw new Error('not yet'); return new InterfaceFeed(sources as any); } });
+const bRetry = `http://127.0.0.1:${ccRetry.port}`;
+const meRetry = await login(bRetry);
+ok('a feed that could not start is tried again', (await live(bRetry, meRetry.cookie)).status === 500 && (await live(bRetry, meRetry.cookie)).status === 200, String(tries));
+await ccRetry.close();
+
 console.log('\n--- 8. The real JARVIS objects ---');
 const { agentStateMachine, AgentState } = await import('../core/agentStateMachine.js');
 const { taskGraphEngine, TaskGraphBuilder } = await import('../core/taskGraphEngine.js');

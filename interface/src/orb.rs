@@ -5,6 +5,7 @@
 //! Positions are in orb units: (0, 0) is the centre, 1 is the outer edge, y is up.
 
 use std::f32::consts::{PI, TAU};
+use std::sync::{LazyLock, OnceLock};
 
 use eframe::egui::{Color32, Mesh, Pos2, Shape};
 
@@ -175,18 +176,28 @@ impl Lights {
     pub fn to_mesh(&self, centre: Pos2, radius: f32) -> Mesh {
         let mut mesh = Mesh::default();
         mesh.reserve_vertices(self.vertices.len());
+        let shown = &*SHOWN;
         for v in &self.vertices {
             let pos = Pos2::new(centre.x + v.pos[0] * radius, centre.y - v.pos[1] * radius);
-            mesh.colored_vertex(pos, added_light(v.light));
+            mesh.colored_vertex(pos, added_light(v.light, shown));
         }
         mesh.indices.clone_from(&self.indices);
         mesh
     }
 }
 
+/// How bright a light looks on the screen: 0 to 255 for 0 to `BRIGHTEST`, in even steps.
+/// A table, because this is asked about a hundred thousand times for one picture.
+static SHOWN: LazyLock<[u8; STEPS + 1]> = LazyLock::new(|| {
+    std::array::from_fn(|i| ((1.0 - (-(i as f32) * BRIGHTEST / STEPS as f32).exp()) * 255.0).round() as u8)
+});
+const STEPS: usize = 4096;
+/// Everything from here on is shown as 255.
+const BRIGHTEST: f32 = 6.5;
+
 /// Alpha 0 tells the renderer to add this colour to what is behind it.
-fn added_light(l: V3) -> Color32 {
-    let f = |v: f32| ((1.0 - (-v.max(0.0)).exp()) * 255.0).round() as u8;
+fn added_light(l: V3, shown: &[u8; STEPS + 1]) -> Color32 {
+    let f = |v: f32| shown[((v.max(0.0) * (STEPS as f32 / BRIGHTEST) + 0.5) as usize).min(STEPS)];
     Color32::from_rgba_premultiplied(f(l[0]), f(l[1]), f(l[2]), 0)
 }
 
@@ -242,8 +253,9 @@ fn hash(x: i32, y: i32, z: i32) -> f32 {
 /// Smooth noise from -1 to 1.
 fn noise(p: V3) -> f32 {
     let smooth = |t: f32| t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-    let f = p.map(f32::floor);
-    let [x, y, z] = f.map(|v| v as i32);
+    // Rounding down by hand: older processors have no single instruction for it.
+    let [x, y, z] = p.map(|v| v as i32 - i32::from(v < 0.0));
+    let f = [x as f32, y as f32, z as f32];
     let (u, v, w) = (smooth(p[0] - f[0]), smooth(p[1] - f[1]), smooth(p[2] - f[2]));
     let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
     let plane = |k: i32| {
@@ -253,14 +265,56 @@ fn noise(p: V3) -> f32 {
     lerp(plane(0), plane(1), w) * 2.0 - 1.0
 }
 
+/// The directions of the crystal's points, which are the same in every picture:
+/// those of the skin's grid, and those of the grain on each of the three shells.
+struct Directions {
+    grid: Vec<V3>,
+    grain: [Vec<V3>; 3],
+}
+
+const SHARES: [f32; 3] = [1.0, 0.75, 0.55];
+
+impl Directions {
+    fn new(quality: Quality) -> Self {
+        let direction = |u: f32, v: f32| {
+            let ((su, cu), (sv, cv)) = ((u * TAU).sin_cos(), (v * PI).sin_cos());
+            [sv * cu, cv, sv * su]
+        };
+        let (rows, cols) = quality.grid();
+        let grid = (0..rows * cols).map(|i| {
+            // The last column repeats the first, so the skin closes.
+            let u = (i % cols % (cols - 1)) as f32 / (cols - 1) as f32;
+            direction(u, (i / cols) as f32 / (rows - 1) as f32)
+        });
+        let grain = |shell: usize| {
+            let count = (quality.grains() as f32 * SHARES[shell]) as i32;
+            let point = |i| {
+                direction(
+                    hash(i, 11, shell as i32),
+                    (1.0 - 2.0 * hash(i, 13, shell as i32)).acos() / PI,
+                )
+            };
+            (0..count).map(point).collect()
+        };
+        Self {
+            grid: grid.collect(),
+            grain: std::array::from_fn(grain),
+        }
+    }
+
+    fn of(quality: Quality) -> &'static Self {
+        static ALL: [OnceLock<Directions>; 3] = [const { OnceLock::new() }; 3];
+        ALL[quality as usize].get_or_init(|| Self::new(quality))
+    }
+}
+
 fn crystal(l: &mut Lights, a: f32, radius: f32, quality: Quality, gain: f32) {
     let (rows, cols) = quality.grid();
     let drift = [a.cos() * 0.42, a.sin() * 0.42, (a + 1.0).sin() * 0.25];
-    let surface = |shell: usize, u: f32, v: f32| -> (V3, V3, f32) {
+    let directions = Directions::of(quality);
+    let surface = |shell: usize, n: V3| -> (V3, V3, f32) {
         let (bump, detail) = [(0.30, 1.05), (0.36, 1.20), (0.22, 1.75)][shell];
         let shift = shell as f32 * 5.3;
-        let ((su, cu), (sv, cv)) = ((u * TAU).sin_cos(), (v * PI).sin_cos());
-        let n = [sv * cu, cv, sv * su];
         let q = [
             n[0] * detail + drift[0] + shift,
             n[1] * detail + drift[1],
@@ -277,22 +331,19 @@ fn crystal(l: &mut Lights, a: f32, radius: f32, quality: Quality, gain: f32) {
         };
         (p, colour, ridge.max(0.0).powi(8))
     };
-    for (shell, share) in [1.0, 0.75, 0.55].into_iter().enumerate() {
-        let mut grid = Vec::with_capacity(rows * cols);
-        for r in 0..rows {
-            for c in 0..cols {
-                // The last column repeats the first, so the skin closes.
-                let u = (c % (cols - 1)) as f32 / (cols - 1) as f32;
-                let (p, colour, vein) = surface(shell, u, r as f32 / (rows - 1) as f32);
-                grid.push((p, scale(colour, share * (0.55 + 1.1 * vein))));
-            }
-        }
+    for (shell, share) in SHARES.into_iter().enumerate() {
+        let grid: Vec<(V3, V3)> = directions
+            .grid
+            .iter()
+            .map(|n| {
+                let (p, colour, vein) = surface(shell, *n);
+                (p, scale(colour, share * (0.55 + 1.1 * vein)))
+            })
+            .collect();
         l.skin(&grid, rows, cols, 0.085 * gain);
         // Fine grain gives the skin its gauze look.
-        let count = (quality.grains() as f32 * share) as usize;
-        for i in 0..count {
-            let (h1, h2) = (hash(i as i32, 11, shell as i32), hash(i as i32, 13, shell as i32));
-            let (p, colour, vein) = surface(shell, h1, (1.0 - 2.0 * h2).acos() / PI);
+        for n in &directions.grain[shell] {
+            let (p, colour, vein) = surface(shell, *n);
             l.grain(
                 p[0],
                 p[1],
@@ -596,7 +647,16 @@ pub fn build(design: Design, quality: Quality, scene: &Scene) -> Lights {
     let (a, look) = (scene.flow, &scene.look);
     let throb = 1.0 + 0.05 * look.pulse * (scene.beat * 3.0).sin();
     let glow = 1.0 + 0.22 * look.pulse * (scene.beat * 3.0).sin();
-    let mut l = Lights::default();
+    // Room for the whole picture at once, instead of moving it while it grows.
+    let room = match quality {
+        Quality::Low => 9_000,
+        Quality::Normal => 32_000,
+        Quality::High => 70_000,
+    };
+    let mut l = Lights {
+        vertices: Vec::with_capacity(room),
+        indices: Vec::with_capacity(room * 5),
+    };
     // Lines must stay visible on an orb that is only 96 pixels wide.
     let thin = match design {
         Design::Fusion => 0.018,
@@ -652,4 +712,31 @@ pub fn backing_disc(centre: Pos2, radius: f32) -> Shape {
         mesh.add_triangle(b, a + sides, b + sides);
     }
     Shape::mesh(mesh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_brightness_table_shows_what_the_formula_says() {
+        for i in 0..200_000 {
+            let v = i as f32 * 0.0001 - 1.0;
+            let exact = ((1.0 - (-v.max(0.0)).exp()) * 255.0).round();
+            let table = f32::from(added_light([v; 3], &SHOWN).r());
+            assert!((exact - table).abs() <= 1.0, "{v}: {exact} and {table}");
+        }
+        for odd in [f32::NAN, f32::INFINITY, -f32::INFINITY] {
+            let _ = added_light([odd; 3], &SHOWN);
+        }
+    }
+
+    #[test]
+    fn noise_is_smooth_also_below_zero() {
+        for i in -4000..4000 {
+            let x = i as f32 * 0.001;
+            let step = (noise([x, 0.3, -0.7]) - noise([x + 0.001, 0.3, -0.7])).abs();
+            assert!(step < 0.01, "a jump of {step} at {x}");
+        }
+    }
 }
