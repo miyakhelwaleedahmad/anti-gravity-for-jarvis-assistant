@@ -16,6 +16,8 @@
  * interrupting.
  */
 
+import { classifyVoiceAnswer } from '../security/approvalRequest.js';
+
 export interface AnswerWindow {
   /** Spoken answers count from here (JARVIS has finished asking). */
   from: number;
@@ -55,4 +57,26 @@ export function wakeWordDuringApproval(hasCommand: boolean, deps: WakeDuringAppr
   deps.log('[JARVIS] Wake word during an approval: listening for the answer, not an interruption.');
   deps.startListening();
   return true;
+}
+
+/** The words after a wake word follow it at once (wakeWords.py); later ones are not its words. */
+export const HELD_WAKE_MS = 5_000;
+
+/**
+ * "Jarvis …" heard while JARVIS is still asking for an approval (`asking`:
+ * approvalGate.stillAsking()). It used to interrupt at once, which stopped the
+ * task and cancelled the approval: on the owner's PC (2026-12-24) the words
+ * were "approved approved". True: wait for the words, which come next; an
+ * early "approve" is left out (earlyApproval), any others interrupt then.
+ * "Jarvis" alone interrupts as before.
+ */
+export function wakeWordWhileAsking(hasCommand: boolean, asking: boolean, log: (message: string) => void): boolean {
+  if (!asking || !hasCommand) return false;
+  log('[JARVIS] Wake word while asking for an approval: its words decide whether it is an interruption.');
+  return true;
+}
+
+/** Only approval words. Said before JARVIS has finished asking they approve nothing, and stop nothing. */
+export function earlyApproval(text: string): boolean {
+  return classifyVoiceAnswer(text) === 'approve';
 }

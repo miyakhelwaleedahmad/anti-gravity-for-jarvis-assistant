@@ -17,6 +17,7 @@ import { delegationFit, goalIntent } from './delegationRouting.js';
 import { normalizeVoiceInput } from './voiceInput.js';
 import { browserNamedIn, currentTaskBrowser, defaultBrowser } from './browserChoice.js';
 import { detectMemory, splitClauses } from '../memory/memoryIntelligence.js';
+import { requestedAction } from './actionHonesty.js';
 
 const CAPABILITY_QUESTION =
   /\b(what|which) (tools|capabilities)\b|\bwhat can you do\b|\byour (tools|capabilities|abilities)\b|\blist (your |all )?(tools|capabilities)\b/;
@@ -114,7 +115,49 @@ const CREATIVE_NEEDS_TOOL = /\b(?:save|send|email|copy|paste|print)\s+(?:it|this
 /** Where one request asks for two things: "tell me a joke and then close notepad". */
 const CLAUSE_BREAK = /\s*(?:[,;]|\band then\b|\band also\b|\bafter that\b|\bthen\b|\balso\b|\bplus\b|\band\b)\s*/;
 
-export function selectPlanningToolNames(input: string, part = false): string[] {
+/** Words before a statement that are not part of it: "well, I love cricket". */
+const OPENING_WORDS = /^(?:(?:ok|okay|well|yes|yeah|no|oh|hey|jarvis|sir|also|actually|then|by the way|you know) )+/;
+/** One thing in front of the owner, not a lasting fact: "I love this song", "I like the second one", "I love you". */
+const ONE_THING = '(?:this|that|these|those|it|its|them|him|her|you|your|yours|the|how|what|when|where|who|if)\\b';
+/**
+ * A lasting fact the owner states about himself or herself, at the start of a
+ * part of the sentence, as normalizeVoiceInput() leaves it ("I'm" → "im").
+ * Requests ("I want …", "I'd like …") and states of the moment ("I'm tired")
+ * are not. No phone number, address or password: those are kept only when the
+ * owner says "remember".
+ */
+const OWNER_FACT = new RegExp(`^(?:${[
+  `i (?:(?:really|also|just|still|now|truly|absolutely|always|do) )*(?:love|like|enjoy|prefer|adore|hate|dislike|detest|(?:do not|dont|no longer|never) (?:love|like|enjoy|eat|drink)|cannot stand|cant stand) (?!${ONE_THING})[a-z0-9]`,
+  'i (?:live|work|study|was born|grew up) (?:in|at|for|as|on|near|with) [a-z0-9]',
+  'i (?:speak|play|drive|study|own) (?!' + ONE_THING + ')[a-z0-9]',
+  'i have (?:a|an|one|two|three|four|five|[0-9]+) (?:[a-z]+ )?(?:cats?|dogs?|pets?|sons?|daughters?|kids?|child|children|brothers?|sisters?|siblings?|cars?|bikes?|allergy|allergies)\\b',
+  '(?:im|i am) (?:not )?(?:an? (?!bit\\b|little\\b|lot\\b)|allergic to |from |married|single|engaged|vegetarian|vegan|[0-9]+ years old)',
+  'my (?:favou?rite|preferred) (?:[a-z0-9]+ ){1,3}(?:is|are) [a-z0-9]',
+  'my (?:[a-z]+ )?(?:name|nickname|birthday|date of birth|age|job|profession|hobby|hobbies|hometown|religion|diet) (?:is|are) [a-z0-9]',
+].join('|')})`);
+
+function statesOwnerFact(input: string): boolean {
+  return input.toLowerCase().split(/[,;.!?\n]|\b(?:and|but|because|so)\b/)
+    .some((p) => OWNER_FACT.test(normalizeVoiceInput(p).replace(OPENING_WORDS, '')));
+}
+
+const NOT_AN_ANSWER = /^(?:no|nope|nah|never ?mind|nothing|cancel|forget|what|whats|which|who|whos|when|where|why|how|is|are|do|does|did|can|could|will|show|search|find|tell|give|check|look|turn|set|go|read)\b/;
+/**
+ * A short answer to JARVIS's own question about what to remember (owner's PC,
+ * 2026-12-24): "Tell me the object and I'll save it to memory" … "red".
+ * `history` ends with JARVIS's last reply, or with `input` after it.
+ */
+function answersMemoryQuestion(clean: string, history: readonly ConversationLine[]): boolean {
+  if (!clean || clean.split(' ').length > 6 || NOT_AN_ANSWER.test(clean) || requestedAction(clean)) return false;
+  const last = history[history.length - 1]?.role === 'user' ? history[history.length - 2] : history[history.length - 1];
+  return last?.role === 'assistant' && /\b(?:remember|memory)\b/i.test(last.content)
+    && /\?|\b(?:tell me|let me know|fill in|give me|say)\b/i.test(last.content);
+}
+
+export interface ConversationLine { role: string; content: string }
+
+/** `history`: the last lines of the conversation, for a short answer to JARVIS's question. */
+export function selectPlanningToolNames(input: string, part = false, history: readonly ConversationLine[] = []): string[] {
   const clean = normalizeVoiceInput(input).toLowerCase();
   const requested = new Set<string>();
 
@@ -350,6 +393,9 @@ export function selectPlanningToolNames(input: string, part = false): string[] {
     addIfRegistered('list_capabilities', 'web_search', 'get_system_info');
   }
 
-  const offered = [...requested];
+  // Added to the tools chosen above, first so that the limit keeps it. It
+  // grants nothing: save_relation asks the owner before it stores a fact.
+  const keepsFact = statesOwnerFact(input) || (!part && answersMemoryQuestion(clean, history));
+  const offered = [...(keepsFact && toolRegistryV2.has('save_relation') ? new Set(['save_relation', ...requested]) : requested)];
   return (requested.has('obscura_browse') && obscuraIsBrowser ? offered.filter((t) => !JARVIS_CHROME_PAGE_TOOLS.has(t)) : offered).slice(0, 8);
 }

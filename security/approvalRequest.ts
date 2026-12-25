@@ -330,6 +330,8 @@ export function isConsoleApproval(answer: string, r: ApprovalRequest): boolean {
 export function classifyVoiceAnswer(text: string): 'approve' | 'deny' | 'other' {
   const clean = String(text ?? '').toLowerCase().replace(/[^a-z'\s]/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(?:hey )?jarvis /, '')
+    // "approved Jarvis approve": the name between the words changes nothing (owner's PC, 2026-12-24).
+    .replace(/\bjarvis\b/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/ (?:sir|please|jarvis)$/, '')
     .replace(/^(?:ok|okay) /, '');
   // Said again when JARVIS seemed not to hear ("approved approved approved"):
