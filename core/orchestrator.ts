@@ -113,6 +113,13 @@ const requestContext = new AsyncLocalStorage<{ callId: string; signal: AbortSign
 /** History tag for a reply built from tool output: it keeps that origin (SEC-03). */
 const FROM_TOOLS = ['from_tool_output'];
 
+/** A model's reply as it is said, without its thinking; no text is an error, never silence. */
+function replyText(content: string | null | undefined): string {
+  const reply = stripInternalMarkup((content ?? '').replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '')).trim();
+  if (!reply) throw new Error('The model gave an empty reply.');
+  return reply;
+}
+
 /**
  * A history turn for the model. A reply that was built from tool output is
  * replayed inside the untrusted wrapper: it may repeat what a web page or a
@@ -1791,6 +1798,10 @@ export class JarvisOrchestrator {
     ];
 
 
+    // What the steps show, in JARVIS's own words, when the model gives no reply.
+    // Never "I completed the task": said from the steps alone.
+    const fromSteps = noAction && verb ? (isTerminalCommand(originalInput) ? TERMINAL_COMMAND_REPLY : noActionReply(verb)) : honestSummary(evidence);
+
     try {
       if (this.isInterrupted()) return;
 
@@ -1807,10 +1818,10 @@ export class JarvisOrchestrator {
       // Streamed only when every step that acted was checked; any other reply
       // is checked against what the steps show before it is said (2026-12-13).
       if (this.config.streamingEnabled && streamable(evidence)) {
-        await this.streamSynthesis(synthesisRequest, originalInput);
+        await this.streamSynthesis(synthesisRequest, fromSteps);
       } else {
         const resp = await modelRouter.chat({ ...synthesisRequest, category: 'conversation' });
-        let reply = stripInternalMarkup((resp.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')).trim();
+        let reply = replyText(resp.content);
         const checkedReply = checkReply(reply, evidence, originalInput);
         if (checkedReply.changed) {
           console.log(`[Orchestrator] The reply was checked against what the steps show: "${reply}" → "${checkedReply.reply}"`);
@@ -1825,19 +1836,18 @@ export class JarvisOrchestrator {
 
     } catch (err) {
       console.error('[Orchestrator] Synthesis error:', err);
-      // Fall back to raw tool output
-      // Never "I completed the task": what the steps show, said from the steps alone.
-      const fallback = noAction && verb ? (isTerminalCommand(originalInput) ? TERMINAL_COMMAND_REPLY : noActionReply(verb)) : honestSummary(evidence);
-      await agentMemory.addConversationMessage('assistant', fallback, FROM_TOOLS);
-      this.speak(fallback);
+      await agentMemory.addConversationMessage('assistant', fromSteps, FROM_TOOLS);
+      this.speak(fromSteps);
     }
   }
 
 
   /**
-   * Stream the synthesis response to TTS in sentence chunks.
+   * Stream the synthesis response to TTS in sentence chunks. When the stream
+   * and a second try give no reply, `fromSteps` is said: the action was done,
+   * and JARVIS used to end it in silence.
    */
-  private async streamSynthesis(request: any, originalInput: string): Promise<void> {
+  private async streamSynthesis(request: any, fromSteps: string): Promise<void> {
     let fullReply = '';
     // BUG-13: markers removed, and the sentence cap is for the whole reply.
     const spoken = new SpokenStream((text) => this.speak(text), (text) => process.stdout.write(text));
@@ -1875,7 +1885,7 @@ export class JarvisOrchestrator {
       console.log(`[Timing] Synthesis stream total: ${(performance.now() - t0).toFixed(2)}ms`);
 
       if (!this.isInterrupted()) {
-        const cleanReply = stripInternalMarkup(fullReply.replace(/<think>[\s\S]*?<\/think>/g, '')).trim();
+        const cleanReply = replyText(fullReply);
         await agentMemory.addConversationMessage('assistant', cleanReply, FROM_TOOLS);
         agentMemory.pushEpisode('task_complete', `Synthesized: ${cleanReply.substring(0, 100)}`, {}, 3);
       }
@@ -1884,12 +1894,16 @@ export class JarvisOrchestrator {
       console.error('[Orchestrator] Synthesis stream failed, fallback to direct synthesis:', err);
       try {
         const resp = await modelRouter.chat({ ...request, category: 'conversation' });
-        const reply = stripInternalMarkup((resp.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')).trim();
+        const reply = replyText(resp.content);
         console.log(`\n🤖 JARVIS: ${reply}\n`);
         await agentMemory.addConversationMessage('assistant', reply, FROM_TOOLS);
         this.speak(reply);
       } catch (fallbackErr) {
         console.error('[Orchestrator] Fallback synthesis also failed:', fallbackErr);
+        if (this.isInterrupted()) return;
+        console.log(`\n🤖 JARVIS: ${fromSteps}\n`);
+        await agentMemory.addConversationMessage('assistant', fromSteps, FROM_TOOLS);
+        this.speak(fromSteps);
       }
     }
   }
@@ -2069,7 +2083,7 @@ export class JarvisOrchestrator {
       console.log(`[Timing] Direct conversational stream total: ${(performance.now() - t0).toFixed(2)}ms`);
 
       if (!this.isInterrupted()) {
-        const cleanReply = stripInternalMarkup(fullReply.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*/g, '')).trim();
+        const cleanReply = replyText(fullReply);
         await agentMemory.addConversationMessage('assistant', cleanReply);
         agentMemory.pushEpisode('task_complete', `Direct chat response: ${cleanReply.substring(0, 100)}`, {}, 4);
       }
@@ -2079,7 +2093,7 @@ export class JarvisOrchestrator {
       console.error('[DirectStream] Streaming failed, falling back to blocking chat:', err);
       try {
         const resp = await modelRouter.chat({ ...request, category: 'conversation' });
-        const reply = stripInternalMarkup((resp.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<think>[\s\S]*/g, '')).trim();
+        const reply = replyText(resp.content);
         console.log(`\n🤖 JARVIS: ${reply}\n`);
         await agentMemory.addConversationMessage('assistant', reply);
         this.speak(reply);
