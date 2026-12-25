@@ -63,7 +63,11 @@ class NotDone extends Error {}
 
 const MAX_TYPED = 2_000;
 const CLICK_WATCH_MS = 2_000;
-const LOAD_MS = 15_000;
+/** How long a page may take to load; JARVIS_PAGE_LOAD_MS (1000 to 120000) for a slow PC. */
+const LOAD_MS = (() => {
+  const v = Number(process.env['JARVIS_PAGE_LOAD_MS']);
+  return Number.isFinite(v) && v >= 1_000 && v <= 120_000 ? v : 15_000;
+})();
 const DOWNLOAD_START_MS = 5_000;
 const DOWNLOAD_MS = 120_000;
 
@@ -158,21 +162,29 @@ async function pageState(target: CdpTarget, timeoutMs = 3_000): Promise<PageStat
 /** Reads the tab until `done` holds or time runs out; the last reading either way. */
 async function waitForPage(
   tabId: string, done: (p: PageState) => boolean, afterChange: Change, timeoutMs = LOAD_MS,
-): Promise<{ state?: PageState; done: boolean }> {
+): Promise<{ state?: PageState; done: boolean; why?: string }> {
   const deadline = Date.now() + timeoutMs;
   let state: PageState | undefined;
+  /** The error of the last reading; undefined when it worked. */
+  let problem: string | undefined;
   while (Date.now() < deadline) {
     const target = await tabById(tabId, afterChange);
-    if (!target) return { state, done: false };
+    if (!target) return { state, done: false, why: 'was closed before it had loaded' };
     try {
       state = await pageState(target, Math.max(500, Math.min(3_000, deadline - Date.now())));
+      problem = undefined;
       if (done(state)) return { state, done: true };
-    } catch {
-      // between two documents
+    } catch (err) {
+      // Between two documents, or Chrome does not answer in the tab.
+      problem = clean(err instanceof Error ? err.message : String(err), 120).replace(/\.$/, '');
     }
     await sleep(150);
   }
-  return { state, done: false };
+  // Why, for the reply and the log (GitHub run of 2026-12-20: every new tab failed, and nothing said why).
+  const seen = problem ? `Chrome did not answer in the tab: ${problem}`
+    : !state || state.url === 'about:blank' ? 'the page had not started to load'
+    : state.readyState === 'loading' ? 'it was still loading' : `last seen: ${state.readyState}`;
+  return { state, done: false, why: `did not finish loading within ${timeoutMs / 1000} seconds (${seen})` };
 }
 
 function pageOf(state: PageState | undefined): ActionReport['page'] | undefined {
@@ -267,7 +279,7 @@ async function watchAfter(
       const loaded = await waitForPage(target.id, (p) => p.timeOrigin !== before.state.timeOrigin && p.readyState !== 'loading', change);
       return loaded.done
         ? { check: verified(`the page went to ${clean(loaded.state?.url, 150)}`), state: loaded.state }
-        : { check: failed('the page started to change but did not finish loading within 15 seconds'), state: loaded.state };
+        : { check: failed(`the page started to change but ${loaded.why}`), state: loaded.state };
     }
     if (changes.url !== before.state.url) return { check: verified(`the address changed to ${clean(changes.url, 150)}`) };
     if (changes.checkedChanged) return { check: verified(`it is now ${changes.checked ? 'checked' : 'unchecked'}`) };
@@ -463,7 +475,7 @@ export async function navigate(args: { action?: unknown; url?: unknown; tab?: un
       const shown = clean(loaded.state?.url, 200);
       const did = action === 'go' ? `opened ${clean(url, 150)}` : action === 'reload' ? 'reloaded the page' : `went ${action}`;
       if (!loaded.done) {
-        return { target: clean(target.title, 80), did, check: failed('the page did not finish loading within 15 seconds'), page: pageOf(loaded.state) };
+        return { target: clean(target.title, 80), did, check: failed(`the page ${loaded.why}`), page: pageOf(loaded.state) };
       }
       if (loaded.state?.url.startsWith('chrome-error://')) {
         return { target: clean(target.title, 80), did, check: failed('Chrome could not load the page (the tab shows an error page)'), page: pageOf(loaded.state) };
@@ -510,7 +522,7 @@ export async function tab(args: { action?: unknown; url?: unknown; tab?: unknown
       return {
         target: clean(url, 160),
         did: `opened a new tab${url === 'about:blank' ? '' : ` with ${clean(url, 150)}`}`,
-        check: !loaded.done ? failed('the new tab did not finish loading within 15 seconds')
+        check: !loaded.done ? failed(`the new tab ${loaded.why ?? 'could not be found again'}`)
           : loaded.state?.url.startsWith('chrome-error://') ? failed(`Chrome could not load ${clean(url, 150)} (the tab shows an error page)`)
           : verified(`a new tab shows ${clean(loaded.state?.url ?? url, 150)}`),
         ...(loaded.state ? { page: pageOf(loaded.state) } : {}),
