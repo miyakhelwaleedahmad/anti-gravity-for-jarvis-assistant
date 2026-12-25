@@ -62,10 +62,22 @@ const TIMEOUT_BUDGETS: Record<RiskLevel, number> = {
   high:   15_000,  // 15s — high-risk tools should be atomic and fast
 };
 
-/** The budget for `risk`; JARVIS_TOOL_BUDGET_<LOW|MEDIUM|HIGH>_MS overrides it. */
-function budgetMs(risk: RiskLevel): number {
+/** The most a tool can ask for itself (AgentTool.timeNeededMs). */
+const MAX_NEEDED_MS = 300_000;
+
+/**
+ * The budget for a call: that of the tool's risk, or the time the tool says
+ * this call needs when that is more (a dev server is promised 30 s to start;
+ * it was stopped after 20, owner's PC, 2026-12-23).
+ * JARVIS_TOOL_BUDGET_<LOW|MEDIUM|HIGH>_MS, set by the owner, overrides both.
+ */
+function budgetMs(tool: AgentTool, args: Record<string, unknown>): number {
+  const risk = tool.riskLevel;
   const v = Number(process.env[`JARVIS_TOOL_BUDGET_${risk.toUpperCase()}_MS`]);
-  return Number.isFinite(v) && v > 0 ? v : TIMEOUT_BUDGETS[risk];
+  if (Number.isFinite(v) && v > 0) return v;
+  let needed: number | undefined;
+  try { needed = tool.timeNeededMs?.(args); } catch { /* the budget of its risk */ }
+  return Math.max(TIMEOUT_BUDGETS[risk], Number.isFinite(needed) ? Math.min(needed!, MAX_NEEDED_MS) : 0);
 }
 
 /**
@@ -203,7 +215,7 @@ export class ToolExecutionSandbox {
 
     // ── Compose abort signal (external OR timeout budget) ─────────────────────
     const ac = new AbortController();
-    const budget = budgetMs(risk);
+    const budget = budgetMs(tool, args);
     let overBudget = false;
     // Paused while the owner answers a question the tool asks (B4 R3-1).
     const clock = budgetClock(budget, () => { overBudget = true; ac.abort(); }, ac.signal);
