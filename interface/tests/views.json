@@ -1,0 +1,676 @@
+{
+ "overview": {
+  "uptimeSeconds": 2,
+  "permission": {
+   "level": 1,
+   "fullControlSecondsLeft": null
+  },
+  "task": {
+   "id": "graph_1798206632220_tmsip",
+   "goal": "Find the newest news about Rust and write a short summary",
+   "status": "failed",
+   "startedAt": 1798206632221,
+   "endedAt": 1798206632823,
+   "steps": [
+    {
+     "id": "task_1_web_search",
+     "tool": "web_search",
+     "description": "Search the web for Rust news",
+     "status": "done",
+     "retries": 0,
+     "maxRetries": 0,
+     "startedAt": 1798206632221,
+     "endedAt": 1798206632522,
+     "error": null,
+     "checked": null
+    },
+    {
+     "id": "task_2_browser_read_page",
+     "tool": "browser_read_page",
+     "description": "Read the best two pages",
+     "status": "failed",
+     "retries": 1,
+     "maxRetries": 0,
+     "startedAt": 1798206632522,
+     "endedAt": 1798206632823,
+     "error": "The page did not load in 30 s",
+     "checked": null
+    },
+    {
+     "id": "task_3_write_file",
+     "tool": "write_file",
+     "description": "Write the summary",
+     "status": "failed",
+     "retries": 0,
+     "maxRetries": 0,
+     "startedAt": null,
+     "endedAt": null,
+     "error": "Did not run: it depends on \"Read the best two pages\", which failed.",
+     "checked": null
+    }
+   ]
+  },
+  "goals": {
+   "open": 0,
+   "waiting": 0
+  },
+  "agents": {
+   "active": 0,
+   "running": 0,
+   "waiting": 0
+  },
+  "system": {
+   "status": "offline",
+   "at": 1798206632899
+  },
+  "model": {
+   "status": "offline",
+   "detail": "Groq: missing GROQ_API_KEY",
+   "provider": "Groq",
+   "name": "qwen-2.5-32b"
+  },
+  "alerts": [
+   {
+    "id": "alert_1798206632824_qp9qg",
+    "at": 1798206632824,
+    "severity": "warning",
+    "from": "llm",
+    "message": "Gemini is busy, the fallback answered"
+   },
+   {
+    "id": "alert_1798206632824_wplk8",
+    "at": 1798206632824,
+    "severity": "info",
+    "from": "backup",
+    "message": "Memory backup finished"
+   }
+  ]
+ },
+ "conversation": {
+  "messages": [
+   {
+    "id": "1798206632039-zt3f701",
+    "from": "user",
+    "at": 1798206632040,
+    "text": "What do you remember about me?"
+   },
+   {
+    "id": "1798206632040-jeq2n68",
+    "from": "assistant",
+    "at": 1798206632040,
+    "text": "In my memory, sir: you are a vegetarian. 3 more notes are in the console."
+   },
+   {
+    "id": "1798206632040-7n659z9",
+    "from": "user",
+    "at": 1798206632040,
+    "text": "Open notepad"
+   },
+   {
+    "id": "1798206632040-zagex04",
+    "from": "assistant",
+    "at": 1798206632040,
+    "text": "Notepad is open, sir."
+   },
+   {
+    "id": "1798206632040-elz5rog",
+    "from": "user",
+    "at": 1798206632040,
+    "text": "Find the newest news about Rust and write me a short summary that I can read in one minute, please."
+   },
+   {
+    "id": "1798206632040-0c44fkt",
+    "from": "assistant",
+    "at": 1798206632040,
+    "text": "Working on it, sir. I will search the web and read the best two pages."
+   }
+  ]
+ },
+ "voice": {
+  "state": "IDLE",
+  "speaking": false,
+  "services": [
+   {
+    "name": "Wake word",
+    "connected": false
+   },
+   {
+    "name": "Speech recognition",
+    "connected": false
+   },
+   {
+    "name": "Speaking",
+    "connected": false
+   }
+  ],
+  "engines": {
+   "hearing": null,
+   "speaking": null,
+   "hearingPlanned": "whisper",
+   "speakingPlanned": "edge_tts"
+  },
+  "lastSpeech": {
+   "outcome": "finished",
+   "detail": "",
+   "at": 1798206440374
+  },
+  "followUpSeconds": 15,
+  "pipelines": [
+   {
+    "name": "speech output",
+    "state": "failing",
+    "detail": "speech output: its service (tts) is not connected",
+    "failuresInRow": 1
+   },
+   {
+    "name": "speech recognition",
+    "state": "failing",
+    "detail": "speech recognition: its service (stt) is not connected",
+    "failuresInRow": 0
+   },
+   {
+    "name": "wake word",
+    "state": "failing",
+    "detail": "wake word: its service (wakeword) is not connected",
+    "failuresInRow": 0
+   },
+   {
+    "name": "language model",
+    "state": "healthy",
+    "detail": "language model: working (answered, 0 s ago)",
+    "failuresInRow": 0
+   },
+   {
+    "name": "tools",
+    "state": "healthy",
+    "detail": "tools: working (get_permission_status ran, 0 s ago)",
+    "failuresInRow": 0
+   }
+  ]
+ },
+ "tasks": {
+  "tasks": [
+   {
+    "id": "graph_1798206632220_tmsip",
+    "goal": "Find the newest news about Rust and write a short summary",
+    "status": "failed",
+    "startedAt": 1798206632221,
+    "endedAt": 1798206632823,
+    "steps": [
+     {
+      "id": "task_1_web_search",
+      "tool": "web_search",
+      "description": "Search the web for Rust news",
+      "status": "done",
+      "retries": 0,
+      "maxRetries": 0,
+      "startedAt": 1798206632221,
+      "endedAt": 1798206632522,
+      "error": null,
+      "checked": null
+     },
+     {
+      "id": "task_2_browser_read_page",
+      "tool": "browser_read_page",
+      "description": "Read the best two pages",
+      "status": "failed",
+      "retries": 1,
+      "maxRetries": 0,
+      "startedAt": 1798206632522,
+      "endedAt": 1798206632823,
+      "error": "The page did not load in 30 s",
+      "checked": null
+     },
+     {
+      "id": "task_3_write_file",
+      "tool": "write_file",
+      "description": "Write the summary",
+      "status": "failed",
+      "retries": 0,
+      "maxRetries": 0,
+      "startedAt": null,
+      "endedAt": null,
+      "error": "Did not run: it depends on \"Read the best two pages\", which failed.",
+      "checked": null
+     }
+    ]
+   }
+  ],
+  "calls": [
+   {
+    "at": 1798206632905,
+    "tool": "get_permission_status",
+    "ok": true,
+    "ms": 0,
+    "error": null
+   },
+   {
+    "at": 1798206632052,
+    "tool": "get_permission_status",
+    "ok": true,
+    "ms": 0,
+    "error": null
+   },
+   {
+    "at": 1798206632052,
+    "tool": "get_permission_status",
+    "ok": true,
+    "ms": 0,
+    "error": null
+   },
+   {
+    "at": 1798206632051,
+    "tool": "get_permission_status",
+    "ok": true,
+    "ms": 9,
+    "error": null
+   }
+  ]
+ },
+ "agents": {
+  "counts": {
+   "active": 0,
+   "running": 0,
+   "waiting": 0,
+   "starting": 0,
+   "limit": 4
+  },
+  "roster": [
+   {
+    "role": "research_agent",
+    "name": "Research & Intelligence Agent",
+    "about": "Researches questions on GitHub and the web, compares sources, checks facts and writes a sourced answer."
+   },
+   {
+    "role": "browser_agent",
+    "name": "Browser & Web Operations Agent",
+    "about": "Reads and navigates the Chrome debugging browser: tabs, page text, page structure, screenshots."
+   }
+  ],
+  "agents": [
+   {
+    "id": "a1",
+    "name": "Research & Intelligence Agent",
+    "role": "research_agent",
+    "status": "RUNNING",
+    "depth": 1,
+    "task": "Compare two laptops",
+    "progress": "Reading page 2"
+   }
+  ],
+  "events": [
+   {
+    "id": "e1",
+    "at": 1798206440374,
+    "type": "AGENT_CREATED",
+    "agent": "a1"
+   }
+  ]
+ },
+ "tools": {
+  "tools": [
+   {
+    "name": "cancel_current_action",
+    "about": "Cancels the currently running action queue task (emergency stop).",
+    "risk": 1,
+    "calls": 4,
+    "failures": 3,
+    "averageMs": 120,
+    "failing": true,
+    "lastError": "It broke"
+   },
+   {
+    "name": "control_app",
+    "about": "Launches, closes, focuses, or restarts OS applications.",
+    "risk": 2,
+    "calls": 0,
+    "failures": 0,
+    "averageMs": null,
+    "failing": false,
+    "lastError": null
+   },
+   {
+    "name": "control_browser",
+    "about": "Manages browser tabs in JARVIS's own Chrome (list, focus, close, close_current, open_url, refresh), and close_browser: closes JARVIS's own Chrome after asking the owner (never the owner's everyday Ch…",
+    "risk": 2,
+    "calls": 0,
+    "failures": 0,
+    "averageMs": null,
+    "failing": false,
+    "lastError": null
+   }
+  ]
+ },
+ "browser": {
+  "chrome": {
+   "running": false,
+   "note": null
+  },
+  "obscura": {
+   "running": false
+  },
+  "calls": [
+   {
+    "at": 1798206440374,
+    "tool": "browser_read_page",
+    "ok": false,
+    "ms": 30000,
+    "error": "The page did not load"
+   }
+  ]
+ },
+ "pc": {
+  "permission": {
+   "level": 1,
+   "fullControlSecondsLeft": null
+  },
+  "actions": [
+   {
+    "at": 1798206632825,
+    "action": "delete_file",
+    "target": "C:\\Windows",
+    "request": "delete everything",
+    "risk": "blocked",
+    "allowed": false,
+    "result": "blocked",
+    "error": "Protected folder"
+   },
+   {
+    "at": 1798206632824,
+    "action": "open_app",
+    "target": "notepad",
+    "request": "open notepad",
+    "risk": "safe",
+    "allowed": true,
+    "result": "success",
+    "error": null
+   }
+  ]
+ },
+ "memory": {
+  "facts": [
+   {
+    "id": "1798206632040-6c8noka",
+    "text": "User is a vegetarian",
+    "source": "user",
+    "at": 1798206632040,
+    "importance": 7,
+    "confidence": 0.8
+   },
+   {
+    "id": "1798206632040-sreyh2p",
+    "text": "User loves red",
+    "source": "user",
+    "at": 1798206632040,
+    "importance": 7,
+    "confidence": 0.8
+   },
+   {
+    "id": "1798206632041-uc5sonw",
+    "text": "User lives in Lahore",
+    "source": "user",
+    "at": 1798206632041,
+    "importance": 7,
+    "confidence": 0.8
+   }
+  ],
+  "factCount": 3,
+  "recentMessages": 6
+ },
+ "goals": {
+  "goals": [
+   {
+    "id": "g1",
+    "kind": "recurring",
+    "title": "Morning news",
+    "objective": "Five lines every morning",
+    "status": "waiting",
+    "progress": {
+     "percent": 40,
+     "note": "Two of five sources read"
+    },
+    "waitingFor": "schedule",
+    "blocked": null,
+    "nextRunAt": 1798206440374,
+    "updatedAt": 1798206440374,
+    "outcome": "Sent yesterday",
+    "tasks": [
+     {
+      "title": "Read the sources",
+      "status": "running",
+      "by": "research_agent",
+      "attempts": 1
+     }
+    ]
+   }
+  ]
+ },
+ "health": {
+  "checkedAt": 1798206632899,
+  "overall": "offline",
+  "services": [
+   {
+    "name": "redis",
+    "status": "online",
+    "ms": null,
+    "detail": "in-memory cache fallback"
+   },
+   {
+    "name": "vector_memory",
+    "status": "degraded",
+    "ms": 7,
+    "detail": "probe timed out"
+   },
+   {
+    "name": "llm",
+    "status": "offline",
+    "ms": null,
+    "detail": "Groq: missing GROQ_API_KEY"
+   },
+   {
+    "name": "tool_registry",
+    "status": "online",
+    "ms": null,
+    "detail": "26 tools registered"
+   },
+   {
+    "name": "stt",
+    "status": "offline",
+    "ms": null,
+    "detail": "not connected"
+   },
+   {
+    "name": "tts",
+    "status": "offline",
+    "ms": null,
+    "detail": "not connected"
+   },
+   {
+    "name": "wake_word",
+    "status": "offline",
+    "ms": null,
+    "detail": "not connected"
+   }
+  ],
+  "pipelines": [
+   {
+    "name": "speech output",
+    "state": "failing",
+    "detail": "speech output: its service (tts) is not connected",
+    "failuresInRow": 1
+   },
+   {
+    "name": "speech recognition",
+    "state": "failing",
+    "detail": "speech recognition: its service (stt) is not connected",
+    "failuresInRow": 0
+   },
+   {
+    "name": "wake word",
+    "state": "failing",
+    "detail": "wake word: its service (wakeword) is not connected",
+    "failuresInRow": 0
+   },
+   {
+    "name": "language model",
+    "state": "healthy",
+    "detail": "language model: working (answered, 0 s ago)",
+    "failuresInRow": 0
+   },
+   {
+    "name": "tools",
+    "state": "healthy",
+    "detail": "tools: working (get_permission_status ran, 0 s ago)",
+    "failuresInRow": 0
+   }
+  ],
+  "issues": [
+   {
+    "id": "iss-1",
+    "status": "OPEN",
+    "severity": "medium",
+    "part": "browser",
+    "summary": "A page did not load",
+    "times": 2,
+    "lastSeen": 1798206440374
+   }
+  ],
+  "history": [
+   {
+    "at": 1798206440374,
+    "cpu": 10,
+    "memoryMb": 200,
+    "delayMs": 0
+   },
+   {
+    "at": 1798206440375,
+    "cpu": 11,
+    "memoryMb": 201,
+    "delayMs": 1
+   },
+   {
+    "at": 1798206440376,
+    "cpu": 12,
+    "memoryMb": 202,
+    "delayMs": 2
+   }
+  ],
+  "pc": {
+   "freeMb": 15170,
+   "totalMb": 16087
+  }
+ },
+ "approvals": {
+  "decisions": [
+   {
+    "id": "r1",
+    "at": 1798206440374,
+    "action": "Delete file",
+    "target": "old.txt",
+    "risk": 3,
+    "approved": false,
+    "by": "timeout"
+   }
+  ]
+ },
+ "notifications": {
+  "alerts": [
+   {
+    "id": "alert_1798206632824_qp9qg",
+    "at": 1798206632824,
+    "severity": "warning",
+    "from": "llm",
+    "message": "Gemini is busy, the fallback answered"
+   },
+   {
+    "id": "alert_1798206632824_wplk8",
+    "at": 1798206632824,
+    "severity": "info",
+    "from": "backup",
+    "message": "Memory backup finished"
+   }
+  ]
+ },
+ "activity": {
+  "entries": [
+   {
+    "at": 1798206632905,
+    "kind": "tool",
+    "what": "get_permission_status",
+    "ok": true,
+    "detail": null
+   },
+   {
+    "at": 1798206632052,
+    "kind": "tool",
+    "what": "get_permission_status",
+    "ok": true,
+    "detail": null
+   },
+   {
+    "at": 1798206632052,
+    "kind": "tool",
+    "what": "get_permission_status",
+    "ok": true,
+    "detail": null
+   },
+   {
+    "at": 1798206632051,
+    "kind": "tool",
+    "what": "get_permission_status",
+    "ok": true,
+    "detail": null
+   }
+  ]
+ },
+ "models": {
+  "status": {
+   "status": "offline",
+   "detail": "Groq: missing GROQ_API_KEY",
+   "provider": "Groq",
+   "name": "qwen-2.5-32b",
+   "fast": "llama-3.1-8b-instant",
+   "keySet": false
+  },
+  "fallback": {
+   "at": 1798206440374,
+   "from": "Gemini",
+   "to": "Groq",
+   "reason": "busy"
+  },
+  "specialists": [
+   {
+    "name": "Conversation",
+    "model": "llama-3.1-8b-instant",
+    "chosen": null,
+    "unavailable": "its choices are Gemini models, but the main provider is groq"
+   },
+   {
+    "name": "Research",
+    "model": "llama-3.1-8b-instant",
+    "chosen": null,
+    "unavailable": "GPT models are reached through OpenRouter, whose client is added in Phase 2; until then research keeps its current model"
+   },
+   {
+    "name": "Coding",
+    "model": "qwen-2.5-32b for code repair, llama-3.1-8b-instant for coding agent",
+    "chosen": null,
+    "unavailable": "Claude models are reached through OpenRouter, whose client is added in Phase 2; until then coding keeps its current model"
+   }
+  ],
+  "calls": [
+   {
+    "at": 1798206440374,
+    "use": "conversation",
+    "provider": "Gemini",
+    "model": "gemini-x",
+    "ok": true,
+    "ms": 812,
+    "wordsIn": 1200,
+    "wordsOut": 80,
+    "costUsd": 0.0004,
+    "error": null
+   }
+  ]
+ }
+}

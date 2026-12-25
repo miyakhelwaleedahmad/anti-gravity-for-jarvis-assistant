@@ -1,8 +1,9 @@
 //! Lays the main window out without a screen, at several sizes.
 
 use eframe::egui::{self, Shape};
-use jarvis_interface::app::{JarvisApp, SCREENS};
+use jarvis_interface::app::JarvisApp;
 use jarvis_interface::pc_check::Graphics;
+use jarvis_interface::views::Screen;
 
 const SIZES: [[f32; 2]; 3] = [[900.0, 560.0], [1240.0, 780.0], [1920.0, 1080.0]];
 
@@ -48,12 +49,19 @@ fn before_it_is_connected_it_shows_offline_and_nothing_else() {
             None,
         );
         let text = words(&ctx, &mut app, size);
-        for part in ["Looking for JARVIS", "Offline", "Card X", "Start speed test"] {
+        for part in [
+            "Looking for JARVIS",
+            "Offline",
+            "Not connected",
+            "it is empty until JARVIS is connected",
+        ] {
             assert!(text.contains(part), "{size:?}: missing {part:?} in:\n{text}");
         }
         assert!(!text.contains("Connected to JARVIS"));
         if size[1] > 700.0 {
-            assert_eq!(text.matches("Planned").count(), SCREENS.len());
+            for screen in Screen::ALL {
+                assert!(text.contains(screen.title()), "{size:?}: {screen:?} is not in the menu");
+            }
         }
     }
 }

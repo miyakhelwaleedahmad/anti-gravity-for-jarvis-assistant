@@ -2,11 +2,15 @@
 //! this program only shows what JARVIS reports.
 
 pub mod app;
+pub mod desk;
 pub mod energy;
 pub mod link;
 pub mod live;
 pub mod orb;
+pub mod parts;
 pub mod pc_check;
+pub mod screens;
 pub mod settings;
 pub mod smooth;
 pub mod theme;
+pub mod views;

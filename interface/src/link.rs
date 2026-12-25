@@ -110,6 +110,17 @@ pub struct News {
 pub struct Follower {
     news: Arc<Mutex<News>>,
     place: Arc<Mutex<Place>>,
+    /// The login, for the second worker; `None` while not connected.
+    access: Arc<Mutex<Option<Access>>>,
+}
+
+/// A login to JARVIS. Its `Debug` form shows nothing of it.
+#[derive(Clone)]
+struct Access {
+    agent: ureq::Agent,
+    base: String,
+    cookie: String,
+    csrf: String,
 }
 
 fn locked<T: Clone>(m: &Mutex<T>) -> T {
@@ -125,6 +136,7 @@ impl Follower {
                 live: None,
             })),
             place: Arc::new(Mutex::new(place)),
+            access: Arc::new(Mutex::new(None)),
         };
         let worker = me.clone();
         let started = std::thread::Builder::new()
@@ -142,6 +154,21 @@ impl Follower {
 
     pub fn set_place(&self, place: Place) {
         *self.place.lock().unwrap_or_else(PoisonError::into_inner) = place;
+    }
+
+    /// Asks JARVIS with the current login; `None` while not connected.
+    pub(crate) fn get(&self, path: &str) -> Option<Answer> {
+        let access = locked(&self.access)?;
+        Some(access.get(path))
+    }
+
+    pub(crate) fn post(&self, path: &str, body: &serde_json::Value) -> Option<Answer> {
+        let access = locked(&self.access)?;
+        Some(access.post(path, body))
+    }
+
+    fn set_access(&self, access: Option<Access>) {
+        *self.access.lock().unwrap_or_else(PoisonError::into_inner) = access;
     }
 
     /// Returns whether anything changed.
@@ -164,6 +191,7 @@ impl Follower {
             let result = match &mut session {
                 Some((_, s)) => s.next(),
                 None => Session::open(&place).map(|(s, live)| {
+                    self.set_access(Some(s.access.clone()));
                     session = Some((place.clone(), s));
                     live
                 }),
@@ -175,9 +203,14 @@ impl Follower {
                         wake();
                     }
                 }
-                Err(Failure::LoginEnded) => session = None, // JARVIS was restarted: log in again at once
+                Err(Failure::LoginEnded) => {
+                    // JARVIS was restarted: log in again at once.
+                    session = None;
+                    self.set_access(None);
+                }
                 Err(Failure::Link(link)) => {
                     session = None;
+                    self.set_access(None);
                     failures += 1;
                     let pause = match link {
                         Link::WrongToken => AFTER_WRONG_TOKEN,
@@ -202,15 +235,15 @@ impl Follower {
     }
 }
 
+pub(crate) type Answer = Result<ureq::http::Response<ureq::Body>, ureq::Error>;
+
 enum Failure {
     LoginEnded,
     Link(Link),
 }
 
 struct Session {
-    agent: ureq::Agent,
-    base: String,
-    cookie: String,
+    access: Access,
     rev: u64,
 }
 
@@ -221,6 +254,24 @@ struct Login {
         reason = "needed for sending, from phase 4 on; its presence is checked now"
     )]
     csrf: String,
+}
+
+impl Access {
+    fn get(&self, path: &str) -> Answer {
+        self.agent
+            .get(format!("{}{path}", self.base))
+            .header("Cookie", &self.cookie)
+            .call()
+    }
+
+    fn post(&self, path: &str, body: &serde_json::Value) -> Answer {
+        self.agent
+            .post(format!("{}{path}", self.base))
+            .header("Cookie", &self.cookie)
+            .header("X-CSRF-Token", &self.csrf)
+            .header("Content-Type", "application/json")
+            .send(body.to_string())
+    }
 }
 
 impl Session {
@@ -258,11 +309,14 @@ impl Session {
             .filter(|c| c.starts_with("jcc_session="))
             .map(str::to_owned)
             .ok_or(Failure::Link(Link::OtherVersion))?;
-        read_json::<Login>(&mut answer)?;
+        let csrf = read_json::<Login>(&mut answer)?.csrf;
         let mut session = Self {
-            agent,
-            base,
-            cookie,
+            access: Access {
+                agent,
+                base,
+                cookie,
+                csrf,
+            },
             rev: 0,
         };
         let live = session.ask(Duration::ZERO)?;
@@ -275,17 +329,8 @@ impl Session {
     }
 
     fn ask(&mut self, hold: Duration) -> Result<Live, Failure> {
-        let mut answer = self
-            .agent
-            .get(format!(
-                "{}/api/live?after={}&wait={}",
-                self.base,
-                self.rev,
-                hold.as_millis()
-            ))
-            .header("Cookie", &self.cookie)
-            .call()
-            .map_err(|e| Failure::Link(link_of(&e)))?;
+        let path = format!("/api/live?after={}&wait={}", self.rev, hold.as_millis());
+        let mut answer = self.access.get(&path).map_err(|e| Failure::Link(link_of(&e)))?;
         match answer.status().as_u16() {
             200 => {}
             401 => return Err(Failure::LoginEnded),
@@ -301,13 +346,12 @@ impl Session {
     }
 }
 
+pub(crate) fn read_text(answer: &mut ureq::http::Response<ureq::Body>) -> Result<String, ureq::Error> {
+    answer.body_mut().with_config().limit(MAX_ANSWER).read_to_string()
+}
+
 fn read_json<T: serde::de::DeserializeOwned>(answer: &mut ureq::http::Response<ureq::Body>) -> Result<T, Failure> {
-    let text = answer
-        .body_mut()
-        .with_config()
-        .limit(MAX_ANSWER)
-        .read_to_string()
-        .map_err(|e| Failure::Link(link_of(&e)))?;
+    let text = read_text(answer).map_err(|e| Failure::Link(link_of(&e)))?;
     serde_json::from_str(&text).map_err(|_| Failure::Link(Link::OtherVersion))
 }
 

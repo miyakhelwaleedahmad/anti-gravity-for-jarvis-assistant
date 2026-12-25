@@ -7,8 +7,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use jarvis_interface::desk::{Desk, Sent};
 use jarvis_interface::link::{Follower, Link, Place, find_folder, is_jarvis_folder};
 use jarvis_interface::settings::Settings;
+use jarvis_interface::views::{Page, Screen};
 
 const TOKEN: &str = "the-right-token-000000000000";
 
@@ -50,6 +52,9 @@ struct Script {
     /// Answers to /api/live, in order; the last one repeats, slowly.
     live: VecDeque<(u16, String)>,
     login: Option<(u16, String)>,
+    /// Answers to a screen and to a message.
+    view: Option<(u16, String)>,
+    message: Option<(u16, String)>,
     seen: Vec<String>,
 }
 
@@ -93,6 +98,12 @@ fn server(script: &Arc<Mutex<Script>>) -> u16 {
                                 (401, "{}".to_owned())
                             };
                             let (st, b) = s.login.clone().unwrap_or(normal);
+                            (st, b, false)
+                        } else if head.starts_with("GET /api/view") {
+                            let (st, b) = s.view.clone().unwrap();
+                            (st, b, false)
+                        } else if head.starts_with("POST /api/message") {
+                            let (st, b) = s.message.clone().unwrap();
                             (st, b, false)
                         } else if s.live.len() > 1 {
                             let (st, b) = s.live.pop_front().unwrap();
@@ -333,4 +344,108 @@ fn settings_survive_a_restart_and_damage() {
     assert_eq!(Settings::load(&file), Settings::default());
     std::fs::write(&file, "{\"port\":7000}").unwrap();
     assert_eq!(Settings::load(&file).port, 7000);
+}
+
+fn wait(what: &str, ok: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(8);
+    while !ok() {
+        assert!(Instant::now() < end, "never reached: {what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+const FACTS: &str = r#"{"ok":true,"data":{"facts":[],"factCount":3,"recentMessages":1}}"#;
+
+#[test]
+fn only_the_open_screen_is_loaded_and_old_data_goes_when_jarvis_goes() {
+    let folder = Folder::jarvis("desk", Some(TOKEN));
+    let script = Arc::new(Mutex::new(Script {
+        live: [news(1, "IDLE")].into(),
+        view: Some((200, FACTS.into())),
+        ..Script::default()
+    }));
+    let port = server(&script);
+    let f = Follower::start(
+        Place {
+            folder: Some(folder.0.clone()),
+            port,
+        },
+        || {},
+    );
+    let desk = Desk::start(f.clone(), || {});
+    until(&f, "connected", |f| f.news().link == Link::Connected);
+    std::thread::sleep(Duration::from_millis(400));
+    let views = || {
+        script
+            .lock()
+            .unwrap()
+            .seen
+            .iter()
+            .filter(|s| s.starts_with("GET /api/view"))
+            .count()
+    };
+    assert_eq!(views(), 0, "nothing is loaded that nobody looks at");
+    desk.look_at(Some(Screen::Memory));
+    wait(
+        "the page",
+        || matches!(desk.page(Screen::Memory).as_deref(), Some(Page::Memory(m)) if m.fact_count == 3),
+    );
+    assert!(
+        script
+            .lock()
+            .unwrap()
+            .seen
+            .iter()
+            .any(|s| s.contains("/api/view?name=memory"))
+    );
+    assert!(views() <= 2, "a quiet screen is not asked for again and again");
+
+    script.lock().unwrap().live = [(503, "{}".into())].into();
+    wait("old data is gone", || desk.page(Screen::Memory).is_none());
+}
+
+#[test]
+fn a_message_is_sent_once_with_the_login() {
+    let folder = Folder::jarvis("say", Some(TOKEN));
+    let script = Arc::new(Mutex::new(Script {
+        live: [news(1, "IDLE")].into(),
+        message: Some((202, r#"{"accepted":true}"#.into())),
+        ..Script::default()
+    }));
+    let port = server(&script);
+    let f = Follower::start(
+        Place {
+            folder: Some(folder.0.clone()),
+            port,
+        },
+        || {},
+    );
+    let desk = Desk::start(f.clone(), || {});
+    desk.say("too early".into());
+    wait("refused while not connected, or sent", || {
+        desk.sent() != Some(Sent::Sending)
+    });
+    until(&f, "connected", |f| f.news().link == Link::Connected);
+    script.lock().unwrap().seen.clear();
+    desk.say("open \"notepad\"\nplease".into());
+    wait("accepted", || desk.sent() == Some(Sent::Accepted));
+    std::thread::sleep(Duration::from_millis(300));
+    let sent: Vec<String> = script
+        .lock()
+        .unwrap()
+        .seen
+        .iter()
+        .filter(|s| s.starts_with("POST /api/message"))
+        .cloned()
+        .collect();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].to_lowercase().contains("x-csrf-token: c") && sent[0].contains("jcc_session=abc"));
+    let body: serde_json::Value = serde_json::from_str(&sent[0][sent[0].find('{').unwrap()..]).unwrap();
+    assert_eq!(body["text"], "open \"notepad\"\nplease");
+
+    script.lock().unwrap().message = Some((409, r#"{"error":"JARVIS is waiting for your approval."}"#.into()));
+    desk.say("hello".into());
+    wait("the reason", || {
+        desk.sent() == Some(Sent::Refused("JARVIS is waiting for your approval.".into()))
+    });
 }

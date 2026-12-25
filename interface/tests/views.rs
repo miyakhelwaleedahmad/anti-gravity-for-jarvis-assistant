@@ -1,0 +1,213 @@
+//! Every screen, drawn from a real answer of JARVIS (tests/views.json; the
+//! JARVIS test `interfaceViewsTest` checks that its fields are the current ones).
+
+use eframe::egui::{self, Shape};
+use jarvis_interface::live::Approval;
+use jarvis_interface::parts::{self, Tone};
+use jarvis_interface::screens;
+use jarvis_interface::views::{Page, Screen};
+
+fn page(screen: Screen) -> Page {
+    let all: serde_json::Value = serde_json::from_str(include_str!("views.json")).unwrap();
+    let data = &all[screen.view().unwrap()];
+    assert!(data.is_object(), "{screen:?} is missing in views.json");
+    Page::read(screen, &serde_json::json!({ "ok": true, "data": data }).to_string())
+        .unwrap_or_else(|e| panic!("{screen:?}: {e}"))
+}
+
+fn words(page: &Page, width: f32, filter: &str, approval: Option<&Approval>) -> String {
+    fn add(s: &Shape, out: &mut String) {
+        match s {
+            Shape::Text(t) => *out += &format!("{}\n", t.galley.text()),
+            Shape::Vec(v) => v.iter().for_each(|s| add(s, out)),
+            _ => {}
+        }
+    }
+    let ctx = egui::Context::default();
+    let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 6000.0)));
+    let mut filter = filter.to_owned();
+    let mut text = String::new();
+    for _ in 0..2 {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect,
+                ..Default::default()
+            },
+            |ui| {
+                screens::show(ui, page, &mut filter, approval);
+            },
+        );
+        output.textures_delta.clear();
+        text.clear();
+        output.shapes.iter().for_each(|s| add(&s.shape, &mut text));
+    }
+    text
+}
+
+#[test]
+fn every_screen_shows_its_data_wide_and_narrow() {
+    for (screen, parts) in [
+        (
+            Screen::Overview,
+            &["Latest task", "Find the newest news", "Safe control", "Gemini is busy"][..],
+        ),
+        (
+            Screen::Conversation,
+            &["What do you remember about me?", "Notepad is open, sir."],
+        ),
+        (
+            Screen::Voice,
+            &["Wake word", "Not connected", "Unavailable: JARVIS does not report it"],
+        ),
+        (
+            Screen::Tasks,
+            &[
+                "Read the best two pages",
+                "The page did not load in 30 s",
+                "get_permission_status",
+            ],
+        ),
+        (
+            Screen::Agents,
+            &[
+                "Compare two laptops",
+                "Now: Reading page 2",
+                "Agent created",
+                "Not working now",
+            ],
+        ),
+        (
+            Screen::Tools,
+            &[
+                "1 failing again and again",
+                "Last error: It broke",
+                "Failing: used 4 times, 3 failed",
+            ],
+        ),
+        (Screen::Browser, &["JARVIS's Chrome", "The page did not load"]),
+        (
+            Screen::Pc,
+            &["Refused", "You asked: delete everything", "Open app notepad"],
+        ),
+        (Screen::Memory, &["User is a vegetarian", "3 saved facts"]),
+        (
+            Screen::Goals,
+            &["Morning news", "Two of five sources read", "Due now", "Not implemented"],
+        ),
+        (
+            Screen::Health,
+            &[
+                "AI model",
+                "A page did not load",
+                "RAM of this PC",
+                "Quick memory (Redis)",
+            ],
+        ),
+        (
+            Screen::Approvals,
+            &["Nothing is waiting.", "Delete file: old.txt", "no answer in time"],
+        ),
+        (Screen::Activity, &["get_permission_status"]),
+        (Screen::Notifications, &["Memory backup finished"]),
+        (
+            Screen::Models,
+            &[
+                "about $0.0004 for 1 of 1 calls",
+                "1200 tokens in, 80 out",
+                "Groq answered instead of Gemini",
+            ],
+        ),
+    ] {
+        let page = page(screen);
+        for width in [380.0, 760.0, 1400.0] {
+            let text = words(&page, width, "", None);
+            for part in parts {
+                assert!(
+                    text.contains(part),
+                    "{screen:?} at {width}: missing {part:?} in:\n{text}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_screen_jarvis_cannot_read_says_why() {
+    let page = Page::read(Screen::Memory, r#"{"ok":false,"reason":"[Memory] Not initialized."}"#).unwrap();
+    let text = words(&page, 700.0, "", None);
+    assert!(
+        text.contains("Unavailable") && text.contains("[Memory] Not initialized."),
+        "{text}"
+    );
+}
+
+#[test]
+fn nothing_known_is_said_and_not_invented() {
+    let empty = |screen| Page::read(screen, r#"{"ok":true,"data":{}}"#).unwrap();
+    for (screen, part) in [
+        (Screen::Overview, "Unknown: JARVIS has not checked yet"),
+        (Screen::Tasks, "No task since this window first connected."),
+        (Screen::Health, "Not measured yet."),
+        (Screen::Models, "Unknown: no price is set"),
+        (Screen::Memory, "JARVIS has saved no facts yet."),
+        (Screen::Goals, "No background goals"),
+    ] {
+        let text = words(&empty(screen), 900.0, "", None);
+        assert!(text.contains(part), "{screen:?}: missing {part:?} in:\n{text}");
+    }
+}
+
+#[test]
+fn search_narrows_the_list() {
+    let text = words(&page(Screen::Memory), 700.0, "RED", None);
+    assert!(
+        text.contains("User loves red") && !text.contains("vegetarian"),
+        "{text}"
+    );
+    assert!(words(&page(Screen::Tools), 700.0, "zzz", None).contains("No tool matches."));
+}
+
+#[test]
+fn a_waiting_request_shows_everything_and_the_right_way_to_answer() {
+    let mut a = Approval {
+        action: "Delete file".into(),
+        target: "report.docx".into(),
+        why: "You asked".into(),
+        effect: "It goes to the trash".into(),
+        risk: 3,
+        reversible: "partial".into(),
+        agent: Some("Desktop Agent".into()),
+        ..Approval::default()
+    };
+    let show = |a: &Approval| words(&page(Screen::Approvals), 760.0, "", Some(a));
+    let text = show(&a);
+    for part in [
+        "report.docx",
+        "You asked",
+        "It goes to the trash",
+        "Partly",
+        "Desktop Agent",
+        "High risk",
+        "type approve or deny",
+    ] {
+        assert!(text.contains(part), "missing {part:?} in:\n{text}");
+    }
+    a.needs_code = true;
+    assert!(show(&a).contains("type the code"));
+    (a.needs_code, a.risk) = (false, 1);
+    assert!(show(&a).contains("by voice"));
+}
+
+#[test]
+fn times_and_words_are_plain() {
+    assert_eq!(parts::ago(1000, 2000), "just now");
+    assert_eq!(parts::ago(0, 60_000), "60 s ago");
+    assert_eq!(parts::ago(0, 600_000), "10 min ago");
+    assert_eq!(parts::ago(0, 3 * 86_400_000), "3 days ago");
+    assert_eq!(parts::ago(5000, 0), "just now", "a clock that is a little ahead");
+    assert_eq!(parts::lasts(3725), "1 h 2 min");
+    assert_eq!(parts::plain("AWAITING_APPROVAL"), "Awaiting approval");
+    assert_eq!(parts::plain(""), "Unknown");
+    assert_eq!(Tone::of("FAILED"), Tone::Bad);
+    assert_eq!(Tone::of("something new"), Tone::Off);
+}
