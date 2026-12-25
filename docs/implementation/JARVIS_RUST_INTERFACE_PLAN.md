@@ -45,7 +45,7 @@ graphics card, and whether transparency works on it. Phase 1 answers both.
 | File | Change | Protected? |
 |---|---|---|
 | `system/interfaceFeed.ts` (new) | Listens to existing events and reads existing status. Decides nothing | No |
-| `system/controlCenter.ts` | A snapshot, a live feed, "send a message", "stop", "shut down" | No |
+| `system/controlCenter.ts` | A live feed (phase 3), "send a message", "stop", "shut down" | No |
 | `jarvis.ts` | None needed. Opening the window together with JARVIS would need it: optional, asked for separately in phase 8 | **Yes** |
 | `.env` | Never edited by Claude. The owner adds `JARVIS_CONTROL_CENTER=1` | Owner only |
 
@@ -156,3 +156,4 @@ JARVIS tests through the runner.
 | 2026-12-25 | 1 | Built and unit tested (12 tests). Windows program built in the cloud and opened under Wine. Transparency seen on a Linux test desktop only; Wine cannot show it. **Waiting for the check on the owner's PC** |
 | 2026-12-25 | 2 | Built and unit tested: 14 looks with words and an outline shape, smooth changes, movement switch, automatic quality. The states show a demo until phase 3. Standing still uses no processor time (measured on the cloud test machine). **Waiting for the look and speed on the owner's PC** |
 | 2026-12-25 | all | The owner asked Claude to continue alone, including merging. Not included: protected files, `.env`, letting the window approve actions |
+| 2026-12-25 | 3 | Built and tested: `system/interfaceFeed.ts` (reads only), `GET /api/live` in the Control Center, login, waiting for news, reconnect, offline with an explanation, settings. The window followed JARVIS's real state objects through the real Control Center on the cloud machine. **Waiting for JARVIS on the owner's PC**, which needs `JARVIS_CONTROL_CENTER=1` in `.env` |

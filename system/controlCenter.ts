@@ -32,6 +32,7 @@ import { fileURLToPath } from 'url';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { redact, redactDeep } from '../security/redactor.js';
 import { assertLoopbackBind } from '../security/remoteAccess.js';
+import { FEED_MAX_WAIT_MS, InterfaceFeed, jarvisSources } from './interfaceFeed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -63,6 +64,8 @@ export interface ControlCenterOptions {
   tools?: ToolRunner;
   /** Extra read-only status (LLM provider state). Redacted before it is sent. */
   extraStatus?: () => Promise<Record<string, unknown>> | Record<string, unknown>;
+  /** The live feed of the native window; JARVIS's own by default, made at the first request. */
+  feed?: () => Promise<InterfaceFeed>;
   log?: (message: string) => void;
 }
 
@@ -115,6 +118,8 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   const sessions = new Map<string, Session>();
   let loginFailures: number[] = [];
   let port = opts.port ?? CONTROL_CENTER_DEFAULT_PORT;
+  let feed: Promise<InterfaceFeed> | undefined;
+  const makeFeed = opts.feed ?? (async () => new InterfaceFeed(await jarvisSources()));
 
   const send = (res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
     const isText = typeof body === 'string';
@@ -231,6 +236,20 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
 
       if (method === 'GET' && url.pathname === '/api/status') return send(res, 200, await status());
 
+      // What JARVIS is doing now, for the native window (system/interfaceFeed.ts). Reading only.
+      if (method === 'GET' && url.pathname === '/api/live') {
+        const number = (name: string, max: number) => {
+          const n = Number(url.searchParams.get(name) ?? 0);
+          return Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 0), max) : 0;
+        };
+        const gone = new AbortController();
+        res.on('close', () => gone.abort());
+        feed ??= makeFeed();
+        const live = await (await feed).live(number('after', Number.MAX_SAFE_INTEGER), number('wait', FEED_MAX_WAIT_MS), gone.signal);
+        if (gone.signal.aborted) return;
+        return live ? send(res, 200, live) : send(res, 429, { error: 'Too many windows are waiting.' });
+      }
+
       if (method !== 'POST') return send(res, 405, { error: 'Not allowed.' });
       const csrf = String(req.headers['x-csrf-token'] ?? '');
       if (!csrf || !sameSecret(csrf, session.csrf)) return send(res, 403, { error: 'Missing or wrong CSRF token.' });
@@ -265,6 +284,12 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   return {
     server,
     port,
-    close: () => new Promise<void>((resolve) => { sessions.clear(); server.close(() => resolve()); server.closeAllConnections?.(); }),
+    close: async () => {
+      sessions.clear();
+      const closed = new Promise<void>((resolve) => server.close(() => resolve()));
+      if (feed) await feed.then((f) => f.close(), () => { /* it never started */ });
+      server.closeAllConnections?.();
+      await closed;
+    },
   };
 }
