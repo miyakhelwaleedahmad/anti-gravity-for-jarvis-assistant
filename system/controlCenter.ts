@@ -36,6 +36,7 @@ import { assertLoopbackBind } from '../security/remoteAccess.js';
 import { FEED_MAX_WAIT_MS, InterfaceFeed, jarvisSources } from './interfaceFeed.js';
 import { approvalWaits, jarvisViews, readView, sendToJarvis, type ViewSet } from './interfaceViews.js';
 import { hasNoWords } from '../core/cliInput.js';
+import { openInterfaceWindow } from './interfaceWindow.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -74,6 +75,8 @@ export interface ControlCenterOptions {
   views?: () => Promise<ViewSet>;
   /** Where a message typed in the window goes; JARVIS by default. */
   message?: { send(text: string): Promise<void>; approvalWaits(): Promise<boolean> };
+  /** Opens the native window once this listens (system/interfaceWindow.ts by default). */
+  openWindow?: (port: number) => void;
   /** Shuts JARVIS down; by default the same as Ctrl+C in its own window. */
   shutDown?: () => void;
   log?: (message: string) => void;
@@ -329,6 +332,9 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   const address = server.address();
   if (address && typeof address === 'object') port = address.port;
   log(`[ControlCenter] Listening on http://${host === '::1' ? '[::1]' : host}:${port} (this PC only).`);
+  // Port 0 is "any free port": a test, not the owner's JARVIS.
+  if (opts.openWindow) opts.openWindow(port);
+  else if (opts.port !== 0) openInterfaceWindow({ port, log });
   return {
     server,
     port,

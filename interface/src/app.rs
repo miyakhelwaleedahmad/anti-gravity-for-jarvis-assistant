@@ -1,7 +1,8 @@
 //! The windows: main window and small desktop orb, in one program.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, ViewportBuilder, ViewportCommand, ViewportId};
@@ -17,6 +18,7 @@ use crate::parts;
 use crate::pc_check::{Check, Graphics, ORDER, OrbLook, Report, Step, quality_name};
 use crate::screens;
 use crate::settings::{self, Settings};
+use crate::single::{self, Claim};
 use crate::smooth::Governor;
 use crate::theme;
 use crate::views::{Page, Screen};
@@ -49,6 +51,8 @@ pub struct JarvisApp {
     demo: Option<CoreState>,
     play_since: Option<Instant>,
     orb_position: Option<egui::Pos2>,
+    /// Set when the program was started again while this window was open.
+    asked_to_show: Arc<AtomicBool>,
     frames_waited: u32,
     check: Option<Check>,
     report: Report,
@@ -88,6 +92,7 @@ impl JarvisApp {
             demo: None,
             play_since: None,
             orb_position: None,
+            asked_to_show: Arc::new(AtomicBool::new(false)),
             frames_waited: 0,
             check: None,
             report: Report {
@@ -116,7 +121,10 @@ impl JarvisApp {
             .filter(|f| link::is_jarvis_folder(f));
         Place {
             folder: named.or_else(|| link::find_folder(link::usual_places())),
-            port: self.settings.port,
+            port: link::port(
+                std::env::var("JARVIS_CONTROL_CENTER_PORT").ok().as_deref(),
+                self.settings.port,
+            ),
         }
     }
 
@@ -667,6 +675,9 @@ impl JarvisApp {
         self.report.scale = scale;
         self.report.screen = screen.map(|s| (s.x * scale, s.y * scale));
         self.run_check();
+        if self.asked_to_show.swap(false, Ordering::Relaxed) {
+            self.bring_back(&ctx);
+        }
         self.move_on(focused);
         self.obey_companion(&ctx);
         self.inform_companion(&ctx);
@@ -743,6 +754,19 @@ fn gl_text(gl: &eframe::glow::Context, name: u32) -> String {
 }
 
 pub fn run() -> eframe::Result {
+    let file = settings::default_file();
+    let folder = file.as_deref().and_then(Path::parent);
+    let guard = match folder.map(single::claim) {
+        Some(Claim::AlreadyOpen) => {
+            // JARVIS opens the window at every start; then the open one just connects again.
+            if let (Some(folder), false) = (folder, std::env::args().any(|a| a == "--with-jarvis")) {
+                single::ask_to_show(folder);
+            }
+            return Ok(());
+        }
+        Some(Claim::First(guard)) => Some(guard),
+        None => None,
+    };
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_title("JARVIS")
@@ -763,8 +787,15 @@ pub fn run() -> eframe::Result {
         "jarvis-interface",
         options,
         Box::new(|cc| {
-            let mut app = JarvisApp::new(&cc.egui_ctx, read_graphics(cc.gl.as_ref()), settings::default_file());
+            let mut app = JarvisApp::new(&cc.egui_ctx, read_graphics(cc.gl.as_ref()), file.clone());
             app.follow(&cc.egui_ctx);
+            if let Some(guard) = &guard {
+                let (asked, ctx) = (Arc::clone(&app.asked_to_show), cc.egui_ctx.clone());
+                guard.watch(move || {
+                    asked.store(true, Ordering::Relaxed);
+                    ctx.request_repaint_of(ViewportId::ROOT);
+                });
+            }
             Ok(Box::new(app))
         }),
     );
