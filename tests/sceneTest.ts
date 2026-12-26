@@ -59,13 +59,17 @@ const bad: [string, unknown][] = [
 ];
 for (const [what, body] of bad) ok(`refused: ${what}`, await post(body) === 400 && scene()?.app === 'chrome');
 await post({ ...good, title: 'My bank - Chrome', url: 'https://bank' });
+await post({ ...good, appSeconds: 120, ownerSeconds: 600 });
+ok('since when', Math.abs(Date.now() - 120_000 - scene()!.appSince!) < 2000 && Math.abs(Date.now() - 600_000 - scene()!.ownerSince!) < 2000);
+for (const odd of [-5, 'long', 1.5, 1e12]) await post({ ...good, appSeconds: odd });
+ok('an odd time, or the layer before 0.4.0: not known', scene()?.appSince === null && scene()?.ownerSince === null, JSON.stringify(scene()));
 ok('more than asked for is not kept', !JSON.stringify(scene()).includes('bank'), JSON.stringify(scene()));
 ok('forgotten when it is not renewed', feed.scene(Date.now() + PICTURE_KEPT_MS + 1) === undefined);
 await cc.close();
 ok('and when the Control Center closed', scene() === undefined);
 
 console.log('\n--- 2. A good moment ---');
-const of = (more: Partial<Scene>): Scene => ({ app: 'chrome', private: false, owner: 'here', fullScreen: false, at: Date.now(), ...more });
+const of = (more: Partial<Scene>): Scene => ({ app: 'chrome', private: false, owner: 'here', fullScreen: false, appSince: null, ownerSince: null, at: Date.now(), ...more });
 ok('here, no full screen: yes', goodMoment(of({})));
 ok('away, locked, full screen: no', !goodMoment(of({ owner: 'away' })) && !goodMoment(of({ owner: 'locked' })) && !goodMoment(of({ fullScreen: true })));
 ok('nothing known: as before the layer', goodMoment(undefined));

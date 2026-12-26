@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { nowPicture } from '../core/nowPicture.js';
 import { scene } from '../core/scene.js';
 import { PART_NAMES, selfPicture, toolsKnown, type SelfPicture } from '../core/selfPicture.js';
 import { dataRoot } from '../core/workspaceRoot.js';
@@ -124,13 +125,18 @@ export async function jarvisViews(): Promise<ViewSet> {
   };
 
   const views: Views = {
-    overview: () => {
+    overview: async () => {
       // While JARVIS starts, its goals are not loaded yet; the rest is shown anyway.
       let open: ReturnType<typeof goals> | null;
       try { open = goals().filter((x) => !FINISHED.has(x.status)); } catch { open = null; }
       const a = agentManager.status();
       const health = healthManager.getSnapshot();
+      const now = await nowPicture();
       return {
+        now: {
+          facts: now.facts.slice(0, 12).map((f) => ({ ...f, value: cut(f.value, 400) })),
+          goals: now.goals.slice(0, 5).map((g) => ({ ...g, title: cut(g.title, 200), waitingFor: optional(g.waitingFor, 200) })),
+        },
         uptimeSeconds: Math.round(process.uptime()),
         permission: permission(),
         task: lastTasks.length ? describe(lastTasks.at(-1)!) : null,
@@ -227,7 +233,7 @@ export async function jarvisViews(): Promise<ViewSet> {
       goals: goals().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 60).map((g) => ({
         id: g.id, kind: g.kind, title: cut(g.description, 300), objective: optional(g.objective, 500), status: g.status,
         progress: g.progress ? { percent: g.progress.percent, note: cut(g.progress.note, 200) } : null,
-        waitingFor: g.waitingFor ?? null, blocked: optional(g.blockedReason, 300), nextRunAt: g.nextRunAt ?? null, updatedAt: g.updatedAt,
+        waitingFor: g.waitingFor ?? null, blocked: optional(g.blockedReason, 300), nextRunAt: g.nextRunAt ?? null, dueAt: g.policy?.deadline ?? null, updatedAt: g.updatedAt,
         outcome: optional(g.outcome ?? g.lastError, 400),
         tasks: (g.tasks ?? []).slice(0, 40).map((t) => ({ title: cut(t.title, 200), status: t.status, by: t.specialist, attempts: t.attempts })),
       })),

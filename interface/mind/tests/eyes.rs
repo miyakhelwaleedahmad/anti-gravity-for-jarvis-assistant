@@ -4,9 +4,9 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use jarvis_mind::eyes::{Look, Owner, Pace, Scene, watch};
+use jarvis_mind::eyes::{Clock, Look, Owner, Pace, Scene, watch};
 
 const MINUTE: Duration = Duration::from_secs(60);
 
@@ -66,6 +66,30 @@ fn here_away_and_locked() {
         (Owner::Locked, None, false),
         "behind the lock nothing is told"
     );
+}
+
+#[test]
+fn for_how_long() {
+    let start = Instant::now();
+    let mut clock = Clock::new(start);
+    let mut at = |minutes: u32, look: &Look| {
+        let t = clock.tell(&Scene::of(look), start + MINUTE * minutes);
+        (t.app_seconds / 60, t.owner_seconds / 60)
+    };
+    let away = Look {
+        idle: MINUTE * 5,
+        ..look("Code")
+    };
+    assert_eq!(at(0, &look("chrome")), (0, 0));
+    assert_eq!(at(10, &look("chrome")), (10, 10));
+    assert_eq!(at(12, &look("Code")), (0, 12), "another program, the same owner");
+    assert_eq!(
+        at(20, &away),
+        (8, 5),
+        "gone since the last key, not since it was noticed"
+    );
+    assert_eq!(at(30, &away), (18, 15));
+    assert_eq!(at(31, &look("Code")), (19, 0), "back");
 }
 
 /// Answers with `status` and keeps what was sent.
@@ -135,7 +159,9 @@ fn only_news_that_stays_is_told() {
     assert_eq!(apps, ["chrome", "Code"]);
     assert_eq!(
         seen[0],
-        serde_json::json!({"v":1,"app":"chrome","private":false,"owner":"here","fullScreen":false}),
+        serde_json::json!({
+            "v":1,"app":"chrome","private":false,"owner":"here","fullScreen":false,"appSeconds":0,"ownerSeconds":0
+        }),
         "and nothing more than this"
     );
 }

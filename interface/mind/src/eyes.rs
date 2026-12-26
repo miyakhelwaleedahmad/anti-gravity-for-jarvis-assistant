@@ -1,5 +1,6 @@
-//! What is going on at the PC, in four words: the name of the program in
-//! front, whether the owner is there, whether something fills the screen.
+//! What is going on at the PC, in a few words: the name of the program in
+//! front, whether the owner is there, whether something fills the screen, and
+//! for how long.
 //!
 //! No window title, no text, no picture, no key and no sound is read. The name
 //! of a password manager is not told. Nothing of it is kept.
@@ -87,6 +88,55 @@ impl Scene {
     }
 }
 
+/// A scene, and for how long its two main parts have been so.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Told {
+    #[serde(flatten)]
+    pub scene: Scene,
+    pub app_seconds: u64,
+    pub owner_seconds: u64,
+}
+
+/// Remembers since when. Only of the scene that is there now.
+pub struct Clock {
+    scene: Option<Scene>,
+    app_since: Instant,
+    owner_since: Instant,
+}
+
+impl Clock {
+    pub fn new(now: Instant) -> Self {
+        Self {
+            scene: None,
+            app_since: now,
+            owner_since: now,
+        }
+    }
+
+    pub fn tell(&mut self, scene: &Scene, now: Instant) -> Told {
+        let before = self.scene.replace(scene.clone());
+        let same = |f: fn(&Scene, &Scene) -> bool| before.as_ref().is_some_and(|b| f(b, scene));
+        if !same(|a, b| a.app == b.app && a.private == b.private) {
+            self.app_since = now;
+        }
+        if !same(|a, b| a.owner == b.owner) {
+            // Away is noticed only after a while.
+            let late = if scene.owner == Owner::Away {
+                AWAY
+            } else {
+                Duration::ZERO
+            };
+            self.owner_since = now.checked_sub(late).unwrap_or(now);
+        }
+        Told {
+            scene: scene.clone(),
+            app_seconds: now.duration_since(self.app_since).as_secs(),
+            owner_seconds: now.duration_since(self.owner_since).as_secs(),
+        }
+    }
+}
+
 /// A file name can hold anything. JARVIS takes only letters, digits and a few signs.
 fn plain(name: &str) -> String {
     let kept: String = name
@@ -120,6 +170,7 @@ pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace) {
     let base = http::base(port);
     let mut before: Option<Scene> = None;
     let mut told: Option<(Scene, Instant)> = None;
+    let mut clock = Clock::new(Instant::now());
     loop {
         let scene = Scene::of(&look());
         // Seen twice: passing through windows with Alt+Tab is no news.
@@ -128,6 +179,7 @@ pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace) {
             .as_ref()
             .is_none_or(|(last, at)| *last != scene || at.elapsed() >= pace.renew);
         if settled && news {
+            let message = clock.tell(&scene, Instant::now());
             let key = secret(data, "mind_key");
             let sent = key.map(|key| {
                 let talk = Talk {
@@ -135,7 +187,7 @@ pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace) {
                     base: base.clone(),
                     key,
                 };
-                talk.send("scene", &scene)
+                talk.send("scene", &message)
             });
             match sent {
                 Some(Ok(())) => told = Some((scene.clone(), Instant::now())),

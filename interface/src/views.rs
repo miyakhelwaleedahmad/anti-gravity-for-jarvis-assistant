@@ -26,7 +26,13 @@ data! {
     System { status: String, at: At }
     Model { status: String, detail: String, provider: String, name: String, fast: String, key_set: bool }
     Notice { id: String, at: At, severity: String, from: String, message: String }
+    NowFact {
+        what: String, value: String, since: Option<At>, at: At, source: String, guessed: bool, old: bool,
+    }
+    OpenGoal { title: String, status: String, due: Option<At>, next_run: Option<At>, waiting_for: Option<String> }
+    Now { facts: Vec<NowFact>, goals: Vec<OpenGoal> }
     Overview {
+        now: Option<Now>,
         uptime_seconds: u64, permission: Permission, task: Option<Task>, goals: Option<GoalCount>, agents: AgentCount,
         system: Option<System>, model: Model, alerts: Vec<Notice>,
     }
@@ -60,7 +66,10 @@ data! {
         at: Option<At>, action: String, target: String, request: String, risk: String, allowed: bool, result: String,
         error: Option<String>,
     }
-    Seen { app: Option<String>, private: bool, owner: String, full_screen: bool, at: At }
+    Seen {
+        app: Option<String>, private: bool, owner: String, full_screen: bool, app_since: Option<At>,
+        owner_since: Option<At>, at: At,
+    }
     Pc { permission: Permission, seen: Option<Seen>, actions: Vec<Action> }
     Fact { id: String, text: String, source: String, at: At, importance: f64, confidence: f64 }
     Memory { facts: Vec<Fact>, fact_count: u32, recent_messages: u32 }
@@ -68,7 +77,7 @@ data! {
     GoalTask { title: String, status: String, by: String, attempts: u32 }
     Goal {
         id: String, kind: String, title: String, objective: Option<String>, status: String, progress: Option<Progress>,
-        waiting_for: Option<String>, blocked: Option<String>, next_run_at: Option<At>, updated_at: At,
+        waiting_for: Option<String>, blocked: Option<String>, next_run_at: Option<At>, due_at: Option<At>, updated_at: At,
         outcome: Option<String>, tasks: Vec<GoalTask>,
     }
     Goals { goals: Vec<Goal> }
