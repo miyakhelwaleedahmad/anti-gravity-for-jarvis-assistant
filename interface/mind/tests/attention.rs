@@ -72,6 +72,8 @@ impl Day {
             parts: vec![],
             tools,
             goals,
+            issues: vec![],
+            changes: vec![],
         };
         let picture: Picture = self.mind.picture(&facts);
         self.attention.next(&facts, &picture, told)

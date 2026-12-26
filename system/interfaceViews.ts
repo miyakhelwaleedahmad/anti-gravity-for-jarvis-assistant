@@ -14,6 +14,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { firstWords } from '../core/firstWords.js';
+import { improvements } from '../core/improvements.js';
 import { nowPicture } from '../core/nowPicture.js';
 import { scene } from '../core/scene.js';
 import { PART_NAMES, selfPicture, toolsKnown, type SelfPicture } from '../core/selfPicture.js';
@@ -256,6 +257,10 @@ export async function jarvisViews(): Promise<ViewSet> {
         issues: issueStore.all().filter((i) => !['RESOLVED', 'CANCELLED', 'DUPLICATE'].includes(i.status))
           .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).slice(0, 25)
           .map((i) => ({ id: i.issueId, status: i.status, severity: i.severity, part: i.component, summary: cut(i.summary, 300), times: i.occurrenceCount, lastSeen: Date.parse(i.lastSeen) || null })),
+        improve: improvements.view().slice(0, 12).map((i) => ({
+          id: i.id, why: i.why, part: i.part, summary: cut(i.summary, 300), times: i.times, canTry: i.canTry,
+          repair: i.repair ? { at: i.repair.at, before: i.repair.before, after: i.repair.after, result: i.repair.result } : null,
+        })),
         history: resourceMonitor.getHistory(60).map((s) => ({ at: s.timestamp, cpu: s.cpuPercent, memoryMb: s.rssMB, delayMs: s.eventLoopLagMs })),
         pc: checked ? { freeMb: h.metrics.freeRamMB, totalMb: h.metrics.totalRamMB } : null,
       };

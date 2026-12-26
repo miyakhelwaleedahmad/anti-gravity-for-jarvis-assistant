@@ -59,6 +59,49 @@ pub struct Facts {
     /// JARVIS before phase 6 does not tell them.
     #[serde(default)]
     pub goals: Vec<Goal>,
+    /// JARVIS before phase 8 does not tell these two.
+    #[serde(default)]
+    pub issues: Vec<Issue>,
+    #[serde(default)]
+    pub changes: Vec<Change>,
+}
+
+/// A recorded problem that is still open: its id, when it happened, no words.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Issue {
+    pub id: String,
+    pub kind: IssueKind,
+    /// How often it came back after it was solved.
+    pub came_back: u64,
+    /// When it happened in the last 14 days; at most the last 20.
+    pub lately: Vec<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IssueKind {
+    Runtime,
+    CodeDefect,
+    /// A service outside: no repair here helps.
+    External,
+    /// A refusal: the safety rules at work, not a fault.
+    Permission,
+    /// Something is missing on this PC.
+    Environment,
+    Unknown,
+}
+
+/// A repair that is watched.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Change {
+    pub issue: String,
+    pub at: u64,
+    /// How often the problem happened in the 14 days before.
+    pub before: u64,
+    pub after: u64,
+    /// How often its tool worked since; none when it is not a tool's problem.
+    pub worked: Option<u64>,
 }
 
 /// A background goal: when, not what.

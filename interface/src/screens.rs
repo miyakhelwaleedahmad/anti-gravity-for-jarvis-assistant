@@ -6,7 +6,7 @@ use crate::live::Approval;
 use crate::parts::{self, Item, Tone, card, dim, fact, millis, nothing, plain, status};
 use crate::theme;
 use crate::views::{
-    Activity, Agents, Approvals, Browser, Call, Conversation, Goals, Health, Memory, Mind, Models, Notice,
+    Activity, Agents, Approvals, Browser, Call, Conversation, Goals, Health, Improvement, Memory, Mind, Models, Notice,
     Notifications, Now, OpenGoal, Overview, Page, Pc, Permission, Pipeline, SpeakFirst, Task, Tasks, Tools, Voice,
 };
 
@@ -22,6 +22,8 @@ pub enum Act {
     SpeakFirst(&'static str),
     /// A message JARVIS had without being asked: "useful" or "unwanted".
     Verdict(&'static str, String),
+    /// About a problem JARVIS proposes to repair: "write", "not_now" or "done".
+    Improve(&'static str, String),
 }
 
 impl Act {
@@ -36,6 +38,7 @@ impl Act {
             Self::EndFullControl => json!({ "action": "disable_full_control" }),
             Self::SpeakFirst(to) => json!({ "action": "speak_first", "to": to }),
             Self::Verdict(to, id) => json!({ "action": "speak_first", "to": to, "id": id }),
+            Self::Improve(to, id) => json!({ "action": "improve", "to": to, "id": id }),
         }
     }
 }
@@ -72,7 +75,7 @@ pub fn show(ui: &mut Ui, page: &Page, filter: &mut String, approval: Option<&App
         Page::Pc(p) => pc(ui, p, &mut act),
         Page::Memory(p) => memory(ui, p, filter),
         Page::Goals(p) => goals(ui, p, &mut act),
-        Page::Health(p) => health(ui, p),
+        Page::Health(p) => health(ui, p, &mut act),
         Page::Approvals(p) => approvals(ui, p, approval),
         Page::Activity(p) => activity(ui, p),
         Page::Notifications(p) => notifications(ui, p, &mut act),
@@ -739,7 +742,63 @@ fn goals(ui: &mut Ui, p: &Goals, act: &mut Option<Act>) {
     });
 }
 
-fn health(ui: &mut Ui, p: &Health) {
+/// What fails again and again, and whether repairs helped.
+fn improve(ui: &mut Ui, list: &[Improvement], act: &mut Option<Act>) {
+    if list.is_empty() {
+        nothing(ui, "Nothing fails often enough to need a repair.");
+        return;
+    }
+    dim(
+        ui,
+        "JARVIS changes nothing in itself. \"Write it down\" makes a text for whoever repairs it.",
+    );
+    // JARVIS takes the first one it can try.
+    let mut told = false;
+    for i in list {
+        ui.add_space(6.0);
+        ui.label(&i.summary);
+        let why = match i.why.as_str() {
+            "came_back" => "Came back after it was solved",
+            "growing" => "Happens more and more",
+            "often" => "Happens often",
+            _ => "Worth a repair",
+        };
+        dim(ui, format!("{why}, {} times, in {}", i.times, unknown(&i.part)));
+        if let Some(r) = &i.repair {
+            let (tone, words) = match r.result.as_str() {
+                "helped" => (Tone::Good, "The repair helped"),
+                "some" => (Tone::Busy, "The repair helped a little"),
+                "no_help" => (Tone::Bad, "The repair did not help"),
+                _ => (Tone::Off, "Repaired; too early to say if it helped"),
+            };
+            status(ui, tone, words);
+            let since = parts::ago(r.at, parts::now());
+            dim(
+                ui,
+                format!("{} times in the 14 days before, {} since ({since})", r.before, r.after),
+            );
+        }
+        if i.repair.as_ref().is_none_or(|r| r.result == "no_help") {
+            ui.horizontal_wrapped(|ui| {
+                for (to, words) in [
+                    ("write", "Write it down"),
+                    ("not_now", "Not now"),
+                    ("done", "It is repaired"),
+                ] {
+                    if ui.button(words).clicked() {
+                        *act = Some(Act::Improve(to, i.id.clone()));
+                    }
+                }
+            });
+            if i.can_try && !told {
+                told = true;
+                dim(ui, "Or type in the console: propose a code repair");
+            }
+        }
+    }
+}
+
+fn health(ui: &mut Ui, p: &Health, act: &mut Option<Act>) {
     let n = columns(ui);
     ui.columns(n, |c| {
         card(&mut c[0], "Services", |ui| {
@@ -792,6 +851,9 @@ fn health(ui: &mut Ui, p: &Health) {
             Some(m) => mind(ui, m),
             None => nothing(ui, "The self-aware layer is not running. JARVIS works without it."),
         });
+        if let Some(list) = &p.improve {
+            card(&mut c[0], "What JARVIS should improve", |ui| improve(ui, list, act));
+        }
         card(&mut c[0], "Open problems", |ui| {
             if p.issues.is_empty() {
                 nothing(ui, "None recorded.");

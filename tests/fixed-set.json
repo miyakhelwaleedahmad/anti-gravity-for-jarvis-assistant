@@ -1,0 +1,20 @@
+{
+  "about": "Runs on the version before and after a repair (core/compareVersions.ts). No repair may change this list or its tests; only the owner, with a person's review.",
+  "tests": [
+    "approvalGateStructuredTest",
+    "betterMemoryTest",
+    "capabilityA5eTest",
+    "executionHonestyTest",
+    "factRulesTest",
+    "firstWordsTest",
+    "protectedPathsP6Test",
+    "replyGoldenTest",
+    "riskEngineTest",
+    "routeGoldenTest",
+    "saveOwnerFactsTest",
+    "secretSinksTest",
+    "securityBypassTest",
+    "toolRegistryMetadataTest",
+    "verifyAfterActTest"
+  ]
+}

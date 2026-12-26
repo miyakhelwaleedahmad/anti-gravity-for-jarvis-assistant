@@ -1,0 +1,51 @@
+<!doctype html><body style="margin:0;background:#000"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'; import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'; import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const W=1700,H=960; const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); r.shadowMap.enabled=true; r.shadowMap.type=T.PCFSoftShadowMap; r.toneMapping=T.ACESFilmicToneMapping; r.toneMappingExposure=.95; document.body.append(r.domElement);
+const s=new T.Scene(); s.background=new T.Color('#0b0f13'); s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture; s.environmentIntensity=.22; s.fog=new T.Fog('#0b0f13',9,20);
+const c=new T.PerspectiveCamera(42,W/H,.1,60); c.position.set(0,2.35,5.6); c.lookAt(0,1.35,0);
+const M=(color,rough=.6,metal=0,x={})=>new T.MeshPhysicalMaterial({color,roughness:rough,metalness:metal,...x});
+const add=(g,m,x,y,z,p=s)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
+// wood
+const cv=document.createElement('canvas');cv.width=2048;cv.height=1024;const g=cv.getContext('2d');g.fillStyle='#5a3d28';g.fillRect(0,0,2048,1024);let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+for(let i=0;i<900;i++){g.strokeStyle=`rgba(${R()>.5?'20,10,4':'150,105,70'},${R()*.16})`;g.lineWidth=.5+R()*3;let y=R()*1024;g.beginPath();g.moveTo(0,y);for(let x=0;x<=2048;x+=128)g.lineTo(x,y+=(R()-.5)*7);g.stroke();}
+for(let i=1;i<5;i++){g.fillStyle='rgba(10,5,2,.7)';g.fillRect(0,i*205,2048,3);}
+const wood=new T.CanvasTexture(cv);wood.colorSpace=T.SRGBColorSpace;wood.anisotropy=8;
+add(new RoundedBoxGeometry(9,.18,4.2,4,.05),new T.MeshPhysicalMaterial({map:wood,roughness:.42,clearcoat:.25,clearcoatRoughness:.4}),0,.41,1);
+add(new T.PlaneGeometry(30,14),M('#39424a',.95),0,4,-6);
+// window with city light
+const win=new T.Group();win.position.set(3.6,3.5,-5.9);s.add(win);
+const wc=document.createElement('canvas');wc.width=512;wc.height=384;const w=wc.getContext('2d');const gr=w.createLinearGradient(0,0,0,384);gr.addColorStop(0,'#0d1b30');gr.addColorStop(1,'#34506b');w.fillStyle=gr;w.fillRect(0,0,512,384);for(let i=0;i<160;i++){w.fillStyle=`rgba(255,${190+R()*50|0},${110+R()*90|0},${.3+R()*.7})`;w.fillRect(R()*512,230+R()*150,3,3);}
+const wt=new T.CanvasTexture(wc);wt.colorSpace=T.SRGBColorSpace;add(new T.PlaneGeometry(4,3),new T.MeshBasicMaterial({map:wt}),0,0,0,win);
+const fr=M('#c9c4ba',.6);[[0,1.5,4.2,.12],[0,-1.5,4.2,.12],[0,0,4,.08]].forEach(([x,y,a,b])=>add(new T.BoxGeometry(a,b,.12),fr,x,y,.05,win));[-2.05,0,2.05].forEach(x=>add(new T.BoxGeometry(.1,3,.12),fr,x,0,.05,win));
+// shelf + books + plant
+add(new T.BoxGeometry(3.4,.1,.6),M('#6b4a30',.6),-4.2,3.35,-5.6);[['#7a2f2a',.9],['#2c4a5e',1.1],['#c2a24b',.8],['#3f5b45',1],['#8a8f95',.95],['#2a2f45',1.15],['#93583a',.85]].forEach(([k,h],i)=>add(new T.BoxGeometry(.2,h,.45),M(k,.8),-5.5+i*.25,3.4+h/2,-5.6));
+// chair
+const chair=M('#15181b',.7);add(new RoundedBoxGeometry(1.5,1.9,.22,6,.1),chair,-1.7,1.55,-2.1);add(new T.CylinderGeometry(.07,.07,1.4),M('#777',.3,1),-1.7,0,-2);
+// person: standing back left, out of the lamp
+const P=new T.Group();P.position.set(-3.0,0,-3.6);s.add(P);const cloth=M('#26364a',.95),skin=M('#8d6248',.65),hair=M('#0f0c0a',.9),jean=M('#1b222d',.95);
+const tor=add(new T.CapsuleGeometry(.52,1.0,12,24),cloth,0,2.15,0,P);tor.scale.set(1.08,1,.62);add(new T.CylinderGeometry(.15,.18,.3,20),skin,0,3.05,0,P);const hd=add(new T.SphereGeometry(.33,32,32),skin,0,3.42,0,P);hd.scale.set(.88,1.16,.98);const hr=add(new T.SphereGeometry(.355,32,32,0,6.3,0,1.45),hair,0,3.5,-.05,P);hr.scale.set(.92,1.12,1);
+[-1,1].forEach(k=>{const a=add(new T.CapsuleGeometry(.15,1.15,8,16),cloth,k*.68,1.95,.05,P);a.rotation.z=k*.13;add(new T.SphereGeometry(.13,16,16),skin,k*.78,1.2,.07,P);add(new T.CapsuleGeometry(.2,1.4,8,16),jean,k*.24,.6,0,P);});
+// laptop
+const L=new T.Group();L.position.set(-.35,.5,.75);L.rotation.y=.16;s.add(L);const alu=M('#8b9196',.35,.85);add(new RoundedBoxGeometry(1.75,.06,1.15,4,.03),alu,0,.03,0,L);
+const kb=document.createElement('canvas');kb.width=512;kb.height=256;const k=kb.getContext('2d');k.fillStyle='#14171a';k.fillRect(0,0,512,256);k.fillStyle='#2b3035';for(let y=0;y<5;y++)for(let x=0;x<14;x++)k.fillRect(6+x*36,8+y*50,31,43);const kt=new T.CanvasTexture(kb);const kk=add(new T.PlaneGeometry(1.5,.55),new T.MeshStandardMaterial({map:kt,roughness:.7}),0,.064,-.14,L);kk.rotation.x=-Math.PI/2;
+const lid=new T.Group();lid.position.set(0,.05,-.56);lid.rotation.x=-.22;L.add(lid);add(new RoundedBoxGeometry(1.75,1.15,.04,4,.02),alu,0,.575,0,lid);
+const sc=document.createElement('canvas');sc.width=1024;sc.height=640;const q=sc.getContext('2d');q.fillStyle='#0b1620';q.fillRect(0,0,1024,640);for(let i=0;i<22;i++){q.fillStyle=['#3a7d94','#5b8a5e','#8a7a4a','#5a6f86'][i%4];q.fillRect(60+(i%5)*26,40+i*26,120+R()*420,9);}q.fillStyle='#12222e';q.fillRect(780,0,244,640);
+const st=new T.CanvasTexture(sc);st.colorSpace=T.SRGBColorSpace;add(new T.PlaneGeometry(1.64,1.03),new T.MeshBasicMaterial({map:st}),0,.585,.023,lid);
+// mug
+const G=new T.Group();G.position.set(-2.05,.5,1.35);s.add(G);const cer=M('#c9c1b3',.35,0,{clearcoat:.6});add(new T.LatheGeometry([[0,0],[.23,0],[.25,.04],[.255,.52],[.235,.52],[.225,.06],[0,.05]].map(p=>new T.Vector2(...p)),48),cer,0,0,0,G);const hn=add(new T.TorusGeometry(.15,.035,12,32,Math.PI),cer,.25,.28,0,G);hn.rotation.z=-Math.PI/2;const cof=add(new T.CircleGeometry(.23,40),M('#20110a',.2),0,.44,0,G);cof.rotation.x=-Math.PI/2;
+// bottle
+const B=new T.Group();B.position.set(1.62,.5,.95);s.add(B);const pr=[[0,0],[.2,0],[.22,.03],[.22,.92],[.2,1.02],[.12,1.14],[.105,1.2],[.105,1.27],[0,1.27]].map(p=>new T.Vector2(...p));add(new T.LatheGeometry(pr,64),M('#1f5f8a',.28,.75,{clearcoat:.8}),0,0,0,B);add(new T.CylinderGeometry(.115,.115,.17,40),M('#d5d8da',.3,.8),0,1.33,0,B);add(new T.CylinderGeometry(.222,.222,.24,64,1,true),M('#dfe4e6',.7),0,.5,0,B);
+// phone, notebook, pen
+const ph=add(new RoundedBoxGeometry(.42,.035,.82,5,.017),M('#0a0c0e',.15,.3,{clearcoat:1}),2.35,.52,1.9);ph.rotation.y=-.5;
+const nb=add(new RoundedBoxGeometry(.85,.07,1.1,3,.02),M('#7b2d26',.8),-1.15,.535,2.15);nb.rotation.y=.3;const pen=add(new T.CylinderGeometry(.022,.022,.75,12),M('#d8a83a',.3,.8),-1.05,.59,2.15);pen.rotation.set(Math.PI/2,0,.9);
+// lights
+const key=new T.SpotLight('#ffc98c',95,16,.62,.7,1.7);key.position.set(-3.6,5.2,3.6);key.target.position.set(.3,.5,.6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=6;key.shadow.bias=-.0004;s.add(key,key.target);
+const rim=new T.PointLight('#7fb4ff',26,14,1.8);rim.position.set(4.2,3.6,-3.2);s.add(rim);const back=new T.PointLight('#ffb070',22,9,1.8);back.position.set(-5.2,3.6,-4.4);s.add(back);const front=new T.PointLight('#9fb8c8',9,12,1.8);front.position.set(-1.5,3.4,2);s.add(front);
+r.render(s,c);
+const bb=o=>{const v=new T.Vector3();let a=1e9,b=1e9,d=-1e9,e=-1e9;o.updateWorldMatrix(true,true);o.traverse(m=>{if(!m.isMesh)return;const p=m.geometry.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).project(c);const x=(v.x+1)/2*W,y=(1-v.y)/2*H;a=Math.min(a,x);d=Math.max(d,x);b=Math.min(b,y);e=Math.max(e,y);}});return [a,b,d-a,e-b].map(Math.round);};
+const objs={you:[P],laptop:[L],cup:[G],bottle:[B],phone:[ph],book:[nb,pen]};window.masks={};
+{const bg=s.background,fog=s.fog,env=s.environment;s.background=new T.Color('#000');s.fog=null;s.environment=null;const blk=new T.MeshBasicMaterial({color:'#000'}),wht=new T.MeshBasicMaterial({color:'#fff'});const all=[];s.traverse(m=>m.isMesh&&all.push([m,m.material]));r.toneMapping=T.NoToneMapping;
+for(const n in objs){all.forEach(([m])=>m.material=blk);objs[n].forEach(q=>q.traverse(m=>{if(m.isMesh)m.material=wht;}));r.render(s,c);window.masks[n]=r.domElement.toDataURL('image/png');}all.forEach(([m,k])=>m.material=k);r.toneMapping=T.ACESFilmicToneMapping;s.background=bg;s.fog=fog;s.environment=env;r.render(s,c);}
+window.boxes={you:bb(P),laptop:bb(L),cup:bb(G),bottle:bb(B),phone:bb(ph),book:bb(nb)};window.done=true;
+</script>

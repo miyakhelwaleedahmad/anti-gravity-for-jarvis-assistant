@@ -61,6 +61,8 @@ const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\
 const DEV_ACTION = /\b(tests?|build|lint|typecheck|type check|dev server|(?:start|stop|restart) (?:the |my )?(?:[a-z]+ )?server|npm|pnpm|script|scripts)\b/;
 /** Whether JARVIS may speak without being asked (core/firstWords.ts). */
 const QUIET_WORDS = /\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\b/;
+/** What JARVIS should improve in itself, and whether a repair helped. */
+const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
 const SELF_QUESTION = /\b(?:yourself|your (?:health|errors?|issues|problems|status|repairs?)|self ?check|self ?test|(?:are|were) you (?:stuck|broken|ok|okay))\b/;
 const TROUBLE_WORDS = /\b(not working|isnt working|doesnt work|wont load|not loading|broken|crash(?:ed|es|ing)?|(?:is|went|keeps going) down|error page|blank page|failing)\b/;
 /** Pressing or typing in a Windows app, a dialog or a window (P14). */
@@ -320,6 +322,7 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   // Questions about JARVIS itself that the fixed routes do not take (core/selfCheck.ts).
   if (SELF_QUESTION.test(clean)) addIfRegistered('self_check');
   if (QUIET_WORDS.test(clean)) addIfRegistered('speak_first');
+  if (IMPROVE_WORDS.test(clean)) addIfRegistered('improvements');
 
   // 2. Web search: ONLY if explicit search intent or not a pure app launch request
   if (isExplicitSearch || (!isLaunchIntent && /\b(google|web|internet|online|research)\b/i.test(clean))) {

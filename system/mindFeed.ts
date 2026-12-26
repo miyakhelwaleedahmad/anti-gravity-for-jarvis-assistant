@@ -11,6 +11,8 @@
  *   in   POST /api/mind/scene    what is going on at the PC (core/scene.ts)
  *   in   POST /api/mind/suggest  a subject JARVIS could speak of now; JARVIS
  *                                decides, with its own limits (core/firstWords.ts)
+ *   in   POST /api/mind/improve  which recorded problem is worth a repair, and
+ *                                whether a repair helped (core/improvements.ts)
  *
  * Only names of JARVIS's own tools, fixed words, numbers and times go either
  * way, and the plain name of the program in front comes in: no request, no
@@ -25,6 +27,7 @@
 
 import { randomUUID } from 'crypto';
 import { FIRST_WORD_KINDS, type Answer, type FirstWordKind } from '../core/firstWords.js';
+import type { ChangeFacts, IssueFacts } from '../core/improvements.js';
 import type { Scene } from '../core/scene.js';
 import { isToolFault, type LedgerOutcome, type LedgerPipeline, type LedgerStatus } from '../monitoring/healthLedger.js';
 
@@ -96,6 +99,9 @@ export interface MindFacts {
   tools: ToolFacts[];
   /** Background goals that are open or ended within a day: ids and times, no words. */
   goals: GoalFacts[];
+  /** Recorded problems of the last 14 days, and repairs that are watched: ids, counts and times. */
+  issues: IssueFacts[];
+  changes: ChangeFacts[];
 }
 
 export interface GoalFacts {
@@ -122,6 +128,7 @@ export interface MindSources {
   goals?(): GoalFacts[];
   /** Offers a subject to the gate for speaking first. */
   suggest?(kind: FirstWordKind, about: string, since: number | null): Promise<Answer>;
+  improvements?: { facts(): { issues: IssueFacts[]; changes: ChangeFacts[] }; accept(propose: unknown, judged: unknown): Promise<string | undefined> };
   /** Calls back on every change; returns the function that stops it. */
   subscribe(on: {
     changed(): void;
@@ -246,6 +253,13 @@ export class MindFeed {
     return known ? this.sources.suggest(kind, about, since as number | null) : undefined;
   }
 
+  /** Takes what the layer says about repairs, or says why not. */
+  async improve(body: unknown): Promise<string | undefined> {
+    const b = body as Record<string, unknown> | null;
+    if (b?.['v'] !== MIND_VERSION || b['boot'] !== this.boot || !this.sources.improvements) return 'about another run of JARVIS';
+    return this.sources.improvements.accept(b['propose'], b['judged']);
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -287,6 +301,7 @@ export class MindFeed {
       parts: this.parts(),
       tools: this.sources.tools().map(({ name, off }) => ({ name, off, ...this.of(name) })),
       goals: this.sources.goals?.().slice(0, 100) ?? [],
+      ...(this.sources.improvements?.facts() ?? { issues: [], changes: [] }),
     };
   }
 
@@ -325,13 +340,14 @@ export class MindFeed {
 
 /** JARVIS's own objects. Loaded only when the layer asks, so nothing changes without it. */
 export async function jarvisMindSources(): Promise<MindSources> {
-  const [{ healthLedger }, { toolRegistryV2 }, { nodeBridge }, { llmStatus }, { goalManager }, { firstWords }] = await Promise.all([
+  const [{ healthLedger }, { toolRegistryV2 }, { nodeBridge }, { llmStatus }, { goalManager }, { firstWords }, { improvements }] = await Promise.all([
     import('../monitoring/healthLedger.js'),
     import('../core/toolRegistryV2.js'),
     import('../bridge/nodeBridge.js'),
     import('../bridge/llmStatus.js'),
     import('../core/goalManager.js'),
     import('../core/firstWords.js'),
+    import('../core/improvements.js'),
   ]);
   return {
     part: (pipeline) => healthLedger.status(pipeline, nodeBridge.getReadyClients()),
@@ -348,12 +364,13 @@ export async function jarvisMindSources(): Promise<MindSources> {
       })).filter((g) => !g.ended || g.at >= dayAgo);
     },
     suggest: (kind, about, since) => firstWords.offer(kind, about, since),
+    improvements,
     subscribe: (on) => {
       // The registry has no way to stop listening: a closed feed is not called again.
       let open = true;
       const outcome = (_: LedgerOutcome) => on.changed();
       healthLedger.on('outcome', outcome);
-      toolRegistryV2.onCall((c) => { if (open) on.call(c); });
+      toolRegistryV2.onCall((c) => { if (!open) return; on.call(c); if (c.success) improvements.worked(c.tool); });
       toolRegistryV2.onVerification((c) => { if (open) on.check(c); });
       return () => { open = false; healthLedger.off('outcome', outcome); };
     },

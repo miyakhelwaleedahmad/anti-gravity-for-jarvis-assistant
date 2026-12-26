@@ -9,7 +9,14 @@ asks what is next, name the first open line here. Each feature gets its own
 plan, which the owner approves before it is built. This file is deleted only
 when every line is done or the owner drops it.
 
-## First: the gaps found on the way
+## Before everything else: the look of the JARVIS window
+
+The owner's decision (2026-12-26): the film look described below under "camera
+eyes" ([look/screen.jpg](look/screen.jpg)) is built into the window right after
+the self-aware layer. It needs no camera. First measure on the owner's PC what
+its graphics card can draw smoothly. State: open.
+
+## Then: the gaps found on the way
 
 | # | What | State |
 |---|---|---|
@@ -17,7 +24,7 @@ when every line is done or the owner drops it.
 | B | A backup that holds everything | open |
 | C | An approval that ends after some time | open |
 
-## Then: the features, in this order
+## After that: the features, in this order
 
 | # | What | What it is like | State |
 |---|---|---|---|
@@ -43,7 +50,35 @@ where the suit shows the world outside with boxes around things and says
 | 5.3 | The live view in the window: the camera's picture with a box and a name around each thing | open |
 | 5.4 | "Where is my bottle?": the thing asked for gets its own bright box, and JARVIS says where it is | open |
 | 5.5 | Recognising the owner's face; the face data stays on the PC | open |
-| 5.6 | The phone as a moving camera: the owner walks and points, the boxes are in the picture | open, after feature 3 |
+| 5.6 | The phone as a moving camera: the owner points it at something, and the same live view, ring and card show on the phone **and** on the PC's screen at once (owner, 2026-12-26) | open, after feature 3 |
+
+**The look the owner wants** (from a video of film scenes, 2026-12-26: "it
+should be same as the movie"), for the camera view and for the JARVIS window:
+[look/camera.jpg](look/camera.jpg), [look/screen.jpg](look/screen.jpg). These
+are drawings; the room and the values are invented. `look/example.html` holds
+the exact shapes, colours and times of the moving example (it needs a picture
+of the room, made by `look/example-room.html`, three.js and two fonts). It is
+our own drawing in that style: no pictures, names or logos from the films.
+
+1. Thin, glowing, ice-blue and white lines lie over the picture or the dark window.
+2. An iris of light jumps from thing to thing; the outline of a found thing lights up, and it gets a small tag.
+3. The thing asked for: a big ring of frosted glass closes on it, its iris opens and it locks; the others grow dim;
+   a bent line grows out, a card opens, its text is typed, and a wire model turns in it.
+4. At the edges: a curved ruler for left and right, green and red numbers for the distance, the sound level,
+   round instruments half under the lower edge, the list of what is seen. The core is in the middle of the
+   window and moves to the corner when the camera opens. Bars stay level when the picture tilts.
+5. Red is for warnings and scales. Every line and number shows something real; nothing is there only to look busy.
+
+A detection model gives boxes, not outlines: the glowing outline needs a second step, first only for the thing
+asked for. Distance from one camera is an estimate and is shown as one.
+
+**Phone and PC together (step 5.6).** The phone opens a JARVIS page over the
+home network; no app shop. The phone sends its picture to the PC, and JARVIS
+sends back what it found; both draw the same view. A phone's browser opens the
+camera only for a page with a safe address (https), so that comes first, and
+only a phone the owner has paired may connect. Measure whether the phone can
+find the things itself: it may be faster than the PC, and then the boxes follow
+better.
 
 The camera is off until the owner asks, and the window shows plainly while it
 is on. Before step 5.3, measure how many pictures a second the owner's PC can
