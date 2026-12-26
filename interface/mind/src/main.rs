@@ -7,8 +7,8 @@ use std::process::ExitCode;
 use jarvis_link::{place, single};
 use jarvis_mind::talk::{End, Limits, data_folder, follow};
 
-/// JARVIS starts this program and does not wait for it. Nothing is shown and
-/// nothing is written but the lock file.
+/// JARVIS starts this program and does not wait for it. Nothing is shown;
+/// written are the lock file and the counts, in JARVIS's data folder.
 fn main() -> ExitCode {
     let data_root = std::env::var_os("JARVIS_DATA_ROOT").map(PathBuf::from);
     let Some(data) = data_folder(place::usual_places(), data_root) else {
