@@ -27,6 +27,7 @@ import { goalTools } from '../goalTools.js';
 import { youtubeTools } from './youtubeTools.js';
 import { webResearchTools } from './webResearchTools.js';
 import { selfCheckTool } from './selfCheckTool.js';
+import { speakFirstTool } from './speakFirstTool.js';
 import { selfRepairTool } from './selfRepairTool.js';
 import { codeRepairTool } from './codeRepairTool.js';
 import { secondBrainTool } from './secondBrainTool.js';
@@ -70,6 +71,7 @@ export function registerAllTools(): void {
     ...youtubeTools,
     ...webResearchTools,
     selfCheckTool,
+    speakFirstTool,
     selfRepairTool,
     codeRepairTool,
     secondBrainTool,

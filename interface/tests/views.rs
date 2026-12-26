@@ -133,7 +133,15 @@ fn every_screen_shows_its_data_wide_and_narrow() {
             &["Nothing is waiting.", "Delete file: old.txt", "no answer in time"],
         ),
         (Screen::Activity, &["get_permission_status"]),
-        (Screen::Notifications, &["Memory backup finished"]),
+        (
+            Screen::Notifications,
+            &[
+                "Memory backup finished",
+                "JARVIS only shows here",
+                "must be done in 25 minutes",
+                "Not wanted",
+            ],
+        ),
         (
             Screen::Models,
             &[
@@ -249,6 +257,19 @@ fn a_finished_goal_has_no_buttons_and_cancelling_asks_first() {
     assert!(goal("executing").contains("Pause") && goal("executing").contains("Cancel this goal"));
     assert!(goal("paused").contains("Resume") && !goal("paused").contains("Pause\n"));
     assert!(!goal("completed").contains("Cancel this goal"));
+}
+
+#[test]
+fn the_switch_for_speaking_first_sends_only_fixed_words() {
+    use jarvis_interface::screens::Act;
+    assert_eq!(
+        Act::SpeakFirst("off").body(),
+        serde_json::json!({ "action": "speak_first", "to": "off" })
+    );
+    assert_eq!(
+        Act::Verdict("unwanted", "fw_1".into()).body(),
+        serde_json::json!({ "action": "speak_first", "to": "unwanted", "id": "fw_1" })
+    );
 }
 
 #[test]

@@ -69,6 +69,11 @@ there, and whether something fills the screen. They read no window title, text,
 picture or key, and do not tell the name of a password manager. JARVIS's own
 warnings then wait until you are there and no film or game is on.
 
+It may also propose that JARVIS says something without being asked, for example
+that a goal is due. JARVIS decides, with its own limits: at most 3 a day, never
+from 22:00 to 08:00. At first it only shows such messages under Notifications,
+where the switch is too.
+
 `JARVIS_EYES=off` in `.env` closes the eyes; `JARVIS_MIND=off` keeps the whole
 program off. JARVIS works the same without it.
 
@@ -78,6 +83,7 @@ program off. JARVIS works the same without it.
 | The rules | `mind/src/judge.rs` |
 | Following JARVIS | `mind/src/talk.rs` |
 | The counts on disk | `mind/src/keep.rs` |
+| When to speak first | `mind/src/attention.rs` |
 | The eyes | `mind/src/eyes.rs` (what is told), `mind/src/looking.rs` (asking Windows) |
 
 ## Build and test

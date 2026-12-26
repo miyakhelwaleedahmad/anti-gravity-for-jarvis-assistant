@@ -21,10 +21,11 @@ fn main() -> ExitCode {
     let from_jarvis = std::env::var("JARVIS_CONTROL_CENTER_PORT").ok();
     let port = place::port(from_jarvis.as_deref(), place::DEFAULT_PORT);
     // Said by JARVIS, unless JARVIS_EYES=off.
+    let sight = eyes::Sight::default();
     if std::env::args().any(|a| a == "--eyes") {
-        eyes::open(&data, port);
+        eyes::open(&data, port, &sight);
     }
-    match follow(&data, port, &Limits::default()) {
+    match follow(&data, port, &Limits::default(), &sight) {
         End::JarvisGone => ExitCode::SUCCESS,
         End::OtherVersion => ExitCode::from(3),
     }

@@ -9,6 +9,8 @@
  *   out  GET  /api/mind/facts    what was observed about JARVIS's own parts and tools
  *   in   POST /api/mind/picture  what the layer concludes from it
  *   in   POST /api/mind/scene    what is going on at the PC (core/scene.ts)
+ *   in   POST /api/mind/suggest  a subject JARVIS could speak of now; JARVIS
+ *                                decides, with its own limits (core/firstWords.ts)
  *
  * Only names of JARVIS's own tools, fixed words, numbers and times go either
  * way, and the plain name of the program in front comes in: no request, no
@@ -22,6 +24,7 @@
  */
 
 import { randomUUID } from 'crypto';
+import { FIRST_WORD_KINDS, type Answer, type FirstWordKind } from '../core/firstWords.js';
 import type { Scene } from '../core/scene.js';
 import { isToolFault, type LedgerOutcome, type LedgerPipeline, type LedgerStatus } from '../monitoring/healthLedger.js';
 
@@ -91,6 +94,18 @@ export interface MindFacts {
   since: number;
   parts: PartFacts[];
   tools: ToolFacts[];
+  /** Background goals that are open or ended within a day: ids and times, no words. */
+  goals: GoalFacts[];
+}
+
+export interface GoalFacts {
+  id: string;
+  dueAt: number | null;
+  /** It waits for the owner: an approval, a check, or it is stuck. */
+  needsYou: boolean;
+  /** When it last changed. */
+  at: number;
+  ended: boolean;
 }
 
 export interface MindPicture {
@@ -104,6 +119,9 @@ export interface MindSources {
   part(pipeline: LedgerPipeline): LedgerStatus;
   hasModelKey(): boolean;
   tools(): { name: string; off: boolean }[];
+  goals?(): GoalFacts[];
+  /** Offers a subject to the gate for speaking first. */
+  suggest?(kind: FirstWordKind, about: string, since: number | null): Promise<Answer>;
   /** Calls back on every change; returns the function that stops it. */
   subscribe(on: {
     changed(): void;
@@ -215,6 +233,19 @@ export class MindFeed {
     return s && now - s.at <= PICTURE_KEPT_MS ? s : undefined;
   }
 
+  /** Takes a subject the layer proposes, and answers what became of it. */
+  async suggest(body: unknown): Promise<Answer | undefined> {
+    const b = body as Record<string, unknown> | null;
+    if (b?.['v'] !== MIND_VERSION || b['boot'] !== this.boot || !this.sources.suggest) return undefined;
+    const kind = b['kind'] as FirstWordKind;
+    const about = b['about'];
+    const since = b['since'] ?? null;
+    if (!FIRST_WORD_KINDS.includes(kind) || typeof about !== 'string' || (since !== null && !Number.isSafeInteger(since))) return undefined;
+    // Only about something JARVIS itself told the layer of.
+    const known = kind === 'while_away' ? about === '' : kind === 'tool_stopped' ? this.sources.tools().some((t) => t.name === about) : !!this.sources.goals?.().some((g) => g.id === about);
+    return known ? this.sources.suggest(kind, about, since as number | null) : undefined;
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -255,6 +286,7 @@ export class MindFeed {
       v: MIND_VERSION, boot: this.boot, rev: this.rev, now: Date.now(), since: this.since,
       parts: this.parts(),
       tools: this.sources.tools().map(({ name, off }) => ({ name, off, ...this.of(name) })),
+      goals: this.sources.goals?.().slice(0, 100) ?? [],
     };
   }
 
@@ -293,16 +325,29 @@ export class MindFeed {
 
 /** JARVIS's own objects. Loaded only when the layer asks, so nothing changes without it. */
 export async function jarvisMindSources(): Promise<MindSources> {
-  const [{ healthLedger }, { toolRegistryV2 }, { nodeBridge }, { llmStatus }] = await Promise.all([
+  const [{ healthLedger }, { toolRegistryV2 }, { nodeBridge }, { llmStatus }, { goalManager }, { firstWords }] = await Promise.all([
     import('../monitoring/healthLedger.js'),
     import('../core/toolRegistryV2.js'),
     import('../bridge/nodeBridge.js'),
     import('../bridge/llmStatus.js'),
+    import('../core/goalManager.js'),
+    import('../core/firstWords.js'),
   ]);
   return {
     part: (pipeline) => healthLedger.status(pipeline, nodeBridge.getReadyClients()),
     hasModelKey: () => llmStatus.snapshot().hasKey,
     tools: () => toolRegistryV2.names().map((name) => ({ name, off: !!toolRegistryV2.unavailableBecause(name) })),
+    goals: () => {
+      let all: ReturnType<typeof goalManager.listGoals>;
+      try { all = goalManager.listGoals(); } catch { return []; } // still loading
+      const dayAgo = Date.now() - 24 * 3600_000;
+      return all.filter((g) => g.kind && g.kind !== 'request').map((g) => ({
+        id: g.id, dueAt: g.policy?.deadline ?? null, at: g.completedAt ?? g.updatedAt,
+        needsYou: g.status === 'blocked' || (g.status === 'waiting' && (g.waitingFor === 'approval' || g.waitingFor === 'review')),
+        ended: ['completed', 'failed', 'cancelled', 'expired'].includes(g.status),
+      })).filter((g) => !g.ended || g.at >= dayAgo);
+    },
+    suggest: (kind, about, since) => firstWords.offer(kind, about, since),
     subscribe: (on) => {
       // The registry has no way to stop listening: a closed feed is not called again.
       let open = true;

@@ -97,7 +97,9 @@ data! {
     }
     Decision { id: String, at: At, action: String, target: String, risk: u8, approved: bool, by: String }
     Approvals { decisions: Vec<Decision> }
-    Notifications { alerts: Vec<Notice> }
+    FirstWord { id: String, kind: String, at: At, spoken: bool, verdict: Option<String>, text: Option<String> }
+    SpeakFirst { mode: String, since: At, trial_over: bool, today: u32, words: Vec<FirstWord> }
+    Notifications { first: Option<SpeakFirst>, alerts: Vec<Notice> }
     Entry { at: At, kind: String, what: String, ok: Option<bool>, detail: Option<String> }
     Activity { entries: Vec<Entry> }
     Fallback { at: At, from: String, to: String, reason: String }
