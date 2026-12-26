@@ -135,3 +135,27 @@ fn a_tool_that_only_ever_failed_still_fails_after_a_restart() {
     let p = mind.picture(&facts("b", vec![], vec![tool(0, 0, 0)]));
     assert_eq!(p.tools[0].standing, Standing::Fails);
 }
+
+#[test]
+fn failures_go_on_over_a_restart_until_it_works_again() {
+    let mut mind = Mind::default();
+    mind.picture(&facts("a", vec![], vec![tool(5, 3, 3)]));
+    let none = Tool {
+        last_ok_at: None,
+        ..tool(0, 0, 0)
+    };
+    let p = mind.picture(&facts("b", vec![], vec![none]));
+    assert_eq!(
+        p.tools[0].standing,
+        Standing::Fails,
+        "it failed three times and was not tried since"
+    );
+    let p = mind.picture(&facts("b", vec![], vec![tool(1, 0, 0)]));
+    assert_eq!(p.tools[0].standing, Standing::Works);
+    let p = mind.picture(&facts("c", vec![], vec![tool(0, 1, 1)]));
+    assert_eq!(
+        p.tools[0].standing,
+        Standing::WorkedBefore,
+        "one failure after it worked"
+    );
+}
