@@ -596,6 +596,31 @@
     "lastSeen": 1798206440374
    }
   ],
+  "improve": [
+   {
+    "id": "iss-1",
+    "why": "often",
+    "part": "browser",
+    "summary": "A page did not load",
+    "times": 9,
+    "canTry": true,
+    "repair": null
+   },
+   {
+    "id": "iss-2",
+    "why": "growing",
+    "part": "tool:web_search",
+    "summary": "The search gave no answer",
+    "times": 14,
+    "canTry": false,
+    "repair": {
+     "at": 1798206440374,
+     "before": 9,
+     "after": 0,
+     "result": "helped"
+    }
+   }
+  ],
   "history": [
    {
     "at": 1798206440374,

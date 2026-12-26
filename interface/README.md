@@ -74,6 +74,10 @@ that a goal is due. JARVIS decides, with its own limits: at most 3 a day, never
 from 22:00 to 08:00. At first it only shows such messages under Notifications,
 where the switch is too.
 
+It also finds what fails again and again, and later whether a repair helped.
+JARVIS shows it under Health ("What JARVIS should improve"). Nothing in JARVIS
+is changed by it.
+
 `JARVIS_EYES=off` in `.env` closes the eyes; `JARVIS_MIND=off` keeps the whole
 program off. JARVIS works the same without it.
 
@@ -84,6 +88,7 @@ program off. JARVIS works the same without it.
 | Following JARVIS | `mind/src/talk.rs` |
 | The counts on disk | `mind/src/keep.rs` |
 | When to speak first | `mind/src/attention.rs` |
+| What is worth a repair | `mind/src/improve.rs` |
 | The eyes | `mind/src/eyes.rs` (what is told), `mind/src/looking.rs` (asking Windows) |
 
 ## Build and test

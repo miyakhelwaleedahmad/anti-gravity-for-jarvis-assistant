@@ -43,6 +43,9 @@ struct Script {
     pictures: Vec<serde_json::Value>,
     seen: Vec<String>,
     refuse_pictures: usize,
+    advice: Vec<serde_json::Value>,
+    /// JARVIS before phase 8.
+    no_advice: bool,
 }
 
 fn server(script: &Arc<Mutex<Script>>) -> u16 {
@@ -70,6 +73,9 @@ fn server(script: &Arc<Mutex<Script>>) -> u16 {
             let right = head.contains(&format!("Bearer {KEY}")) || head.contains(&format!("bearer {KEY}"));
             let answer = if !right {
                 Some((401, "{}".into()))
+            } else if head.starts_with("POST /api/mind/improve") {
+                s.advice.push(serde_json::from_slice(&body).unwrap());
+                Some((if s.no_advice { 404 } else { 200 }, "{}".into()))
             } else if head.starts_with("POST") {
                 if s.refuse_pictures > 0 {
                     s.refuse_pictures -= 1;
@@ -149,6 +155,39 @@ fn it_answers_with_a_picture_and_ends_when_jarvis_is_gone() {
     assert_eq!(s.pictures[1]["tools"][0]["ok"], 2);
     assert!(s.seen[0].starts_with("GET /api/mind/facts?after=0&"));
     assert!(s.seen.iter().any(|h| h.starts_with("GET /api/mind/facts?after=7&")));
+}
+
+fn with_a_problem(rev: u64, times: u64) -> (u16, String) {
+    let mut body: serde_json::Value = serde_json::from_str(&facts("a", rev, rev).1).unwrap();
+    let day = 24 * 3_600_000u64;
+    body["issues"] = serde_json::json!([{
+        "id": "iss-1", "kind": "runtime", "cameBack": 0,
+        "lately": (0..times).map(|i| 2_000_000_000_000 - i * day / 2).collect::<Vec<_>>(),
+    }]);
+    (200, body.to_string())
+}
+
+#[test]
+fn it_says_what_is_worth_a_repair_when_that_changes() {
+    let script = |no_advice| Script {
+        facts: [with_a_problem(1, 2), with_a_problem(2, 6), with_a_problem(3, 7)].into(),
+        no_advice,
+        ..Script::default()
+    };
+    let (_, new) = run("advice", script(false));
+    let s = new.lock().unwrap();
+    assert_eq!(s.advice.len(), 2, "the first time and at the change: {:?}", s.advice);
+    assert_eq!(
+        s.advice[1],
+        serde_json::json!({"v": 1, "boot": "a", "propose": [{"issue": "iss-1", "why": "often"}], "judged": []})
+    );
+    let (_, old) = run("no-advice", script(true));
+    let s = old.lock().unwrap();
+    assert_eq!(
+        (s.advice.len(), s.pictures.len()),
+        (1, 3),
+        "an older JARVIS is asked once"
+    );
 }
 
 #[test]

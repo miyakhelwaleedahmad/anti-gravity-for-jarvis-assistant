@@ -230,3 +230,4 @@ this file. Next is `JARVIS_NEXT_FEATURES.md`: remind the owner of it.
 | 2026-12-26 | 5 | Self-judgement is built and tested on the cloud machine, in one PR (run record `2026-12-26_self-judgement`). **Waiting for the owner's PC** |
 | 2026-12-26 | 6 | Speaking first is built and tested on the cloud machine, in one PR (run record `2026-12-26_speaking-first`). **Waiting for the owner's PC** |
 | 2026-12-26 | 7 | Better memory is built and tested on the cloud machine, in one PR (run record `2026-12-26_better-memory`). **Waiting for the owner's PC** |
+| 2026-12-26 | 8 | Controlled improvement is built and tested on the cloud machine, in one PR (run record `2026-12-26_controlled-improvement`). **Waiting for the owner's PC** |

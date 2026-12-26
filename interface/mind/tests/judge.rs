@@ -36,6 +36,8 @@ fn facts(boot: &str, parts: Vec<Part>, tools: Vec<Tool>) -> Facts {
         parts,
         tools,
         goals: vec![],
+        issues: vec![],
+        changes: vec![],
     }
 }
 

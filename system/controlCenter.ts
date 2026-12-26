@@ -64,6 +64,7 @@ export const CONTROL_CENTER_ACTIONS: Record<string, { tool: string; args: (body:
   stop_agents: { tool: 'cancel_agent_task', args: () => ({ which: 'all' }) },
   disable_full_control: { tool: 'disable_full_control_session', args: () => ({}) },
   speak_first: { tool: 'speak_first', args: (b) => ({ action: String(b['to'] ?? 'status').slice(0, 20), ...(b['id'] ? { id: String(b['id']).slice(0, 60) } : {}) }) },
+  improve: { tool: 'improvements', args: (b) => ({ action: String(b['to'] ?? 'list').slice(0, 20), ...(b['id'] ? { id: String(b['id']).slice(0, 80) } : {}) }) },
   enable_full_control: { tool: 'enable_full_control_session', args: (b) => ({ action: 'enable', durationMinutes: Number(b['minutes'] ?? 10) }) },
 };
 
@@ -273,6 +274,10 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     if (req.method === 'POST' && url.pathname === '/api/mind/suggest') {
       const answer = await (await feedOf()).suggest(await readJson(req));
       return answer ? send(res, 200, answer) : send(res, 400, { error: 'Not taken: not a subject.' });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/mind/improve') {
+      const problem = await (await feedOf()).improve(await readJson(req, MAX_PICTURE_BYTES));
+      return problem ? send(res, 400, { error: `Not taken: ${problem}.` }) : send(res, 200, { ok: true });
     }
     return send(res, 404, { error: 'Not found.' });
   };

@@ -8,6 +8,7 @@
 pub mod attention;
 pub mod eyes;
 pub mod facts;
+pub mod improve;
 pub mod judge;
 pub mod keep;
 #[cfg(windows)]

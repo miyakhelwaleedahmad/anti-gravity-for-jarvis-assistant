@@ -85,6 +85,10 @@ data! {
     Issue {
         id: String, status: String, severity: String, part: String, summary: String, times: u32, last_seen: Option<At>,
     }
+    Repair { at: At, before: u32, after: u32, result: String }
+    Improvement {
+        id: String, why: String, part: String, summary: String, times: u32, can_try: bool, repair: Option<Repair>,
+    }
     Sample { at: At, cpu: f32, memory_mb: f32, delay_ms: f32 }
     Ram { free_mb: f32, total_mb: f32 }
     KnownPart { name: String, standing: String }
@@ -93,7 +97,7 @@ data! {
     }
     Health {
         checked_at: Option<At>, overall: Option<String>, services: Vec<Service>, pipelines: Vec<Pipeline>,
-        mind: Option<Mind>, issues: Vec<Issue>, history: Vec<Sample>, pc: Option<Ram>,
+        mind: Option<Mind>, issues: Vec<Issue>, improve: Option<Vec<Improvement>>, history: Vec<Sample>, pc: Option<Ram>,
     }
     Decision { id: String, at: At, action: String, target: String, risk: u8, approved: bool, by: String }
     Approvals { decisions: Vec<Decision> }

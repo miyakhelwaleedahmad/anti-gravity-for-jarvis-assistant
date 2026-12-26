@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::attention::{Attention, Reply, Suggestion};
 use crate::eyes::Sight;
 use crate::facts::{Facts, Picture, VERSION};
+use crate::improve::{self, Advice};
 use crate::keep;
 
 /// How long JARVIS holds a question open when nothing changes.
@@ -93,6 +94,25 @@ impl Talk {
             .send(body)
             .map_err(|_| Trouble::Later)?;
         checked(answer.status().as_u16())
+    }
+
+    /// False: this JARVIS does not take advice.
+    fn advise(&self, advice: &Advice) -> Result<bool, Trouble> {
+        let body = serde_json::to_string(advice).map_err(|_| Trouble::Later)?;
+        let answer = self
+            .agent
+            .post(format!("{}/api/mind/improve", self.base))
+            .header("Authorization", &format!("Bearer {}", self.key))
+            .header("Content-Type", "application/json")
+            .send(body)
+            .map_err(|_| Trouble::Later)?;
+        match answer.status().as_u16() {
+            // 400: a problem was solved in this moment; the next advice is without it.
+            200 | 400 => Ok(true),
+            // JARVIS before phase 8: the rest goes on.
+            404 => Ok(false),
+            _ => Err(Trouble::Later),
+        }
     }
 
     fn suggest(&self, s: &Suggestion) -> Result<Reply, Trouble> {
@@ -187,6 +207,8 @@ fn until_the_end(
 fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heed: &mut Heed, heard: &mut Instant) -> Trouble {
     let mut after = 0;
     let mut sent: Option<(Picture, Instant)> = None;
+    let mut advised: Option<Advice> = None;
+    let mut takes_advice = true;
     loop {
         let facts = match talk.facts(after) {
             Ok(facts) => facts,
@@ -211,6 +233,14 @@ fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heed: &mut He
                 return trouble;
             }
             sent = Some((picture, Instant::now()));
+        }
+        let advice = improve::advice(&facts);
+        if takes_advice && advised.as_ref() != Some(&advice) {
+            takes_advice = match talk.advise(&advice) {
+                Ok(taken) => taken,
+                Err(trouble) => return trouble,
+            };
+            advised = Some(advice);
         }
     }
 }

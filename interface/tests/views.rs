@@ -273,6 +273,29 @@ fn the_switch_for_speaking_first_sends_only_fixed_words() {
 }
 
 #[test]
+fn what_jarvis_should_improve_and_whether_a_repair_helped() {
+    use jarvis_interface::screens::Act;
+    let text = words(&page(Screen::Health), 900.0, "", None);
+    for part in [
+        "Happens often, 9 times, in browser",
+        "Write it down",
+        "The repair helped",
+        "9 times in the 14 days before, 0 since",
+    ] {
+        assert!(text.contains(part), "missing {part:?} in:\n{text}");
+    }
+    assert_eq!(
+        text.matches("Write it down\n").count(),
+        1,
+        "a repair that helped needs no buttons"
+    );
+    assert_eq!(
+        Act::Improve("not_now", "iss-1".into()).body(),
+        serde_json::json!({ "action": "improve", "to": "not_now", "id": "iss-1" })
+    );
+}
+
+#[test]
 fn the_approvals_screen_offers_no_way_to_approve() {
     let a = Approval {
         action: "Delete file".into(),
