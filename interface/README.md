@@ -60,17 +60,25 @@ on one side fails a test.
 it with the window when it is in `interface\dist`. JARVIS tells it how often
 its own parts and tools worked and failed (`system/mindFeed.ts`); it answers
 with what works, what worked before, what fails, what is blocked and what was
-never tried. It uses no AI model, reads nothing else on the PC, writes only a
-lock file (`data\mind`), and ends a minute after JARVIS. What it counted is
-forgotten then.
+never tried. It uses no AI model and ends a minute after JARVIS. In `data\mind` it keeps a lock file and its counts
+(`counts.json`: tool names, numbers and times). Deleting that file while JARVIS
+is off makes it count from the beginning.
 
-`JARVIS_MIND=off` in `.env` keeps it off. JARVIS works the same without it.
+Its eyes see three things: the name of the program in front, whether you are
+there, and whether something fills the screen. They read no window title, text,
+picture or key, and do not tell the name of a password manager. JARVIS's own
+warnings then wait until you are there and no film or game is on.
+
+`JARVIS_EYES=off` in `.env` closes the eyes; `JARVIS_MIND=off` keeps the whole
+program off. JARVIS works the same without it.
 
 | Part | File |
 |---|---|
 | What goes between them | `mind/src/facts.rs` |
 | The rules | `mind/src/judge.rs` |
 | Following JARVIS | `mind/src/talk.rs` |
+| The counts on disk | `mind/src/keep.rs` |
+| The eyes | `mind/src/eyes.rs` (what is told), `mind/src/looking.rs` (asking Windows) |
 
 ## Build and test
 

@@ -60,7 +60,8 @@ data! {
         at: Option<At>, action: String, target: String, request: String, risk: String, allowed: bool, result: String,
         error: Option<String>,
     }
-    Pc { permission: Permission, actions: Vec<Action> }
+    Seen { app: Option<String>, private: bool, owner: String, full_screen: bool, at: At }
+    Pc { permission: Permission, seen: Option<Seen>, actions: Vec<Action> }
     Fact { id: String, text: String, source: String, at: At, importance: f64, confidence: f64 }
     Memory { facts: Vec<Fact>, fact_count: u32, recent_messages: u32 }
     Progress { percent: f32, note: String }

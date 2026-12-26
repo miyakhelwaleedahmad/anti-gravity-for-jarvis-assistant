@@ -5,10 +5,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use jarvis_link::{place, single};
+use jarvis_mind::eyes;
 use jarvis_mind::talk::{End, Limits, data_folder, follow};
 
-/// JARVIS starts this program and does not wait for it. Nothing is shown and
-/// nothing is written but the lock file.
+/// JARVIS starts this program and does not wait for it. Nothing is shown;
+/// written are the lock file and the counts, in JARVIS's data folder.
 fn main() -> ExitCode {
     let data_root = std::env::var_os("JARVIS_DATA_ROOT").map(PathBuf::from);
     let Some(data) = data_folder(place::usual_places(), data_root) else {
@@ -18,11 +19,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     };
     let from_jarvis = std::env::var("JARVIS_CONTROL_CENTER_PORT").ok();
-    match follow(
-        &data,
-        place::port(from_jarvis.as_deref(), place::DEFAULT_PORT),
-        &Limits::default(),
-    ) {
+    let port = place::port(from_jarvis.as_deref(), place::DEFAULT_PORT);
+    // Said by JARVIS, unless JARVIS_EYES=off.
+    if std::env::args().any(|a| a == "--eyes") {
+        eyes::open(&data, port);
+    }
+    match follow(&data, port, &Limits::default()) {
         End::JarvisGone => ExitCode::SUCCESS,
         End::OtherVersion => ExitCode::from(3),
     }
