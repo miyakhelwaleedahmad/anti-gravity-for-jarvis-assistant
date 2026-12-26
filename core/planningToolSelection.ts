@@ -82,9 +82,12 @@ const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(upload|attach)\b/, 'browser_upload'],
 ];
 
-/** A question about what JARVIS has just done. */
+/** A question about what was asked or done before. */
 const HISTORY_QUESTION =
-  /\bwhat (did|have) you (just )?(do|done|run|change|changed)\b|\b(recent|last|your) (actions|commands|tool calls)\b|\baction history\b/;
+  /\bwhat (did|have) you (just )?(do|done|run|change|changed)\b|\b(recent|last|your) (actions|commands|tool calls)\b|\baction history\b|\b(what|when|which) (did|have) (i|we) (last )?(ask|asked|do|done|work|talk|say|said|tell|told)\b|\bwhat (were|was) (i|we) (doing|working on|talking about) \w/;
+/** A question about the owner that a remembered fact answers: home, birthday, family, what they like or once said. */
+const ABOUT_THE_OWNER =
+  /\b(where|when) (do|did|was|were|am|have) i (live|lived|born|work|worked|study|studied|from|move|moved)\b|\bhow old am i\b|\bwho (is|was|are) my \w|\bwhat(s| is| was| are| were) my (old |new |previous |last )?(name|birthday|age|address|home|job|hobby|hobbies|favou?rite|wife|husband|brother|sister|father|mother|son|daughter|friend|blood|phone|car|university|school|college)\b|\bdid i (say|tell)\b|\bwhat do i (like|love|hate|prefer|eat)\b/;
 
 export function shouldUseHeavyContext(input: string): boolean {
   const clean = normalizeVoiceInput(input).toLowerCase();
@@ -378,6 +381,8 @@ export function selectPlanningToolNames(input: string, part = false, history: re
 
   if (/\b(memory|remember|recall|forget|relation|preference)\b/.test(clean)) {
     addIfRegistered('search_memory', 'save_relation');
+  } else if (ABOUT_THE_OWNER.test(clean)) {
+    addIfRegistered('search_memory');
   }
 
   if (/\b(code|explain|debug|typescript|javascript|python|error|stack trace)\b/.test(clean)) {

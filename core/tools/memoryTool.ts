@@ -300,7 +300,7 @@ export const saveRelationTool: AgentTool = {
 export const searchMemoryTool: AgentTool = {
   name: 'search_memory',
   description:
-    'Use to search long-term memory for recalled facts about the user or past conversations. DO NOT use for live web queries or local file searching. Required parameter: query (string memory topic). Returns list of matching memory facts.',
+    'Use to search long-term memory for recalled facts about the user or past conversations. DO NOT use for live web queries or local file searching. Required parameter: query (string memory topic). Returns list of matching memory facts; a line with "before" was true earlier and is no longer.',
   riskLevel: 'low',
   inputSchema: {
     query: {
@@ -328,17 +328,23 @@ export const searchMemoryTool: AgentTool = {
 
     try {
       const facts = await memoryManager.searchFacts(query, topK);
-      if (facts.length === 0) {
-        return 'No relevant facts found in memory.';
-      }
-      return facts
-        .map((f, i) => `${i + 1}. [importance: ${f.importance}, id: ${f.id}, ${ORIGIN_TEXT[factOrigin(f)]}] ${f.fact}`)
-        .join('\n');
+      // What was true earlier: when that is asked for, or when nothing is known now. An agent that compares facts gets only current ones.
+      const past = !getAgentIds() && (facts.length === 0 || ASKS_BEFORE.test(`${query} ${getRequestText() ?? ''}`)) ? memoryManager.pastFacts(query) : [];
+      if (facts.length + past.length === 0) return 'No relevant facts found in memory. Say that you do not know it; do not guess.';
+      return [
+        ...facts.map((f) => `[importance: ${f.importance}, id: ${f.id}, ${ORIGIN_TEXT[factOrigin(f)]}] ${f.fact}`),
+        ...past.map((f) => `[importance: 0, id: ${f.id}, before: known from ${day(f.from)} until ${day(f.until)}] ${f.fact}`),
+      ].map((line, i) => `${i + 1}. ${line}`).join('\n');
     } catch (err) {
       throw new Error(`search_memory failed: ${String(err)}`);
     }
   },
 };
+
+/** A question about how it was, not how it is. */
+const ASKS_BEFORE = /\b(?:before|earlier|previous(?:ly)?|former(?:ly)?|used to|in the past|history|was|were|changed?|until)\b/i;
+/** The owner's day of a moment: "2026-12-26". */
+const day = (t: number): string => new Date(t).toLocaleDateString('en-CA');
 
 /** How a fact's origin reads (SEC-05). */
 const ORIGIN_TEXT = { user: 'from you', agent: 'inferred by JARVIS', external: 'from research, unverified' } as const;

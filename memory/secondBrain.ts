@@ -40,6 +40,7 @@ import { redact, hasSecret } from '../security/redactor.js';
 import { untrusted } from '../security/untrustedText.js';
 import { Vault, contentId, safeName, BRAIN_ROOT, type Note, type NoteMeta, type OutboxEntry } from './vault.js';
 import { terms, negative, topicSet, jaccard } from './factPolarity.js';
+import { changesFact } from './factRules.js';
 
 export const BRAIN_SCHEMA = 1;
 
@@ -367,7 +368,7 @@ export class SecondBrain {
     if (this.reg().vault !== st.vault) this.initialize();
     // A note already kept (same id anywhere, or nearly the same words in the target space or the inbox) is updated.
     // One that says the opposite about the same thing is replaced: the owner's fact changed.
-    const kept = this.findKept(st.vault, id, text, [c.category.folder, this.category('inbox')!.folder]);
+    const kept = this.findKept(st.vault, id, text, [c.category.folder, this.category('inbox')!.folder], input.source !== 'agents');
     const dup = kept.same;
     if (dup) {
       const note = this.vault.readAny(st.vault, dup)!;
@@ -463,7 +464,7 @@ export class SecondBrain {
    * changed, so the new note replaces it. Superseded and forgotten notes are
    * retired: never updated or replaced again.
    */
-  private findKept(v: string, id: string, text: string, folders: string[]): { same?: string; opposite?: string } {
+  private findKept(v: string, id: string, text: string, folders: string[], ownWord: boolean): { same?: string; opposite?: string } {
     const words = termSet(text);
     const topic = topicSet(text);
     const neg = negative(text);
@@ -476,9 +477,11 @@ export class SecondBrain {
       if (n.meta['status'] === 'superseded' || n.meta['status'] === 'forgotten') continue;
       const fact = noteFact(n.body);
       const byId = ids.includes(String(n.meta['jarvis_id']));
-      if (negative(fact) === neg) {
+      // A new home or birthday (factRules.ts), unless it is from research: that never replaces the owner's word.
+      const newValue = ownWord && !!changesFact(text, fact);
+      if (negative(fact) === neg && !newValue) {
         if (!same && (byId || (folders.some((f) => p.startsWith(`${BRAIN_ROOT}/${f}/`)) && jaccard(words, termSet(n.body)) >= 0.8))) same = p;
-      } else if (!opposite && (byId || (topic.size > 0 && jaccard(topic, topicSet(fact)) >= 0.8))) {
+      } else if (!opposite && (newValue || byId || (topic.size > 0 && jaccard(topic, topicSet(fact)) >= 0.8))) {
         opposite = p;
       }
     }

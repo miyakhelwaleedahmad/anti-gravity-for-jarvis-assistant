@@ -231,6 +231,7 @@ function parseMemoryResult(result: string): { origin: string; fact: string }[] |
  * other notes are counted, and said only when nothing else was found, as not
  * checked. The search returns the closest facts, whether or not they answer
  * the question, so the reply says where they are from: "In my memory".
+ * What was true before is said as such, with the day it ended.
  * null when the text is not a search_memory result (an error is spoken as it is).
  */
 export function describeMemoryResult(...results: string[]): string | null {
@@ -249,7 +250,9 @@ export function describeMemoryResult(...results: string[]): string | null {
     // A fact changed by a similar later one: "A (Update: B)" (memoryManager).
     const parts = fact.split(/ \(Update: /).map((p, i) => (i ? p.replace(/\)$/, '') : p).trim());
     const said = parts.map(sayRelation);
-    if (!origin.startsWith('from research') && (origin === 'from you' || said[0])) facts.push(parts.map((p, i) => said[i] ?? p).join(', later: '));
+    const until = /^before: .* until (\d{4}-\d\d-\d\d)$/.exec(origin)?.[1];
+    if (until) facts.push(`until ${until}: ${parts.map((p, i) => said[i] ?? p).join(', later: ')}`);
+    else if (!origin.startsWith('from research') && (origin === 'from you' || said[0])) facts.push(parts.map((p, i) => said[i] ?? p).join(', later: '));
     else notes.push(fact);
   }
 
