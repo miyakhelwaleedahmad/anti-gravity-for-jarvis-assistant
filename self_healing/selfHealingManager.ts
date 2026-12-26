@@ -24,7 +24,6 @@ import { classifyFailure } from "./failureClassifier.js";
 import { planRecovery } from "./recoveryPlanner.js";
 import { repairExecutor } from "./repairExecutor.js";
 import { fallbackRouter } from "./fallbackRouter.js";
-import { nodeBridge } from "../bridge/nodeBridge.js";
 import { pipelineRegistry } from "./pipelineRegistry.js";
 import { groqProvider } from "../bridge/groqProvider.js";
 import { memoryManager } from "../memory/memoryManager.js";
@@ -310,9 +309,9 @@ export class SelfHealingManager extends EventEmitter {
       repairExecutor.circuitBreak(label);
       // Phase 8: record circuit break in analytics + alert
       failureAnalytics.record(label, 'circuit_break', `Disabled after ${recent} restarts within ${minutes} min`);
-      alertManager.critical(label, `Module "${label}" circuit-broken after ${recent} crashes within ${minutes} min`, 'SelfHealingManager');
+      alertManager.critical(label, `Module "${label}" circuit-broken after ${recent} crashes within ${minutes} min`, 'SelfHealingManager', false);
       console.error(`[SelfHeal] 🔴 Circuit breaker: ${label} crashed ${recent} times within ${minutes} min. DISABLED.`);
-      nodeBridge.speakToClients(`Sir, my ${label} module has failed repeatedly and has been disabled.`);
+      alertManager.announce(`Sir, my ${label} module has failed repeatedly and has been disabled.`);
       return false;
     }
     return true;
@@ -400,16 +399,16 @@ export class SelfHealingManager extends EventEmitter {
     // Phase 8: Record to analytics
     failureAnalytics.record(failure.module, 'failure', `${failure.type}: ${failure.message ?? ''}`);
 
-    // Phase 8: Raise an alert
-    const alertSeverity = failure.severity === 'critical' ? 'critical' : 'warning';
-    alertManager.raise(alertSeverity, failure.module, `${failure.type} detected in ${failure.module}`, 'SelfHealingManager');
-
     const entry = [...this.processes.values()].find(
       (p) => p.name.toLowerCase() === failure.module.toLowerCase()
     );
     const currentRestarts = entry ? this.recentRestarts(entry) : 0;
 
     const plan = planRecovery(failure, currentRestarts + 1, this.MAX_RESTARTS);
+
+    // Phase 8: Raise an alert. Not spoken when the plan says it in its own words (below).
+    const alertSeverity = failure.severity === 'critical' ? 'critical' : 'warning';
+    alertManager.raise(alertSeverity, failure.module, `${failure.type} detected in ${failure.module}`, 'SelfHealingManager', !plan.notify);
 
     for (const action of plan.actions) {
       if (action.kind === "restart_process") {
@@ -433,7 +432,7 @@ export class SelfHealingManager extends EventEmitter {
     }
 
     if (plan.notify) {
-      nodeBridge.speakToClients(
+      alertManager.announce(
         `Sir, I have detected and am recovering from a ${failure.type} in my ${failure.module} system.`
       );
     }

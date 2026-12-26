@@ -11,9 +11,12 @@
  *     console.error for CRITICAL; only CRITICAL+WARNING fire voice alerts
  *   - Alert history: last 200 alerts kept in memory for digest/reporting
  *   - Voice delivery: integrates with nodeBridge.speakToClients() for
- *     human-audible critical alerts (debounced to 1 per 30s)
+ *     human-audible critical alerts (debounced to 1 per 30s). They wait until
+ *     JARVIS is quiet, one after the other, and the same one is spoken at most
+ *     once an hour
  *
- * Alert keys follow the pattern: `${severity}::${pipeline}::${message_hash}`
+ * Alert keys follow the pattern: `${severity}::${pipeline}::${message}`, with
+ * every number as "#": "lag 1234ms" and "lag 1250ms" are the same alert.
  */
 
 import { EventEmitter } from 'events';
@@ -21,6 +24,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { canonicalPipeline, pipelineLabel } from './pipelineRegistry.js';
+import { conversationBus } from '../core/conversationBus.js';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -30,6 +34,8 @@ const ALERT_LOG_PATH = path.join(dataRoot(path.resolve(__dirname, '..')), 'data'
 
 const COOLDOWN_MS        = 5 * 60 * 1000;  // 5 min cooldown per unique alert key
 const VOICE_COOLDOWN_MS  = 30_000;          // 30s between any two voice alerts
+const VOICE_REPEAT_MS    = 60 * 60 * 1000;  // the same one is not spoken again for an hour
+const VOICE_WAIT_MS      = 5 * 60 * 1000;   // one that could not be spoken for this long is only shown
 
 /**
  * The lowest severity that is spoken (JARVIS_VOICE_ALERT_LEVEL: critical,
@@ -74,6 +80,10 @@ export class AlertManager extends EventEmitter {
   private history: Alert[] = [];
   /** Last time voice alert was delivered */
   private lastVoiceAlertAt = 0;
+  /** When each text was last given to the voice, by its key */
+  private spokenAt = new Map<string, number>();
+  /** What waits until JARVIS is quiet, oldest first */
+  private waiting: { text: string; at: number }[] = [];
 
   // Lazy import of nodeBridge to avoid circular dependencies
   private _bridge: { speakToClients(msg: string): void } | null = null;
@@ -97,7 +107,9 @@ export class AlertManager extends EventEmitter {
     severity: AlertSeverity,
     pipeline: string,
     message: string,
-    source = 'unknown'
+    source = 'unknown',
+    /** false: the caller says it in its own words (announce) */
+    voice = true,
   ): Alert {
     pipeline = canonicalPipeline(pipeline); // old names (brain_to_groq, groq_to_memory) still accepted
     const key      = this._key(severity, pipeline, message);
@@ -144,7 +156,7 @@ export class AlertManager extends EventEmitter {
     this._appendLog(alert);
 
     // Voice delivery for critical alerts by default (rate-limited to 1 per 30s)
-    if (spoken(severity) && (now - this.lastVoiceAlertAt) > VOICE_COOLDOWN_MS) {
+    if (voice && spoken(severity) && (now - this.lastVoiceAlertAt) > VOICE_COOLDOWN_MS) {
       this._deliverVoice(alert, message);
     }
 
@@ -162,8 +174,22 @@ export class AlertManager extends EventEmitter {
   }
 
   /** Convenience: raise a CRITICAL alert */
-  critical(pipeline: string, message: string, source?: string): Alert {
-    return this.raise('critical', pipeline, message, source);
+  critical(pipeline: string, message: string, source?: string, voice = true): Alert {
+    return this.raise('critical', pipeline, message, source, voice);
+  }
+
+  /**
+   * Says something the owner did not ask for: when JARVIS is quiet, and not
+   * the same again within an hour.
+   */
+  announce(text: string): boolean {
+    const key = AlertManager.sameText(text);
+    const now = Date.now();
+    if (now - (this.spokenAt.get(key) ?? 0) < VOICE_REPEAT_MS) return false;
+    this.spokenAt.set(key, now);
+    this.waiting.push({ text, at: now });
+    this.speakNext();
+    return true;
   }
 
   // ── History & Reporting ───────────────────────────────────────────────────
@@ -193,14 +219,30 @@ export class AlertManager extends EventEmitter {
   }
 
   /** Clear all cooldowns (for testing) */
-  resetCooldowns(): void { this.cooldowns.clear(); }
+  resetCooldowns(): void { this.cooldowns.clear(); this.spokenAt.clear(); }
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
   private _key(severity: AlertSeverity, pipeline: string, message: string): string {
     // Stable key: severity + pipeline + first 60 chars of message
-    return `${severity}::${pipeline}::${message.slice(0, 60).replace(/\s+/g, '_')}`;
+    return `${severity}::${pipeline}::${AlertManager.sameText(message).slice(0, 60).replace(/\s+/g, '_')}`;
   }
+
+  /** The text without its numbers. */
+  private static sameText(text: string): string {
+    return text.replace(/\d+(?:[.,]\d+)*/g, '#');
+  }
+
+  /** The next text that waits, if JARVIS is quiet; else when it is. One at a time. */
+  private speakNext = (): void => {
+    this.waiting = this.waiting.filter((w) => Date.now() - w.at <= VOICE_WAIT_MS);
+    if (this.waiting.length === 0) return;
+    if (conversationBus.isIdle) {
+      const { text } = this.waiting.shift()!;
+      void this._speak(text);
+    }
+    if (this.waiting.length > 0) conversationBus.onceIdle(this.speakNext);
+  };
 
   private _appendHistory(alert: Alert): void {
     this.history.push(alert);
@@ -214,10 +256,16 @@ export class AlertManager extends EventEmitter {
     fs.appendFile(ALERT_LOG_PATH, line, { encoding: 'utf8' }, () => { /* non-fatal */ });
   }
 
-  private async _deliverVoice(alert: Alert, message: string): Promise<void> {
+  private _deliverVoice(alert: Alert, message: string): void {
+    const text = alert.severity === 'critical'
+      ? `Sir, a critical failure has been detected in my ${pipelineLabel(alert.pipeline)} system. ${message}`
+      : `Sir, I've detected a warning in my ${pipelineLabel(alert.pipeline)} system.`;
+    if (!this.announce(text)) return;
     this.lastVoiceAlertAt = Date.now();
     alert.voiceDelivered = true;
+  }
 
+  private async _speak(text: string): Promise<void> {
     // Lazy-load nodeBridge to avoid circular import
     if (!this._bridge) {
       try {
@@ -225,13 +273,8 @@ export class AlertManager extends EventEmitter {
         this._bridge = mod.nodeBridge;
       } catch { return; }
     }
-
-    const voiceMsg = alert.severity === 'critical'
-      ? `Sir, a critical failure has been detected in my ${pipelineLabel(alert.pipeline)} system. ${message}`
-      : `Sir, I've detected a warning in my ${pipelineLabel(alert.pipeline)} system.`;
-
     try {
-      this._bridge!.speakToClients(voiceMsg);
+      this._bridge!.speakToClients(text);
     } catch { /* non-fatal */ }
   }
 }

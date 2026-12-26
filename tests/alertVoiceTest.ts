@@ -39,6 +39,7 @@ alertManager.on('alert', (a: { severity: string }) => emitted.push(a.severity));
 let n = 0;
 async function raise(severity: 'warning' | 'critical'): Promise<boolean> {
   am.lastVoiceAlertAt = 0;              // not held back by the 30 s voice cooldown
+  am.resetCooldowns();                  // nor as the same alert again (another number is the same alert, quietWarningsTest)
   const before = said.length;
   alertManager.raise(severity, 'resource::gc_pause', `GC pause ${130 + n++}ms`, 'test');
   await tick();
