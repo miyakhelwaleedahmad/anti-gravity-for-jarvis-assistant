@@ -9,6 +9,8 @@ This file only points the way. The rules live in `ai_workflows/`.
 3. Where each fact lives: `ai_workflows/_config/SOURCES_OF_TRUTH.md`.
    What to load: `ai_workflows/_config/CONTEXT_LOADING_RULES.md` (never the
    whole `_config/` folder, never a file named for a token, password or key).
+4. What the owner wants next: `docs/implementation/JARVIS_NEXT_FEATURES.md`.
+   Remind the owner of its first open line when a piece of work is finished.
 
 Always:
 - No destructive cleanup (`git clean`, `git reset --hard`, `git checkout -- .`),

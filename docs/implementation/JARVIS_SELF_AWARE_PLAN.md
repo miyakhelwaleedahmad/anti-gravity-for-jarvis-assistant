@@ -191,7 +191,7 @@ whether it really helped. The owner approves and merges; JARVIS never does.
 ## Phase 9. Final check
 
 Full tests, owner's test, report with pass / fail / not tested, then delete
-this file.
+this file. Next is `JARVIS_NEXT_FEATURES.md`: remind the owner of it.
 
 ---
 

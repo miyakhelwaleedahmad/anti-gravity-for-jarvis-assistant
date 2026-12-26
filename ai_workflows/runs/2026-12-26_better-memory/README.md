@@ -29,6 +29,7 @@
 | Check | Result |
 |---|---|
 | `tests/factRulesTest.ts` (40 questions), `tests/betterMemoryTest.ts`, `tests/pastTasksTest.ts` (all new) | pass on Linux |
+| The whole test suite | 368 passed, 0 failed; 2 voice tests could not run here (they need a Python with pygame) |
 | The owner's PC | **not run yet** |
 
 ## Known limits
