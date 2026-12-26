@@ -45,18 +45,25 @@ where the suit shows the world outside with boxes around things and says
 | 5.5 | Recognising the owner's face; the face data stays on the PC | open |
 | 5.6 | The phone as a moving camera: the owner walks and points, the boxes are in the picture | open, after feature 3 |
 
-**The look the owner wants** (from a video of film scenes, 2026-12-26), for the
-camera view and for the JARVIS window. Drawn as an example, not a real camera
-picture: [camera-view-idea.jpg](camera-view-idea.jpg). It is our own drawing in
-that style: no pictures, names or logos from the films.
+**The look the owner wants** (from a video of film scenes, 2026-12-26: "it
+should be same as the movie"), for the camera view and for the JARVIS window:
+[look/camera.jpg](look/camera.jpg), [look/screen.jpg](look/screen.jpg). These
+are drawings; the room and the values are invented. `look/example.html` holds
+the exact shapes, colours and times of the moving example (it needs a picture
+of the room, made by `look/example-room.html`, three.js and two fonts). It is
+our own drawing in that style: no pictures, names or logos from the films.
 
-1. The picture fills the screen; thin, glowing, ice-blue lines lie on top.
-2. A small seeker jumps from thing to thing; each found thing gets corner marks and a name.
-3. The thing asked for: a big ring closes on it and locks, the other marks grow dim, a bent line
-   grows out of the ring, a card opens, its text is typed, and a wire model turns in it.
-4. At the edges: a ruler for left and right, one for near and far, the core at the bottom left,
-   five small round instruments at the bottom, the list of what is seen at the top right.
-5. Red is for warnings only. Every line and number shows something real; nothing is there only to look busy.
+1. Thin, glowing, ice-blue and white lines lie over the picture or the dark window.
+2. An iris of light jumps from thing to thing; the outline of a found thing lights up, and it gets a small tag.
+3. The thing asked for: a big ring of frosted glass closes on it, its iris opens and it locks; the others grow dim;
+   a bent line grows out, a card opens, its text is typed, and a wire model turns in it.
+4. At the edges: a curved ruler for left and right, green and red numbers for the distance, the sound level,
+   round instruments half under the lower edge, the list of what is seen. The core is in the middle of the
+   window and moves to the corner when the camera opens. Bars stay level when the picture tilts.
+5. Red is for warnings and scales. Every line and number shows something real; nothing is there only to look busy.
+
+A detection model gives boxes, not outlines: the glowing outline needs a second step, first only for the thing
+asked for. Distance from one camera is an estimate and is shown as one.
 
 The camera is off until the owner asks, and the window shows plainly while it
 is on. Before step 5.3, measure how many pictures a second the owner's PC can
