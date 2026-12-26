@@ -171,11 +171,13 @@ export class SystemStateObserver {
   }
 
   getState(): any {
-    // How old the service check is, so it is never read as current when it is not.
+    // How old the window list and the service check are, so they are never read as current when they are not.
+    const readAt = this.state.windowsReadAt;
+    const windows = typeof readAt === 'number' ? { windowsAgeSeconds: Math.max(0, Math.round((Date.now() - readAt) / 1000)) } : {};
     const checkedAt = this.state.jarvisServices?.checkedAt;
-    if (typeof checkedAt !== 'string') return { ...this.state };
+    if (typeof checkedAt !== 'string') return { ...this.state, ...windows };
     const ageSeconds = Math.max(0, Math.round((Date.now() - Date.parse(checkedAt)) / 100) / 10);
-    return { ...this.state, jarvisServices: { ...this.state.jarvisServices, ageSeconds } };
+    return { ...this.state, ...windows, jarvisServices: { ...this.state.jarvisServices, ageSeconds } };
   }
 
   private schedule(task: () => Promise<void>, intervalMs: number): void {
@@ -198,7 +200,8 @@ export class SystemStateObserver {
       // A background snapshot: the last state is fine while PowerShell is busy.
       const windowsData = await getWindowsState({ allowStale: true });
       // Also the world state's apps part: a request then needs no new read.
-      worldState.set('apps', windowsData, 'systemStateObserver');
+      worldState.set('apps', windowsData, 'systemStateObserver', windowsData.readAt);
+      this.state.windowsReadAt = windowsData.readAt;
       
       const activeWindowChanged = JSON.stringify(this.state.activeWindow) !== JSON.stringify(windowsData.activeWindow);
       const openAppsChanged = JSON.stringify(this.state.openApps) !== JSON.stringify(windowsData.openApps);

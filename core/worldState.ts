@@ -42,7 +42,8 @@ export const MAX_AGE_MS: Readonly<Record<ObservedSection, number>> = {
   development: 60_000,
 };
 
-export type SectionReader = () => Promise<{ data: unknown; source: string }>;
+/** `observedAt`: when the data was really read, if that was not just now. */
+export type SectionReader = () => Promise<{ data: unknown; source: string; observedAt?: number }>;
 
 /** How each part is read: the P6 probes and the existing perception. */
 const READERS: Record<ObservedSection, SectionReader> = {
@@ -52,7 +53,8 @@ const READERS: Record<ObservedSection, SectionReader> = {
   },
   apps: async () => {
     const { getWindowsState } = await import('../perception/windowsState.js');
-    return { data: await getWindowsState({ allowStale: true }), source: 'windowsState' };
+    const data = await getWindowsState({ allowStale: true });
+    return { data, source: 'windowsState', ...(data.readAt ? { observedAt: data.readAt } : {}) };
   },
   browser: async () => {
     const { getChromeState } = await import('../perception/chromeState.js');
@@ -120,7 +122,7 @@ export class WorldState {
       const running = this.inflight.get(name);
       if (running) return running;
       const read = this.readers[name]()
-        .then(({ data, source }) => this.set(name, data, source))
+        .then(({ data, source, observedAt }) => this.set(name, data, source, observedAt))
         .catch((err: unknown) => {
           console.warn(`[WorldState] Reading ${name} failed: ${err instanceof Error ? err.message : String(err)}`);
         })

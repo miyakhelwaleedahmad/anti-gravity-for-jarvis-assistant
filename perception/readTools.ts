@@ -27,9 +27,14 @@ export function readFailure(error: string, spoken: string): string {
   return JSON.stringify({ success: false, error, spoken });
 }
 
-/** Why the window list is unknown, as a read tool's failure; undefined when it was read. */
-export function windowsFailure(state: { windowsUnavailable?: unknown }): string | undefined {
-  const why = typeof state.windowsUnavailable === 'string' ? state.windowsUnavailable : '';
+/** An older window list is not given as an answer to "what is open?". It is read every few seconds. */
+const WINDOWS_TOO_OLD_S = 60;
+
+/** Why the window list is unknown, as a read tool's failure; undefined when it was read, and not long ago. */
+export function windowsFailure(state: { windowsUnavailable?: unknown; windowsAgeSeconds?: unknown }): string | undefined {
+  const age = typeof state.windowsAgeSeconds === 'number' ? state.windowsAgeSeconds : 0;
+  const why = typeof state.windowsUnavailable === 'string' && state.windowsUnavailable ? state.windowsUnavailable
+    : age > WINDOWS_TOO_OLD_S ? `they were last read ${age} s ago, and PowerShell has not answered since` : '';
   return why ? readFailure(`The open windows could not be read: ${why}`, WINDOWS_UNREADABLE_SPOKEN) : undefined;
 }
 
