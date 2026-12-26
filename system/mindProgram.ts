@@ -9,15 +9,18 @@
  * time, and ends by itself a minute after JARVIS is gone.
  */
 
-import { placesOf, startOwnProgram, type StartOptions } from './ownProgram.js';
+import { placesOf, startOwnProgram, switchedOn, type StartOptions } from './ownProgram.js';
 
 export const MIND_PROGRAMS = placesOf('jarvis-mind.exe');
 
-/** Whether the layer was started. Never throws. JARVIS_MIND=off keeps it off. */
+/**
+ * Whether the layer was started. Never throws. JARVIS_MIND=off keeps it off;
+ * JARVIS_EYES=off keeps only its eyes closed (core/scene.ts).
+ */
 export function startMind(o: StartOptions): boolean {
   return startOwnProgram({
     places: MIND_PROGRAMS,
-    args: [],
+    args: switchedOn('JARVIS_EYES', o.env) ? ['--eyes'] : [],
     offSwitch: 'JARVIS_MIND',
     missing: '[Mind] No self-aware layer: interface\\dist\\jarvis-mind.exe is not there (see interface/README.md).',
     failed: '[Mind] The self-aware layer did not start',

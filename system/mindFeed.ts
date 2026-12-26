@@ -8,9 +8,11 @@
  *
  *   out  GET  /api/mind/facts    what was observed about JARVIS's own parts and tools
  *   in   POST /api/mind/picture  what the layer concludes from it
+ *   in   POST /api/mind/scene    what is going on at the PC (core/scene.ts)
  *
  * Only names of JARVIS's own tools, fixed words, numbers and times go either
- * way: no request, no argument, no reply, no file name, no error text. So
+ * way, and the plain name of the program in front comes in: no request, no
+ * argument, no reply, no window title, no error text. So
  * nothing private leaves JARVIS here, and nothing the layer sends can be read
  * as an instruction. What it concludes is said and shown (core/selfPicture.ts);
  * nothing is allowed or refused because of it.
@@ -20,6 +22,7 @@
  */
 
 import { randomUUID } from 'crypto';
+import type { Scene } from '../core/scene.js';
 import { isToolFault, type LedgerOutcome, type LedgerPipeline, type LedgerStatus } from '../monitoring/healthLedger.js';
 
 /** Raised when the meaning of a field changes; the layer checks it. */
@@ -32,6 +35,8 @@ const LOOK_MS = 1_000;
 /** A picture the layer did not renew is not shown any more. */
 export const PICTURE_KEPT_MS = 90_000;
 const MAX_TOOLS = 400;
+/** The name of a program: letters, digits and a few signs. */
+const PROGRAM_NAME = /^[\p{L}\p{N} ._+-]{1,40}$/u;
 
 export const MIND_PARTS = {
   wake_to_stt: 'wake_word',
@@ -114,6 +119,7 @@ export class MindFeed {
   private waiting: (() => void) | undefined;
   private gather: NodeJS.Timeout | undefined;
   private received: { picture: MindPicture; at: number } | undefined;
+  private seenAtPc: Scene | undefined;
   private readonly unsubscribe: () => void;
   private closed = false;
 
@@ -181,12 +187,31 @@ export class MindFeed {
     return r && now - r.at <= PICTURE_KEPT_MS ? { ...r.picture, at: r.at } : undefined;
   }
 
+  /** Takes what the layer sees at the PC, or says why not. */
+  acceptScene(body: unknown): string | undefined {
+    const b = body as Record<string, unknown> | null;
+    if (b?.['v'] !== MIND_VERSION) return 'another version';
+    const { app, private: hidden, owner, fullScreen } = b;
+    if (app !== null && !(typeof app === 'string' && PROGRAM_NAME.test(app))) return 'not a program name';
+    if (owner !== 'here' && owner !== 'away' && owner !== 'locked') return 'not a scene';
+    if (typeof hidden !== 'boolean' || typeof fullScreen !== 'boolean') return 'not a scene';
+    this.seenAtPc = { app, private: hidden, owner, fullScreen, at: Date.now() };
+    return undefined;
+  }
+
+  /** What the layer sees at the PC, while it is fresh. */
+  scene(now = Date.now()): Scene | undefined {
+    const s = this.seenAtPc;
+    return s && now - s.at <= PICTURE_KEPT_MS ? s : undefined;
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
     this.unsubscribe();
     clearTimeout(this.gather);
     this.received = undefined;
+    this.seenAtPc = undefined;
     this.waiting?.();
   }
 

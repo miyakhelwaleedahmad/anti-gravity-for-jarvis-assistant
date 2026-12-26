@@ -91,7 +91,15 @@ fn every_screen_shows_its_data_wide_and_narrow() {
         (Screen::Browser, &["JARVIS's Chrome", "The page did not load"]),
         (
             Screen::Pc,
-            &["Refused", "You asked: delete everything", "Open app notepad"],
+            &[
+                "Refused",
+                "You asked: delete everything",
+                "Open app notepad",
+                "Program in front",
+                "chrome",
+                "At the PC",
+                "does not speak up",
+            ],
         ),
         (Screen::Memory, &["User is a vegetarian", "3 saved facts"]),
         (
@@ -156,6 +164,7 @@ fn nothing_known_is_said_and_not_invented() {
         (Screen::Tasks, "No task since this window first connected."),
         (Screen::Health, "Not measured yet."),
         (Screen::Health, "The self-aware layer is not running."),
+        (Screen::Pc, "or its eyes are closed."),
         (Screen::Models, "Unknown: no price is set"),
         (Screen::Memory, "JARVIS has saved no facts yet."),
         (Screen::Goals, "No background goals"),

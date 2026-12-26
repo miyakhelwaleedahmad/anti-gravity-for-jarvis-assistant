@@ -53,12 +53,14 @@ put(path.join(repo, MIND_PROGRAMS[0]));
 put(path.join(repo, INTERFACE_PROGRAMS[0]));
 ok('its own program is started, once', run() === true && started.length === 1 && started[0]!.program === path.join(repo, 'interface', 'dist', 'jarvis-mind.exe'), started[0]?.program);
 const s = started[0]!;
-ok('no shell, on its own, no window', s.options.shell === false && s.options.detached === true && s.options.stdio === 'ignore' && s.args.length === 0);
+ok('no shell, on its own, no window', s.options.shell === false && s.options.detached === true && s.options.stdio === 'ignore');
+ok('its eyes are open', s.args.join() === '--eyes', s.args.join());
 ok('no key and no token', !JSON.stringify([s.args, s.options]).includes('secret-'), JSON.stringify(s.options.env));
 ok('the port and the data folder', s.options.env.JARVIS_CONTROL_CENTER_PORT === '7790' && s.options.env.JARVIS_DATA_ROOT === 'D:\\data');
 
 console.log('\n--- 2. When it stays off ---');
 ok('JARVIS_MIND=off', run({ env: { ...env, JARVIS_MIND: 'off' } }) === false && started.length === 0);
+ok('JARVIS_EYES=off: it runs with closed eyes', run({ env: { ...env, JARVIS_EYES: 'off' } }) === true && started[0]!.args.length === 0, started[0]?.args.join());
 ok('…and the window still opens', run({ env: { ...env, JARVIS_MIND: 'off' } }, openInterfaceWindow) === true);
 ok('without the window it still runs', run({ env: { ...env, JARVIS_INTERFACE: 'off' } }) === true);
 ok('not on Linux or macOS', run({ platform: 'linux' }) === false && run({ platform: 'darwin' }) === false && started.length === 0);

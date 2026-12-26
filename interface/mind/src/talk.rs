@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_link::http;
 use jarvis_link::place::secret;
+use serde::Serialize;
 
 use crate::facts::{Facts, Picture, VERSION};
 use crate::keep;
@@ -45,16 +46,16 @@ pub enum End {
     OtherVersion,
 }
 
-enum Trouble {
+pub(crate) enum Trouble {
     /// Try again after a pause.
     Later,
     End(End),
 }
 
-struct Talk {
-    agent: ureq::Agent,
-    base: String,
-    key: String,
+pub(crate) struct Talk {
+    pub agent: ureq::Agent,
+    pub base: String,
+    pub key: String,
 }
 
 impl Talk {
@@ -79,11 +80,12 @@ impl Talk {
         }
     }
 
-    fn send(&self, picture: &Picture) -> Result<(), Trouble> {
-        let body = serde_json::to_string(picture).map_err(|_| Trouble::Later)?;
+    /// `what`: "picture" or "scene".
+    pub fn send(&self, what: &str, message: &impl Serialize) -> Result<(), Trouble> {
+        let body = serde_json::to_string(message).map_err(|_| Trouble::Later)?;
         let answer = self
             .agent
-            .post(format!("{}/api/mind/picture", self.base))
+            .post(format!("{}/api/mind/{what}", self.base))
             .header("Authorization", &format!("Bearer {}", self.key))
             .header("Content-Type", "application/json")
             .send(body)
@@ -149,7 +151,7 @@ fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heard: &mut I
             .as_ref()
             .is_none_or(|(last, at)| *last != picture || at.elapsed() >= limits.renew)
         {
-            if let Err(trouble) = talk.send(&picture) {
+            if let Err(trouble) = talk.send("picture", &picture) {
                 return trouble;
             }
             sent = Some((picture, Instant::now()));

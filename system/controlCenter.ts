@@ -32,6 +32,7 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { knowScene } from '../core/scene.js';
 import { knowSelfPicture } from '../core/selfPicture.js';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { redact, redactDeep } from '../security/redactor.js';
@@ -245,7 +246,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     return { after: number('after', Number.MAX_SAFE_INTEGER), wait: number('wait', maxWait), gone: gone.signal };
   };
 
-  /** The self-aware layer: its own key, two addresses, nothing else. */
+  /** The self-aware layer: its own key, three addresses, nothing else. */
   const answerMind = async (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => {
     // A program on this PC names no origin; a web page always does.
     if (req.headers.origin !== undefined) return send(res, 403, { error: 'Not for web pages.' });
@@ -253,7 +254,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     if (!mindKey || !given || !sameSecret(given, mindKey)) return send(res, 401, { error: 'Wrong key.' });
     const feedOf = async () => {
       mind ??= (opts.mind ?? (async () => new MindFeed(await jarvisMindSources())))()
-        .then((m) => { knowSelfPicture(() => m.picture()); return m; })
+        .then((m) => { knowSelfPicture(() => m.picture()); knowScene(() => m.scene()); return m; })
         .catch((err) => { mind = undefined; throw err; });
       return mind;
     };
@@ -262,8 +263,10 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
       const facts = await (await feedOf()).facts(after, wait, gone);
       return gone.aborted ? undefined : send(res, 200, facts);
     }
-    if (req.method === 'POST' && url.pathname === '/api/mind/picture') {
-      const problem = (await feedOf()).accept(await readJson(req, MAX_PICTURE_BYTES));
+    if (req.method === 'POST' && (url.pathname === '/api/mind/picture' || url.pathname === '/api/mind/scene')) {
+      const to = await feedOf();
+      const body = await readJson(req, MAX_PICTURE_BYTES);
+      const problem = url.pathname === '/api/mind/scene' ? to.acceptScene(body) : to.accept(body);
       return problem ? send(res, 400, { error: `Not taken: ${problem}.` }) : send(res, 200, { ok: true });
     }
     return send(res, 404, { error: 'Not found.' });
@@ -403,7 +406,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     port,
     close: async () => {
       sessions.clear();
-      if (mind) knowSelfPicture(undefined);
+      if (mind) { knowSelfPicture(undefined); knowScene(undefined); }
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
       for (const part of [feed, views, mind]) if (part) await part.then((p) => p.close(), () => { /* it never started */ });
       server.closeAllConnections?.();

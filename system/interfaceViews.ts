@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { scene } from '../core/scene.js';
 import { PART_NAMES, selfPicture, toolsKnown, type SelfPicture } from '../core/selfPicture.js';
 import { dataRoot } from '../core/workspaceRoot.js';
 
@@ -203,6 +204,7 @@ export async function jarvisViews(): Promise<ViewSet> {
 
     pc: async () => ({
       permission: permission(),
+      seen: scene() ?? null,
       actions: (await lastJsonLines(path.join(dataRoot(process.cwd()), 'logs', 'jarvis-actions.jsonl'), 60))
         .filter((e) => typeof e['action'] === 'string').slice(0, 40)
         .map((e) => ({
