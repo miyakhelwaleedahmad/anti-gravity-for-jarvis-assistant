@@ -108,6 +108,7 @@ fn quick() -> Limits {
         renew: Duration::from_secs(30),
         pause: Duration::from_millis(20),
         gone: Duration::from_millis(300),
+        keep: Duration::ZERO,
     }
 }
 
@@ -217,6 +218,29 @@ fn a_wrong_or_missing_key_is_read_again_and_not_tried_for_ever() {
     assert_eq!(running.join().unwrap(), End::JarvisGone);
     let s = script.lock().unwrap();
     assert_eq!(s.pictures.len(), 1, "it found the right key when it was there");
+}
+
+#[test]
+fn what_it_counted_is_there_after_it_was_started_again() {
+    let folder = Folder::new("kept");
+    folder.set_key(KEY);
+    let again = |answers: Vec<(u16, String)>| {
+        let script = Arc::new(Mutex::new(Script {
+            facts: answers.into(),
+            ..Script::default()
+        }));
+        let port = server(&script);
+        follow(&folder.data(), port, &quick());
+        let s = script.lock().unwrap();
+        s.pictures.last().unwrap()["tools"][0]["ok"].as_u64().unwrap()
+    };
+    assert_eq!(again(vec![facts("a", 1, 3)]), 3);
+    assert_eq!(
+        again(vec![facts("a", 5, 4)]),
+        4,
+        "JARVIS still runs: its counts are not added twice"
+    );
+    assert_eq!(again(vec![facts("b", 1, 1)]), 5, "another run of JARVIS");
 }
 
 #[test]

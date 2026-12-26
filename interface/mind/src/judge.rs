@@ -1,20 +1,23 @@
 //! From what was observed to what may be said. Fixed rules, no model, and no
 //! percentage: only counted results.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
 
 use crate::facts::{Facts, Part, PartId, PartPicture, Picture, Standing, State, Tool, ToolPicture, VERSION};
 
 /// A tool that worked longer ago than this "worked before".
 const FRESH_MS: u64 = 24 * 3600 * 1000;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Count {
     ok: u64,
     failed: u64,
+    failures_in_row: u64,
 }
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Kept {
     /// From JARVIS's earlier runs.
     before: Count,
@@ -22,12 +25,29 @@ struct Kept {
     last_ok_at: Option<u64>,
 }
 
-/// What is remembered while this program runs, also when JARVIS restarts.
-#[derive(Default)]
+/// What is remembered, also when JARVIS or this program restarts (`keep.rs`):
+/// names of tools and parts, numbers and times.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Mind {
     boot: String,
-    tools: HashMap<String, Kept>,
-    worked: HashSet<PartId>,
+    tools: BTreeMap<String, Kept>,
+    worked: BTreeSet<PartId>,
+}
+
+impl Kept {
+    fn total(&self) -> Count {
+        let Self { before, this_run, .. } = self;
+        Count {
+            ok: before.ok.saturating_add(this_run.ok),
+            failed: before.failed.saturating_add(this_run.failed),
+            // Failures go on over a restart until the tool works again.
+            failures_in_row: if this_run.ok > 0 {
+                this_run.failures_in_row
+            } else {
+                before.failures_in_row.saturating_add(this_run.failures_in_row)
+            },
+        }
+    }
 }
 
 impl Mind {
@@ -35,8 +55,7 @@ impl Mind {
         if self.boot != facts.boot {
             self.boot.clone_from(&facts.boot);
             for kept in self.tools.values_mut() {
-                kept.before.ok += kept.this_run.ok;
-                kept.before.failed += kept.this_run.failed;
+                kept.before = kept.total();
                 kept.this_run = Count::default();
             }
         }
@@ -68,20 +87,22 @@ impl Mind {
         kept.this_run = Count {
             ok: t.ok,
             failed: t.failed,
+            failures_in_row: t.failures_in_row,
         };
         kept.last_ok_at = t.last_ok_at.or(kept.last_ok_at);
-        let ok = kept.before.ok + t.ok;
-        let failed = kept.before.failed + t.failed;
+        let Count {
+            ok,
+            failed,
+            failures_in_row,
+        } = kept.total();
         let fresh = kept.last_ok_at.is_some_and(|at| now.saturating_sub(at) <= FRESH_MS);
-        let standing = match t.failures_in_row {
+        let standing = match failures_in_row {
             _ if t.off => Standing::Off,
             // One failure of a tool that has worked is no proof that it is broken.
             1 if ok > 0 => Standing::WorkedBefore,
             1.. => Standing::Fails,
             0 if ok > 0 && fresh => Standing::Works,
             0 if ok > 0 => Standing::WorkedBefore,
-            // It failed in an earlier run, and was not tried since.
-            0 if failed > 0 => Standing::Fails,
             0 => Standing::NeverTried,
         };
         ToolPicture {

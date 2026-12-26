@@ -200,9 +200,9 @@ this file.
 | # | Question | Recommended | Needed for |
 |---|---|---|---|
 | 1 | Which store is the authority for facts: LowDB or Obsidian? | LowDB, with Obsidian as the readable copy | phase 7 |
-| 2 | May JARVIS know the names of the programs you use? Titles only for apps you choose? | Yes, as in phase 3 | phase 3 |
+| 2 | May JARVIS know the names of the programs you use? Titles only for apps you choose? | **Yes: names (owner, 2026-12-26).** No titles until the owner names apps | phase 3 |
 | 3 | How many unasked messages a day, and which quiet hours? | 3, and 22:00 to 08:00 | phase 6 |
-| 4 | May "what I learned about myself" be saved on disk (counts only)? | Yes | phase 2 |
+| 4 | May "what I learned about myself" be saved on disk (counts only)? | **Yes (owner, 2026-12-26)** | phase 2 |
 
 ---
 
@@ -222,3 +222,5 @@ this file.
 | 2026-12-26 | 2.1 | The connector is built and tested on the cloud machine (run record `2026-12-26_mind-connector`). Nothing uses it before 2.2 |
 | 2026-12-26 | 2.2 | `jarvis-mind` is built and tested on the cloud machine (run record `2026-12-26_mind-program`). It keeps its counts in memory until question 4 of part D is answered. **Waiting for the owner's PC** |
 | 2026-12-26 | 2.3 | "Check yourself", "what can you do?" and the window use the picture (run record `2026-12-26_self-picture-shown`). **Phase 2 is built; it is done only after the owner's PC check** |
+| 2026-12-26 | 1, 2 | **The owner's PC check passed** (six steps; what was not seen yet is listed in run record `2026-12-26_mind-remembers`). Phases 1 and 2 are done |
+| 2026-12-26 | 3.1 | The counts are kept on disk; built and tested on the cloud machine (run record `2026-12-26_mind-remembers`). **Waiting for the owner's PC** |

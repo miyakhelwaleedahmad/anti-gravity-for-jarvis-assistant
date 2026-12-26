@@ -8,7 +8,7 @@ use jarvis_link::http;
 use jarvis_link::place::secret;
 
 use crate::facts::{Facts, Picture, VERSION};
-use crate::judge::Mind;
+use crate::keep;
 
 /// How long JARVIS holds a question open when nothing changes.
 const HOLD: Duration = Duration::from_secs(10);
@@ -22,6 +22,8 @@ pub struct Limits {
     pub pause: Duration,
     /// JARVIS is gone: this program ends too. JARVIS starts it again.
     pub gone: Duration,
+    /// The shortest time between two writings of the counts.
+    pub keep: Duration,
 }
 
 impl Default for Limits {
@@ -30,6 +32,7 @@ impl Default for Limits {
             renew: Duration::from_secs(30),
             pause: Duration::from_secs(2),
             gone: Duration::from_secs(60),
+            keep: Duration::from_secs(60),
         }
     }
 }
@@ -102,17 +105,23 @@ fn checked(status: u16) -> Result<(), Trouble> {
 pub fn follow(data: &Path, port: u16, limits: &Limits) -> End {
     let agent = http::agent(SILENT);
     let base = http::base(port);
-    let mut mind = Mind::default();
+    let mut mind = keep::Keeper::open(data, limits.keep);
+    let end = until_the_end(data, &agent, &base, limits, &mut mind);
+    mind.save();
+    end
+}
+
+fn until_the_end(data: &Path, agent: &ureq::Agent, base: &str, limits: &Limits, mind: &mut keep::Keeper) -> End {
     let mut heard = Instant::now();
     loop {
         // Read again each time: JARVIS makes the key at its first start.
         if let Some(key) = secret(data, "mind_key") {
             let talk = Talk {
                 agent: agent.clone(),
-                base: base.clone(),
+                base: base.to_owned(),
                 key,
             };
-            if let Trouble::End(end) = exchange(&talk, &mut mind, limits, &mut heard) {
+            if let Trouble::End(end) = exchange(&talk, mind, limits, &mut heard) {
                 return end;
             }
         }
@@ -124,7 +133,7 @@ pub fn follow(data: &Path, port: u16, limits: &Limits) -> End {
 }
 
 /// Goes on until something is wrong.
-fn exchange(talk: &Talk, mind: &mut Mind, limits: &Limits, heard: &mut Instant) -> Trouble {
+fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heard: &mut Instant) -> Trouble {
     let mut after = 0;
     let mut sent: Option<(Picture, Instant)> = None;
     loop {
@@ -135,6 +144,7 @@ fn exchange(talk: &Talk, mind: &mut Mind, limits: &Limits, heard: &mut Instant) 
         *heard = Instant::now();
         after = facts.rev;
         let picture = mind.picture(&facts);
+        mind.save_now_and_then();
         if sent
             .as_ref()
             .is_none_or(|(last, at)| *last != picture || at.elapsed() >= limits.renew)

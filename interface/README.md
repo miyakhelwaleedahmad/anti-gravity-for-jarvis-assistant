@@ -60,9 +60,10 @@ on one side fails a test.
 it with the window when it is in `interface\dist`. JARVIS tells it how often
 its own parts and tools worked and failed (`system/mindFeed.ts`); it answers
 with what works, what worked before, what fails, what is blocked and what was
-never tried. It uses no AI model, reads nothing else on the PC, writes only a
-lock file (`data\mind`), and ends a minute after JARVIS. What it counted is
-forgotten then.
+never tried. It uses no AI model, reads nothing else on the PC, and ends a
+minute after JARVIS. In `data\mind` it keeps a lock file and its counts
+(`counts.json`: tool names, numbers and times). Deleting that file while JARVIS
+is off makes it count from the beginning.
 
 `JARVIS_MIND=off` in `.env` keeps it off. JARVIS works the same without it.
 
@@ -71,6 +72,7 @@ forgotten then.
 | What goes between them | `mind/src/facts.rs` |
 | The rules | `mind/src/judge.rs` |
 | Following JARVIS | `mind/src/talk.rs` |
+| The counts on disk | `mind/src/keep.rs` |
 
 ## Build and test
 
