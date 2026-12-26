@@ -129,7 +129,7 @@ const all = (await facts()).text.replace(/"boot":"[0-9a-f-]{36}"/, '"boot":""').
 ok('(setup) only the id and the numbers were taken out', /"lastAt":0/.test(all) && !/[1-9]/.test(all), all.slice(0, 200));
 ok('no error text, path or cause is sent', !/secret|Users|402|crash|played|VERIFICATION|window not found/.test(all), all.slice(0, 400));
 const words = new Set((all.match(/"[^"]*"/g) ?? []).filter((w) => w !== '""').map((w) => w.slice(1, -1)));
-const known = new Set(['boot', 'v', 'rev', 'now', 'since', 'parts', 'tools', 'id', 'state', 'failuresInRow', 'blocked', 'backupAnswers', 'keyMissing', 'lastAt', 'lastOk',
+const known = new Set(['boot', 'v', 'rev', 'now', 'since', 'parts', 'tools', 'goals', 'id', 'state', 'failuresInRow', 'blocked', 'backupAnswers', 'keyMissing', 'lastAt', 'lastOk',
   'name', 'off', 'ok', 'failed', 'checkedOk', 'checkedFailed', 'lastOkAt', 'lastFailedAt', 'wake_word', 'hearing', 'voice', 'language_model',
   'unknown', 'healthy', 'stale', 'degraded', 'failing', 'open_app', 'get_weather', 'control_window']);
 ok('every word sent is a known one', [...words].every((w) => known.has(w)), [...words].filter((w) => !known.has(w)).join());

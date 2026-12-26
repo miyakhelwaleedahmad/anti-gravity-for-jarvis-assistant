@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use jarvis_mind::eyes::Sight;
 use jarvis_mind::talk::{End, Limits, data_folder, follow};
 
 const KEY: &str = "the-right-key-0000000000000000";
@@ -117,7 +118,7 @@ fn run(name: &str, script: Script) -> (End, Arc<Mutex<Script>>) {
     folder.set_key(KEY);
     let script = Arc::new(Mutex::new(script));
     let port = server(&script);
-    (follow(&folder.data(), port, &quick()), script)
+    (follow(&folder.data(), port, &quick(), &Sight::default()), script)
 }
 
 #[test]
@@ -210,7 +211,7 @@ fn a_wrong_or_missing_key_is_read_again_and_not_tried_for_ever() {
     }));
     let port = server(&script);
     let data = folder.data();
-    let running = std::thread::spawn(move || follow(&data, port, &quick()));
+    let running = std::thread::spawn(move || follow(&data, port, &quick(), &Sight::default()));
     std::thread::sleep(Duration::from_millis(60));
     folder.set_key("an-old-key");
     std::thread::sleep(Duration::from_millis(60));
@@ -230,7 +231,7 @@ fn what_it_counted_is_there_after_it_was_started_again() {
             ..Script::default()
         }));
         let port = server(&script);
-        follow(&folder.data(), port, &quick());
+        follow(&folder.data(), port, &quick(), &Sight::default());
         let s = script.lock().unwrap();
         s.pictures.last().unwrap()["tools"][0]["ok"].as_u64().unwrap()
     };

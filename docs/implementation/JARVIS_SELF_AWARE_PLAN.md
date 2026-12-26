@@ -199,9 +199,9 @@ this file.
 
 | # | Question | Recommended | Needed for |
 |---|---|---|---|
-| 1 | Which store is the authority for facts: LowDB or Obsidian? | LowDB, with Obsidian as the readable copy | phase 7 |
+| 1 | Which store is the authority for facts: LowDB or Obsidian? | **LowDB, with Obsidian as the readable copy (owner, 2026-12-26)** | phase 7 |
 | 2 | May JARVIS know the names of the programs you use? Titles only for apps you choose? | **Yes: names (owner, 2026-12-26).** No titles until the owner names apps | phase 3 |
-| 3 | How many unasked messages a day, and which quiet hours? | 3, and 22:00 to 08:00 | phase 6 |
+| 3 | How many unasked messages a day, and which quiet hours? | **3, and 22:00 to 08:00 (owner, 2026-12-26)** | phase 6 |
 | 4 | May "what I learned about myself" be saved on disk (counts only)? | **Yes (owner, 2026-12-26)** | phase 2 |
 
 ---
@@ -228,3 +228,4 @@ this file.
 | 2026-12-26 | 3 | **The owner's PC check passed**: program in front, full screen, locked. Phase 3 is done |
 | 2026-12-26 | 4 | The picture of now is built and tested on the cloud machine, in one PR (run record `2026-12-26_picture-of-now`). The AI model gets the name of the program in front only for a question about it (owner). **Waiting for the owner's PC** |
 | 2026-12-26 | 5 | Self-judgement is built and tested on the cloud machine, in one PR (run record `2026-12-26_self-judgement`). **Waiting for the owner's PC** |
+| 2026-12-26 | 6 | Speaking first is built and tested on the cloud machine, in one PR (run record `2026-12-26_speaking-first`). **Waiting for the owner's PC** |

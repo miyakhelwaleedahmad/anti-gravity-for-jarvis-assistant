@@ -6,8 +6,10 @@ use std::time::{Duration, Instant};
 
 use jarvis_link::http;
 use jarvis_link::place::secret;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
+use crate::attention::{Attention, Reply, Suggestion};
+use crate::eyes::Sight;
 use crate::facts::{Facts, Picture, VERSION};
 use crate::keep;
 
@@ -92,6 +94,36 @@ impl Talk {
             .map_err(|_| Trouble::Later)?;
         checked(answer.status().as_u16())
     }
+
+    fn suggest(&self, s: &Suggestion) -> Result<Reply, Trouble> {
+        #[derive(Deserialize)]
+        struct Said {
+            taken: bool,
+            again: Option<String>,
+        }
+        let body = serde_json::to_string(s).map_err(|_| Trouble::Later)?;
+        let mut answer = self
+            .agent
+            .post(format!("{}/api/mind/suggest", self.base))
+            .header("Authorization", &format!("Bearer {}", self.key))
+            .header("Content-Type", "application/json")
+            .send(body)
+            .map_err(|_| Trouble::Later)?;
+        match answer.status().as_u16() {
+            200 => {}
+            // JARVIS before phase 6: the rest goes on.
+            404 => return Ok(Reply::Never),
+            400 => return Ok(Reply::NotThis),
+            _ => return Ok(Reply::Later),
+        }
+        let text = http::read_text(&mut answer).map_err(|_| Trouble::Later)?;
+        let said: Said = serde_json::from_str(&text).map_err(|_| Trouble::Later)?;
+        Ok(match said.again.as_deref() {
+            _ if said.taken => Reply::Taken,
+            Some("no") => Reply::NotThis,
+            _ => Reply::Later,
+        })
+    }
 }
 
 fn checked(status: u16) -> Result<(), Trouble> {
@@ -104,16 +136,33 @@ fn checked(status: u16) -> Result<(), Trouble> {
 }
 
 /// Follows JARVIS until it is gone. `data`: JARVIS's data folder, with the key.
-pub fn follow(data: &Path, port: u16, limits: &Limits) -> End {
+pub fn follow(data: &Path, port: u16, limits: &Limits, sight: &Sight) -> End {
     let agent = http::agent(SILENT);
     let base = http::base(port);
     let mut mind = keep::Keeper::open(data, limits.keep);
-    let end = until_the_end(data, &agent, &base, limits, &mut mind);
+    let mut heed = Heed {
+        sight,
+        attention: Attention::default(),
+    };
+    let end = until_the_end(data, &agent, &base, limits, &mut mind, &mut heed);
     mind.save();
     end
 }
 
-fn until_the_end(data: &Path, agent: &ureq::Agent, base: &str, limits: &Limits, mind: &mut keep::Keeper) -> End {
+/// What decides when JARVIS could speak first.
+struct Heed<'a> {
+    sight: &'a Sight,
+    attention: Attention,
+}
+
+fn until_the_end(
+    data: &Path,
+    agent: &ureq::Agent,
+    base: &str,
+    limits: &Limits,
+    mind: &mut keep::Keeper,
+    heed: &mut Heed,
+) -> End {
     let mut heard = Instant::now();
     loop {
         // Read again each time: JARVIS makes the key at its first start.
@@ -123,7 +172,7 @@ fn until_the_end(data: &Path, agent: &ureq::Agent, base: &str, limits: &Limits, 
                 base: base.to_owned(),
                 key,
             };
-            if let Trouble::End(end) = exchange(&talk, mind, limits, &mut heard) {
+            if let Trouble::End(end) = exchange(&talk, mind, limits, heed, &mut heard) {
                 return end;
             }
         }
@@ -135,7 +184,7 @@ fn until_the_end(data: &Path, agent: &ureq::Agent, base: &str, limits: &Limits, 
 }
 
 /// Goes on until something is wrong.
-fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heard: &mut Instant) -> Trouble {
+fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heed: &mut Heed, heard: &mut Instant) -> Trouble {
     let mut after = 0;
     let mut sent: Option<(Picture, Instant)> = None;
     loop {
@@ -147,6 +196,13 @@ fn exchange(talk: &Talk, mind: &mut keep::Keeper, limits: &Limits, heard: &mut I
         after = facts.rev;
         let picture = mind.picture(&facts);
         mind.save_now_and_then();
+        let told = heed.sight.now();
+        if let Some(s) = heed.attention.next(&facts, &picture, told.as_ref()) {
+            match talk.suggest(&s) {
+                Ok(reply) => heed.attention.answered(&s, reply, facts.now),
+                Err(trouble) => return trouble,
+            }
+        }
         if sent
             .as_ref()
             .is_none_or(|(last, at)| *last != picture || at.elapsed() >= limits.renew)

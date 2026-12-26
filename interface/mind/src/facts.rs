@@ -56,6 +56,22 @@ pub struct Facts {
     pub now: u64,
     pub parts: Vec<Part>,
     pub tools: Vec<Tool>,
+    /// JARVIS before phase 6 does not tell them.
+    #[serde(default)]
+    pub goals: Vec<Goal>,
+}
+
+/// A background goal: when, not what.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Goal {
+    pub id: String,
+    pub due_at: Option<u64>,
+    /// It waits for the owner: an approval, a check, or it is stuck.
+    pub needs_you: bool,
+    /// When it last changed.
+    pub at: u64,
+    pub ended: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]

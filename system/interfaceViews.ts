@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { firstWords } from '../core/firstWords.js';
 import { nowPicture } from '../core/nowPicture.js';
 import { scene } from '../core/scene.js';
 import { PART_NAMES, selfPicture, toolsKnown, type SelfPicture } from '../core/selfPicture.js';
@@ -261,7 +262,16 @@ export async function jarvisViews(): Promise<ViewSet> {
     },
 
     approvals: () => ({ decisions: decisions(40) }),
-    notifications: () => ({ alerts: alerts(60) }),
+    notifications: () => {
+      const f = firstWords.view();
+      return {
+        first: {
+          mode: f.mode, since: f.since, trialOver: f.trialOver, today: f.today,
+          words: f.words.slice(0, 20).map((w) => ({ id: w.id, kind: w.kind, at: w.at, spoken: w.how === 'spoken', verdict: w.verdict, text: optional(w.text, 300) })),
+        },
+        alerts: alerts(60),
+      };
+    },
 
     activity: () => {
       const entries = [

@@ -635,6 +635,22 @@
   ]
  },
  "notifications": {
+  "first": {
+   "mode": "show",
+   "since": 1798206632000,
+   "trialOver": false,
+   "today": 1,
+   "words": [
+    {
+     "id": "fw_1",
+     "kind": "goal_due",
+     "at": 1798206632000,
+     "spoken": false,
+     "verdict": null,
+     "text": "Sir, \"send the report\" must be done in 25 minutes."
+    }
+   ]
+  },
   "alerts": [
    {
     "id": "alert_1798206632824_qp9qg",

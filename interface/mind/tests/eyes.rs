@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use jarvis_mind::eyes::{Clock, Look, Owner, Pace, Scene, watch};
+use jarvis_mind::eyes::{Clock, Look, Owner, Pace, Scene, Sight, watch};
 
 const MINUTE: Duration = Duration::from_secs(60);
 
@@ -149,7 +149,7 @@ fn only_news_that_stays_is_told() {
             look: Duration::from_millis(10),
             renew: Duration::from_secs(60),
         };
-        watch(look, &folder, port, &pace);
+        watch(look, &folder, port, &pace, &Sight::default());
     });
     while turn.load(Ordering::SeqCst) < 30 {
         std::thread::sleep(Duration::from_millis(10));
@@ -175,7 +175,7 @@ fn the_same_is_told_again_before_jarvis_forgets_it() {
             look: Duration::from_millis(5),
             renew: Duration::from_millis(50),
         };
-        watch(|| look("chrome"), &folder, port, &pace);
+        watch(|| look("chrome"), &folder, port, &pace, &Sight::default());
     });
     std::thread::sleep(Duration::from_millis(400));
     let times = seen.lock().unwrap().len();
@@ -189,6 +189,6 @@ fn a_jarvis_without_scenes_closes_the_eyes() {
         look: Duration::from_millis(1),
         ..Pace::default()
     };
-    watch(|| look("chrome"), &data("old"), port, &pace);
+    watch(|| look("chrome"), &data("old"), port, &pace, &Sight::default());
     assert_eq!(seen.lock().unwrap().len(), 1);
 }
