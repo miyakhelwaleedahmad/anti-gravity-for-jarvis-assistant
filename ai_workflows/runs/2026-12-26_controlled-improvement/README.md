@@ -29,6 +29,8 @@ JARVIS changes nothing in itself: the owner approves and merges, as before.
 | Check | Result |
 |---|---|
 | `tests/improvementsTest.ts` (new) and the related tests | pass on Linux |
+| The whole test suite | 369 passed, 0 failed; 2 voice tests could not run here (they need a Python with pygame) |
+| The real Windows program under Wine with JARVIS's real connector | found a repeated failure after 1 s; said, shown and written down |
 | Rust tests, 7 new, and lint | pass on Linux |
 | The owner's PC | **not run yet** |
 
