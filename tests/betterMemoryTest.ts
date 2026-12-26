@@ -87,6 +87,20 @@ ok('asked about now, only the present is given', /Karachi/.test(nowOnly) && !/La
 const gone: any = await memoryManager.forgetFacts({ text: 'Lahore' });
 ok('forgetting reaches what was true before', gone.removed?.length === 1 && memoryManager.pastFacts('where did I live before').length === 0 && !JSON.stringify(mm.db.data).includes('Lahore'), JSON.stringify(gone));
 
+const { forgetMemoryTool } = await import('../core/tools/memoryTool.js');
+const forget = async (fact: string) => JSON.parse(String(await forgetMemoryTool.execute({ fact } as any, undefined as any)));
+await say('User FAVOURITE_COLOUR blue');
+await say('User LIKES Green tea');
+await say('User LIKES Mint tea');
+const colour = await forget('my favourite colour');
+ok('"forget my favourite colour" finds it as it is kept', colour.success && colour.removed.length === 1 && !all().some((f) => /blue/.test(f)), JSON.stringify(colour));
+const home = await forget('that I live in Karachi');
+ok('"forget that I live in Karachi" too', home.success && !all().some((f) => /Karachi/.test(f)), JSON.stringify(home));
+const two = await forget('that I like the tea');
+ok('two facts fit: nothing is removed, and it asks which', !two.success && /Which|which one/.test(two.error) && all().filter((f) => /tea/.test(f)).length === 2, JSON.stringify(two));
+const none = await forget('my shoe size');
+ok('nothing fits: nothing is removed', !none.success && /Nothing in memory/.test(none.error), JSON.stringify(none));
+
 const t = Date.now();
 mm.db.data.longTerm.push(...Array.from({ length: 500 }, (_, i) => ({ id: `n${i}`, fact: `Note ${i} about subject number ${i * 7} and some more words here`, source: 'agents', timestamp: t, importance: 5, lastAccessed: t, accessCount: 0, confidence: 0.8, version: 1 })));
 const started = performance.now();

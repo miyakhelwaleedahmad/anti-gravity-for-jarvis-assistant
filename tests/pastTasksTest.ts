@@ -72,6 +72,11 @@ for (const [q, want] of [
   ['where did I live before', 'search_memory'], ['where do I live', 'search_memory'], ["what's my favourite colour", 'search_memory'], ['who is my dentist', 'search_memory'],
   ['what did I tell you about my brother', 'search_memory'],
 ] as const) ok(`"${q}" can be answered with ${want}`, selectPlanningToolNames(q).includes(want), selectPlanningToolNames(q).join(', '));
+for (const q of ['forget my favourite colour', 'forget that I live in Lahore']) {
+  const got = selectPlanningToolNames(q);
+  ok(`"${q}" can be done`, got.includes('forget_memory') && got.includes('search_memory'), got.join(', '));
+}
+for (const q of ["don't forget my birthday", 'remember that I live in Lahore']) ok(`"${q}" forgets nothing`, !selectPlanningToolNames(q).includes('forget_memory'), selectPlanningToolNames(q).join(', '));
 for (const q of ['open notepad', 'what is on my screen', 'what is the weather', 'close my browser']) {
   ok(`"${q}" does not look into memory`, !selectPlanningToolNames(q).some((t) => t === 'search_memory' || t === 'action_history'), selectPlanningToolNames(q).join(', '));
 }

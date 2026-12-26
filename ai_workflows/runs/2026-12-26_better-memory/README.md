@@ -24,6 +24,13 @@
 - `core/tools/historyTool.ts`: past tasks by day and subject, from the log that already exists.
 - `core/planningToolSelection.ts`: questions about the owner may look into memory.
 
+Found after the merge, before the owner's test, and fixed in the next PR:
+
+- "Forget …" never offered the tool `forget_memory`, so it could not be done. It is offered now, and it finds a fact by
+  what it means ("my favourite colour" → "User FAVOURITE_COLOUR blue"); when several fit, nothing is removed and it asks.
+- A fact written another way ("User FAVORITE_COLOR blue", "User HOME_CITY Lahore") did not replace the older one.
+- "Born in Lahore" and "born on 4 May" replaced each other, and so did a city and a street address. They are two things.
+
 ## 05 Verification
 
 | Check | Result |
