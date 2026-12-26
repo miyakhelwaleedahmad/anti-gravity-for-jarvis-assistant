@@ -43,7 +43,7 @@ where the suit shows the world outside with boxes around things and says
 | 5.3 | The live view in the window: the camera's picture with a box and a name around each thing | open |
 | 5.4 | "Where is my bottle?": the thing asked for gets its own bright box, and JARVIS says where it is | open |
 | 5.5 | Recognising the owner's face; the face data stays on the PC | open |
-| 5.6 | The phone as a moving camera: the owner walks and points, the boxes are in the picture | open, after feature 3 |
+| 5.6 | The phone as a moving camera: the owner points it at something, and the same live view, ring and card show on the phone **and** on the PC's screen at once (owner, 2026-12-26) | open, after feature 3 |
 
 **The look the owner wants** (from a video of film scenes, 2026-12-26: "it
 should be same as the movie"), for the camera view and for the JARVIS window:
@@ -64,6 +64,14 @@ our own drawing in that style: no pictures, names or logos from the films.
 
 A detection model gives boxes, not outlines: the glowing outline needs a second step, first only for the thing
 asked for. Distance from one camera is an estimate and is shown as one.
+
+**Phone and PC together (step 5.6).** The phone opens a JARVIS page over the
+home network; no app shop. The phone sends its picture to the PC, and JARVIS
+sends back what it found; both draw the same view. A phone's browser opens the
+camera only for a page with a safe address (https), so that comes first, and
+only a phone the owner has paired may connect. Measure whether the phone can
+find the things itself: it may be faster than the PC, and then the boxes follow
+better.
 
 The camera is off until the owner asks, and the window shows plainly while it
 is on. Before step 5.3, measure how many pictures a second the owner's PC can
