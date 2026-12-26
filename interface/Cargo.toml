@@ -1,8 +1,26 @@
+[workspace]
+members = ["link", "mind"]
+# So that plain "cargo test", "clippy" and "build" take all three.
+default-members = [".", "link", "mind"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+
+[workspace.dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+# Plain HTTP to 127.0.0.1 only, so no TLS and no extras.
+ureq = { version = "=3.6.0", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
 [package]
 name = "jarvis-interface"
 version = "0.9.1"
-edition = "2024"
-rust-version = "1.95"
+edition.workspace = true
+rust-version.workspace = true
 description = "Native window for JARVIS: energy core, screens and desktop orb"
 publish = false
 
@@ -12,10 +30,10 @@ eframe = { version = "=0.38.1", default-features = false, features = ["glow", "d
 # Own memory and processor time, for the PC check.
 memory-stats = "=1.2.0"
 cpu-time = "=1.0.0"
-serde = { version = "=1.0.230", features = ["derive"] }
-serde_json = "=1.0.157"
-# Plain HTTP to 127.0.0.1 only, so no TLS and no extras.
-ureq = { version = "=3.6.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+jarvis-link = { path = "link" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Development machine only: a window on X11.
@@ -31,8 +49,8 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[lints.rust]
-unsafe_code = "deny"
+[lints]
+workspace = true
 
 [profile.release]
 opt-level = 3

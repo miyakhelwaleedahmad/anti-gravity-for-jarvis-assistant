@@ -1357,11 +1357,29 @@ version = "0.9.1"
 dependencies = [
  "cpu-time",
  "eframe",
+ "jarvis-link",
  "memory-stats",
  "serde",
  "serde_json",
  "ureq",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "jarvis-link"
+version = "0.1.0"
+dependencies = [
+ "ureq",
+]
+
+[[package]]
+name = "jarvis-mind"
+version = "0.1.0"
+dependencies = [
+ "jarvis-link",
+ "serde",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

@@ -1,0 +1,13 @@
+[package]
+name = "jarvis-link"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "What JARVIS's own Rust programs share: finding JARVIS on this PC and talking to it"
+publish = false
+
+[dependencies]
+ureq.workspace = true
+
+[lints]
+workspace = true

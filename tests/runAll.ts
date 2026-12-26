@@ -237,6 +237,7 @@ function runOne(file: string, name: string): Promise<Result> {
       env: {
         ...process.env, JARVIS_DATA_ROOT: dataRoot, JARVIS_VECTOR_STORE_DIR: path.join(dataRoot, 'data', 'vector'),
         JARVIS_INTERFACE: 'off', // no JARVIS window opens during the tests
+        JARVIS_MIND: 'off', // nor does its self-aware layer start
         JARVIS_CHROME_AUTOSTART: 'off', JARVIS_CHROME_PROFILE: path.join(dataRoot, 'chrome-profile'),
         ...(USES_HOST_REDIS.has(name) ? {} : NO_REDIS),
       },

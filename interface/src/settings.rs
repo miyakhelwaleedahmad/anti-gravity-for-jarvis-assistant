@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::orb::Quality;
 
-pub const DEFAULT_PORT: u16 = 7790;
+pub use jarvis_link::place::DEFAULT_PORT;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
