@@ -45,6 +45,19 @@ where the suit shows the world outside with boxes around things and says
 | 5.5 | Recognising the owner's face; the face data stays on the PC | open |
 | 5.6 | The phone as a moving camera: the owner walks and points, the boxes are in the picture | open, after feature 3 |
 
+**The look the owner wants** (from a video of film scenes, 2026-12-26), for the
+camera view and for the JARVIS window. Drawn as an example, not a real camera
+picture: [camera-view-idea.jpg](camera-view-idea.jpg). It is our own drawing in
+that style: no pictures, names or logos from the films.
+
+1. The picture fills the screen; thin, glowing, ice-blue lines lie on top.
+2. A small seeker jumps from thing to thing; each found thing gets corner marks and a name.
+3. The thing asked for: a big ring closes on it and locks, the other marks grow dim, a bent line
+   grows out of the ring, a card opens, its text is typed, and a wire model turns in it.
+4. At the edges: a ruler for left and right, one for near and far, the core at the bottom left,
+   five small round instruments at the bottom, the list of what is seen at the top right.
+5. Red is for warnings only. Every line and number shows something real; nothing is there only to look busy.
+
 The camera is off until the owner asks, and the window shows plainly while it
 is on. Before step 5.3, measure how many pictures a second the owner's PC can
 work through. Ask before a picture goes to an online service. Check the licence
