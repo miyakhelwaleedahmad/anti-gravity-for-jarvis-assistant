@@ -9,7 +9,14 @@ asks what is next, name the first open line here. Each feature gets its own
 plan, which the owner approves before it is built. This file is deleted only
 when every line is done or the owner drops it.
 
-## First: the gaps found on the way
+## Before everything else: the look of the JARVIS window
+
+The owner's decision (2026-12-26): the film look described below under "camera
+eyes" ([look/screen.jpg](look/screen.jpg)) is built into the window right after
+the self-aware layer. It needs no camera. First measure on the owner's PC what
+its graphics card can draw smoothly. State: open.
+
+## Then: the gaps found on the way
 
 | # | What | State |
 |---|---|---|
@@ -17,7 +24,7 @@ when every line is done or the owner drops it.
 | B | A backup that holds everything | open |
 | C | An approval that ends after some time | open |
 
-## Then: the features, in this order
+## After that: the features, in this order
 
 | # | What | What it is like | State |
 |---|---|---|---|
