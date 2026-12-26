@@ -12,8 +12,9 @@
  *   - Alert history: last 200 alerts kept in memory for digest/reporting
  *   - Voice delivery: integrates with nodeBridge.speakToClients() for
  *     human-audible critical alerts (debounced to 1 per 30s). They wait until
- *     JARVIS is quiet, one after the other, and the same one is spoken at most
- *     once an hour
+ *     JARVIS is quiet and the moment is good (core/scene.ts: the owner is
+ *     there and nothing fills the screen), one after the other, and the same
+ *     one is spoken at most once an hour
  *
  * Alert keys follow the pattern: `${severity}::${pipeline}::${message}`, with
  * every number as "#": "lag 1234ms" and "lag 1250ms" are the same alert.
@@ -25,6 +26,7 @@ import * as path from 'path';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { canonicalPipeline, pipelineLabel } from './pipelineRegistry.js';
 import { conversationBus } from '../core/conversationBus.js';
+import { goodMoment } from '../core/scene.js';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +54,9 @@ function spoken(severity: AlertSeverity, level = spokenAlertLevel()): boolean {
   if (level === 'off' || severity === 'info') return false;
   return level === 'warning' || severity === 'critical';
 }
+const MOMENT_WAIT_MS     = 60 * 60 * 1000;  // …or an hour, while the owner is away or watches something
+const MOMENT_LOOK_MS     = 5_000;
+const MAX_WAITING        = 3;               // the newest; the rest is on the dashboard
 const MAX_ALERT_HISTORY  = 200;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -83,7 +88,9 @@ export class AlertManager extends EventEmitter {
   /** When each text was last given to the voice, by its key */
   private spokenAt = new Map<string, number>();
   /** What waits until JARVIS is quiet, oldest first */
-  private waiting: { text: string; at: number }[] = [];
+  private waiting: { text: string; at: number; until: number }[] = [];
+  /** Looks for a good moment while something waits for one */
+  private looking: NodeJS.Timeout | undefined;
 
   // Lazy import of nodeBridge to avoid circular dependencies
   private _bridge: { speakToClients(msg: string): void } | null = null;
@@ -187,7 +194,8 @@ export class AlertManager extends EventEmitter {
     const now = Date.now();
     if (now - (this.spokenAt.get(key) ?? 0) < VOICE_REPEAT_MS) return false;
     this.spokenAt.set(key, now);
-    this.waiting.push({ text, at: now });
+    this.waiting.push({ text, at: now, until: now + VOICE_WAIT_MS });
+    this.waiting = this.waiting.slice(-MAX_WAITING);
     this.speakNext();
     return true;
   }
@@ -233,10 +241,19 @@ export class AlertManager extends EventEmitter {
     return text.replace(/\d+(?:[.,]\d+)*/g, '#');
   }
 
-  /** The next text that waits, if JARVIS is quiet; else when it is. One at a time. */
+  /** The next text that waits, if JARVIS is quiet and the moment is good; else when they are. One at a time. */
   private speakNext = (): void => {
-    this.waiting = this.waiting.filter((w) => Date.now() - w.at <= VOICE_WAIT_MS);
+    const now = Date.now();
+    const good = goodMoment();
+    // A bad moment does not use up the time to wait for a quiet one.
+    if (!good) for (const w of this.waiting) w.until = Math.min(now + VOICE_WAIT_MS, w.at + MOMENT_WAIT_MS);
+    this.waiting = this.waiting.filter((w) => now <= w.until);
     if (this.waiting.length === 0) return;
+    if (!good) {
+      this.looking ??= setTimeout(() => { this.looking = undefined; this.speakNext(); }, MOMENT_LOOK_MS);
+      this.looking.unref();
+      return;
+    }
     if (conversationBus.isIdle) {
       const { text } = this.waiting.shift()!;
       void this._speak(text);

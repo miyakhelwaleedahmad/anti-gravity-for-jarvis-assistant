@@ -224,3 +224,4 @@ this file.
 | 2026-12-26 | 2.3 | "Check yourself", "what can you do?" and the window use the picture (run record `2026-12-26_self-picture-shown`). **Phase 2 is built; it is done only after the owner's PC check** |
 | 2026-12-26 | 1, 2 | **The owner's PC check passed** (six steps; what was not seen yet is listed in run record `2026-12-26_mind-remembers`). Phases 1 and 2 are done |
 | 2026-12-26 | 3.1 | The counts are kept on disk; built and tested on the cloud machine (run record `2026-12-26_mind-remembers`). **Waiting for the owner's PC** |
+| 2026-12-26 | 3.2 | The eyes are built and tested on the cloud machine (run record `2026-12-26_eyes-on-windows`): names only, no titles. **Waiting for the owner's PC** |

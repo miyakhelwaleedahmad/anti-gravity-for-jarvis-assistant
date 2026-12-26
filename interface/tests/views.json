@@ -364,6 +364,13 @@
    "level": 1,
    "fullControlSecondsLeft": null
   },
+  "seen": {
+   "app": "chrome",
+   "private": false,
+   "owner": "here",
+   "fullScreen": true,
+   "at": 1798206632000
+  },
   "actions": [
    {
     "at": 1798206632825,

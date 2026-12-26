@@ -495,6 +495,40 @@ fn pc(ui: &mut Ui, p: &Pc, act: &mut Option<Act>) {
     if p.permission.level >= 2 && ui.button("End full control now").clicked() {
         *act = Some(Act::EndFullControl);
     }
+    card(ui, "What JARVIS sees here", |ui| match &p.seen {
+        None => nothing(
+            ui,
+            "Nothing: the self-aware layer is not running, or its eyes are closed.",
+        ),
+        Some(s) => {
+            let front = match &s.app {
+                Some(name) => name.clone(),
+                None if s.private => "A private program (its name is not told)".into(),
+                None => "Nothing".into(),
+            };
+            fact(ui, "Program in front", front);
+            let owner = match s.owner.as_str() {
+                "here" => "At the PC",
+                "away" => "Away",
+                "locked" => "The PC is locked",
+                _ => "Unknown",
+            };
+            fact(ui, "You", owner);
+            fact(
+                ui,
+                "Full screen",
+                if s.full_screen {
+                    "Yes: JARVIS does not speak up by itself"
+                } else {
+                    "No"
+                },
+            );
+            dim(
+                ui,
+                "Only this. No window titles, no pictures, no keys. JARVIS_EYES=off in .env closes the eyes.",
+            );
+        }
+    });
     card(ui, "Actions on this PC", |ui| {
         if p.actions.is_empty() {
             nothing(ui, "No action is recorded.");
