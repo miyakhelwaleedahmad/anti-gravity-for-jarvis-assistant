@@ -52,6 +52,8 @@ export interface WindowsStateResult {
    * A5a, TRA-07: "what's running" used to answer with an empty list).
    */
   unavailable?: string;
+  /** When Windows was asked for these lists. A background poll can get an old result again. */
+  readAt?: number;
 }
 
 const EMPTY_RESULT: WindowsStateResult = {
@@ -118,7 +120,7 @@ public class FastWinAPI {
 
   @{ activeWindow=$activeWindow; openApps=$openApps } | ConvertTo-Json -Depth 3 -Compress
 } catch {
-  '{"activeWindow":{"title":"","processName":"","pid":0},"openApps":[]}'
+  @{ error = "$($_.Exception.Message)" } | ConvertTo-Json -Compress
 }`;
 
 /**
@@ -461,6 +463,7 @@ export async function getWindowsState(
 ): Promise<WindowsStateResult> {
   try {
     let stdout: string;
+    const readAt = Date.now();
 
     if (session.isAlive()) {
       // OPT-PS-1: Use persistent session — no new process spawn
@@ -489,6 +492,8 @@ export async function getWindowsState(
     if (!stdout) return unavailableResult('PowerShell returned no window list');
 
     const parsed = JSON.parse(stdout);
+    // "It could not be read" is not "nothing is open"; an action then reads the windows another way (below).
+    if (typeof parsed.error === 'string') throw new Error(`PowerShell could not read the windows: ${parsed.error.slice(0, 160)}`);
 
     const openApps = Array.isArray(parsed.openApps)
       ? parsed.openApps
@@ -497,6 +502,7 @@ export async function getWindowsState(
         : [];
 
     lastGood = {
+      readAt,
       activeWindow: {
         title:       parsed.activeWindow?.title       || '',
         processName: parsed.activeWindow?.processName || '',
