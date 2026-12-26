@@ -32,7 +32,22 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import type { ILLMMessage, ILLMProvider, ILLMRequest, ILLMResponse, ILLMToolCall, ProviderCapabilities } from './llmTypes.js';
-import { llmStatus } from './llmStatus.js';
+import { classifyLLMError, llmStatus } from './llmStatus.js';
+import { llmConfig } from '../config/llmconfig.js';
+import { healthLedger, LEDGER_PIPELINES } from '../monitoring/healthLedger.js';
+import { redact } from '../security/redactor.js';
+
+/** Whether a request was answered, for JARVIS's health record; beside another main model it speaks only for itself. */
+function noteHealth(ok: boolean, cause: string): void {
+  if (llmConfig.primary === 'anthropic') healthLedger.record(LEDGER_PIPELINES.llm, ok, cause);
+  else healthLedger.recordBackup(LEDGER_PIPELINES.llm, ok, cause);
+}
+/** Declining a request on policy grounds is an answer, not a fault. */
+function noteFailure(err: unknown): void {
+  if (err instanceof Error && /^Anthropic declined/.test(err.message)) return;
+  const c = classifyLLMError(err);
+  noteHealth(false, `Claude: ${c.kind}: ${redact(String(c.message)).slice(0, 160)}`);
+}
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 type Effort = typeof EFFORTS[number];
@@ -219,11 +234,13 @@ export class AnthropicProvider implements ILLMProvider {
       const msg = await this.api().beta.messages.create(params, { ...(request.signal ? { signal: request.signal } : {}) });
       const response = fromAnthropicMessage(msg);
       llmStatus.recordSuccess('request', 'anthropic');
+      noteHealth(true, 'Claude answered');
       return response;
     } catch (err) {
       if (request.signal?.aborted) throw err;
       const e = err instanceof Error && /^Anthropic declined/.test(err.message) ? err : describe(err);
       llmStatus.recordFailure(e, 'request', 'anthropic');
+      noteFailure(e);
       throw e;
     }
   }
@@ -253,10 +270,12 @@ export class AnthropicProvider implements ILLMProvider {
       this.streamUsageByRequest.set(request, usage);
       this.lastStreamUsage = usage;
       llmStatus.recordSuccess('request', 'anthropic');
+      noteHealth(true, 'Claude answered');
     } catch (err) {
       if (request.signal?.aborted) throw err;
       const e = err instanceof Error && /^Anthropic declined/.test(err.message) ? err : describe(err);
       llmStatus.recordFailure(e, 'request', 'anthropic');
+      noteFailure(e);
       throw e;
     }
   }

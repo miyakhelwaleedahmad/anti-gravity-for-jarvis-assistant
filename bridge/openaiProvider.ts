@@ -18,6 +18,8 @@
 import axios, { type AxiosInstance } from 'axios';
 import { redact } from '../security/redactor.js';
 import type { ILLMProvider, ILLMRequest, ILLMResponse, ILLMToolCall, ProviderCapabilities } from './llmTypes.js';
+import { classifyLLMError } from './llmStatus.js';
+import { healthLedger, LEDGER_PIPELINES } from '../monitoring/healthLedger.js';
 
 const DEFAULT_TIMEOUT_MS = Number(process.env['JARVIS_LLM_TIMEOUT_MS'] ?? 10_000);
 
@@ -104,7 +106,22 @@ export class OpenAICompatibleProvider implements ILLMProvider {
     return this.client;
   }
 
+  /** Its outcome goes to the health record, as the backup's (monitoring/healthLedger.ts). A cancelled request is the caller's choice. */
   async chat(request: ILLMRequest): Promise<ILLMResponse> {
+    try {
+      const answer = await this.ask(request);
+      healthLedger.recordBackup(LEDGER_PIPELINES.llm, true, `the backup model (${this.model}) answered`);
+      return answer;
+    } catch (err) {
+      if (this.isConfigured() && !request.signal?.aborted) {
+        const c = classifyLLMError(err);
+        healthLedger.recordBackup(LEDGER_PIPELINES.llm, false, `the backup model (${this.model}): ${c.kind}: ${redact(String(c.message)).slice(0, 160)}`);
+      }
+      throw err;
+    }
+  }
+
+  private async ask(request: ILLMRequest): Promise<ILLMResponse> {
     if (!this.isConfigured()) {
       throw new Error('[OpenAIProvider] Not configured — set JARVIS_FALLBACK_API_KEY or JARVIS_FALLBACK_BASE_URL.');
     }
