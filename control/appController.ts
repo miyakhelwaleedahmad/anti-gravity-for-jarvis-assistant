@@ -5,7 +5,7 @@
  * Integrates safety confirmations for protected applications.
  */
 
-import { execFile, spawn } from 'child_process';
+import { execFile, spawn as startProcess } from 'child_process';
 import { getWindowsState, openAppsOrWhy, type WindowsStateResult } from '../perception/windowsState.js';
 import { runAutomateScript } from './helper.js';
 import { browserCloseRefusal, browserPageRefusal, hasHandle, matchAppWindows, oneWindowOrAsk, planAppClose, programFor, programKey } from './appMatch.js';
@@ -14,6 +14,7 @@ import { permissionSession } from './permissionSession.js';
 import { approvalGate } from '../security/approvalGate.js';
 import { rollbackManager } from './rollbackManager.js';
 import { childEnv } from '../system/childEnv.js';
+import { openRule, type OpenRule } from '../security/openAppPolicy.js';
 
 /** Names `cmd /c start` is given to launch an app. Not for matching windows: see control/appMatch.ts. */
 const APP_ALIASES: Record<string, string> = {
@@ -34,14 +35,6 @@ const APP_ALIASES: Record<string, string> = {
 
 const PROTECTED_APPS = ['antigravity', 'code', 'windowsterminal', 'powershell', 'cmd'];
 
-/**
- * The target is handed to `cmd /c start`, which treats `&`, `|`, `^`, `<`, `>`
- * and `%` as command syntax: "notepad&calc" also ran calc. Such targets are
- * refused. This includes control_browser's fallback when Chrome's DevTools
- * endpoint is not reachable; through that endpoint such URLs still open.
- */
-const CMD_METACHARACTERS = /[&|^<>%"\r\n]/;
-
 /** What the controller reads and does on the desktop; tests give stand-ins. */
 export interface AppControllerDeps {
   /** The current window list (an action never uses an old one). */
@@ -50,6 +43,8 @@ export interface AppControllerDeps {
   automate: (args: string[]) => Promise<string>;
   /** Asks the owner (the approval gate). */
   approve: (title: string, command: string) => Promise<boolean>;
+  /** Starts a program; the real one when a test does not say otherwise. */
+  spawn?: typeof startProcess;
 }
 
 const desktopDeps: AppControllerDeps = {
@@ -69,16 +64,25 @@ export class AppController {
     return target;
   }
 
+  /** What may be opened (security/openAppPolicy.ts), checked here too: the risk engine sees only registry calls. */
+  private mayOpen(target: string): Exclude<OpenRule, { rule: 'refuse' }> {
+    const rule = openRule(target);
+    if (rule.rule === 'refuse') throw new Error(`Refused by safety policy: ${rule.reason}`);
+    return rule;
+  }
+
   public async openApp(target: string): Promise<string> {
     // Level 1: Safe control is allowed to open safe apps
     if (!permissionSession.checkPermission(1, `Open app ${target}`)) {
       throw new Error('Permission denied.');
     }
 
-    const resolved = this.resolveTarget(target);
-    if (CMD_METACHARACTERS.test(resolved)) {
-      throw new Error(`Refused by safety policy: "${target}" contains characters Command Prompt would run as a command.`);
+    const rule = this.mayOpen(target);
+    // A question the owner already answered for this call is not asked again (security/approvalScope.ts).
+    if (rule.rule === 'ask' && !(await this.deps.approve('Open App', `Open app: ${target}`))) {
+      throw new Error(`Open cancelled: opening "${target}" was not approved.`);
     }
+    const resolved = rule.rule === 'open' ? rule.open : this.resolveTarget(target);
     const isUrl = /^https?:\/\//i.test(resolved) || /^www\./i.test(resolved);
     const finalTarget = isUrl && !resolved.startsWith('http') ? `https://${resolved}` : resolved;
 
@@ -93,6 +97,7 @@ export class AppController {
 
     console.log(`[AppController] Opening target: "${target}" (resolved: "${finalTarget}")`);
 
+    const spawn = this.deps.spawn ?? startProcess;
     return new Promise((resolve, reject) => {
       let proc;
       if (process.platform === 'win32') {
@@ -235,6 +240,7 @@ export class AppController {
   }
 
   public async restartApp(target: string): Promise<string> {
+    this.mayOpen(target); // before anything is closed
     try {
       await this.closeApp(target);
       await new Promise(r => setTimeout(r, 1000));

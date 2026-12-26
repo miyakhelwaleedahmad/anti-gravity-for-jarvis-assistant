@@ -902,9 +902,14 @@ export class ToolRegistryV2 {
     const runUnderLock = async () => {
       // 4. Execute with timeout + abort signal. What a tool returns goes on to
       // the LLM, memory and logs, so credentials in it are replaced here.
-      const ran = redactResult(await this.executeWithFallbacks(tool, args, externalSignal, start, level));
+      const reported: { success?: ExecutionRecord } = {};
+      const ran = redactResult(await this.executeWithFallbacks(tool, args, externalSignal, start, level, reported));
       // A reported success counts once its effect has been checked.
       const result = ran.success ? await this.verifyResult(tool, args, ran) : ran;
+      if (reported.success) {
+        this._record(result.success ? reported.success
+          : { ...reported.success, success: false, error: `VERIFICATION_FAILED: ${result.verification?.evidence ?? 'not confirmed'}` });
+      }
 
       // 5. Cache successful results of cacheable tools
       if (result.success && this.isCacheable(tool)) {
@@ -941,7 +946,8 @@ export class ToolRegistryV2 {
   /**
    * Attempts the primary tool then falls through to each fallback in order.
    * Phase 5: applies per-tool retry policy with exponential backoff,
-   * records metrics and execution history on every attempt.
+   * records metrics and execution history on every attempt, except a success:
+   * that is left in `reported`, for the caller to record after its check.
    */
   private async executeWithFallbacks(
     tool: AgentTool,
@@ -949,6 +955,7 @@ export class ToolRegistryV2 {
     externalSignal: AbortSignal | undefined,
     startTime: number,
     level: number,
+    reported: { success?: ExecutionRecord },
   ): Promise<ToolResult> {
     // Fallbacks run with this call's arguments and approval, so only those no
     // riskier for them than the call itself (SEC-09), and only those those
@@ -1011,14 +1018,15 @@ export class ToolRegistryV2 {
           }
           const durationMs = Date.now() - attemptStart;
 
-          const reported = reportedFailure(output);
+          const failure = reportedFailure(output);
           const isError = output.toLowerCase().startsWith('error:') ||
                           output.toLowerCase().startsWith('tool "') ||
-                          reported.failed;
+                          failure.failed;
 
           // Record metrics and history
-          this._recordMetric(toolName, !isError, durationMs, isError ? output : undefined);
-          this._pushHistory({ tool: toolName, args: callArgs, success: !isError, durationMs, error: isError ? output : undefined, attemptNumber, timestamp: Date.now() });
+          const attemptRecord: ExecutionRecord = { tool: toolName, args: callArgs, success: !isError, durationMs, error: isError ? output : undefined, attemptNumber, timestamp: Date.now() };
+          if (isError) this._record(attemptRecord);
+          else reported.success = attemptRecord;
 
           // It may have happened (B4): returned at once, never repeated by a
           // retry or a fallback tool.
@@ -1027,7 +1035,7 @@ export class ToolRegistryV2 {
             return {
               success: !isError,
               output,
-              ...(reported.reason ? { error: reported.reason } : {}),
+              ...(failure.reason ? { error: failure.reason } : {}),
               tool: toolName,
               durationMs: Date.now() - startTime,
               attemptNumber,
@@ -1153,6 +1161,12 @@ export class ToolRegistryV2 {
     return this._metrics.get(name)!;
   }
 
+  /** One finished attempt: the tool's numbers, the history, and what follows from it. */
+  private _record(record: ExecutionRecord): void {
+    this._recordMetric(record.tool, record.success, record.durationMs, record.error);
+    this._pushHistory(record);
+  }
+
   private _recordMetric(name: string, success: boolean, durationMs: number, error?: string): void {
     const m = this._ensureMetrics(name);
     m.totalCalls++;
@@ -1268,10 +1282,6 @@ export class ToolRegistryV2 {
     const evidence = redact(verification.evidence);
     this._emitVerification({ tool: ran.name, status: 'failed', evidence });
     console.warn(`[ToolRegistry] ✗ ${ran.name} reported success, but ${evidence}.`);
-    this._pushHistory({
-      tool: ran.name, args, success: false, durationMs: 0, error: `VERIFICATION_FAILED: ${evidence}`,
-      attemptNumber: result.attemptNumber ?? 0, timestamp: Date.now(),
-    });
     return {
       ...result,
       success: false,
