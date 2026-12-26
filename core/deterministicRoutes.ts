@@ -19,6 +19,7 @@ import { matchDesktopRoute } from './desktopRouting.js';
 import { matchAgentRoute } from './agentRouting.js';
 import { capabilitiesReply, capabilityListReply } from './replyText.js';
 import { isEnableFullControlPhrase } from './fullControlPhrase.js';
+import { howAreYou } from './selfCheck.js';
 
 export interface DeterministicRoute { type: string; target?: string; reply: string; specialist?: string; value?: string }
 
@@ -37,6 +38,9 @@ const CLOSE_JARVIS_REPLY = "I can't close myself by voice, sir. Close my window 
 // Also as Google STT hears it: "are you listen", "r u listening", "response me".
 const PRESENCE_CHECK = /^(?:(?:hello|hi|hey) )?(?:jarvis )?(?:(?:(?:are|r) (?:you|u)|you) (?:listen(?:ing)?(?: to me| me)?|still listening|awake|still there|with me)|(?:do you )?hear me|you there|(?:respond|response|reply|answer)(?: to)? me)(?: jarvis)?$/;
 const PRESENCE_REPLY = "Yes, sir. I'm listening.";
+
+/** Answered from JARVIS's own health record (core/selfCheck.ts), never with a fixed "all is well". */
+const HOW_ARE_YOU = /^(?:how (?:are|r) (?:you|u)(?: (?:doing|feeling))?(?: today| now)?|(?:are|r) (?:you|u) (?:ok|okay|alright|all right|fine))(?: jarvis| jar)?$/;
 
 /** Routes that only say something: nothing to do, nothing to wait for. */
 const SMALL_TALK_ROUTES = new Set(['simple_reply', 'greeting']);
@@ -338,7 +342,6 @@ export function matchDeterministicCommand(input: string, continueOfferOpen = fal
 
   // 2. Simple conversational phrases (no Groq)
   const simplePhrases: Record<string, string> = {
-    'how are you': 'Operational and ready, sir.',
     'thank you': 'Anytime, sir.',
     'thanks': 'Anytime, sir.',
     'good morning': 'Good morning, sir.',
@@ -353,6 +356,9 @@ export function matchDeterministicCommand(input: string, continueOfferOpen = fal
   };
   if (clean in simplePhrases) {
     return { type: 'simple_reply', reply: simplePhrases[clean] };
+  }
+  if (HOW_ARE_YOU.test(clean)) {
+    return { type: 'simple_reply', reply: howAreYou() };
   }
   if (THANKS.test(clean)) {
     return { type: 'simple_reply', reply: 'Anytime, sir.' };

@@ -117,7 +117,18 @@ export function capabilitiesReply(withIdentity = false): string {
   const lead = withIdentity ? 'I am JARVIS, your assistant, sir. ' : '';
   if (count === 0) return `${lead}My tools are still loading, sir.`;
   const things = joinWords(groups.map((g) => CATEGORY_PHRASES[g.category]));
-  return `${lead}I have ${count} tools: I can ${things}. Say "list your tools" for each tool and its risk.`;
+  return `${lead}I have ${count} tools: I can ${things}.${failingTools()} Say "list your tools" for each tool and its risk.`;
+}
+
+/** The tools that failed three times or more in a row in this run: having a tool is not proof that it works. */
+function failingTools(): string {
+  const failing = toolRegistryV2.getMetrics().filter((m) => m.consecutiveFailures >= 3);
+  if (failing.length === 0) return '';
+  const names = failing.slice(0, 3).map((m) => m.tool.replace(/_/g, ' '));
+  if (failing.length === 1) return ` But ${names[0]} failed the last ${failing[0]!.consecutiveFailures} times I used it.`;
+  const more = failing.length > 3 ? [`${failing.length - 3} more`] : [];
+  const all = [...names, ...more];
+  return ` But ${all.slice(0, -1).join(', ')} and ${all[all.length - 1]} failed the last times I used them.`;
 }
 
 export function capabilityListReply(): string {
