@@ -13,6 +13,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { PART_NAMES, selfPicture, toolsKnown, type SelfPicture } from '../core/selfPicture.js';
 import { dataRoot } from '../core/workspaceRoot.js';
 
 export type View = () => unknown | Promise<unknown>;
@@ -26,6 +27,13 @@ const cut = (text: unknown, max: number): string => {
 };
 const optional = (text: unknown, max: number): string | null => (text === undefined || text === null || text === '' ? null : cut(text, max));
 const newest = <T>(list: readonly T[], n: number): T[] => list.slice(-n).reverse();
+
+/** What the self-aware layer concluded; null without it. */
+export function mindView(p: SelfPicture | undefined): unknown {
+  if (!p) return null;
+  const { failing, ...counts } = toolsKnown(p);
+  return { at: p.at, parts: p.parts.map((x) => ({ name: PART_NAMES[x.id], standing: x.standing })), ...counts, failing: failing.slice(0, 20) };
+}
 
 /** The answer for one view: its data, or why there is none. */
 export async function readView(views: Views, name: string): Promise<{ ok: true; data: unknown } | { ok: false; reason: string } | undefined> {
@@ -231,6 +239,7 @@ export async function jarvisViews(): Promise<ViewSet> {
         overall: checked ? h.overallStatus : null,
         services: Object.values(h.services).map((s) => ({ name: s.name, status: s.status, ms: s.latencyMs ?? null, detail: optional(s.detail, 240) })),
         pipelines: ledger(),
+        mind: mindView(selfPicture()),
         // Only problems still open; the store itself decides when one is solved.
         issues: issueStore.all().filter((i) => !['RESOLVED', 'CANCELLED', 'DUPLICATE'].includes(i.status))
           .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).slice(0, 25)

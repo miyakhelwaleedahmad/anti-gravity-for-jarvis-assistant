@@ -32,6 +32,7 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { knowSelfPicture } from '../core/selfPicture.js';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { redact, redactDeep } from '../security/redactor.js';
 import { assertLoopbackBind } from '../security/remoteAccess.js';
@@ -251,7 +252,9 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     const given = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1] ?? '';
     if (!mindKey || !given || !sameSecret(given, mindKey)) return send(res, 401, { error: 'Wrong key.' });
     const feedOf = async () => {
-      mind ??= (opts.mind ?? (async () => new MindFeed(await jarvisMindSources())))().catch((err) => { mind = undefined; throw err; });
+      mind ??= (opts.mind ?? (async () => new MindFeed(await jarvisMindSources())))()
+        .then((m) => { knowSelfPicture(() => m.picture()); return m; })
+        .catch((err) => { mind = undefined; throw err; });
       return mind;
     };
     if (req.method === 'GET' && url.pathname === '/api/mind/facts') {
@@ -400,6 +403,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     port,
     close: async () => {
       sessions.clear();
+      if (mind) knowSelfPicture(undefined);
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
       for (const part of [feed, views, mind]) if (part) await part.then((p) => p.close(), () => { /* it never started */ });
       server.closeAllConnections?.();

@@ -21,6 +21,7 @@
 
 import { connectedRoles, healthLedger, ledgerLabel, LEDGER_PIPELINES, type LedgerPipeline, type LedgerStatus } from '../monitoring/healthLedger.js';
 import { issueStore, type Issue } from './issueStore.js';
+import { PART_NAMES, selfPicture, toolsKnown, toolsSentence } from './selfPicture.js';
 import { getRequestText, getTraceId } from './traceContext.js';
 
 export type CheckState = 'VERIFIED' | 'FAILING' | 'BLOCKED' | 'NOT_VERIFIED' | 'SKIPPED';
@@ -270,7 +271,9 @@ export async function healthCheck(full: boolean, deps: SelfCheckDeps = {}): Prom
   const permission = await permissionLine(deps);
   const issues = issueStore.active();
   const head = full ? 'Full self-check' : 'Self-check';
-  const spoken = `${head}: ${tally(items)}. ${issuesSentence(issues)} Permission: ${permission.said}.`;
+  const picture = selfPicture();
+  const tools = picture ? toolsSentence(picture) : '';
+  const spoken = `${head}: ${tally(items)}. ${issuesSentence(issues)} ${tools ? `${tools} ` : ''}Permission: ${permission.said}.`;
   const details = [
     `${head} (read-only; nothing was changed):`,
     `Permission: ${permission.said}${permission.problem ? ` (${permission.problem})` : ''}`,
@@ -278,6 +281,16 @@ export async function healthCheck(full: boolean, deps: SelfCheckDeps = {}): Prom
     `Open issues: ${issues.length}`,
     ...issues.slice(0, 10).map((i) => `  ${i.issueId} [${i.status}] ${i.component}: ${i.summary} ×${i.occurrenceCount} (${issueLine(i).location})`),
   ];
+  if (picture) {
+    details.push(
+      `What I know about myself (from the self-aware layer): ${tools}`,
+      ...picture.parts.map((p) => `  ${PART_NAMES[p.id]}: ${p.standing.replace(/_/g, ' ')}`),
+      ...toolsKnown(picture).failing.slice(0, 20).map((name) => {
+        const t = picture.tools.find((x) => x.name === name)!;
+        return `  ${name}: fails (worked ${t.ok}, failed ${t.failed})`;
+      }),
+    );
+  }
   if (full) {
     details.push(
       'Not observed by these checks: failures outside tool calls, speech, the wake word, the language model,',

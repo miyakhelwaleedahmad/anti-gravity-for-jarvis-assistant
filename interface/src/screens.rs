@@ -6,8 +6,8 @@ use crate::live::Approval;
 use crate::parts::{self, Item, Tone, card, dim, fact, millis, nothing, plain, status};
 use crate::theme;
 use crate::views::{
-    Activity, Agents, Approvals, Browser, Call, Conversation, Goals, Health, Memory, Models, Notice, Notifications,
-    Overview, Page, Pc, Permission, Pipeline, Task, Tasks, Tools, Voice,
+    Activity, Agents, Approvals, Browser, Call, Conversation, Goals, Health, Memory, Mind, Models, Notice,
+    Notifications, Overview, Page, Pc, Permission, Pipeline, Task, Tasks, Tools, Voice,
 };
 
 /// Something the owner clicked. JARVIS decides about it with its own checks.
@@ -682,6 +682,10 @@ fn health(ui: &mut Ui, p: &Health) {
             }
         });
         card(&mut c[n - 1], "Last known results", |ui| pipelines(ui, &p.pipelines));
+        card(&mut c[n - 1], "What JARVIS knows about itself", |ui| match &p.mind {
+            Some(m) => mind(ui, m),
+            None => nothing(ui, "The self-aware layer is not running. JARVIS works without it."),
+        });
         card(&mut c[0], "Open problems", |ui| {
             if p.issues.is_empty() {
                 nothing(ui, "None recorded.");
@@ -700,6 +704,36 @@ fn health(ui: &mut Ui, p: &Health) {
             }
         });
     });
+}
+
+fn mind(ui: &mut Ui, m: &Mind) {
+    for part in &m.parts {
+        Item {
+            tone: Tone::of(&part.standing),
+            title: &plain(&part.name),
+            word: plain(&part.standing),
+            when: None,
+            details: vec![],
+        }
+        .show(ui);
+    }
+    ui.add_space(4.0);
+    fact(ui, "Tools that worked", format!("{} of {}", m.worked, m.total));
+    fact(ui, "Not tried yet", m.never_tried.to_string());
+    if m.off > 0 {
+        fact(ui, "Cannot run here", m.off.to_string());
+    }
+    for name in &m.failing {
+        Item {
+            tone: Tone::Bad,
+            title: name,
+            word: "Fails".into(),
+            when: None,
+            details: vec![],
+        }
+        .show(ui);
+    }
+    dim(ui, format!("From counted results, {}", parts::ago(m.at, parts::now())));
 }
 
 fn approvals(ui: &mut Ui, p: &Approvals, waiting: Option<&Approval>) {
