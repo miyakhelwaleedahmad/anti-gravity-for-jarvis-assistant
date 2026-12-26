@@ -9,10 +9,13 @@ use eframe::egui::{
 };
 
 use crate::desk::Sent;
+#[cfg(windows)]
+use crate::desktop_orb::DesktopOrb;
 use crate::energy::{Core, CoreState};
 use crate::live::Shown;
 use crate::orb::{self, Design, Quality};
 use crate::parts::{self, Tone};
+use crate::picture;
 use crate::theme;
 use crate::views::Message;
 
@@ -92,6 +95,47 @@ impl Given {
     }
 }
 
+/// Tells a click, a double click and a drag on the orb apart.
+#[derive(Debug, Default)]
+pub struct Press {
+    from: Option<Pos2>,
+    drag: bool,
+}
+
+impl Press {
+    /// A hand is never quite still, so a click may move this far.
+    const STILL: f32 = 4.0;
+
+    pub fn down(&mut self, at: Pos2) {
+        *self = Self {
+            from: Some(at),
+            drag: false,
+        };
+    }
+
+    /// The second press of a double click.
+    pub fn double(&mut self) -> Did {
+        *self = Self::default();
+        Did::OpenWindow
+    }
+
+    /// How far the orb is dragged from where it was, once it is a drag.
+    pub fn moved(&mut self, at: Pos2) -> Option<Vec2> {
+        let far = at - self.from?;
+        self.drag |= far.length() > Self::STILL;
+        self.drag.then_some(far)
+    }
+
+    pub fn is_drag(&self) -> bool {
+        self.drag
+    }
+
+    pub fn up(&mut self) -> Option<Did> {
+        let Self { from, drag } = std::mem::take(self);
+        (from.is_some() && !drag).then_some(Did::TogglePanel)
+    }
+}
+
 struct Place {
     /// Where the orb was when it last came to rest, and where it is now since when.
     rest: Option<Pos2>,
@@ -104,11 +148,22 @@ pub struct Companion {
     orb: Mutex<Animated>,
     place: Mutex<Place>,
     draft: Mutex<String>,
+    /// The orb's own Windows window; `None` inside when Windows refused it.
+    #[cfg(windows)]
+    desktop: std::sync::OnceLock<Option<DesktopOrb>>,
 }
 
 /// A crash in one window's drawing must not take the others down with it.
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What a screen reader says for the orb.
+pub fn spoken(state: CoreState) -> String {
+    format!(
+        "JARVIS: {}. Click for the panel, double click for the window.",
+        state.words()
+    )
 }
 
 pub fn orb_window() -> ViewportId {
@@ -155,7 +210,49 @@ impl Companion {
             orb: Mutex::new(Animated::new(CoreState::Offline)),
             place: Mutex::new(Place { rest: None, now: None }),
             draft: Mutex::new(String::new()),
+            #[cfg(windows)]
+            desktop: std::sync::OnceLock::new(),
         }
+    }
+
+    /// Shows the orb in its own Windows window. `false`: that is not possible here.
+    #[cfg(windows)]
+    fn show_on_desktop(self: &Arc<Self>, ctx: &egui::Context, at: Pos2) -> bool {
+        let start = || {
+            DesktopOrb::start(Arc::clone(self), ctx.clone())
+                .inspect_err(|err| eprintln!("The small orb gets an ordinary window: {err}"))
+                .ok()
+        };
+        let Some(orb) = self.desktop.get_or_init(start) else {
+            return false;
+        };
+        orb.show(at, ctx.pixels_per_point());
+        true
+    }
+
+    /// Takes the orb off the desktop. Elsewhere, not showing it is enough.
+    pub fn hide_orb(&self) {
+        #[cfg(windows)]
+        if let Some(Some(orb)) = self.desktop.get() {
+            orb.hide();
+        }
+    }
+
+    /// Moves the orb on to now and draws it. Returns its state and whether it goes on moving.
+    pub fn draw(&self, canvas: &mut picture::Canvas, hovered: bool) -> (CoreState, bool) {
+        let (state, movement) = {
+            let given = locked(&self.given);
+            (given.shown.state, given.movement)
+        };
+        let mut small = locked(&self.orb);
+        small.advance(state, movement);
+        picture::draw_small_orb(canvas, small.core.scene(), state, hovered);
+        (state, small.core.is_moving(movement))
+    }
+
+    /// Where the orb's own window is now.
+    pub fn is_at(&self, at: Pos2) {
+        locked(&self.place).now = Some((at, Instant::now()));
     }
 
     /// Hands over the newest state; draws again only when it changed.
@@ -163,6 +260,11 @@ impl Companion {
         let mut given = locked(&self.given);
         if *given != new {
             *given = new;
+            drop(given);
+            #[cfg(windows)]
+            if let Some(Some(orb)) = self.desktop.get() {
+                orb.wake();
+            }
             ctx.request_repaint_of(orb_window());
             ctx.request_repaint_of(panel_window());
         }
@@ -178,12 +280,16 @@ impl Companion {
         locked(&self.place).now.map(|(p, _)| p)
     }
 
-    fn report(&self, ctx: &egui::Context, did: Did) {
+    pub fn report(&self, ctx: &egui::Context, did: Did) {
         locked(&self.did).push(did);
         ctx.request_repaint_of(ViewportId::ROOT);
     }
 
     pub fn show_orb(self: &Arc<Self>, ctx: &egui::Context, at: Pos2) {
+        #[cfg(windows)]
+        if self.show_on_desktop(ctx, at) {
+            return;
+        }
         let builder = ViewportBuilder::default()
             .with_title("JARVIS orb")
             .with_inner_size([ORB_SIZE, ORB_SIZE])
@@ -232,13 +338,7 @@ impl Companion {
         let state = given.shown.state;
         let rect = ctx.content_rect();
         let response = ui.interact(rect, ui.scope_id().with("orb"), Sense::click_and_drag());
-        response.widget_info(|| {
-            let words = format!(
-                "JARVIS: {}. Click for the panel, double click for the window.",
-                state.words()
-            );
-            egui::WidgetInfo::labeled(egui::Role::Button, true, words)
-        });
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, spoken(state)));
         // Neither a click nor a double click ever answers an approval: both only open something.
         if response.double_clicked() {
             self.report(&ctx, Did::OpenWindow);
@@ -252,15 +352,16 @@ impl Companion {
 
         let mut small = locked(&self.orb);
         small.advance(state, given.movement);
-        let radius = rect.width().min(rect.height()) * 0.5 / 0.93;
+        let radius = rect.width().min(rect.height()) * picture::RADIUS;
         let light = orb::build(Design::Companion, Quality::Low, small.core.scene());
-        ui.painter().add(orb::backing_disc(rect.center(), radius));
+        ui.painter()
+            .add(egui::Shape::mesh(orb::backing_disc(rect.center(), radius)));
         ui.painter()
             .add(egui::Shape::mesh(light.to_mesh(rect.center(), radius)));
         if response.hovered() || response.has_focus() {
             let edge = egui::Stroke::new(1.5, theme::state_colour(state).gamma_multiply(0.8));
             ui.painter()
-                .circle_stroke(rect.center(), rect.width() * 0.5 - 1.5, edge);
+                .circle_stroke(rect.center(), radius * picture::HOVER_RADIUS, edge);
         }
         if small.core.is_moving(given.movement) {
             ctx.request_repaint_after(RATE);

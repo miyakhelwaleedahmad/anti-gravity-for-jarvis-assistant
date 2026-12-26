@@ -4,12 +4,15 @@
 pub mod app;
 pub mod companion;
 pub mod desk;
+#[cfg(windows)]
+mod desktop_orb;
 pub mod energy;
 pub mod link;
 pub mod live;
 pub mod orb;
 pub mod parts;
 pub mod pc_check;
+pub mod picture;
 pub mod screens;
 pub mod settings;
 pub mod single;

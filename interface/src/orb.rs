@@ -7,7 +7,7 @@
 use std::f32::consts::{PI, TAU};
 use std::sync::{LazyLock, OnceLock};
 
-use eframe::egui::{Color32, Mesh, Pos2, Shape};
+use eframe::egui::{Color32, Mesh, Pos2};
 
 use crate::energy::{Marker, Scene};
 
@@ -691,12 +691,12 @@ pub fn build(design: Design, quality: Quality, scene: &Scene) -> Lights {
 }
 
 /// Dark glass behind the small orb, so it can be seen on a white desktop too.
-pub fn backing_disc(centre: Pos2, radius: f32) -> Shape {
+pub fn backing_disc(centre: Pos2, radius: f32) -> Mesh {
     let mut mesh = Mesh::default();
     let sides = 64u32;
     let dark = Color32::from_rgba_unmultiplied(2, 7, 14, 214);
     mesh.colored_vertex(centre, dark);
-    for (r, colour) in [(0.80, dark), (0.93, Color32::TRANSPARENT)] {
+    for (r, colour) in [(0.82, dark), (0.90, Color32::TRANSPARENT)] {
         for s in 0..sides {
             let (sin, cos) = (s as f32 / sides as f32 * TAU).sin_cos();
             mesh.colored_vertex(
@@ -711,7 +711,7 @@ pub fn backing_disc(centre: Pos2, radius: f32) -> Shape {
         mesh.add_triangle(a, a + sides, b);
         mesh.add_triangle(b, a + sides, b + sides);
     }
-    Shape::mesh(mesh)
+    mesh
 }
 
 #[cfg(test)]

@@ -31,6 +31,8 @@ const REST_RATE: Duration = Duration::from_millis(66);
 pub struct JarvisApp {
     companion: Arc<Companion>,
     panel_place: Option<egui::Pos2>,
+    /// The panel was asked for and has not been drawn yet.
+    panel_waits: bool,
     started: Instant,
     core: Animated,
     quality: Quality,
@@ -75,6 +77,7 @@ impl JarvisApp {
         Self {
             companion: Arc::new(Companion::new()),
             panel_place: None,
+            panel_waits: false,
             started: Instant::now(),
             core: Animated::new(CoreState::Offline),
             quality: settings.quality.unwrap_or(Quality::Normal),
@@ -187,6 +190,7 @@ impl JarvisApp {
                 Did::TogglePanel if self.panel_place.is_none() => {
                     let orb = self.companion.orb_place().or(self.orb_position).unwrap_or_default();
                     self.panel_place = Some(companion::panel_place(orb, screen.unwrap_or(egui::vec2(1280.0, 720.0))));
+                    self.panel_waits = true;
                 }
                 Did::TogglePanel | Did::ClosePanel => self.panel_place = None,
                 Did::OpenWindow => self.bring_back(ctx),
@@ -227,7 +231,6 @@ impl JarvisApp {
     }
 
     fn move_on(&mut self, focused: bool) {
-        self.read_news();
         if let Some(since) = self.play_since {
             let step = (since.elapsed().as_secs_f32() / PLAY_STEP) as usize;
             self.demo = CoreState::ALL.get(step).copied();
@@ -614,7 +617,9 @@ impl JarvisApp {
 
     /// The small orb and its panel. They keep moving while this window is minimized.
     fn small_windows(&mut self, ctx: &egui::Context) {
+        self.panel_waits = false;
         if !self.settings.small_orb {
+            self.companion.hide_orb();
             return;
         }
         // The screen size can be missing in the first pictures.
@@ -650,6 +655,10 @@ impl JarvisApp {
 }
 
 impl eframe::App for JarvisApp {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.think(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }
@@ -661,6 +670,36 @@ impl eframe::App for JarvisApp {
 }
 
 impl JarvisApp {
+    /// Everything that must go on while the main window is minimized and
+    /// nothing of it is drawn: the news, the small orb and its panel.
+    pub fn think(&mut self, ctx: &egui::Context) {
+        let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
+        if self.asked_to_show.swap(false, Ordering::Relaxed) {
+            self.bring_back(ctx);
+        }
+        self.read_news();
+        self.obey_companion(ctx);
+        self.inform_companion(ctx);
+        if let Some(desk) = &self.desk {
+            let mut seen = if minimized { vec![] } else { vec![self.screen] };
+            if self.panel_place.is_some() && !seen.contains(&Screen::Conversation) {
+                seen.push(Screen::Conversation);
+            }
+            desk.look_at(seen);
+        }
+        if !minimized {
+            return;
+        }
+        if self.shown.short {
+            ctx.request_repaint_after(REST_RATE); // a short look ends by itself
+        }
+        if self.panel_waits {
+            // The panel can only be opened while the main window is drawn.
+            ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::RequestPaintWhileHidden);
+            ctx.request_repaint_of(ViewportId::ROOT);
+        }
+    }
+
     pub fn show(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let (screen, scale, minimized, focused) = ctx.input(|i| {
@@ -675,24 +714,12 @@ impl JarvisApp {
         self.report.scale = scale;
         self.report.screen = screen.map(|s| (s.x * scale, s.y * scale));
         self.run_check();
-        if self.asked_to_show.swap(false, Ordering::Relaxed) {
-            self.bring_back(&ctx);
-        }
         self.move_on(focused);
-        self.obey_companion(&ctx);
-        self.inform_companion(&ctx);
 
         let area = |fill: Color32| egui::Frame::new().fill(fill).inner_margin(16);
         egui::Panel::top("header")
             .frame(area(theme::PANEL))
             .show(ui, |ui| self.header(ui));
-        if let Some(desk) = &self.desk {
-            let mut seen = if minimized { vec![] } else { vec![self.screen] };
-            if self.panel_place.is_some() && !seen.contains(&Screen::Conversation) {
-                seen.push(Screen::Conversation);
-            }
-            desk.look_at(seen);
-        }
         egui::Panel::left("menu")
             .frame(area(theme::BACKGROUND))
             .resizable(false)
@@ -724,7 +751,7 @@ impl JarvisApp {
         match self.check.as_ref().and_then(Check::step) {
             Some(Step::Speed(_)) => ctx.request_repaint(),
             Some(Step::NormalUse(_)) => ctx.request_repaint_after(FULL_RATE),
-            None if minimized && !self.shown.short => {}
+            None if minimized => {}
             // A short look ends by itself, also when nothing moves.
             None if self.core.core.is_moving(self.movement()) => ctx.request_repaint_after(self.rate(focused)),
             None if self.play_since.is_some() || self.shown.short => ctx.request_repaint_after(REST_RATE),
