@@ -501,6 +501,15 @@ fn tools(ui: &mut Ui, p: &Tools, filter: &mut String) {
         }
         word += &format!(". {}", t.risk.map_or("Risk unknown", parts::risk));
         let mut details = vec![t.about.clone()];
+        if let (Some(ok), Some(failed), Some(proof)) = (t.ever_ok, t.ever_failed, &t.proof) {
+            let says = match proof.as_str() {
+                "enough" => "enough proof that it works",
+                "little" => "little proof",
+                _ if ok + failed == 0 => "no proof: never tried",
+                _ => "it has never worked",
+            };
+            details.push(format!("In all: worked {ok}, failed {failed}, {says}"));
+        }
         details.extend(t.last_error.iter().map(|e| format!("Last error: {e}")));
         Item {
             tone,

@@ -73,6 +73,18 @@ pub enum Standing {
     NeverTried,
 }
 
+/// How much the counted results say about a tool. Not a percentage: a small
+/// number of results is little proof, however good they are.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Proof {
+    /// It worked often, and almost always.
+    Enough,
+    Little,
+    /// It has never worked.
+    None,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PartPicture {
     pub id: PartId,
@@ -80,11 +92,14 @@ pub struct PartPicture {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ToolPicture {
     pub name: String,
     pub standing: Standing,
     pub ok: u64,
     pub failed: u64,
+    pub failures_in_row: u64,
+    pub proof: Proof,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

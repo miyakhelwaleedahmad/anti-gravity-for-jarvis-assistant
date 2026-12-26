@@ -339,7 +339,10 @@
     "failures": 3,
     "averageMs": 120,
     "failing": true,
-    "lastError": "It broke"
+    "lastError": "It broke",
+    "everOk": 1,
+    "everFailed": 9,
+    "proof": "little"
    },
    {
     "name": "control_app",
@@ -349,7 +352,10 @@
     "failures": 0,
     "averageMs": null,
     "failing": false,
-    "lastError": null
+    "lastError": null,
+    "everOk": 4,
+    "everFailed": 0,
+    "proof": "little"
    },
    {
     "name": "control_browser",
@@ -359,7 +365,10 @@
     "failures": 0,
     "averageMs": null,
     "failing": false,
-    "lastError": null
+    "lastError": null,
+    "everOk": null,
+    "everFailed": null,
+    "proof": null
    }
   ]
  },

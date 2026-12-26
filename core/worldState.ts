@@ -21,6 +21,7 @@
 
 import { redact, redactDeep } from '../security/redactor.js';
 import type { OpenGoal } from './nowPicture.js';
+import { failingForPlanner } from './selfJudgement.js';
 
 export type ObservedSection = 'system' | 'apps' | 'browser' | 'development' | 'you' | 'goals';
 export type SectionName = ObservedSection | 'task';
@@ -204,10 +205,13 @@ export class WorldState {
 
   /**
    * A summary of the parts `input` is about, at most SUMMARY_LIMIT characters,
-   * redacted. Empty when the request is about none of them.
+   * redacted, and before them JARVIS's own tools that fail now. Empty when
+   * there is nothing of either.
    */
   summarize(input: string, now = Date.now()): string {
     const lines: string[] = [];
+    const failing = failingForPlanner();
+    if (failing) lines.push(failing);
     for (const name of this.sectionsFor(input)) {
       const section = this.sections[name];
       if (!section) continue;

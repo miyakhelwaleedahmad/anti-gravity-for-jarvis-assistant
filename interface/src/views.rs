@@ -56,7 +56,7 @@ data! {
     Agents { counts: AgentCount, roster: Vec<Specialist>, agents: Vec<Agent>, events: Vec<AgentEvent> }
     Tool {
         name: String, about: String, risk: Option<u8>, calls: u32, failures: u32, average_ms: Option<f64>, failing: bool,
-        last_error: Option<String>,
+        last_error: Option<String>, ever_ok: Option<u64>, ever_failed: Option<u64>, proof: Option<String>,
     }
     Tools { tools: Vec<Tool> }
     Chrome { running: Option<bool>, note: Option<String> }

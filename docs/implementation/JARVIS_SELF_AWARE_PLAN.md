@@ -227,3 +227,4 @@ this file.
 | 2026-12-26 | 3.2 | The eyes are built and tested on the cloud machine (run record `2026-12-26_eyes-on-windows`): names only, no titles. **Waiting for the owner's PC** |
 | 2026-12-26 | 3 | **The owner's PC check passed**: program in front, full screen, locked. Phase 3 is done |
 | 2026-12-26 | 4 | The picture of now is built and tested on the cloud machine, in one PR (run record `2026-12-26_picture-of-now`). The AI model gets the name of the program in front only for a question about it (owner). **Waiting for the owner's PC** |
+| 2026-12-26 | 5 | Self-judgement is built and tested on the cloud machine, in one PR (run record `2026-12-26_self-judgement`). **Waiting for the owner's PC** |

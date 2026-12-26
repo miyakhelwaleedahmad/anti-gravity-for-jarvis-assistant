@@ -5,10 +5,22 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::facts::{Facts, Part, PartId, PartPicture, Picture, Standing, State, Tool, ToolPicture, VERSION};
+use crate::facts::{Facts, Part, PartId, PartPicture, Picture, Proof, Standing, State, Tool, ToolPicture, VERSION};
 
 /// A tool that worked longer ago than this "worked before".
 const FRESH_MS: u64 = 24 * 3600 * 1000;
+/// So many successes, and at least nine of ten, are enough proof.
+const ENOUGH: u64 = 5;
+
+fn proof(ok: u64, failed: u64, failures_in_row: u64) -> Proof {
+    if ok == 0 {
+        Proof::None
+    } else if ok >= ENOUGH && failures_in_row < 2 && failed.saturating_mul(9) <= ok {
+        Proof::Enough
+    } else {
+        Proof::Little
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 struct Count {
@@ -110,6 +122,8 @@ impl Mind {
             standing,
             ok,
             failed,
+            failures_in_row,
+            proof: proof(ok, failed, failures_in_row),
         }
     }
 }

@@ -1,6 +1,6 @@
 //! What may be said, from what was observed.
 
-use jarvis_mind::facts::{Facts, Part, PartId, Standing, State, Tool};
+use jarvis_mind::facts::{Facts, Part, PartId, Proof, Standing, State, Tool};
 use jarvis_mind::judge::Mind;
 
 const NOW: u64 = 2_000_000_000_000;
@@ -158,4 +158,17 @@ fn failures_go_on_over_a_restart_until_it_works_again() {
         Standing::WorkedBefore,
         "one failure after it worked"
     );
+}
+
+#[test]
+fn proof_is_counted_and_a_few_good_results_are_little() {
+    let of = |t: Tool| Mind::default().picture(&facts("a", vec![], vec![t])).tools[0].proof;
+    assert_eq!(of(tool(0, 0, 0)), Proof::None);
+    assert_eq!(of(tool(0, 9, 9)), Proof::None);
+    assert_eq!(of(tool(1, 0, 0)), Proof::Little);
+    assert_eq!(of(tool(4, 0, 0)), Proof::Little);
+    assert_eq!(of(tool(5, 0, 0)), Proof::Enough);
+    assert_eq!(of(tool(9, 1, 0)), Proof::Enough);
+    assert_eq!(of(tool(8, 1, 0)), Proof::Little, "not nine of ten");
+    assert_eq!(of(tool(100, 2, 2)), Proof::Little, "it fails just now");
 }

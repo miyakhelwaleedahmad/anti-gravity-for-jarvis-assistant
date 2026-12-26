@@ -397,6 +397,12 @@
         "speakToClients"
       ],
       "reason": "speakToClients records what JARVIS's own warnings would say, to check that they wait for a good moment; the real speaker path is tested by realTtsHandoffTest"
+    },
+    "tests/doubtBeforeStartTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "uses tests/fakeTts.ts: the real orchestrator.speak(), announce() and state machine run; only tts.py is replaced, by a stand-in that reports playback, so what is said before a plan runs can be read. The model, the tools and the owner's answer are stand-ins"
     }
   }
 }

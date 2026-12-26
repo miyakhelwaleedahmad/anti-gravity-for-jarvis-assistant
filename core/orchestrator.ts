@@ -23,6 +23,7 @@ import {
 import { taskGraphEngine, TaskGraphBuilder, type TaskGraph } from './taskGraphEngine.js';
 import type { ApprovalDecision } from '../security/approvalRequest.js';
 import { verificationFailedReply, withCheck } from './verifiers.js';
+import { doubtAbout } from './selfJudgement.js';
 import { worldState } from './worldState.js';
 import { approvalGate } from '../security/approvalGate.js';
 import { currentTaskNode } from './taskContext.js';
@@ -1003,6 +1004,10 @@ export class JarvisOrchestrator {
       }
       activePlan = replanned;
     }
+
+    // What fails is said before the work, not found out in the middle.
+    const doubt = doubtAbout(activePlan);
+    if (doubt) this.announce(doubt);
 
     noteGoal('executing', { planSummary: preCheck.summary, taskGraphId: planResult.id });
     worldState.startTask(input, [...activePlan.nodes.values()].map(stepLabel));
