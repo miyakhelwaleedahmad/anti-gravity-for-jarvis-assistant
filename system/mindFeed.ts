@@ -12,7 +12,8 @@
  * Only names of JARVIS's own tools, fixed words, numbers and times go either
  * way: no request, no argument, no reply, no file name, no error text. So
  * nothing private leaves JARVIS here, and nothing the layer sends can be read
- * as an instruction.
+ * as an instruction. What it concludes is said and shown (core/selfPicture.ts);
+ * nothing is allowed or refused because of it.
  *
  * It decides nothing and runs nothing. JARVIS works the same without the
  * layer: a picture that is not renewed is forgotten.

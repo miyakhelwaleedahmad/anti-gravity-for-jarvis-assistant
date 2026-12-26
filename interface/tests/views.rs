@@ -105,6 +105,9 @@ fn every_screen_shows_its_data_wide_and_narrow() {
                 "A page did not load",
                 "RAM of this PC",
                 "Quick memory (Redis)",
+                "What JARVIS knows about itself",
+                "9 of 86",
+                "web_search",
             ],
         ),
         (
@@ -152,6 +155,7 @@ fn nothing_known_is_said_and_not_invented() {
         (Screen::Overview, "Unknown: JARVIS has not checked yet"),
         (Screen::Tasks, "No task since this window first connected."),
         (Screen::Health, "Not measured yet."),
+        (Screen::Health, "The self-aware layer is not running."),
         (Screen::Models, "Unknown: no price is set"),
         (Screen::Memory, "JARVIS has saved no facts yet."),
         (Screen::Goals, "No background goals"),

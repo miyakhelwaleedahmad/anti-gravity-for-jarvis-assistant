@@ -10,6 +10,7 @@
  * Text only: nothing here runs a tool or speaks.
  */
 
+import { sayTools, selfPicture, toolsKnown } from './selfPicture.js';
 import { toolRegistryV2, type ToolCategory, type ToolResult } from './toolRegistryV2.js';
 import { APPROVAL_DENIED_REPLY, isPermissionDenial } from '../control/permissionDenial.js';
 import { describeSnapshot } from '../perception/systemProbe.js';
@@ -120,8 +121,15 @@ export function capabilitiesReply(withIdentity = false): string {
   return `${lead}I have ${count} tools: I can ${things}.${failingTools()} Say "list your tools" for each tool and its risk.`;
 }
 
-/** The tools that failed three times or more in a row in this run: having a tool is not proof that it works. */
+/** The tools that fail now: having a tool is not proof that it works. */
 function failingTools(): string {
+  const picture = selfPicture();
+  if (picture) {
+    const { failing, neverTried } = toolsKnown(picture);
+    const fails = failing.length ? ` But ${sayTools(failing)} ${failing.length === 1 ? 'fails' : 'fail'} at the moment.` : '';
+    return `${fails}${neverTried ? ` I have not tried ${neverTried} of them yet.` : ''}`;
+  }
+  // Without the self-aware layer: three failures or more in a row in this run.
   const failing = toolRegistryV2.getMetrics().filter((m) => m.consecutiveFailures >= 3);
   if (failing.length === 0) return '';
   const names = failing.slice(0, 3).map((m) => m.tool.replace(/_/g, ' '));

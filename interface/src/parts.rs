@@ -29,14 +29,13 @@ impl Tone {
     /// The tone of a status word JARVIS uses. Unknown words are neither good nor bad.
     pub fn of(word: &str) -> Self {
         match word.to_ascii_lowercase().as_str() {
-            "online" | "healthy" | "done" | "completed" | "success" | "verified" | "resolved" => Self::Good,
+            "online" | "healthy" | "done" | "completed" | "success" | "verified" | "resolved" | "works" => Self::Good,
             "running" | "executing" | "in_progress" | "planning" | "building" | "loading" | "starting"
             | "validating" | "ready" | "repairing" | "verifying" | "diagnosing" => Self::Busy,
             "degraded" | "stale" | "retry" | "waiting" | "paused" | "blocked" | "warning" | "medium"
             | "awaiting_approval" | "interrupted" | "reopened" | "open" | "repair_planned" => Self::Warn,
-            "offline" | "failing" | "failed" | "failure" | "error" | "critical" | "high" | "timed_out" | "expired" => {
-                Self::Bad
-            }
+            "offline" | "failing" | "failed" | "failure" | "fails" | "error" | "critical" | "high" | "timed_out"
+            | "expired" => Self::Bad,
             _ => Self::Off,
         }
     }

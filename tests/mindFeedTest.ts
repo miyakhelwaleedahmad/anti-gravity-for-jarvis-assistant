@@ -124,9 +124,11 @@ await newer;
 for (const bad of ['abc', '-1', '1e999', '']) ok(`odd numbers are answered normally (after=${bad})`, (await fetch(`${base}/api/mind/facts?after=${bad}&wait=${bad}`, { headers: auth })).status === 200);
 
 console.log('\n--- 4. Nothing private ---');
-const all = (await facts()).text;
+// Without the random id and the numbers themselves: a time can hold the digits of any error code.
+const all = (await facts()).text.replace(/"boot":"[0-9a-f-]{36}"/, '"boot":""').replace(/:\d+(?=[,}])/g, ':0');
+ok('(setup) only the id and the numbers were taken out', /"lastAt":0/.test(all) && !/[1-9]/.test(all), all.slice(0, 200));
 ok('no error text, path or cause is sent', !/secret|Users|402|crash|played|VERIFICATION|window not found/.test(all), all.slice(0, 400));
-const words = new Set((all.replace(/"boot":"[^"]*"/, '').match(/"[^"]*"/g) ?? []).map((w) => w.slice(1, -1)));
+const words = new Set((all.match(/"[^"]*"/g) ?? []).filter((w) => w !== '""').map((w) => w.slice(1, -1)));
 const known = new Set(['boot', 'v', 'rev', 'now', 'since', 'parts', 'tools', 'id', 'state', 'failuresInRow', 'blocked', 'backupAnswers', 'keyMissing', 'lastAt', 'lastOk',
   'name', 'off', 'ok', 'failed', 'checkedOk', 'checkedFailed', 'lastOkAt', 'lastFailedAt', 'wake_word', 'hearing', 'voice', 'language_model',
   'unknown', 'healthy', 'stale', 'degraded', 'failing', 'open_app', 'get_weather', 'control_window']);

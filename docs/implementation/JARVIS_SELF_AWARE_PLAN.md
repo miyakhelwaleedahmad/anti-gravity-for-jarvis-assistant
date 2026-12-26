@@ -221,3 +221,4 @@ this file.
 | 2026-12-26 | 1.8 | Built and tested on the cloud machine (run record `2026-12-26_whole-question`). **Waiting for the owner's PC** |
 | 2026-12-26 | 2.1 | The connector is built and tested on the cloud machine (run record `2026-12-26_mind-connector`). Nothing uses it before 2.2 |
 | 2026-12-26 | 2.2 | `jarvis-mind` is built and tested on the cloud machine (run record `2026-12-26_mind-program`). It keeps its counts in memory until question 4 of part D is answered. **Waiting for the owner's PC** |
+| 2026-12-26 | 2.3 | "Check yourself", "what can you do?" and the window use the picture (run record `2026-12-26_self-picture-shown`). **Phase 2 is built; it is done only after the owner's PC check** |

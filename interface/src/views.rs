@@ -77,9 +77,13 @@ data! {
     }
     Sample { at: At, cpu: f32, memory_mb: f32, delay_ms: f32 }
     Ram { free_mb: f32, total_mb: f32 }
+    KnownPart { name: String, standing: String }
+    Mind {
+        at: At, parts: Vec<KnownPart>, total: u32, worked: u32, never_tried: u32, off: u32, failing: Vec<String>,
+    }
     Health {
         checked_at: Option<At>, overall: Option<String>, services: Vec<Service>, pipelines: Vec<Pipeline>,
-        issues: Vec<Issue>, history: Vec<Sample>, pc: Option<Ram>,
+        mind: Option<Mind>, issues: Vec<Issue>, history: Vec<Sample>, pc: Option<Ram>,
     }
     Decision { id: String, at: At, action: String, target: String, risk: u8, approved: bool, by: String }
     Approvals { decisions: Vec<Decision> }

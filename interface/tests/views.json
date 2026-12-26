@@ -524,6 +524,26 @@
     "failuresInRow": 0
    }
   ],
+  "mind": {
+   "at": 1798206632000,
+   "parts": [
+    {
+     "name": "wake word",
+     "standing": "blocked"
+    },
+    {
+     "name": "language model",
+     "standing": "works"
+    }
+   ],
+   "total": 86,
+   "worked": 9,
+   "neverTried": 75,
+   "off": 1,
+   "failing": [
+    "web_search"
+   ]
+  },
   "issues": [
    {
     "id": "iss-1",
