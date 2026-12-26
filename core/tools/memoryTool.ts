@@ -278,7 +278,8 @@ export const saveRelationTool: AgentTool = {
         // Also a long-term fact: search_memory reads facts, not the graph, and
         // with graph memory off (the default) the graph write does nothing — the
         // relation was reported saved and could never be recalled.
-        await memoryManager.rememberFact(fact, 'relation', 6);
+        // With a request in flight the owner was asked about exactly this fact, and said yes.
+        await memoryManager.rememberFact(fact, 'relation', 6, undefined, key !== undefined);
         if (key !== undefined) keepAnswer(key, { yes: true, stored: true });
         await graphMemory.saveRelation(entity1, relation, entity2);
         const where = graphMemory.isAvailable() ? 'long-term memory and the graph' : 'long-term memory';

@@ -100,6 +100,8 @@ export interface LongTermFact {
    * stored before this field existed get it from `source` (factOrigin()).
    */
   origin?: FactOrigin;
+  /** The owner was asked and said yes (save_relation). It never fades and is never trimmed. */
+  confirmed?: true;
 }
 
 export type FactOrigin = 'user' | 'agent' | 'external';
@@ -116,6 +118,21 @@ export function factOrigin(f: Pick<LongTermFact, 'origin' | 'source'>): FactOrig
   if (USER_SOURCES.has(source)) return 'user';
   if (EXTERNAL_SOURCES.has(source)) return 'external';
   return 'agent';
+}
+
+/**
+ * Whether only the owner may remove or replace a fact: they confirmed it. A
+ * "relation" was always the owner's own statement (save_relation), also when it
+ * was saved before `confirmed` existed.
+ */
+export function staysForGood(f: Pick<LongTermFact, 'confirmed' | 'source'>): boolean {
+  return f.confirmed === true || f.source === 'relation';
+}
+
+/** Whether `newer` may take the place of an opposite fact: nothing but the owner replaces the owner. */
+function mayReplace(newer: LongTermFact, older: LongTermFact): boolean {
+  if (staysForGood(newer)) return true;
+  return !staysForGood(older) && !(factOrigin(newer) === 'external' && factOrigin(older) === 'user');
 }
 
 /** What forgetting did, store by store (OPS-03): nothing is reported as gone that was not removed. */
@@ -591,7 +608,7 @@ export class MemoryManager {
     const kept: LongTermFact[] = [];
     const moved = new Set<string>();
     for (const f of newestFirst) {
-      const newer = kept.find((k) => sameSubjectOpposite(k.fact, f.fact) && !(factOrigin(k) === 'external' && factOrigin(f) === 'user'));
+      const newer = kept.find((k) => sameSubjectOpposite(k.fact, f.fact) && mayReplace(k, f));
       if (newer) {
         this.archiveSuperseded(f, newer, 'opposite of a newer fact about the same subject (found at start)');
         moved.add(f.id);
@@ -786,7 +803,8 @@ export class MemoryManager {
 
   // ─── Long-Term Memory ───────────────────────────────────────────────────────
 
-  async rememberFact(fact: string, source = "conversation", importance = 5, confidence = 0.8): Promise<void> {
+  /** `confirmed`: the owner was asked about exactly this fact and said yes. */
+  async rememberFact(fact: string, source = "conversation", importance = 5, confidence = 0.8, confirmed = false): Promise<void> {
     this.ensureInit();
 
     // A fact is kept for good: a credential in it is replaced, not stored.
@@ -799,7 +817,8 @@ export class MemoryManager {
       id: this.generateId(),
       fact: cleanFact,
       source,
-      origin: factOrigin({ source }),
+      origin: confirmed ? 'user' : factOrigin({ source }),
+      ...(confirmed ? { confirmed: true as const } : {}),
       timestamp: Date.now(),
       importance,
       lastAccessed: Date.now(),
@@ -811,10 +830,9 @@ export class MemoryManager {
     // The same subject said the other way round replaces the older fact ("User IS_NOT vegetarian"
     // → "User IS vegetarian"). Before, the search index found the old one more than 95 % similar
     // and dropped the new one as a duplicate: the change was lost (owner's PC, 2026-12-06).
-    // A fact from outside (research, the web) never replaces one the owner said.
-    const newOrigin = fastEntry.origin;
-    const replaced = this.db.data.longTerm.filter((f) => sameSubjectOpposite(f.fact, cleanFact)
-      && !(newOrigin === 'external' && factOrigin(f) === 'user'));
+    // A fact from outside (research, the web) never replaces one the owner said, and nothing but
+    // the owner replaces one the owner confirmed.
+    const replaced = this.db.data.longTerm.filter((f) => sameSubjectOpposite(f.fact, cleanFact) && mayReplace(fastEntry, f));
     if (replaced.length) {
       const gone = new Set(replaced.map((f) => f.id));
       this.db.data.longTerm = this.db.data.longTerm.filter((f) => !gone.has(f.id));
@@ -829,9 +847,11 @@ export class MemoryManager {
     this.db.data.longTerm.push(fastEntry);
 
     if (this.db.data.longTerm.length > memoryConfig.maxLongTermItems) {
-      const sorted = this.db.data.longTerm.sort((a, b) => b.importance - a.importance);
-      const trimmed = sorted.slice(memoryConfig.maxLongTermItems);
-      this.db.data.longTerm = sorted.slice(0, memoryConfig.maxLongTermItems);
+      // The least important go, but never what the owner confirmed.
+      const sorted = this.db.data.longTerm.sort((a, b) => Number(staysForGood(b)) - Number(staysForGood(a)) || b.importance - a.importance);
+      const room = Math.max(memoryConfig.maxLongTermItems, sorted.filter(staysForGood).length);
+      const trimmed = sorted.slice(room);
+      this.db.data.longTerm = sorted.slice(0, room);
       for (const removed of trimmed) {
         this.deleteVector(removed.fact).catch(err =>
           console.warn(`[Memory] Trim: vector delete failed for "${removed.fact.slice(0, 40)}": ${err}`)
@@ -976,6 +996,7 @@ export class MemoryManager {
             existingFact.lastAccessed = Date.now();
             existingFact.accessCount += 1;
             existingFact.confidence = Math.min(1.0, (existingFact.confidence || 0.8) + 0.05);
+            if (newFact.confirmed) { existingFact.confirmed = true; existingFact.origin = 'user'; }
             this.db.data.longTerm = this.db.data.longTerm.filter(f => f.id !== entry.id);
             this.scheduledWrite().catch(err => console.error("[Memory] Background dedup write failed:", err));
             this.factsChanged();
@@ -1201,6 +1222,8 @@ export class MemoryManager {
    * counted once: each run decays only the time since the last run (or since
    * the fact was last seen), so running it often does not decay faster.
    * Facts that drop below minImportance (1.0) are removed entirely.
+   * What the owner confirmed does not fade (staysForGood): "I love red" was
+   * deleted after about 50 days without being used (owner, 2026-12-26).
    */
   async decayMemory(
     decayPerDay = 0.1,
@@ -1220,6 +1243,7 @@ export class MemoryManager {
     const removedFacts: LongTermFact[] = [];
 
     this.db.data.longTerm = this.db.data.longTerm.filter(fact => {
+      if (staysForGood(fact)) return true;
       const lastSeen = fact.lastAccessed ?? fact.timestamp;
       const daysSinceSeen = (now - lastSeen) / ONE_DAY_MS;
 
