@@ -1,0 +1,154 @@
+//! Following JARVIS: ask what changed, answer with the picture, again and
+//! again. JARVIS never waits for this program.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use jarvis_link::http;
+use jarvis_link::place::secret;
+
+use crate::facts::{Facts, Picture, VERSION};
+use crate::judge::Mind;
+
+/// How long JARVIS holds a question open when nothing changes.
+const HOLD: Duration = Duration::from_secs(10);
+const SILENT: Duration = Duration::from_secs(16);
+
+#[derive(Clone, Debug)]
+pub struct Limits {
+    /// JARVIS forgets a picture after 90 s, so it is sent again before that.
+    pub renew: Duration,
+    /// Between two tries while JARVIS does not answer.
+    pub pause: Duration,
+    /// JARVIS is gone: this program ends too. JARVIS starts it again.
+    pub gone: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            renew: Duration::from_secs(30),
+            pause: Duration::from_secs(2),
+            gone: Duration::from_secs(60),
+        }
+    }
+}
+
+/// Why the program ended.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum End {
+    JarvisGone,
+    /// JARVIS does not have this connector, or another version of it.
+    OtherVersion,
+}
+
+enum Trouble {
+    /// Try again after a pause.
+    Later,
+    End(End),
+}
+
+struct Talk {
+    agent: ureq::Agent,
+    base: String,
+    key: String,
+}
+
+impl Talk {
+    fn facts(&self, after: u64) -> Result<Facts, Trouble> {
+        let mut answer = self
+            .agent
+            .get(format!(
+                "{}/api/mind/facts?after={after}&wait={}",
+                self.base,
+                HOLD.as_millis()
+            ))
+            .header("Authorization", &format!("Bearer {}", self.key))
+            .call()
+            .map_err(|_| Trouble::Later)?;
+        checked(answer.status().as_u16())?;
+        let text = http::read_text(&mut answer).map_err(|_| Trouble::Later)?;
+        let facts: Facts = serde_json::from_str(&text).map_err(|_| Trouble::End(End::OtherVersion))?;
+        if facts.v == VERSION {
+            Ok(facts)
+        } else {
+            Err(Trouble::End(End::OtherVersion))
+        }
+    }
+
+    fn send(&self, picture: &Picture) -> Result<(), Trouble> {
+        let body = serde_json::to_string(picture).map_err(|_| Trouble::Later)?;
+        let answer = self
+            .agent
+            .post(format!("{}/api/mind/picture", self.base))
+            .header("Authorization", &format!("Bearer {}", self.key))
+            .header("Content-Type", "application/json")
+            .send(body)
+            .map_err(|_| Trouble::Later)?;
+        checked(answer.status().as_u16())
+    }
+}
+
+fn checked(status: u16) -> Result<(), Trouble> {
+    match status {
+        200 => Ok(()),
+        404 => Err(Trouble::End(End::OtherVersion)),
+        // Among them 400: the picture was about JARVIS's run before this one.
+        _ => Err(Trouble::Later),
+    }
+}
+
+/// Follows JARVIS until it is gone. `data`: JARVIS's data folder, with the key.
+pub fn follow(data: &Path, port: u16, limits: &Limits) -> End {
+    let agent = http::agent(SILENT);
+    let base = http::base(port);
+    let mut mind = Mind::default();
+    let mut heard = Instant::now();
+    loop {
+        // Read again each time: JARVIS makes the key at its first start.
+        if let Some(key) = secret(data, "mind_key") {
+            let talk = Talk {
+                agent: agent.clone(),
+                base: base.clone(),
+                key,
+            };
+            if let Trouble::End(end) = exchange(&talk, &mut mind, limits, &mut heard) {
+                return end;
+            }
+        }
+        if heard.elapsed() >= limits.gone {
+            return End::JarvisGone;
+        }
+        std::thread::sleep(limits.pause);
+    }
+}
+
+/// Goes on until something is wrong.
+fn exchange(talk: &Talk, mind: &mut Mind, limits: &Limits, heard: &mut Instant) -> Trouble {
+    let mut after = 0;
+    let mut sent: Option<(Picture, Instant)> = None;
+    loop {
+        let facts = match talk.facts(after) {
+            Ok(facts) => facts,
+            Err(trouble) => return trouble,
+        };
+        *heard = Instant::now();
+        after = facts.rev;
+        let picture = mind.picture(&facts);
+        if sent
+            .as_ref()
+            .is_none_or(|(last, at)| *last != picture || at.elapsed() >= limits.renew)
+        {
+            if let Err(trouble) = talk.send(&picture) {
+                return trouble;
+            }
+            sent = Some((picture, Instant::now()));
+        }
+    }
+}
+
+/// JARVIS's data folder, from what JARVIS says when it starts this program.
+pub fn data_folder(starts: impl IntoIterator<Item = PathBuf>, data_root: Option<PathBuf>) -> Option<PathBuf> {
+    let jarvis = jarvis_link::place::find_folder(starts)?;
+    Some(jarvis_link::place::data_folder(&jarvis, data_root))
+}

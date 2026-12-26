@@ -1,5 +1,5 @@
-//! Only one JARVIS window at a time. JARVIS opens the window when it starts,
-//! and it may still be open from the last time.
+//! Only one copy of a program at a time. JARVIS opens its window and its
+//! self-aware layer when it starts, and one may still be open from the last time.
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};

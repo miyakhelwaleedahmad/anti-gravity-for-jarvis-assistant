@@ -42,10 +42,10 @@ saved by the window. Its own choices are in
 
 | Part | File |
 |---|---|
-| Live state | `system/interfaceFeed.ts`, `src/link.rs`, `src/live.rs` |
+| Live state | `system/interfaceFeed.ts`, `src/link.rs`, `src/live.rs`; `link/` is shared with the self-aware layer |
 | Screens | `system/interfaceViews.ts`, `src/views.rs`, `src/screens.rs`, `src/parts.rs` |
 | Messages and buttons | `src/desk.rs` |
-| Opening with JARVIS, one window only | `system/interfaceWindow.ts`, `src/single.rs` |
+| Opening with JARVIS, one window only | `system/interfaceWindow.ts`, `link/src/single.rs` |
 | Small orb and panel | `src/companion.rs`; on Windows the orb is a see-through picture made without the graphics card: `src/picture.rs`, `src/desktop_orb.rs` |
 | Energy core | `src/energy.rs` (states), `src/orb.rs` (drawing), `src/smooth.rs` (quality) |
 | PC check | `src/pc_check.rs` |
@@ -53,6 +53,24 @@ saved by the window. Its own choices are in
 `tests/views.json` holds one real answer for each screen. The JARVIS test
 `interfaceViewsTest` and the Rust tests both read it, so a field that changes
 on one side fails a test.
+
+## The self-aware layer
+
+`mind/` is a second program, `jarvis-mind.exe`, without a window. JARVIS starts
+it with the window when it is in `interface\dist`. JARVIS tells it how often
+its own parts and tools worked and failed (`system/mindFeed.ts`); it answers
+with what works, what worked before, what fails, what is blocked and what was
+never tried. It uses no AI model, reads nothing else on the PC, writes only a
+lock file (`data\mind`), and ends a minute after JARVIS. What it counted is
+forgotten then.
+
+`JARVIS_MIND=off` in `.env` keeps it off. JARVIS works the same without it.
+
+| Part | File |
+|---|---|
+| What goes between them | `mind/src/facts.rs` |
+| The rules | `mind/src/judge.rs` |
+| Following JARVIS | `mind/src/talk.rs` |
 
 ## Build and test
 
@@ -62,13 +80,13 @@ Windows, the Visual Studio C++ build tools:
 
 ```
 cd interface
-cargo fmt --check
+cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
 cargo build --release
 ```
 
-The program is then `interface/dist/release/jarvis-interface.exe`.
+The programs are then `jarvis-interface.exe` and `jarvis-mind.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.
 `cargo run --release --example orb_picture -- <folder>` writes the small orb's

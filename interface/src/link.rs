@@ -2,19 +2,23 @@
 //! its login. The login token is read from JARVIS's own file, kept in memory
 //! only, and never shown, logged or saved.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use jarvis_link::http::{self, Lost};
+use jarvis_link::place;
 use serde::Deserialize;
 
 use crate::live::{FEED_VERSION, Live};
+
+pub(crate) use jarvis_link::http::{Answer, read_text};
+pub use jarvis_link::place::{Place, find_folder, is_jarvis_folder, port, usual_places};
 
 /// How long JARVIS holds a question open when nothing changes.
 const HOLD: Duration = Duration::from_secs(8);
 /// JARVIS is taken for silent when even that answer does not come.
 const SILENT: Duration = Duration::from_secs(14);
-const MAX_ANSWER: u64 = 2 * 1024 * 1024;
 /// Five wrong tokens a minute lock the login; this stays well below.
 const AFTER_WRONG_TOKEN: Duration = Duration::from_secs(25);
 
@@ -61,50 +65,6 @@ impl Link {
             Self::Trouble(what) => format!("The connection failed: {what}. I keep trying."),
         })
     }
-}
-
-/// Where JARVIS is.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Place {
-    pub folder: Option<PathBuf>,
-    pub port: u16,
-}
-
-pub fn is_jarvis_folder(folder: &Path) -> bool {
-    folder.join("jarvis.ts").is_file() && folder.join("system").join("controlCenter.ts").is_file()
-}
-
-/// The JARVIS folder at or above one of `starts`.
-pub fn find_folder(starts: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
-    starts
-        .into_iter()
-        .find_map(|start| start.ancestors().find(|f| is_jarvis_folder(f)).map(Path::to_path_buf))
-}
-
-/// The port JARVIS names when it opens this window, else the one in the settings.
-pub fn port(from_jarvis: Option<&str>, settings: u16) -> u16 {
-    from_jarvis
-        .and_then(|p| p.trim().parse().ok())
-        .filter(|p| *p != 0)
-        .unwrap_or(settings)
-}
-
-/// Around this program and the folder it was started from.
-pub fn usual_places() -> Vec<PathBuf> {
-    [std::env::current_exe().ok(), std::env::current_dir().ok()]
-        .into_iter()
-        .flatten()
-        .collect()
-}
-
-fn read_token(folder: &Path, data_root: Option<PathBuf>) -> Option<String> {
-    let file = data_root
-        .unwrap_or_else(|| folder.to_path_buf())
-        .join("data")
-        .join("security")
-        .join("control_center_token");
-    let token = std::fs::read_to_string(file).ok()?;
-    Some(token.trim().to_owned()).filter(|t| !t.is_empty())
 }
 
 /// The newest news, shared with the windows.
@@ -243,8 +203,6 @@ impl Follower {
     }
 }
 
-pub(crate) type Answer = Result<ureq::http::Response<ureq::Body>, ureq::Error>;
-
 enum Failure {
     LoginEnded,
     Link(Link),
@@ -286,17 +244,10 @@ impl Session {
     fn open(place: &Place) -> Result<(Self, Live), Failure> {
         let folder = place.folder.as_deref().ok_or(Failure::Link(Link::NoFolder))?;
         let data_root = std::env::var_os("JARVIS_DATA_ROOT").map(PathBuf::from);
-        let token = read_token(folder, data_root).ok_or(Failure::Link(Link::NoToken))?;
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(SILENT))
-            .timeout_connect(Some(Duration::from_secs(3)))
-            // Only ever this PC: no proxy from the system, and no being sent elsewhere.
-            .proxy(None)
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .build()
-            .into();
-        let base = format!("http://127.0.0.1:{}", place.port);
+        let data = place::data_folder(folder, data_root);
+        let token = place::secret(&data, "control_center_token").ok_or(Failure::Link(Link::NoToken))?;
+        let agent = http::agent(SILENT);
+        let base = http::base(place.port);
         let body = serde_json::json!({ "token": token }).to_string();
         let mut answer = agent
             .post(format!("{base}/api/login"))
@@ -354,30 +305,15 @@ impl Session {
     }
 }
 
-pub(crate) fn read_text(answer: &mut ureq::http::Response<ureq::Body>) -> Result<String, ureq::Error> {
-    answer.body_mut().with_config().limit(MAX_ANSWER).read_to_string()
-}
-
 fn read_json<T: serde::de::DeserializeOwned>(answer: &mut ureq::http::Response<ureq::Body>) -> Result<T, Failure> {
     let text = read_text(answer).map_err(|e| Failure::Link(link_of(&e)))?;
     serde_json::from_str(&text).map_err(|_| Failure::Link(Link::OtherVersion))
 }
 
 fn link_of(err: &ureq::Error) -> Link {
-    match err {
-        ureq::Error::Timeout(_) => Link::Silent,
-        ureq::Error::ConnectionFailed => Link::NotRunning,
-        ureq::Error::Io(e) => match e.kind() {
-            std::io::ErrorKind::ConnectionRefused => Link::NotRunning,
-            std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => Link::Silent,
-            // JARVIS stopped while the question was open.
-            std::io::ErrorKind::ConnectionReset
-            | std::io::ErrorKind::ConnectionAborted
-            | std::io::ErrorKind::BrokenPipe
-            | std::io::ErrorKind::UnexpectedEof => Link::NotRunning,
-            kind => Link::Trouble(kind.to_string()),
-        },
-        ureq::Error::Protocol(_) => Link::NotRunning,
-        _ => Link::Trouble("unexpected answer".into()),
+    match http::lost(err) {
+        Lost::NotRunning => Link::NotRunning,
+        Lost::Silent => Link::Silent,
+        Lost::Trouble(what) => Link::Trouble(what),
     }
 }

@@ -40,6 +40,7 @@ import { approvalWaits, jarvisViews, readView, sendToJarvis, type ViewSet } from
 import { jarvisMindSources, MIND_MAX_WAIT_MS, MindFeed } from './mindFeed.js';
 import { hasNoWords } from '../core/cliInput.js';
 import { openInterfaceWindow } from './interfaceWindow.js';
+import { startMind } from './mindProgram.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -84,7 +85,7 @@ export interface ControlCenterOptions {
   mindKey?: string;
   /** The self-aware layer's feed; JARVIS's own by default, made at the first request. */
   mind?: () => Promise<MindFeed>;
-  /** Opens the native window once this listens (system/interfaceWindow.ts by default). */
+  /** Opens JARVIS's own programs once this listens (system/interfaceWindow.ts and mindProgram.ts by default). */
   openWindow?: (port: number) => void;
   /** Shuts JARVIS down; by default the same as Ctrl+C in its own window. */
   shutDown?: () => void;
@@ -390,7 +391,10 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   log(`[ControlCenter] Listening on http://${host === '::1' ? '[::1]' : host}:${port} (this PC only).`);
   // Port 0 is "any free port": a test, not the owner's JARVIS.
   if (opts.openWindow) opts.openWindow(port);
-  else if (opts.port !== 0) openInterfaceWindow({ port, log });
+  else if (opts.port !== 0) {
+    openInterfaceWindow({ port, log });
+    startMind({ port, log });
+  }
   return {
     server,
     port,
