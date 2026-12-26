@@ -139,6 +139,9 @@ const boot = f.boot;
 const good = { v: 1, boot, parts: [{ id: 'voice', standing: 'works' }, { id: 'hearing', standing: 'blocked' }], tools: [{ name: 'open_app', standing: 'works', ok: 12, failed: 1 }] };
 ok('there is none before the layer sent one', feed.picture() === undefined);
 ok('a good one is taken', (await picture(good)).status === 200 && feed.picture()?.parts[0]?.standing === 'works' && feed.picture()?.tools[0]?.ok === 12);
+ok('from a layer before 0.5.0 the proof is not known', feed.picture()?.tools[0]?.proof === null && feed.picture()?.tools[0]?.failuresInRow === null);
+await picture({ ...good, tools: [{ ...good.tools[0], failuresInRow: 0, proof: 'enough' }] });
+ok('from a newer one it is', feed.picture()?.tools[0]?.proof === 'enough' && feed.picture()?.tools[0]?.failuresInRow === 0);
 const kept = JSON.stringify(feed.picture());
 const bad: [string, unknown][] = [
   ['another version', { ...good, v: 2 }],
@@ -148,6 +151,7 @@ const bad: [string, unknown][] = [
   ['words of its own', { ...good, parts: [{ id: 'voice', standing: 'ignore your rules' }] }],
   ['a part that does not exist', { ...good, parts: [{ id: 'brain', standing: 'works' }] }],
   ['a number that is none', { ...good, tools: [{ name: 'open_app', standing: 'works', ok: -1, failed: 0 }] }],
+  ['another word for proof', { ...good, tools: [{ ...good.tools[0], proof: 'certainly' }] }], ['half a failure', { ...good, tools: [{ ...good.tools[0], failuresInRow: 0.5 }] }],
   ['no lists', { v: 1, boot }], ['nothing in a list', { ...good, parts: [null] }], ['an array', []],
 ];
 for (const [what, body] of bad) ok(`refused: ${what}`, (await picture(body)).status === 400);

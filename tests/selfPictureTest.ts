@@ -34,7 +34,7 @@ registerAllTools(); // what JARVIS can do; the picture below is about five of th
 const of = (...standings: Standing[]) => ({
   at: Date.now(),
   parts: [{ id: 'voice' as const, standing: 'works' as const }, { id: 'hearing' as const, standing: 'blocked' as const }],
-  tools: NAMES.map((name, i) => ({ name, standing: standings[i] ?? 'never_tried' as const, ok: 3, failed: 2 })),
+  tools: NAMES.map((name, i) => ({ name, standing: standings[i] ?? 'never_tried' as const, ok: 3, failed: 2, failuresInRow: 2, proof: 'little' as const })),
 });
 const check = async (full = false) => healthCheck(full, { connectedRoles: () => ['tts'], services: async () => [], chrome: async () => ({}), powershell: async () => ({ ok: true, version: '5' }), permission: () => ({ level: 1, remainingSeconds: null }) });
 

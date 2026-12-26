@@ -158,7 +158,7 @@ await actionAuditLog.log({ userCommand: 'close notepad', normalizedIntent: 'x', 
 const count = () => JSON.stringify([toolRegistryV2.getHistory(500).length, issueStore.all().length, goalManager.listGoals().length, memoryManager.getStats()]);
 const before = count();
 const { knowSelfPicture } = await import('../core/selfPicture.js');
-knowSelfPicture(() => ({ at: Date.now(), parts: [{ id: 'voice', standing: 'blocked' }], tools: [{ name: 'views_test_tool', standing: 'fails', ok: 1, failed: 1 }] }));
+knowSelfPicture(() => ({ at: Date.now(), parts: [{ id: 'voice', standing: 'blocked' }], tools: [{ name: 'views_test_tool', standing: 'fails', ok: 1, failed: 1, failuresInRow: 1, proof: 'little' }] }));
 const { knowScene } = await import('../core/scene.js');
 knowScene(() => ({ app: 'chrome', private: false, owner: 'here', fullScreen: true, appSince: Date.now() - 60_000, ownerSince: null, at: Date.now() }));
 s = await all();
@@ -166,6 +166,7 @@ knowScene(undefined);
 knowSelfPicture(undefined);
 ok('the picture of now', s.overview.json.data.now.facts.some((f: any) => f.what === 'In front' && f.value === 'chrome, full screen' && f.source === 'JARVIS\'s eyes') && Array.isArray(s.overview.json.data.now.goals), s.overview.text);
 ok('what it sees at the PC', s.pc.json.data.seen?.app === 'chrome' && s.pc.json.data.seen.fullScreen === true, s.pc.text);
+ok('…also of each tool', s.tools.json.data.tools.find((t: any) => t.name === 'views_test_tool')?.proof === 'little' && s.tools.json.data.tools.find((t: any) => t.name === 'views_test_tool').everFailed === 1);
 ok('what the self-aware layer knows', s.health.json.data.mind?.failing.join() === 'views_test_tool' && s.health.json.data.mind.parts[0].name === 'voice', s.health.text);
 ok('now every screen can be read', NAMES.every((n) => s[n].json.ok), JSON.stringify(NAMES.filter((n) => !s[n].json.ok).map((n) => [n, s[n].json.reason])));
 const chat = s.conversation.json.data.messages;

@@ -142,7 +142,7 @@ fn it_answers_with_a_picture_and_ends_when_jarvis_is_gone() {
         serde_json::json!({
             "v": 1, "boot": "a",
             "parts": [{"id":"voice","standing":"works"}],
-            "tools": [{"name":"open_app","standing":"works","ok":1,"failed":0}],
+            "tools": [{"name":"open_app","standing":"works","ok":1,"failed":0,"failuresInRow":0,"proof":"little"}],
         })
     );
     assert_eq!(s.pictures[1]["tools"][0]["ok"], 2);

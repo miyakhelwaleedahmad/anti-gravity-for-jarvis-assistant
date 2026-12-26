@@ -49,6 +49,9 @@ export type MindPart = typeof MIND_PARTS[keyof typeof MIND_PARTS];
 /** What the layer may say of a part or a tool. */
 export const STANDINGS = ['works', 'worked_before', 'fails', 'blocked', 'off', 'never_tried'] as const;
 export type Standing = typeof STANDINGS[number];
+/** How much the counted results say about a tool. */
+export const PROOFS = ['enough', 'little', 'none'] as const;
+export type Proof = typeof PROOFS[number];
 
 export interface PartFacts {
   id: MindPart;
@@ -92,7 +95,8 @@ export interface MindFacts {
 
 export interface MindPicture {
   parts: { id: MindPart; standing: Standing }[];
-  tools: { name: string; standing: Standing; ok: number; failed: number }[];
+  /** The last two from the layer's 0.5.0 on; null before. */
+  tools: { name: string; standing: Standing; ok: number; failed: number; failuresInRow: number | null; proof: Proof | null }[];
 }
 
 export interface MindSources {
@@ -175,7 +179,10 @@ export class MindFeed {
     }
     for (const t of b.tools as Record<string, unknown>[]) {
       if (!t || !names.delete(t['name']) || !standing(t['standing']) || !count(t['ok']) || !count(t['failed'])) return 'an unknown tool';
-      picture.tools.push({ name: t['name'] as string, standing: t['standing'], ok: t['ok'], failed: t['failed'] });
+      const row = t['failuresInRow'] ?? null;
+      const proof = t['proof'] ?? null;
+      if ((row !== null && !count(row)) || (proof !== null && !PROOFS.includes(proof as Proof))) return 'an unknown tool';
+      picture.tools.push({ name: t['name'] as string, standing: t['standing'], ok: t['ok'], failed: t['failed'], failuresInRow: row, proof: proof as Proof | null });
     }
     this.received = { picture, at: Date.now() };
     return undefined;

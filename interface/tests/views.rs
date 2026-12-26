@@ -95,6 +95,7 @@ fn every_screen_shows_its_data_wide_and_narrow() {
                 "1 failing again and again",
                 "Last error: It broke",
                 "Failing: used 4 times, 3 failed",
+                "In all: worked 1, failed 9, little proof",
             ],
         ),
         (Screen::Browser, &["JARVIS's Chrome", "The page did not load"]),

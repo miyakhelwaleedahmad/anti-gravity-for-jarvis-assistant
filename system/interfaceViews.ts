@@ -186,13 +186,16 @@ export async function jarvisViews(): Promise<ViewSet> {
     tools: () => {
       const report = toolRegistryV2.getHealthReport();
       const used = new Map(report.metrics.map((m) => [m.tool, m]));
+      const known = new Map(selfPicture()?.tools.map((t) => [t.name, t]));
       return {
         tools: toolRegistryV2.getAll().map((t) => {
           const m = used.get(t.name);
+          const k = known.get(t.name);
           return {
             name: t.name, about: cut(t.description, 200), risk: toolRegistryV2.getMeta(t.name)?.risk ?? null,
             calls: m?.totalCalls ?? 0, failures: m?.failureCount ?? 0, averageMs: m?.totalCalls ? m.avgDurationMs : null,
             failing: m?.degraded ?? false, lastError: optional(m?.lastFailureReason, 200),
+            everOk: k?.ok ?? null, everFailed: k?.failed ?? null, proof: k?.proof ?? null,
           };
         }).sort((a, b) => a.name.localeCompare(b.name)),
       };
