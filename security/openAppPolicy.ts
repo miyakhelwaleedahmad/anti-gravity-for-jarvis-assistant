@@ -1,10 +1,12 @@
 /**
  * security/openAppPolicy.ts
  * ─────────────────────────────────────────────────────────────────────────────
- * What `open_app` may open: the website and app allow-lists, the apps that
- * need approval, and the paths, file types and shell characters it refuses.
- * The automation skill opens what this allows; the risk engine rates calls by
- * it. Moved here unchanged from skills/automation/skill.ts (ARCH-04): a skill
+ * What JARVIS may open: the website and app allow-lists, the apps that need
+ * approval, and the paths, file types and shell characters that are refused.
+ * `open_app` (resolveTargetUrl) opens the lists and Command Prompt only;
+ * `control_app` (openRule) also opens other installed apps by name, but asks
+ * first. The automation skill and the app controller open what this allows;
+ * the risk engine rates calls by it. Moved here unchanged from skills/automation/skill.ts (ARCH-04): a skill
  * folder is trusted by its description's hash, not its code, and security
  * policy should not live in the module it governs.
  */
@@ -132,4 +134,46 @@ export function resolveTargetUrl(target: string): ResolvedOpenTarget {
     resolvedTarget: requestedTarget,
     reason: 'Target is not in the open_app allowlist.',
   };
+}
+
+/** Programs that run commands or change the system: the owner answers at the console, as for cmd. */
+const POWERFUL_APPS = new Set([
+  'cmd', 'command prompt', 'powershell', 'windows powershell', 'powershell ise', 'powershell_ise', 'pwsh', 'terminal', 'windows terminal', 'windowsterminal', 'wt',
+  'wsl', 'bash', 'sh', 'ubuntu', 'git bash', 'conhost', 'regedit', 'regedt32', 'registry editor', 'reg', 'mmc', 'msconfig', 'taskschd', 'task scheduler',
+  'mshta', 'wscript', 'cscript', 'rundll32', 'regsvr32', 'msiexec', 'installutil', 'schtasks', 'bitsadmin', 'certutil', 'diskpart', 'bcdedit', 'python', 'pythonw', 'node',
+]);
+/** Files that run something, or change settings, when Windows opens them. `.exe` is judged by its name. */
+const RUNS_WHEN_OPENED = /\.(?:bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|scr|pif|lnk|url|reg|inf|cpl|jar|py|pyw|appref-ms|application|gadget|scf|settingcontent-ms)$/i;
+/** An app's name as people say it: letters, digits and a few signs, no path and no address. */
+const PLAIN_NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N} ._+()'-]*[\p{L}\p{N}+)])?$/u;
+
+export type OpenRule =
+  /** Opens without a question; `open` is what Windows is given. */
+  | { rule: 'open'; open: string }
+  /** The owner is asked. `powerful`: at the console, never by voice. */
+  | { rule: 'ask'; powerful: boolean; reason: string }
+  | { rule: 'refuse'; reason: string };
+
+/** The one rule for opening or restarting an app by control_app. */
+export function openRule(target: string): OpenRule {
+  const wanted = target.trim();
+  if (!wanted) return { rule: 'refuse', reason: 'no app was named.' };
+  // Before anything else: `start` would read these as commands or variables.
+  if (/[&|^<>%"\u0000-\u001f]/.test(target)) return { rule: 'refuse', reason: `"${wanted}" contains characters Command Prompt would run as a command.` };
+  const lower = wanted.toLowerCase();
+
+  // A web page, and Chrome by any path, go to JARVIS's own Chrome; the path itself is never run.
+  if (/^https?:\/\//.test(lower) || /^www\.[^\s]+$/.test(lower)) return { rule: 'open', open: wanted };
+  if (/(?:^|[\\/])chrome\.exe$/.test(lower)) return { rule: 'open', open: 'chrome.exe' };
+
+  const name = lower.replace(/\.exe$/, '');
+  const listed = APP_ALLOWLIST[name] ?? WEBSITE_ALLOWLIST[name]
+    ?? Object.values(APP_ALLOWLIST).find((program) => program === `${name}.exe`);
+  if (listed) return { rule: 'open', open: listed };
+
+  // A longer name would not be shown whole in the question.
+  if (!PLAIN_NAME.test(name) || wanted.length > 80) return { rule: 'refuse', reason: 'JARVIS opens apps by their name, not by a path or an address of a program.' };
+  if (RUNS_WHEN_OPENED.test(lower)) return { rule: 'refuse', reason: 'the file runs something when it is opened.' };
+  if (POWERFUL_APPS.has(name) || /\.msc$/.test(name)) return { rule: 'ask', powerful: true, reason: 'the app can run commands or change the system' };
+  return { rule: 'ask', powerful: false, reason: 'the app is not on the list JARVIS opens without asking' };
 }
