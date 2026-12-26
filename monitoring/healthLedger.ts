@@ -65,6 +65,8 @@ export interface LedgerStatus {
   failuresInRow: number;
   /** What this pipeline needs that is down, if anything. */
   blockedBy?: string;
+  /** The main one fails, and the backup answered since. */
+  backupAnswers?: true;
 }
 
 /** Which transport each pipeline needs (the bridge role that must be connected). */
@@ -165,7 +167,7 @@ export class HealthLedger extends EventEmitter {
     }
     const newest = all[all.length - 1]!;
     if (newest.backup && newest.ok) {
-      return { pipeline, state: 'degraded', detail: `${label}: the backup answers, the main one ${failuresInRow >= 2 ? `failed ${failuresInRow} times in a row` : 'failed'} (${last.cause})`, last, failuresInRow };
+      return { pipeline, state: 'degraded', detail: `${label}: the backup answers, the main one ${failuresInRow >= 2 ? `failed ${failuresInRow} times in a row` : 'failed'} (${last.cause})`, last, failuresInRow, backupAnswers: true };
     }
     return {
       pipeline,
@@ -188,3 +190,8 @@ export class HealthLedger extends EventEmitter {
 }
 
 export const healthLedger = new HealthLedger();
+
+/** The voice programs connected now, for answers that cannot wait; undefined until the bridge was asked (monitoring/healthManager.ts). */
+let connected: (() => string[]) | undefined;
+export function knowConnectedRoles(roles: (() => string[]) | undefined): void { connected = roles; }
+export function connectedRoles(): string[] | undefined { return connected?.(); }

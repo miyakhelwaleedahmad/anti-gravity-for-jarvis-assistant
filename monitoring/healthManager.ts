@@ -22,7 +22,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { dataRoot } from '../core/workspaceRoot.js';
 import { vectorHeaders } from '../memory/vectorAuth.js';
-import { healthLedger, LEDGER_PIPELINES, type LedgerPipeline } from './healthLedger.js';
+import { healthLedger, knowConnectedRoles, LEDGER_PIPELINES, type LedgerPipeline } from './healthLedger.js';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -285,6 +285,7 @@ class HealthManager {
     try {
       const { nodeBridge, isSpeechFailure } = await import('../bridge/nodeBridge.js');
       const readyRoles = nodeBridge.getReadyClients();
+      knowConnectedRoles(() => nodeBridge.getReadyClients());
       // The Gemini voice (Step B): mode, next model, counts, failures. No key, no text.
       const { geminiTtsChain, describeTtsStatus } = await import('../core/tts/ttsChain.js');
       const geminiStatus = geminiTtsChain.status();

@@ -19,7 +19,7 @@
  * looked at (tests/selfCheckTest.ts holds every reply to that rule).
  */
 
-import { healthLedger, ledgerLabel, LEDGER_PIPELINES, type LedgerStatus } from '../monitoring/healthLedger.js';
+import { connectedRoles, healthLedger, ledgerLabel, LEDGER_PIPELINES, type LedgerPipeline, type LedgerStatus } from '../monitoring/healthLedger.js';
 import { issueStore, type Issue } from './issueStore.js';
 import { getRequestText, getTraceId } from './traceContext.js';
 
@@ -438,6 +438,42 @@ export function captureInFlight(src: {
     } : {}),
     ...(src.approval ? { approval: src.approval } : {}),
   };
+}
+
+/** As JARVIS says it about itself. The last tool call is left out: one failed call is not an illness. */
+const MY_PARTS: ReadonlyArray<readonly [LedgerPipeline, string]> = [
+  [LEDGER_PIPELINES.wake, 'wake word'],
+  [LEDGER_PIPELINES.stt, 'hearing'],
+  [LEDGER_PIPELINES.tts, 'voice'],
+  [LEDGER_PIPELINES.llm, 'language model'],
+];
+
+const and = (items: string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
+/**
+ * "How are you?", at once and from what was observed: no probe, no model. The
+ * raw error is not said; "check yourself" gives the details.
+ */
+export function howAreYou(now = Date.now()): string {
+  const roles = connectedRoles();
+  const parts = MY_PARTS.map(([pipeline, name]) => ({ name, s: healthLedger.status(pipeline, roles, now) }));
+  const ill = parts.filter(({ s }) => s.state === 'failing' || s.state === 'degraded');
+  if (ill.length > 0) {
+    const details = 'Say "check yourself" for details.';
+    if (ill.length === 1 && ill[0]!.s.pipeline === LEDGER_PIPELINES.llm && ill[0]!.s.backupAnswers) {
+      return `I can answer, sir, but my main language model is failing. The backup is helping. ${details}`;
+    }
+    const said = ill.map(({ name, s }) => {
+      if (s.blockedBy) return / not connected$/.test(s.blockedBy) && !/depends on/.test(s.detail) ? `my ${name} is not connected` : `my ${name} waits for the wake word`;
+      return `my ${name} ${s.failuresInRow >= 2 ? `failed ${s.failuresInRow} times in a row` : 'failed the last time'}`;
+    });
+    return `Not fully well, sir: ${and(said)}. ${details}`;
+  }
+  const working = parts.filter(({ s }) => s.state === 'healthy').map(({ name }) => name);
+  if (working.length > 0) return `Good, sir. My ${and(working)} ${working.length === 1 ? 'is' : 'are'} working.`;
+  return parts.some(({ s }) => s.state === 'stale')
+    ? 'Ready, sir. Nothing has failed, but I have not used everything lately.'
+    : 'Ready, sir. I have not checked everything yet.';
 }
 
 export async function runSelfCheck(mode: SelfCheckMode, deps: SelfCheckDeps = {}): Promise<SelfCheckReport> {
