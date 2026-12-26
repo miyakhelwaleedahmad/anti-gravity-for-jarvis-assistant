@@ -61,8 +61,8 @@ export class PipelineWatchdog extends EventEmitter {
     const report = pipelineRegistry.getHealth();
 
     for (const [pipeline, health] of Object.entries(report)) {
-      // Unknown (never reported) and loading (starting up) are not failures.
-      if (health.status === "unknown" || health.status === "loading" || this.activeHeals.has(pipeline)) continue;
+      // Unknown (never worked this run) and loading (starting up) are not failures by themselves.
+      if ((health.status === "unknown" && health.failureCount < 3) || health.status === "loading" || this.activeHeals.has(pipeline)) continue;
 
       let newStatus = health.status;
 

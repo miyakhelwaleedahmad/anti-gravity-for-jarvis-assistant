@@ -187,9 +187,9 @@ class HealthManager {
 
       return { name: 'vector_memory', status: 'degraded', latencyMs, detail: `HTTP ${res.status}`, checkedAt: Date.now() };
     } catch (err) {
-      const msg = (err as Error).message;
       const latencyMs = Date.now() - start;
-      const isRefused = msg.includes('ECONNREFUSED');
+      // fetch() says only "fetch failed"; the reason is in its cause.
+      const isRefused = (err as { cause?: { code?: string } }).cause?.code === 'ECONNREFUSED';
 
       // Check if supervisor confirmed startup ready despite probe fetch error
       try {

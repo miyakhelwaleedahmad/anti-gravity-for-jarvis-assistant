@@ -475,6 +475,7 @@ export class IssueStore {
   attachLedger(ledger: HealthLedger): () => void {
     this.ledgerDetach?.();
     const onOutcome = (o: LedgerOutcome) => {
+      if (o.backup) return; // the backup model answering does not repair the main one
       try {
         if (o.ok && o.pipeline === 'tool_execution') {
           // The tool registry records a successful call as "<tool> ran" (core/toolRegistryV2.ts).

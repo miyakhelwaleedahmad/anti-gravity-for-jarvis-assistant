@@ -46,16 +46,9 @@ export async function getJarvisServiceState(): Promise<JarvisServicesState> {
     vectorMemoryStatus = 'offline';
   }
 
-  // 3. NodeBridge health endpoint check
-  let nodeBridgeStatus: 'online' | 'offline' | 'unknown' = 'offline';
-  try {
-    const res = await axios.get('http://127.0.0.1:9001/health', { timeout: 800 });
-    if (res.status === 200) {
-      nodeBridgeStatus = 'online';
-    }
-  } catch {
-    nodeBridgeStatus = 'offline';
-  }
+  // 3. NodeBridge: whether the server the voice programs connect to is listening. Its health
+  // page is another server on another port (HEALTH_PORT), and could answer without it.
+  const nodeBridgeStatus = nodeBridge.isListening() ? 'online' : 'offline';
 
   return {
     redis: redisStatus,

@@ -24,7 +24,10 @@
  * passed, the result depended on which finished last.
  *
  * Each probe result is fed into:
- *   1. PipelineRegistry  — recordSuccess() / recordFailure()
+ *   1. PipelineRegistry  — recordSuccess() / recordFailure(). A probe that only
+ *      shows that something is there (`reachableOnly`: the bridge, the tool
+ *      registry, the memory manager) is never a success of speech, of a tool
+ *      or of saving: noteReachable()
  *   2. FailureAnalytics  — record() for trend tracking
  *   3. AlertManager      — raises warning/critical on probe failure
  *
@@ -55,6 +58,8 @@ export interface ProbeResult {
   loading?: boolean;
   /** Not started on purpose or not installed: nothing to record (not "healthy"). */
   inactive?: boolean;
+  /** Good means "it is there", not "it works": speech was called healthy because a port was open. */
+  reachableOnly?: boolean;
   /** For the LLM probe: the kind of failure (auth, rate_limit, timeout, …). */
   kind?: string;
 }
@@ -155,7 +160,10 @@ export class HealthChecker {
       console.log(`[HealthChecker]   ◌ ${result.subsystem}: ${result.error ?? 'loading'}`);
       return;
     }
-    if (result.ok) {
+    if (result.ok && result.reachableOnly) {
+      pipelineRegistry.noteReachable(result.pipeline);
+      console.log(`[HealthChecker]   ✅ ${result.subsystem} is there (${result.latencyMs}ms)`);
+    } else if (result.ok) {
       pipelineRegistry.recordSuccess(result.pipeline);
       failureAnalytics.record(result.pipeline, 'recovery', `Probe OK in ${result.latencyMs}ms`);
       console.log(`[HealthChecker]   ✅ ${result.subsystem} (${result.latencyMs}ms)`);
@@ -256,7 +264,7 @@ export class HealthChecker {
       const { memoryManager } = await import('../memory/memoryManager.js');
       const stats = memoryManager.getStats?.();
       const ok    = stats !== undefined && stats !== null;
-      return { subsystem: 'MemoryManager', pipeline: MEMORY_PIPELINE, ok, latencyMs: Date.now() - t0, error: ok ? undefined : 'getStats returned null' };
+      return { subsystem: 'MemoryManager', pipeline: MEMORY_PIPELINE, ok, reachableOnly: true, latencyMs: Date.now() - t0, error: ok ? undefined : 'getStats returned null' };
     } catch (err) {
       const e = err instanceof Error ? err.message : String(err);
       return { subsystem: 'MemoryManager', pipeline: MEMORY_PIPELINE, ok: false, latencyMs: Date.now() - t0, error: e.slice(0, 120) };
@@ -269,7 +277,7 @@ export class HealthChecker {
       const { toolRegistryV2 } = await import('../core/toolRegistryV2.js');
       const defs = toolRegistryV2.getLLMDefinitions();
       const ok   = defs.length > 0;
-      return { subsystem: 'ToolRegistry', pipeline: 'tool_execution', ok, latencyMs: Date.now() - t0, error: ok ? undefined : 'no tools registered' };
+      return { subsystem: 'ToolRegistry', pipeline: 'tool_execution', ok, reachableOnly: true, latencyMs: Date.now() - t0, error: ok ? undefined : 'no tools registered' };
     } catch (err) {
       const e = err instanceof Error ? err.message : String(err);
       return { subsystem: 'ToolRegistry', pipeline: 'tool_execution', ok: false, latencyMs: Date.now() - t0, error: e.slice(0, 120) };
@@ -283,7 +291,7 @@ export class HealthChecker {
       // The server must be listening; an existing object alone said nothing.
       // Whether TTS/STT clients are connected is shown on the dashboard per service.
       const ok = !!nodeBridge && nodeBridge.isListening();
-      return { subsystem: 'NodeBridge', pipeline: 'brain_to_tts', ok, latencyMs: Date.now() - t0, error: ok ? undefined : 'WebSocket server not listening' };
+      return { subsystem: 'NodeBridge', pipeline: 'brain_to_tts', ok, reachableOnly: true, latencyMs: Date.now() - t0, error: ok ? undefined : 'WebSocket server not listening' };
     } catch (err) {
       const e = err instanceof Error ? err.message : String(err);
       return { subsystem: 'NodeBridge', pipeline: 'brain_to_tts', ok: false, latencyMs: Date.now() - t0, error: e.slice(0, 120) };

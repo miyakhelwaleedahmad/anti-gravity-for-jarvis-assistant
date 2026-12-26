@@ -115,6 +115,17 @@ export class PipelineRegistry extends EventEmitter {
   }
 
   /**
+   * Its server, registry or database answers; that is not proof that the
+   * pipeline works, so it is never called healthy for it. The failures counted
+   * towards a restart start again, as they always did after a good probe.
+   */
+  noteReachable(pipeline: string): void {
+    const health = this.getOrCreate(canonicalPipeline(pipeline));
+    health.failureCount = 0;
+    if (health.lastFailure > health.lastSuccess && (health.status === "healthy" || health.status === "unknown")) health.status = "degraded";
+  }
+
+  /**
    * A (re)started service: earlier failures are history, but nothing has
    * worked yet either. Before, a connection was recorded as a success
    * ("healthy") for speech recognition, the wake word and speech output.

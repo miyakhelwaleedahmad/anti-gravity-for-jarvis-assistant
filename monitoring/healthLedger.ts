@@ -51,6 +51,8 @@ export interface LedgerOutcome {
   /** The request's correlation id, when the outcome belongs to one. */
   correlationId?: string;
   at: number;
+  /** From the backup model: it says nothing about the main one. */
+  backup?: true;
 }
 
 export interface LedgerStatus {
@@ -109,7 +111,16 @@ export class HealthLedger extends EventEmitter {
 
   /** Record one observed outcome. Returns it, as stored. */
   record(pipeline: LedgerPipeline, ok: boolean, cause: string, correlationId?: string, at = Date.now()): LedgerOutcome {
-    const outcome: LedgerOutcome = { pipeline, ok, cause: String(cause).slice(0, 240), at, ...(correlationId ? { correlationId } : {}) };
+    return this.keep({ pipeline, ok, cause: String(cause).slice(0, 240), at, ...(correlationId ? { correlationId } : {}) });
+  }
+
+  /** An outcome of the model that answers when the main one cannot. */
+  recordBackup(pipeline: LedgerPipeline, ok: boolean, cause: string, at = Date.now()): LedgerOutcome {
+    return this.keep({ pipeline, ok, cause: String(cause).slice(0, 240), at, backup: true });
+  }
+
+  private keep(outcome: LedgerOutcome): LedgerOutcome {
+    const { pipeline } = outcome;
     const list = this.outcomes.get(pipeline) ?? [];
     list.push(outcome);
     if (list.length > KEEP_PER_PIPELINE) list.splice(0, list.length - KEEP_PER_PIPELINE);
@@ -129,7 +140,8 @@ export class HealthLedger extends EventEmitter {
    */
   status(pipeline: LedgerPipeline, connectedRoles?: string[], now = Date.now()): LedgerStatus {
     const label = LABELS[pipeline];
-    const list = this.outcomes.get(pipeline) ?? [];
+    const all = this.outcomes.get(pipeline) ?? [];
+    const list = all.filter((o) => !o.backup);
     const last = list[list.length - 1];
     let failuresInRow = 0;
     for (let i = list.length - 1; i >= 0 && !list[i]!.ok; i--) failuresInRow++;
@@ -150,6 +162,10 @@ export class HealthLedger extends EventEmitter {
     if (last.ok) {
       if (now - last.at > LEDGER_STALE_MS) return { pipeline, state: 'stale', detail: `${label}: last worked ${Math.round(ago / 60)} min ago (${last.cause})`, last, failuresInRow };
       return { pipeline, state: 'healthy', detail: `${label}: working (${last.cause}, ${ago} s ago)`, last, failuresInRow };
+    }
+    const newest = all[all.length - 1]!;
+    if (newest.backup && newest.ok) {
+      return { pipeline, state: 'degraded', detail: `${label}: the backup answers, the main one ${failuresInRow >= 2 ? `failed ${failuresInRow} times in a row` : 'failed'} (${last.cause})`, last, failuresInRow };
     }
     return {
       pipeline,
