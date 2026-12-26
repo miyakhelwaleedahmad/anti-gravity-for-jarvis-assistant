@@ -1,0 +1,280 @@
+/**
+ * system/mindFeed.ts
+ * ─────────────────────────────────────────────────────────────────────────────
+ * The connector between JARVIS and its self-aware layer (the Rust program
+ * jarvis-mind, docs/implementation/JARVIS_SELF_AWARE_PLAN.md, phase 2).
+ * Served by the Control Center (system/controlCenter.ts) behind a key of its
+ * own that opens nothing else.
+ *
+ *   out  GET  /api/mind/facts    what was observed about JARVIS's own parts and tools
+ *   in   POST /api/mind/picture  what the layer concludes from it
+ *
+ * Only names of JARVIS's own tools, fixed words, numbers and times go either
+ * way: no request, no argument, no reply, no file name, no error text. So
+ * nothing private leaves JARVIS here, and nothing the layer sends can be read
+ * as an instruction.
+ *
+ * It decides nothing and runs nothing. JARVIS works the same without the
+ * layer: a picture that is not renewed is forgotten.
+ */
+
+import { randomUUID } from 'crypto';
+import { isToolFault, type LedgerOutcome, type LedgerPipeline, type LedgerStatus } from '../monitoring/healthLedger.js';
+
+/** Raised when the meaning of a field changes; the layer checks it. */
+export const MIND_VERSION = 1;
+export const MIND_MAX_WAIT_MS = 10_000;
+/** Changes that come together are sent together. */
+const GATHER_MS = 300;
+/** Nothing announces a voice program that went away, so it is looked at while the layer waits. */
+const LOOK_MS = 1_000;
+/** A picture the layer did not renew is not shown any more. */
+export const PICTURE_KEPT_MS = 90_000;
+const MAX_TOOLS = 400;
+
+export const MIND_PARTS = {
+  wake_to_stt: 'wake_word',
+  stt_to_brain: 'hearing',
+  brain_to_tts: 'voice',
+  brain_to_llm: 'language_model',
+} as const satisfies Partial<Record<LedgerPipeline, string>>;
+export type MindPart = typeof MIND_PARTS[keyof typeof MIND_PARTS];
+
+/** What the layer may say of a part or a tool. */
+export const STANDINGS = ['works', 'worked_before', 'fails', 'blocked', 'off', 'never_tried'] as const;
+export type Standing = typeof STANDINGS[number];
+
+export interface PartFacts {
+  id: MindPart;
+  state: LedgerStatus['state'];
+  failuresInRow: number;
+  /** Its program is not connected, or a part it needs fails. */
+  blocked: boolean;
+  /** The main one fails, and the backup answered since. */
+  backupAnswers: boolean;
+  /** No key is set for it. */
+  keyMissing: boolean;
+  lastAt: number | null;
+  lastOk: boolean | null;
+}
+
+export interface ToolFacts {
+  name: string;
+  /** It cannot run on this computer. */
+  off: boolean;
+  /** Counted since `since`: calls that worked, and faults (a refusal or bad input is not one). */
+  ok: number;
+  failed: number;
+  /** Of those, the calls whose effect was looked at afterwards. */
+  checkedOk: number;
+  checkedFailed: number;
+  failuresInRow: number;
+  lastOkAt: number | null;
+  lastFailedAt: number | null;
+}
+
+export interface MindFacts {
+  v: number;
+  /** Changes when JARVIS was restarted: the counts start again. */
+  boot: string;
+  rev: number;
+  now: number;
+  since: number;
+  parts: PartFacts[];
+  tools: ToolFacts[];
+}
+
+export interface MindPicture {
+  parts: { id: MindPart; standing: Standing }[];
+  tools: { name: string; standing: Standing; ok: number; failed: number }[];
+}
+
+export interface MindSources {
+  /** The state of a part now, from the health ledger. */
+  part(pipeline: LedgerPipeline): LedgerStatus;
+  hasModelKey(): boolean;
+  tools(): { name: string; off: boolean }[];
+  /** Calls back on every change; returns the function that stops it. */
+  subscribe(on: {
+    changed(): void;
+    call(c: { tool: string; success: boolean; error?: string; timestamp: number }): void;
+    check(c: { tool: string; status: 'verified' | 'failed' }): void;
+  }): () => void;
+}
+
+type Counts = Omit<ToolFacts, 'name' | 'off'>;
+
+export class MindFeed {
+  private readonly boot = randomUUID();
+  private readonly since = Date.now();
+  private readonly counts = new Map<string, Counts>();
+  private rev = 1;
+  private seen = '';
+  private waiting: (() => void) | undefined;
+  private gather: NodeJS.Timeout | undefined;
+  private received: { picture: MindPicture; at: number } | undefined;
+  private readonly unsubscribe: () => void;
+  private closed = false;
+
+  constructor(private readonly sources: MindSources) {
+    this.seen = this.outline();
+    this.unsubscribe = sources.subscribe({
+      changed: () => this.changed(),
+      call: (c) => {
+        const n = this.of(c.tool);
+        if (c.success) {
+          n.ok++;
+          n.failuresInRow = 0;
+          n.lastOkAt = c.timestamp;
+        } else if (isToolFault(c.error)) {
+          n.failed++;
+          n.failuresInRow++;
+          n.lastFailedAt = c.timestamp;
+        } else return;
+        this.changed();
+      },
+      check: (c) => {
+        const n = this.of(c.tool);
+        if (c.status === 'verified') n.checkedOk++; else n.checkedFailed++;
+        this.changed();
+      },
+    });
+  }
+
+  /** The facts now, or after the next change. A newer question takes the place of one that waits. */
+  async facts(after: number, waitMs: number, signal?: AbortSignal): Promise<MindFacts> {
+    this.waiting?.();
+    this.look();
+    if (after === this.rev && waitMs > 0 && !this.closed && !signal?.aborted) {
+      await this.nextChange(Math.min(waitMs, MIND_MAX_WAIT_MS), signal);
+    }
+    return this.read();
+  }
+
+  /** Takes the layer's picture, or says why not. */
+  accept(body: unknown): string | undefined {
+    const b = body as { v?: unknown; boot?: unknown; parts?: unknown; tools?: unknown } | null;
+    if (b?.v !== MIND_VERSION) return 'another version';
+    if (b.boot !== this.boot) return 'about another run of JARVIS';
+    if (!Array.isArray(b.parts) || !Array.isArray(b.tools) || b.tools.length > MAX_TOOLS) return 'not a picture';
+    const ids = new Set<unknown>(Object.values(MIND_PARTS));
+    const names = new Set<unknown>(this.sources.tools().map((t) => t.name));
+    const standing = (s: unknown): s is Standing => STANDINGS.includes(s as Standing);
+    const count = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+    const picture: MindPicture = { parts: [], tools: [] };
+    for (const p of b.parts as Record<string, unknown>[]) {
+      if (!p || !ids.delete(p['id']) || !standing(p['standing'])) return 'an unknown part';
+      picture.parts.push({ id: p['id'] as MindPart, standing: p['standing'] });
+    }
+    for (const t of b.tools as Record<string, unknown>[]) {
+      if (!t || !names.delete(t['name']) || !standing(t['standing']) || !count(t['ok']) || !count(t['failed'])) return 'an unknown tool';
+      picture.tools.push({ name: t['name'] as string, standing: t['standing'], ok: t['ok'], failed: t['failed'] });
+    }
+    this.received = { picture, at: Date.now() };
+    return undefined;
+  }
+
+  /** The layer's picture while it is fresh. */
+  picture(now = Date.now()): (MindPicture & { at: number }) | undefined {
+    const r = this.received;
+    return r && now - r.at <= PICTURE_KEPT_MS ? { ...r.picture, at: r.at } : undefined;
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.unsubscribe();
+    clearTimeout(this.gather);
+    this.received = undefined;
+    this.waiting?.();
+  }
+
+  private of(tool: string): Counts {
+    let n = this.counts.get(tool);
+    if (!n) {
+      n = { ok: 0, failed: 0, checkedOk: 0, checkedFailed: 0, failuresInRow: 0, lastOkAt: null, lastFailedAt: null };
+      this.counts.set(tool, n);
+    }
+    return n;
+  }
+
+  private parts(): PartFacts[] {
+    return (Object.entries(MIND_PARTS) as [LedgerPipeline, MindPart][]).map(([pipeline, id]) => {
+      const s = this.sources.part(pipeline);
+      return {
+        id,
+        state: s.state,
+        failuresInRow: s.failuresInRow,
+        blocked: !!s.blockedBy,
+        backupAnswers: !!s.backupAnswers,
+        keyMissing: id === 'language_model' && !this.sources.hasModelKey(),
+        lastAt: s.last?.at ?? null,
+        lastOk: s.last?.ok ?? null,
+      };
+    });
+  }
+
+  private read(): MindFacts {
+    return {
+      v: MIND_VERSION, boot: this.boot, rev: this.rev, now: Date.now(), since: this.since,
+      parts: this.parts(),
+      tools: this.sources.tools().map(({ name, off }) => ({ name, off, ...this.of(name) })),
+    };
+  }
+
+  private nextChange(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        clearInterval(look);
+        signal?.removeEventListener('abort', done);
+        if (this.waiting === done) this.waiting = undefined;
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      const look = setInterval(() => this.look(), LOOK_MS);
+      signal?.addEventListener('abort', done, { once: true });
+      this.waiting = done;
+    });
+  }
+
+  /** What can change without being announced: a program that left, an age, a key. */
+  private outline(): string {
+    return JSON.stringify(this.parts().map((p) => [p.state, p.blocked, p.keyMissing]));
+  }
+
+  private look(): void {
+    const outline = this.outline();
+    if (outline !== this.seen) { this.seen = outline; this.changed(); }
+  }
+
+  private changed(): void {
+    if (this.closed) return;
+    this.rev++;
+    this.gather ??= setTimeout(() => { this.gather = undefined; this.waiting?.(); }, GATHER_MS);
+  }
+}
+
+/** JARVIS's own objects. Loaded only when the layer asks, so nothing changes without it. */
+export async function jarvisMindSources(): Promise<MindSources> {
+  const [{ healthLedger }, { toolRegistryV2 }, { nodeBridge }, { llmStatus }] = await Promise.all([
+    import('../monitoring/healthLedger.js'),
+    import('../core/toolRegistryV2.js'),
+    import('../bridge/nodeBridge.js'),
+    import('../bridge/llmStatus.js'),
+  ]);
+  return {
+    part: (pipeline) => healthLedger.status(pipeline, nodeBridge.getReadyClients()),
+    hasModelKey: () => llmStatus.snapshot().hasKey,
+    tools: () => toolRegistryV2.names().map((name) => ({ name, off: !!toolRegistryV2.unavailableBecause(name) })),
+    subscribe: (on) => {
+      // The registry has no way to stop listening: a closed feed is not called again.
+      let open = true;
+      const outcome = (_: LedgerOutcome) => on.changed();
+      healthLedger.on('outcome', outcome);
+      toolRegistryV2.onCall((c) => { if (open) on.call(c); });
+      toolRegistryV2.onVerification((c) => { if (open) on.check(c); });
+      return () => { open = false; healthLedger.off('outcome', outcome); };
+    },
+  };
+}
