@@ -772,7 +772,7 @@ fn read_graphics(gl: Option<&Arc<eframe::glow::Context>>) -> Graphics {
     }
 }
 
-/// The only `unsafe` in the program: asking the graphics driver for its name.
+/// Asks the graphics driver for its name. The only other `unsafe` is in `desktop_orb.rs`.
 #[allow(unsafe_code)]
 fn gl_text(gl: &eframe::glow::Context, name: u32) -> String {
     // SAFETY: called while the program starts, on the thread that owns the
