@@ -216,3 +216,4 @@ this file.
 | 2026-12-26 | 1.3 | Built and tested on the cloud machine (run record `2026-12-26_true-health`). **Waiting for the owner's PC** |
 | 2026-12-26 | 1.4 | Built and tested on the cloud machine (run record `2026-12-26_how-are-you`). **Waiting for the owner's PC** |
 | 2026-12-26 | 1.5 | Built and tested on the cloud machine (run record `2026-12-26_real-window-age`). **Waiting for the owner's PC** |
+| 2026-12-26 | 1.6 | Built and tested on the cloud machine (run record `2026-12-26_quiet-warnings`). **Waiting for the owner's PC** |

@@ -379,6 +379,12 @@
         "installFakeTts"
       ],
       "reason": "uses tests/fakeTts.ts: the real orchestrator.speak() and state machine run; only tts.py is replaced, by a stand-in that reports playback, so the number of spoken sentences can be counted. The model is a stand-in"
+    },
+    "tests/quietWarningsTest.ts": {
+      "replaces": [
+        "speakToClients"
+      ],
+      "reason": "speakToClients records what JARVIS's own warnings would say, to check that they wait until it is quiet and are said once; the real speaker path is tested by realTtsHandoffTest"
     }
   }
 }
