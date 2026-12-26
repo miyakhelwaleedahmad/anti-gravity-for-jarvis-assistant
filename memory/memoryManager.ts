@@ -27,6 +27,7 @@ import { graphMemory } from "./graphMemory.js";
 import { redact } from "../security/redactor.js";
 import { vectorHeaders } from "./vectorAuth.js";
 import { negative, sameSubjectOpposite } from './factPolarity.js';
+import { changesFact, rankFacts } from './factRules.js';
 import {
   initRedis,
   cacheVectorResult,
@@ -608,11 +609,11 @@ export class MemoryManager {
     const kept: LongTermFact[] = [];
     const moved = new Set<string>();
     for (const f of newestFirst) {
-      const newer = kept.find((k) => sameSubjectOpposite(k.fact, f.fact) && mayReplace(k, f));
+      const newer = kept.find((k) => changesFact(k.fact, f.fact) && mayReplace(k, f));
       if (newer) {
-        this.archiveSuperseded(f, newer, 'opposite of a newer fact about the same subject (found at start)');
+        this.archiveSuperseded(f, newer, `${changesFact(newer.fact, f.fact)} (found at start)`);
         moved.add(f.id);
-        console.log(`[Memory] "${newer.fact.slice(0, 80)}" is newer than its opposite "${f.fact.slice(0, 80)}"; the older one is archived.`);
+        console.log(`[Memory] "${newer.fact.slice(0, 80)}" is newer than "${f.fact.slice(0, 80)}"; the older one is archived.`);
       } else {
         kept.push(f);
       }
@@ -832,13 +833,13 @@ export class MemoryManager {
     // and dropped the new one as a duplicate: the change was lost (owner's PC, 2026-12-06).
     // A fact from outside (research, the web) never replaces one the owner said, and nothing but
     // the owner replaces one the owner confirmed.
-    const replaced = this.db.data.longTerm.filter((f) => sameSubjectOpposite(f.fact, cleanFact) && mayReplace(fastEntry, f));
+    const replaced = this.db.data.longTerm.filter((f) => changesFact(cleanFact, f.fact) && mayReplace(fastEntry, f));
     if (replaced.length) {
       const gone = new Set(replaced.map((f) => f.id));
       this.db.data.longTerm = this.db.data.longTerm.filter((f) => !gone.has(f.id));
       for (const old of replaced) {
         // Kept as history in the superseded archive, not deleted (owner, 2026-12-10).
-        this.archiveSuperseded(old, fastEntry, 'opposite of a newer fact about the same subject');
+        this.archiveSuperseded(old, fastEntry, changesFact(cleanFact, old.fact)!);
         console.log(`[Memory] "${cleanFact.slice(0, 80)}" replaces the earlier "${old.fact.slice(0, 80)}" (the fact changed; the earlier one is archived).`);
         this.deleteVector(old.fact).catch((err) => console.warn(`[Memory] Replaced fact: vector delete failed: ${err}`));
       }
@@ -1116,23 +1117,11 @@ export class MemoryManager {
       console.error("[Memory] Vector search failed, falling back to lexical:", err);
     }
 
-    // 2. Lexical Fallback
-    if (results.length === 0) {
-      const tokens = query.toLowerCase().split(/\s+/).filter((t) => t.length > 2);
-      if (tokens.length === 0) {
-        results = this.getLongTermFacts(topK).filter(recallable).map(f => ({ fact: f, score: 0.5 }));
-      } else {
-        const scored = this.db.data.longTerm.map((f) => {
-          const factLower = f.fact.toLowerCase();
-          const score = tokens.reduce((acc, token) => acc + (factLower.includes(token) ? 1 : 0), 0);
-          return { fact: f, score: score * 0.2 };
-        });
-        results = scored
-          .filter((s) => s.score > 0 && recallable(s.fact))
-          .sort((a, b) => b.score - a.score || b.fact.importance - a.fact.importance)
-          .slice(0, topK);
-      }
-    }
+    // 2. What fits the question, best first (factRules.ts): the facts found by meaning, and those that
+    // have its words. What fits too little is left out, so an empty answer means "not known".
+    const byMeaning = new Map(results.map((r) => [r.fact.id, r.score]));
+    results = rankFacts(query, this.db.data.longTerm.filter(recallable).map((f) => ({ fact: f, score: byMeaning.get(f.id) ?? 0 })),
+      (f) => factOrigin(f) === 'user').slice(0, topK);
 
     // ── PHASE 1: Reinforcement — boost importance of reused facts ─────────
     const now = Date.now();
@@ -1164,15 +1153,23 @@ export class MemoryManager {
     return scoredResults.map(r => r.fact);
   }
 
+  /** What was true before and fits the question: archived facts, the latest first. Only reads. */
+  pastFacts(query: string, topK = 3): { id: string; fact: string; from: number; until: number }[] {
+    this.ensureInit();
+    const past = (this.db.data.superseded ?? []).filter(recallable).map((f) => ({ fact: f, score: 0 }));
+    return rankFacts(query, past, (f) => factOrigin(f) === 'user').slice(0, topK)
+      .map(({ fact: f }) => ({ id: f.id, fact: f.fact, from: f.timestamp, until: f.supersededAt }))
+      .sort((a, b) => b.until - a.until);
+  }
+
   // ─── PHASE 1: Memory-Driven Planning ────────────────────────────────────────
 
   /**
    * Retrieve the most relevant facts for a given query and format them
    * as a structured string ready for injection into the LLM system prompt.
    *
-   * Scoring formula: relevanceScore + (importance / 10) + recencyBonus
-   *   - Ensures high-importance AND recently-used facts surface first
-   *   - Decay means stale facts naturally drop in ranking
+   * The order is the search's (factRules.ts rankFacts): what fits the question
+   * first; importance and use decide only between equals.
    *
    * Called by orchestrator BEFORE building the planning messages array.
    */
@@ -1186,23 +1183,10 @@ export class MemoryManager {
 
     if (facts.length === 0) return '';
 
-    const now = Date.now();
-    const ONE_DAY_MS = 86_400_000;
-
-    // Score and sort: relevance (already done by searchFacts) + recency bonus
-    const ranked = facts
-      .map(f => {
-        const ageMs = now - (f.lastAccessed ?? f.timestamp);
-        const recencyBonus = Math.max(0, 1 - ageMs / (7 * ONE_DAY_MS)); // 0–1 over 7 days
-        const compositeScore = (f.importance / 10) + recencyBonus;
-        return { fact: f, score: compositeScore };
-      })
-      .sort((a, b) => b.score - a.score);
-
     // Gathered or inferred facts say so (SEC-05): a web page's claim stored by
     // a research agent is not the owner's word, and the plan should know.
     const ORIGIN_LABEL: Record<FactOrigin, string> = { user: 'from you', agent: 'inferred by JARVIS', external: 'from research, unverified' };
-    const lines = ranked.map(({ fact: f }) => {
+    const lines = facts.map((f) => {
       const accessed = f.accessCount ?? 0;
       return `• [imp:${f.importance.toFixed(1)}, used:${accessed}x, ${ORIGIN_LABEL[factOrigin(f)]}] ${f.fact}`;
     });
@@ -1295,9 +1279,13 @@ export class MemoryManager {
     this.ensureInit();
     const needle = (match.text ?? '').trim().toLowerCase();
     const found = this.db.data.longTerm.filter((f) => (match.id && f.id === match.id) || (needle.length >= 3 && f.fact.toLowerCase().includes(needle)));
-    if (found.length > limit) return { tooMany: found.length };
-    const ids = new Set(found.map((f) => f.id));
+    // What was true before too: it can be recalled (pastFacts), so forgetting must reach it.
+    const past = (this.db.data.superseded ?? []).filter((f) => (match.id && f.id === match.id) || (needle.length >= 3 && f.fact.toLowerCase().includes(needle)));
+    if (found.length + past.length > limit) return { tooMany: found.length + past.length };
+    const ids = new Set([...found, ...past].map((f) => f.id));
     this.db.data.longTerm = this.db.data.longTerm.filter((f) => !ids.has(f.id));
+    if (past.length) this.db.data.superseded = this.db.data.superseded!.filter((f) => !ids.has(f.id));
+    found.push(...past);
     await this.db.write();
     const vectorIndex: string[] = [];
     for (const f of found) {
