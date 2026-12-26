@@ -20,7 +20,8 @@ import { sameSubjectOpposite } from './factPolarity.js';
 const ONE_AT_A_TIME: ReadonlyArray<readonly [slot: string, relation: RegExp]> = [
   ['home', /^(?:lives?|living|resides?|moved|stays?)(?: now)? (?:in|at|to)$/],
   ['name', /^(?:is (?:named|called)|name is|is my name|has name)$/],
-  ['birthday', /^(?:(?:was |is )?born (?:on|in)|birthday is|has birthday(?: on)?|date of birth is)$/],
+  ['born in', /^(?:was |is )?born in$/],
+  ['birthday', /^(?:(?:was |is )?born on|birthday is|has birthday(?: on)?|date of birth is)$/],
   ['age', /^(?:age is|has age|is aged)$/],
   ['study', /^(?:studies|studying|study) at$/],
   ['favourite', /^(?:favou?rite [a-z ]{2,30} is|has favou?rite [a-z ]{2,30})$/],
@@ -30,10 +31,38 @@ const RELATION = /\b((?:lives?|living|resides?|moved|stays?)(?: now)? (?:in|at|t
 const plain = (text: string) => String(text).replace(/_/g, ' ').replace(/['’]s\b/g, '').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 const OWNER = /^(?:the )?(?:user|owner|i|my|me|sir)?$/;
 
+/** The same things as save_relation writes them, in capitals: "User FAVORITE_COLOR blue", "User HOME_CITY Lahore". */
+const STORED = /^(\S.*?) ([A-Z]{2,}(?:_[A-Z]+)*) (\S.*)$/;
+const STORED_SLOTS: ReadonlyArray<readonly [slot: string, relation: RegExp]> = [
+  ['home', /^(?:(?:lives?|living|resides?|moved|stays?|located|home) (?:in|at|to)|home|home city|city|current city)$/],
+  ['name', /^(?:name|named|called|full name)$/],
+  ['born in', /^born in$/],
+  ['birthday', /^(?:birthday|birthday on|born on|date of birth|birth date)$/],
+  ['age', /^(?:age|aged)$/],
+  ['study', /^(?:(?:studies|study|studying) at|university)$/],
+];
+/** "favourite colour" and "favorite color" are one thing. */
+const spelled = (s: string): string => s.replace(/favourite/g, 'favorite').replace(/colour/g, 'color').trim();
+/** Born in a place or in a year are two things, and neither is the birthday; living in a city and at an address too. */
+const slotOf = (slot: string, relation: string, value: string): string => (slot === 'born in' ? (/\d/.test(value) ? 'birth year' : 'birthplace')
+  : slot === 'home' && / at$/.test(relation) ? 'address' : slot);
+
+function storedValue(fact: string): { who: string; slot: string; value: string } | undefined {
+  const [, who, rel, what] = STORED.exec(fact.trim()) ?? [];
+  if (!who || !rel || !what) return undefined;
+  const relation = spelled(rel.toLowerCase().replace(/_/g, ' ')).replace(/^(?:has|is|was) (?:an? |the )?/, '').replace(/ is$/, '');
+  const value = plain(what);
+  const slot = /^favorite [a-z ]{2,30}$/.test(relation) ? relation : STORED_SLOTS.find(([, r]) => r.test(relation))?.[0];
+  if (!slot || !value) return undefined;
+  return { who: OWNER.test(plain(who)) ? 'owner' : plain(who), slot: slotOf(slot, relation, value), value };
+}
+
 /** "User LIVES_IN Lahore" → the owner's home is lahore. Undefined: not something one has only one of. */
 export function oneValue(fact: string): { who: string; slot: string; value: string } | undefined {
   const text = plain(fact);
   if (/\b(?:not|never|used to|no longer|want|wants|would|will|before|formerly)\b/.test(text)) return undefined;
+  const stored = storedValue(fact);
+  if (stored) return stored;
   const m = RELATION.exec(text);
   if (!m) return undefined;
   const relation = m[1]!;
@@ -42,7 +71,7 @@ export function oneValue(fact: string): { who: string; slot: string; value: stri
   const found = ONE_AT_A_TIME.find(([, r]) => r.test(relation));
   if (!found || !value) return undefined;
   const what = found[0] === 'favourite' ? relation.replace(/^has |favou?rite| is$/g, '').trim() : '';
-  return { who: OWNER.test(before) ? 'owner' : before, slot: what ? `favourite ${what}` : found[0], value };
+  return { who: OWNER.test(before) ? 'owner' : before, slot: what ? spelled(`favorite ${what}`) : slotOf(found[0], relation, value), value };
 }
 
 /** Why `newer` takes the place of `older`, or undefined when both can be true. */

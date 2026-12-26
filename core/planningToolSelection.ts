@@ -381,6 +381,8 @@ export function selectPlanningToolNames(input: string, part = false, history: re
 
   if (/\b(memory|remember|recall|forget|relation|preference)\b/.test(clean)) {
     addIfRegistered('search_memory', 'save_relation');
+    // Never offered before, so "forget my old address" could not be done.
+    if (/\bforget\b/.test(clean) && !/\b(?:do not|don ?t|never|did you) forget\b/.test(clean)) addIfRegistered('forget_memory');
   } else if (ABOUT_THE_OWNER.test(clean)) {
     addIfRegistered('search_memory');
   }

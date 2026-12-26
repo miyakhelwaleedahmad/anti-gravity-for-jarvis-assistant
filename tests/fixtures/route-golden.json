@@ -907,7 +907,8 @@
     "normalized": "forget that i like tea",
     "tools": [
       "search_memory",
-      "save_relation"
+      "save_relation",
+      "forget_memory"
     ],
     "heavy": true
   },

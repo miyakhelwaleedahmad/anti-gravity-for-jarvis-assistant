@@ -10,6 +10,7 @@ import { graphMemory } from '../../memory/graphMemory.js';
 import { factOrigin, memoryManager } from '../../memory/memoryManager.js';
 import { secondBrain } from '../../memory/secondBrain.js';
 import { hasSecret } from '../../security/redactor.js';
+import { fits, subjects } from '../../memory/factRules.js';
 import { relationFact } from '../verifiers.js';
 import { approvalGate } from '../../security/approvalGate.js';
 import { buildApprovalRequest, voiceApprovalMaxRisk } from '../../security/approvalRequest.js';
@@ -373,7 +374,14 @@ export const forgetMemoryTool: AgentTool = {
     const id = typeof args['id'] === 'string' ? args['id'] : '';
     if (!id && fact.trim().length < 3) return JSON.stringify({ success: false, error: 'Say which fact to forget (at least 3 characters), or give its id.' });
     if (signal?.aborted) throw new Error('ABORTED');
-    const r = await memoryManager.forgetFacts({ id, text: fact });
+    let r = await memoryManager.forgetFacts({ id, text: fact });
+    // "my favourite colour" is kept as "User FAVOURITE_COLOUR blue": no such words in a row. Only the one fact
+    // that has everything the owner named is meant; with several, nothing is removed.
+    if (!('tooMany' in r) && !r.removed.length && !id && subjects(fact).size > 0) {
+      const meant = [...memoryManager.getLongTermFacts(10_000), ...memoryManager.pastFacts(fact, 50)].filter((f) => fits(fact, f.fact) >= 0.9);
+      if (meant.length > 1) return JSON.stringify({ success: false, error: `More than one fact fits: ${meant.slice(0, 5).map((f) => `"${f.fact.slice(0, 80)}"`).join(', ')}. Say which one.` });
+      if (meant[0]) r = await memoryManager.forgetFacts({ id: meant[0].id });
+    }
     if ('tooMany' in r) return JSON.stringify({ success: false, error: `${r.tooMany} facts match; use more specific words or an id from search_memory.` });
     if (!r.removed.length) return JSON.stringify({ success: false, error: 'Nothing in memory matches that.' });
     const indexed = r.vectorIndex.every((v) => v === 'deleted');

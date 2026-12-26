@@ -19,11 +19,15 @@ console.log('\n--- 1. A new value replaces the old one ---');
 for (const [newer, older] of [
   ['User LIVES_IN Karachi', 'User LIVES_IN Lahore'], ['I live in Karachi', 'User LIVES_IN Lahore'], ['User moved to Islamabad', 'I live in Karachi'],
   ['User NAME_IS Bilal', 'User IS_NAMED Ahmad'], ['User STUDIES_AT NUST', 'User studies at Punjab University'], ['User HAS_BIRTHDAY 5 May', 'User BORN_ON 4 May'],
-  ['My favourite colour is blue', 'User FAVOURITE_COLOUR_IS red'], ['User IS_NOT vegetarian', 'User IS vegetarian'],
+  ['My favourite colour is blue', 'User FAVOURITE_COLOUR_IS red'], ['User FAVORITE_COLOR green', 'User HAS_FAVOURITE_COLOUR blue'], ['User FAVOURITE_COLOUR green', 'my favorite color is blue'],
+  ['User HOME_CITY Karachi', 'User LIVES_IN Lahore'], ['User BIRTHDAY 5 May', 'User BORN_ON 4 May'], ['User NAME Bilal', 'User IS_NAMED Ahmad'], ['User AGE 21', 'User IS_AGED 20'], ['User IS_NOT vegetarian', 'User IS vegetarian'],
 ] as const) ok(`"${newer}" replaces "${older}"`, !!changesFact(newer, older), JSON.stringify([oneValue(newer), oneValue(older)]));
 console.log('\n--- 2. Both can be true ---');
 for (const [newer, older] of [
   ['User LIKES tea', 'User LIKES coffee'], ['User LOVES blue', 'User LOVES red'], ['Ali LIVES_IN Karachi', 'User LIVES_IN Lahore'], ['User LIVES_IN Lahore, Pakistan', 'User LIVES_IN Lahore'],
+  ['User BORN_IN Lahore', 'User BORN_ON 4 May'], ['User BORN_IN 2003', 'User BORN_IN Lahore'], ['User LIVED_IN Multan', 'User LIVES_IN Lahore'], ['User WANTS_TO_LIVE_IN Dubai', 'User LIVES_IN Lahore'],
+  ['User LIVES_AT 5 Mall Road', 'User LIVES_IN Lahore'], ['User STUDIES_IN 5th semester', 'User STUDIES_AT NUST'], ['User SCHOOL City School', 'User UNIVERSITY NUST'], ['I was born in Lahore', 'I was born on 4 May'],
+  ['User FAVORITE_FOOD biryani', 'User FAVORITE_COLOR blue'], ['User FAVORITE_BOOK Dune', 'User LIKES Dune'], ['Ali FAVORITE_COLOR red', 'User FAVORITE_COLOR blue'],
   ['User WORKS_ON JARVIS', 'User WORKS_ON the attendance system'], ['User wants to live in Dubai', 'User LIVES_IN Lahore'], ['User used to live in Multan', 'User LIVES_IN Lahore'],
   ['User will move to Karachi', 'User LIVES_IN Lahore'], ['My favourite food is biryani', 'My favourite colour is blue'], ['User LIVES_IN Lahore', 'User LIVES_IN Lahore'],
   ['User HAS_A dog', 'User HAS_A cat'], ['User KNOWS Ahmad', 'User KNOWS Bilal'],
