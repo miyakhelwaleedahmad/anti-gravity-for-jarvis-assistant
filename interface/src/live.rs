@@ -77,11 +77,20 @@ impl Shown {
     }
 }
 
+/// One look's worth of a question. "See the request" beside it shows all of it.
+fn glance(text: &str) -> String {
+    const MOST: usize = 160;
+    match text.char_indices().nth(MOST) {
+        Some((at, _)) => format!("{}… (long: see the request)", &text[..at]),
+        None => text.to_owned(),
+    }
+}
+
 impl Live {
     /// `since`: the time since this answer arrived.
     pub fn shown(&self, since: Duration) -> Shown {
         if let Some(a) = &self.approval {
-            let detail = Some(format!("{}: {}", a.action, a.target));
+            let detail = Some(glance(&format!("{}: {}", a.action, a.target)));
             return Shown {
                 state: CoreState::NeedsApproval,
                 detail,

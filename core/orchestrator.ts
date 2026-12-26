@@ -902,6 +902,10 @@ export class JarvisOrchestrator {
 
     if (this.isInterrupted()) return 'failed';
 
+    // Each request has its own new plans. The count was kept under these words
+    // and not cleared by a new plan's success (its goal has a note added), so
+    // the same request, asked again, was refused without running anything.
+    taskGraphEngine.resetReplanCount(input);
     const planResult = await this.planPhase(input);
 
     if (!planResult) {

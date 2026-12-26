@@ -268,7 +268,7 @@ export function assessRisk(call: { tool: string; args: Record<string, unknown>; 
         needsSession = 0;
         askOwner = kind !== 'temporary' ? `${kind} goal` : 'goal using the desktop';
       }
-      target = `${kind}: ${text(args, 'objective').slice(0, 120)}${args['schedule'] ? ` (${text(args, 'schedule')})` : ''}`;
+      target = `${kind}: ${text(args, 'objective')}${args['schedule'] ? ` (${text(args, 'schedule')})` : ''}`;
       break;
     }
     // Browser actions (security/browserPolicy.ts). Element actions name an
@@ -417,7 +417,7 @@ export function assessRisk(call: { tool: string; args: Record<string, unknown>; 
         // A script's name says nothing about what it runs (SEC-07): the
         // approval and the log show the command itself.
         const script = text(args, 'script') || 'dev';
-        const body = String(packageScripts(project)[script] ?? '').replace(/\s+/g, ' ').slice(0, 120);
+        const body = String(packageScripts(project)[script] ?? '').replace(/\s+/g, ' ').trim();
         target = `${project}: ${script} → ${body}`;
         // An agent runs code from another project only with the owner's yes
         // (level 2; an agent limited to 1 is refused).
@@ -440,7 +440,8 @@ export function assessRisk(call: { tool: string; args: Record<string, unknown>; 
   return {
     tool,
     ...(action ? { action } : {}),
-    ...(target ? { target: target.slice(0, 160) } : {}),
+    // Whole: the approval question says so itself when it cannot show all of it.
+    ...(target ? { target } : {}),
     level,
     reasons,
     ...(refused ? { refused } : {}),

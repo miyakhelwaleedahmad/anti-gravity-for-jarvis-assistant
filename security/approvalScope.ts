@@ -19,6 +19,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { shownParts } from './approvalRequest.js';
 
 export interface ApprovedCall {
   tool: string;
@@ -110,7 +111,8 @@ export function coversNested(call: ApprovedCall, request: { tool?: string; actio
   if ((call.nestedAnswered ?? 0) >= 1) return false;
   const subject = subjectOf(request.target);
   if (!subject) return false;
-  // A long subject is shortened to fit the request ("…"): its start must match.
-  const cut = subject.endsWith('…') ? subject.slice(0, -1) : '';
-  return approvedValues(call).some((v) => subject === v || subject.includes(v) || (cut.length >= 20 && v.startsWith(cut)));
+  // A very long subject shows its start and its end: both must match.
+  const parts = shownParts(subject);
+  return approvedValues(call).some((v) => subject === v || subject.includes(v)
+    || (!!parts && v.startsWith(parts.start) && v.endsWith(parts.end)));
 }
