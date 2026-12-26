@@ -94,8 +94,8 @@ export class Improvements {
   constructor(
     private readonly file: string,
     private readonly store: ImprovementsStore,
-    /** The latest commit in the running code that names the issue. */
-    private readonly commitFor: (issue: string) => Promise<string | null>,
+    /** For each issue a commit in the running code names: the latest such commit. */
+    private readonly commits: () => Promise<Map<string, string>>,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -139,8 +139,10 @@ export class Improvements {
   }
 
   private async lookForRepairs(items: Item[]): Promise<void> {
+    if (!items.length) return;
+    const commits = await this.commits().catch(() => new Map<string, string>());
     for (const item of items) {
-      const commit = await this.commitFor(item.issue).catch(() => null);
+      const commit = commits.get(item.issue);
       if (commit && commit !== item.change?.commit) this.repaired(item, commit);
     }
   }
@@ -262,12 +264,16 @@ export class Improvements {
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The latest commit in `repo`'s checked-out code whose message names the issue. */
-export async function commitNaming(issue: string, repo = REPO): Promise<string | null> {
-  if (!ISSUE_ID.test(issue)) return null;
-  const r = await runProcess('git', ['--no-pager', '-C', repo, 'log', '-1', '--format=%H', '--fixed-strings', `--grep=${issue}`, 'HEAD'], { timeoutMs: 20_000 });
-  const commit = r.stdout.trim();
-  return r.exitCode === 0 && /^[0-9a-f]{40,64}$/.test(commit) ? commit : null;
+/** The latest commit in `repo`'s checked-out code for each issue its message names. One question to git for all. */
+export async function commitsNaming(repo = REPO): Promise<Map<string, string>> {
+  const r = await runProcess('git', ['--no-pager', '-C', repo, 'log', '-n', '500', '--format=%H%x1f%B%x1e', '--extended-regexp', '--grep=iss-[0-9a-f]{6,}', 'HEAD'], { timeoutMs: 20_000 });
+  const found = new Map<string, string>();
+  if (r.exitCode !== 0) return found;
+  for (const entry of r.stdout.split('\x1e')) {
+    const [commit = '', message = ''] = entry.trim().split('\x1f');
+    if (/^[0-9a-f]{40,64}$/.test(commit)) for (const id of message.match(/\biss-[0-9a-f]{6,}\b/g) ?? []) if (!found.has(id)) found.set(id, commit);
+  }
+  return found;
 }
 
 const NAMES: Record<string, string> = { brain_to_llm: 'the language model', brain_to_tts: 'my voice', stt_to_brain: 'my hearing', wake_to_stt: 'the wake word' };
@@ -284,7 +290,7 @@ export function sayImprovements(list: Improvement[]): string {
     const why = plainReason(i.summary);
     return `${partName(i.part)}: ${i.repair ? 'the last repair did not help' : WHY_SAID[i.why]}, ${i.times} times so far${why ? `, because ${why}` : ''}`;
   });
-  return `${todo.length === 1 ? 'One thing needs' : `${todo.length} things need`} a repair, sir. ${said.join('. ')}.${todo.length > 3 ? ' The rest is in the window, under Health.' : ''}${good}`;
+  return `${todo.length === 1 ? 'One thing needs' : `${todo.length} things need`} a repair, sir. ${said.join('. ')}.${todo.length > 3 ? ' The rest is in the window, under System health.' : ''}${good}`;
 }
 
-export const improvements = new Improvements(path.join(dataRoot(REPO), 'data', 'mind', 'improvements.json'), issueStore, commitNaming);
+export const improvements = new Improvements(path.join(dataRoot(REPO), 'data', 'mind', 'improvements.json'), issueStore, commitsNaming);

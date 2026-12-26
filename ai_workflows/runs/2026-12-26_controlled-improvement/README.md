@@ -17,7 +17,7 @@ a test set the repair cannot change, a comparison with the version before, and w
 - `core/improvements.ts` (new) keeps and shows the proposals. A commit that names the problem ("iss-…"), or the owner's
   word, starts the count again: 14 days before against the days since.
 - `core/tools/improvementsTool.ts` (new tool `improvements`): "what should you improve?", "did the repair help?". It can
-  write a proposal down in `data/mind/proposals/` for whoever repairs it. The window (0.9.7) shows the same under Health.
+  write a proposal down in `data/mind/proposals/` for whoever repairs it. The window (0.9.7) shows the same under System health.
 - `core/compareVersions.ts` (new): 15 fixed tests (`tests/fixed-set.json`) run on the version before and after, each in a
   temporary worktree. A patch that changes the set, its reference answers or the runner is not accepted. Used after each
   `propose_code_repair` and by hand: `npx tsx scripts/compareWithBefore.ts <commit before>`.

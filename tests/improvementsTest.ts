@@ -24,7 +24,7 @@ for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(root, dir), { recur
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
 
-const { Improvements, improvements, commitNaming, sayImprovements } = await import('../core/improvements.js');
+const { Improvements, improvements, commitsNaming, sayImprovements } = await import('../core/improvements.js');
 const { IssueStore, issueStore } = await import('../core/issueStore.js');
 const { compareVersions, fixedSet, outcomes, sayComparison } = await import('../core/compareVersions.js');
 const { toolRegistryV2 } = await import('../core/toolRegistryV2.js');
@@ -53,7 +53,7 @@ const id = fail(now - HOUR).issueId;
 let commit: string | null = null;
 let asked = 0;
 const file = path.join(root, 'improvements.json');
-const make = () => new Improvements(file, store, async () => { asked++; return commit; }, () => now);
+const make = () => new Improvements(file, store, async () => { asked++; return new Map(commit ? [[id, commit]] : []); }, () => now);
 let it = make();
 const told = it.facts();
 ok('ids, a fixed word, counts and times of the last 14 days', told.issues.length === 1 && told.issues[0]!.id === id && told.issues[0]!.lately.length === 7 && told.changes.length === 0, JSON.stringify(told));
@@ -172,7 +172,7 @@ ok('no such commit', /no commit/.test((await compareVersions(repo, first, 'f'.re
 ok('when nothing runs, it does not say "fine"', !(await compareVersions(repo, first, better, async () => 'npx: not found')).ok);
 ok('the checkout is as before and no worktree stays', same() === was && trees.every((t) => !fs.existsSync(t)), `${was} / ${same()}`);
 ok('the packages of the checkout are still there', fs.existsSync(path.join(repo, 'node_modules')));
-ok('the repair is found by the id in its commit', await commitNaming('iss-abc123', repo) === better && await commitNaming('iss-abc', path.join(root, 'none')) === null && await commitNaming('--all', repo) === null);
+ok('the repair is found by the id in its commit', (await commitsNaming(repo)).get('iss-abc123') === better && (await commitsNaming(repo)).size === 1 && (await commitsNaming(path.join(root, 'none'))).size === 0);
 
 console.log('\n--- 7. The fixed set ---');
 const set = fixedSet(jarvis);

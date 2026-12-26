@@ -43,7 +43,11 @@ export const improvementsTool: AgentTool = {
     if (getAgentPath()) return JSON.stringify({ success: false, error: 'Only the owner can change this.' });
     const id = String(args['id'] ?? '').trim() || list[0]?.id;
     if (!id || !list.some((i) => i.id === id)) return JSON.stringify({ success: false, error: 'There is no such proposal.' });
-    if (action === 'write') return JSON.stringify({ success: true, id, path: improvements.write(id), message: 'The proposal is written down, sir. The path is in the console.' });
+    if (action === 'write') {
+      const path = improvements.write(id);
+      console.log(`[Improvements] The proposal for ${id} is in ${path}`);
+      return JSON.stringify({ success: true, id, path, message: 'The proposal is written down, sir. The path is in the console.' });
+    }
     if (action === 'not_now') { improvements.notNow(id); return JSON.stringify({ success: true, id, message: 'I will leave that for 30 days, sir.' }); }
     if (action === 'done') { improvements.done(id); return JSON.stringify({ success: true, id, message: 'Good, sir. I will count whether it still happens.' }); }
     return JSON.stringify({ success: false, error: `Unknown action "${action.slice(0, 20)}"` });

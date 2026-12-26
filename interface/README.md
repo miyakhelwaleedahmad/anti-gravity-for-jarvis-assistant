@@ -75,7 +75,7 @@ from 22:00 to 08:00. At first it only shows such messages under Notifications,
 where the switch is too.
 
 It also finds what fails again and again, and later whether a repair helped.
-JARVIS shows it under Health ("What JARVIS should improve"). Nothing in JARVIS
+JARVIS shows it under System health ("What JARVIS should improve"). Nothing in JARVIS
 is changed by it.
 
 `JARVIS_EYES=off` in `.env` closes the eyes; `JARVIS_MIND=off` keeps the whole
