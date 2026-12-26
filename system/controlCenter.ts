@@ -23,6 +23,8 @@
  *     and a CSRF token; every POST needs both, a JSON body, and no foreign
  *     Origin. The Host header must name this loopback port (DNS rebinding).
  *   - five wrong tokens a minute, then logins are refused for that minute
+ *   - the self-aware layer (system/mindFeed.ts) has a key of its own, in
+ *     data/security/mind_key: it opens /api/mind/ and nothing else
  */
 
 import * as crypto from 'crypto';
@@ -35,6 +37,7 @@ import { redact, redactDeep } from '../security/redactor.js';
 import { assertLoopbackBind } from '../security/remoteAccess.js';
 import { FEED_MAX_WAIT_MS, InterfaceFeed, jarvisSources } from './interfaceFeed.js';
 import { approvalWaits, jarvisViews, readView, sendToJarvis, type ViewSet } from './interfaceViews.js';
+import { jarvisMindSources, MIND_MAX_WAIT_MS, MindFeed } from './mindFeed.js';
 import { hasNoWords } from '../core/cliInput.js';
 import { openInterfaceWindow } from './interfaceWindow.js';
 
@@ -44,6 +47,8 @@ export const CONTROL_CENTER_DEFAULT_PORT = 7790;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1']);
 const SESSION_IDLE_MS = 30 * 60_000;
 const MAX_BODY_BYTES = 16 * 1024;
+/** A picture names every tool. */
+const MAX_PICTURE_BYTES = 64 * 1024;
 const MAX_MESSAGE = 4000;
 const LOGIN_LIMIT = 5;
 const LOGIN_WINDOW_MS = 60_000;
@@ -75,6 +80,10 @@ export interface ControlCenterOptions {
   views?: () => Promise<ViewSet>;
   /** Where a message typed in the window goes; JARVIS by default. */
   message?: { send(text: string): Promise<void>; approvalWaits(): Promise<boolean> };
+  /** The self-aware layer's key; its own kept one by default. */
+  mindKey?: string;
+  /** The self-aware layer's feed; JARVIS's own by default, made at the first request. */
+  mind?: () => Promise<MindFeed>;
   /** Opens the native window once this listens (system/interfaceWindow.ts by default). */
   openWindow?: (port: number) => void;
   /** Shuts JARVIS down; by default the same as Ctrl+C in its own window. */
@@ -82,27 +91,42 @@ export interface ControlCenterOptions {
   log?: (message: string) => void;
 }
 
+function securityFile(name: string): string {
+  return path.join(dataRoot(path.resolve(__dirname, '..')), 'data', 'security', name);
+}
+
 export function controlCenterTokenFile(): string {
-  return path.join(dataRoot(path.resolve(__dirname, '..')), 'data', 'security', 'control_center_token');
+  return securityFile('control_center_token');
+}
+
+export function mindKeyFile(): string {
+  return securityFile('mind_key');
+}
+
+/** The secret kept in `file`; a random one is made the first time. Never logged. */
+function keptSecret(file: string): string {
+  let secret = '';
+  try { secret = fs.readFileSync(file, 'utf8').trim(); } catch { /* not made yet */ }
+  if (!secret) {
+    secret = crypto.randomBytes(24).toString('base64url');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    try {
+      fs.writeFileSync(file, secret, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    } catch {
+      secret = fs.readFileSync(file, 'utf8').trim();
+    }
+  }
+  return secret;
 }
 
 /** The login token: JARVIS_CONTROL_CENTER_TOKEN, else a kept random one. Never logged. */
 export function getControlCenterToken(env: NodeJS.ProcessEnv = process.env): string {
-  const fromEnv = env['JARVIS_CONTROL_CENTER_TOKEN']?.trim();
-  if (fromEnv) return fromEnv;
-  const file = controlCenterTokenFile();
-  let token = '';
-  try { token = fs.readFileSync(file, 'utf8').trim(); } catch { /* not made yet */ }
-  if (!token) {
-    token = crypto.randomBytes(24).toString('base64url');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    try {
-      fs.writeFileSync(file, token, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-    } catch {
-      token = fs.readFileSync(file, 'utf8').trim();
-    }
-  }
-  return token;
+  return env['JARVIS_CONTROL_CENTER_TOKEN']?.trim() || keptSecret(controlCenterTokenFile());
+}
+
+/** The self-aware layer's key: only from its file. */
+export function getMindKey(): string {
+  return keptSecret(mindKeyFile());
 }
 
 function sameSecret(a: string, b: string): boolean {
@@ -126,6 +150,8 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   }
   assertLoopbackBind(host, 'The Control Center');
   const token = opts.token ?? getControlCenterToken();
+  // Port 0 is "any free port": a test, which names its own key.
+  const mindKey = opts.mindKey ?? (opts.port === 0 ? undefined : getMindKey());
   const log = opts.log ?? ((m: string) => console.log(m));
   const tools: ToolRunner = opts.tools ?? (await import('../core/toolRegistryV2.js')).toolRegistryV2 as unknown as ToolRunner;
   const sessions = new Map<string, Session>();
@@ -133,6 +159,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
   let port = opts.port ?? CONTROL_CENTER_DEFAULT_PORT;
   let feed: Promise<InterfaceFeed> | undefined;
   let views: Promise<ViewSet> | undefined;
+  let mind: Promise<MindFeed> | undefined;
   const makeFeed = opts.feed ?? (async () => new InterfaceFeed(await jarvisSources()));
 
   const send = (res: http.ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
@@ -170,12 +197,12 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     return o === `http://127.0.0.1:${port}` || o === `http://localhost:${port}` || o === `http://[::1]:${port}`;
   };
 
-  const readJson = (req: http.IncomingMessage): Promise<Record<string, unknown> | null> => new Promise((resolve) => {
+  const readJson = (req: http.IncomingMessage, most = MAX_BODY_BYTES): Promise<Record<string, unknown> | null> => new Promise((resolve) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY_BYTES) { resolve(null); req.destroy(); return; }
+      if (size > most) { resolve(null); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -203,6 +230,39 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
       ...(opts.extraStatus ? { model: await opts.extraStatus() } : {}),
       actions: Object.keys(CONTROL_CENTER_ACTIONS),
     };
+  };
+
+  /** `after` and `wait` of a question that may be held open, and whether its caller left. */
+  const held = (url: URL, res: http.ServerResponse, maxWait: number) => {
+    const number = (name: string, max: number) => {
+      const n = Number(url.searchParams.get(name) ?? 0);
+      return Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 0), max) : 0;
+    };
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    return { after: number('after', Number.MAX_SAFE_INTEGER), wait: number('wait', maxWait), gone: gone.signal };
+  };
+
+  /** The self-aware layer: its own key, two addresses, nothing else. */
+  const answerMind = async (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => {
+    // A program on this PC names no origin; a web page always does.
+    if (req.headers.origin !== undefined) return send(res, 403, { error: 'Not for web pages.' });
+    const given = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1] ?? '';
+    if (!mindKey || !given || !sameSecret(given, mindKey)) return send(res, 401, { error: 'Wrong key.' });
+    const feedOf = async () => {
+      mind ??= (opts.mind ?? (async () => new MindFeed(await jarvisMindSources())))().catch((err) => { mind = undefined; throw err; });
+      return mind;
+    };
+    if (req.method === 'GET' && url.pathname === '/api/mind/facts') {
+      const { after, wait, gone } = held(url, res, MIND_MAX_WAIT_MS);
+      const facts = await (await feedOf()).facts(after, wait, gone);
+      return gone.aborted ? undefined : send(res, 200, facts);
+    }
+    if (req.method === 'POST' && url.pathname === '/api/mind/picture') {
+      const problem = (await feedOf()).accept(await readJson(req, MAX_PICTURE_BYTES));
+      return problem ? send(res, 400, { error: `Not taken: ${problem}.` }) : send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'Not found.' });
   };
 
   const server = http.createServer(async (req, res) => {
@@ -245,6 +305,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
       }
 
       if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found.' });
+      if (url.pathname.startsWith('/api/mind/')) return await answerMind(req, res, url);
       const session = sessionOf(req);
       if (!session) return send(res, 401, { error: 'Log in first.' });
 
@@ -252,16 +313,11 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
 
       // What JARVIS is doing now, for the native window (system/interfaceFeed.ts). Reading only.
       if (method === 'GET' && url.pathname === '/api/live') {
-        const number = (name: string, max: number) => {
-          const n = Number(url.searchParams.get(name) ?? 0);
-          return Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 0), max) : 0;
-        };
-        const gone = new AbortController();
-        res.on('close', () => gone.abort());
+        const { after, wait, gone } = held(url, res, FEED_MAX_WAIT_MS);
         // A start that failed is tried again at the next request.
         feed ??= makeFeed().catch((err) => { feed = undefined; throw err; });
-        const live = await (await feed).live(number('after', Number.MAX_SAFE_INTEGER), number('wait', FEED_MAX_WAIT_MS), gone.signal);
-        if (gone.signal.aborted) return;
+        const live = await (await feed).live(after, wait, gone);
+        if (gone.aborted) return;
         return live ? send(res, 200, live) : send(res, 429, { error: 'Too many windows are waiting.' });
       }
 
@@ -341,7 +397,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     close: async () => {
       sessions.clear();
       const closed = new Promise<void>((resolve) => server.close(() => resolve()));
-      for (const part of [feed, views]) if (part) await part.then((p) => p.close(), () => { /* it never started */ });
+      for (const part of [feed, views, mind]) if (part) await part.then((p) => p.close(), () => { /* it never started */ });
       server.closeAllConnections?.();
       await closed;
     },
