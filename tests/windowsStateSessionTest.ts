@@ -138,11 +138,14 @@ if (!realPs) {
     try { return { out: await real.query(command), ms: Date.now() - t0 }; } catch (e) { return { out: `ERR ${(e as Error).message}`, ms: Date.now() - t0 }; }
   };
   // On Windows it reads the windows; elsewhere the Win32 calls fail and the
-  // query's own catch answers. Either way it must answer, as JSON.
+  // query's own catch answers: that it could not read them, not that none are
+  // open (tests/realWindowAgeTest.ts). Either way it must answer, as JSON.
   const cold = await timed(INLINE_SCRIPT);
   let parsed: any = null;
   try { parsed = JSON.parse(cold.out); } catch { /* reported below */ }
-  ok('the window query answers (first query: starts PowerShell, compiles its helper)', Array.isArray(parsed?.openApps) || (parsed?.openApps && typeof parsed.openApps === 'object'), `${cold.ms} ms: ${cold.out.slice(0, 80)}`);
+  ok('the window query answers (first query: starts PowerShell, compiles its helper)', process.platform === 'win32'
+    ? Array.isArray(parsed?.openApps) || (parsed?.openApps && typeof parsed.openApps === 'object')
+    : typeof parsed?.error === 'string' && parsed.error !== '' && parsed.openApps === undefined, `${cold.ms} ms: ${cold.out.slice(0, 80)}`);
   const warm = await timed(INLINE_SCRIPT);
   ok('again on the running session: under 4000 ms', !warm.out.startsWith('ERR') && warm.ms < 4_000, `${warm.ms} ms`);
   const multiLine = await timed("if ($true) {\n  'two'\n  'lines'\n}");
