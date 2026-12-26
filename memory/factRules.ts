@@ -119,6 +119,16 @@ export const LEAST_SIMILAR = 0.35;
 /** Below this too few of the asked-for words are in the fact. */
 export const LEAST_FIT = 0.34;
 
+/**
+ * How much must fit. A list of search words ("vegetarian research cricket")
+ * asks for several things: a fact with one of the words themselves answers a
+ * part of it. In a question the words belong together.
+ */
+export function leastFit(question: string): number {
+  const isList = !plain(question).split(' ').some((w) => ASKING.has(w));
+  return isList ? Math.min(LEAST_FIT, 1 / Math.max(1, subjects(question).size)) : LEAST_FIT;
+}
+
 export interface Found<F> { fact: F; score: number }
 
 /**
@@ -130,9 +140,10 @@ export interface Found<F> { fact: F; score: number }
 export function rankFacts<F extends { fact: string; importance?: number; lastAccessed?: number; timestamp: number }>(
   question: string, found: ReadonlyArray<Found<F>>, fromOwner: (f: F) => boolean, now = Date.now(),
 ): Found<F>[] {
+  const least = leastFit(question);
   return found
     .map(({ fact, score }) => ({ fact, meaning: score, words: fits(question, fact.fact) }))
-    .filter((x) => x.meaning >= LEAST_SIMILAR || x.words >= LEAST_FIT)
+    .filter((x) => x.meaning >= LEAST_SIMILAR || x.words >= least)
     .map((x) => {
       const days = (now - (x.fact.lastAccessed ?? x.fact.timestamp)) / 86_400_000;
       const small = 0.02 * Math.min(1, (x.fact.importance ?? 5) / 10) + 0.02 * Math.max(0, 1 - days / 30) + (fromOwner(x.fact) ? 0.05 : 0);
