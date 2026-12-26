@@ -42,6 +42,7 @@ fn facts(boot: &str, ok: u64) -> Facts {
             failures_in_row: 0,
             last_ok_at: Some(4000),
         }],
+        goals: vec![],
     }
 }
 

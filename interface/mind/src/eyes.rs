@@ -6,6 +6,7 @@
 //! of a password manager is not told. Nothing of it is kept.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use jarvis_link::http;
@@ -137,6 +138,23 @@ impl Clock {
     }
 }
 
+/// What the eyes see now, for the rest of the program.
+#[derive(Clone, Default)]
+pub struct Sight(Arc<Mutex<Option<(Told, Instant)>>>);
+
+impl Sight {
+    pub fn set(&self, told: Told) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some((told, Instant::now()));
+    }
+
+    /// Nothing when the eyes are closed or have stopped.
+    pub fn now(&self) -> Option<Told> {
+        let last = self.0.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        last.filter(|(_, at)| at.elapsed() < Duration::from_secs(10))
+            .map(|(told, _)| told)
+    }
+}
+
 /// A file name can hold anything. JARVIS takes only letters, digits and a few signs.
 fn plain(name: &str) -> String {
     let kept: String = name
@@ -165,7 +183,7 @@ impl Default for Pace {
 }
 
 /// Looks until JARVIS says that it does not know scenes.
-pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace) {
+pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace, sight: &Sight) {
     let agent = http::agent(Duration::from_secs(4));
     let base = http::base(port);
     let mut before: Option<Scene> = None;
@@ -178,8 +196,11 @@ pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace) {
         let news = told
             .as_ref()
             .is_none_or(|(last, at)| *last != scene || at.elapsed() >= pace.renew);
-        if settled && news {
-            let message = clock.tell(&scene, Instant::now());
+        let message = settled.then(|| clock.tell(&scene, Instant::now()));
+        if let Some(message) = &message {
+            sight.set(message.clone());
+        }
+        if let Some(message) = message.filter(|_| news) {
             let key = secret(data, "mind_key");
             let sent = key.map(|key| {
                 let talk = Talk {
@@ -201,12 +222,13 @@ pub fn watch(look: impl Fn() -> Look, data: &Path, port: u16, pace: &Pace) {
 }
 
 /// Opens the eyes beside the rest of the program. Only Windows has them.
-pub fn open(data: &Path, port: u16) {
+pub fn open(data: &Path, port: u16, sight: &Sight) {
+    let sight = sight.clone();
     let data: PathBuf = data.to_path_buf();
     #[cfg(windows)]
     let _ = std::thread::Builder::new()
         .name("jarvis-eyes".into())
-        .spawn(move || watch(crate::looking::look, &data, port, &Pace::default()));
+        .spawn(move || watch(crate::looking::look, &data, port, &Pace::default(), &sight));
     #[cfg(not(windows))]
-    let _ = (data, port);
+    let _ = (data, port, sight);
 }

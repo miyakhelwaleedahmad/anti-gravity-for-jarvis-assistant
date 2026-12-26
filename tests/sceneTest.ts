@@ -123,11 +123,27 @@ alertManager.critical('vector_memory', 'service down', 'test');
 await tick();
 ok('without the layer: spoken at once, as before', said.length === 1, said.join());
 
+let place: Scene | undefined = of({ fullScreen: true });
+knowScene(() => place);
+const spoken: string[] = [];
+const { atAGoodMoment } = await import('../core/scene.js');
+const awake = setInterval(() => {}, 1000); // its timers do not keep a program alive by themselves
+const film = atAGoodMoment(() => spoken.push('news'), 5000, 10);
+await new Promise((r) => setTimeout(r, 60));
+ok('a goal\'s news waits for the end of the film', spoken.length === 0);
+place = of({});
+ok('…and is said then', await film === true && spoken.join() === 'news');
+place = of({ owner: 'away' });
+ok('…or not at all when the wait is over', await atAGoodMoment(() => spoken.push('old'), 40, 10) === false && spoken.length === 1);
+place = undefined;
+ok('…and at once without the layer', await atAGoodMoment(() => spoken.push('now'), 40, 10) === true && spoken.at(-1) === 'now');
+clearInterval(awake);
+
 console.log('\n--- 3. Answers never wait ---');
 const repo = path.resolve(import.meta.dirname, '..');
 const users = ['core', 'bridge', 'system', 'self_healing', 'skills', 'control'].flatMap((d) => fs.readdirSync(path.join(repo, d), { recursive: true })
   .map((f) => path.join(d, String(f))).filter((f) => f.endsWith('.ts') && /goodMoment\(/.test(fs.readFileSync(path.join(repo, f), 'utf8'))));
-ok('only JARVIS\'s own warnings ask for a good moment', users.map((f) => f.replace(/\\/g, '/')).sort().join() === 'core/scene.ts,self_healing/alertManager.ts', users.join());
+ok('only JARVIS\'s own warnings and what it says first ask for a good moment', users.map((f) => f.replace(/\\/g, '/')).sort().join() === 'core/firstWords.ts,core/scene.ts,self_healing/alertManager.ts', users.join());
 
 Date.now = realNow;
 console.log(`\nResults: ${passed} passed, ${failed} failed`);

@@ -63,6 +63,7 @@ export const CONTROL_CENTER_ACTIONS: Record<string, { tool: string; args: (body:
   cancel_goal: { tool: 'goal_control', args: (b) => ({ action: 'cancel', goal: String(b['goal'] ?? 'latest').slice(0, 120) }) },
   stop_agents: { tool: 'cancel_agent_task', args: () => ({ which: 'all' }) },
   disable_full_control: { tool: 'disable_full_control_session', args: () => ({}) },
+  speak_first: { tool: 'speak_first', args: (b) => ({ action: String(b['to'] ?? 'status').slice(0, 20), ...(b['id'] ? { id: String(b['id']).slice(0, 60) } : {}) }) },
   enable_full_control: { tool: 'enable_full_control_session', args: (b) => ({ action: 'enable', durationMinutes: Number(b['minutes'] ?? 10) }) },
 };
 
@@ -246,7 +247,7 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
     return { after: number('after', Number.MAX_SAFE_INTEGER), wait: number('wait', maxWait), gone: gone.signal };
   };
 
-  /** The self-aware layer: its own key, three addresses, nothing else. */
+  /** The self-aware layer: its own key, four addresses, nothing else. */
   const answerMind = async (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => {
     // A program on this PC names no origin; a web page always does.
     if (req.headers.origin !== undefined) return send(res, 403, { error: 'Not for web pages.' });
@@ -268,6 +269,10 @@ export async function startControlCenter(opts: ControlCenterOptions = {}): Promi
       const body = await readJson(req, MAX_PICTURE_BYTES);
       const problem = url.pathname === '/api/mind/scene' ? to.acceptScene(body) : to.accept(body);
       return problem ? send(res, 400, { error: `Not taken: ${problem}.` }) : send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/mind/suggest') {
+      const answer = await (await feedOf()).suggest(await readJson(req));
+      return answer ? send(res, 200, answer) : send(res, 400, { error: 'Not taken: not a subject.' });
     }
     return send(res, 404, { error: 'Not found.' });
   };

@@ -35,3 +35,17 @@ export function scene(): Scene | undefined { return source?.(); }
 export function goodMoment(s = scene()): boolean {
   return !s || (s.owner === 'here' && !s.fullScreen);
 }
+
+/**
+ * Calls `then` at the next good moment: now, or when the owner is back or the
+ * film is over. After an hour it is not called any more (false).
+ */
+export async function atAGoodMoment(then: () => void, waitMs = 60 * 60_000, lookMs = 5_000): Promise<boolean> {
+  const until = Date.now() + waitMs;
+  while (!goodMoment()) {
+    if (Date.now() >= until) return false;
+    await new Promise<void>((resolve) => { setTimeout(resolve, lookMs).unref(); });
+  }
+  then();
+  return true;
+}

@@ -7,7 +7,7 @@ use crate::parts::{self, Item, Tone, card, dim, fact, millis, nothing, plain, st
 use crate::theme;
 use crate::views::{
     Activity, Agents, Approvals, Browser, Call, Conversation, Goals, Health, Memory, Mind, Models, Notice,
-    Notifications, Now, OpenGoal, Overview, Page, Pc, Permission, Pipeline, Task, Tasks, Tools, Voice,
+    Notifications, Now, OpenGoal, Overview, Page, Pc, Permission, Pipeline, SpeakFirst, Task, Tasks, Tools, Voice,
 };
 
 /// Something the owner clicked. JARVIS decides about it with its own checks.
@@ -18,6 +18,10 @@ pub enum Act {
     CancelGoal(String),
     StopAgents,
     EndFullControl,
+    /// "off", "show" or "speak".
+    SpeakFirst(&'static str),
+    /// A message JARVIS had without being asked: "useful" or "unwanted".
+    Verdict(&'static str, String),
 }
 
 impl Act {
@@ -30,6 +34,8 @@ impl Act {
             Self::CancelGoal(id) => json!({ "action": "cancel_goal", "goal": id }),
             Self::StopAgents => json!({ "action": "stop_agents" }),
             Self::EndFullControl => json!({ "action": "disable_full_control" }),
+            Self::SpeakFirst(to) => json!({ "action": "speak_first", "to": to }),
+            Self::Verdict(to, id) => json!({ "action": "speak_first", "to": to, "id": id }),
         }
     }
 }
@@ -69,7 +75,7 @@ pub fn show(ui: &mut Ui, page: &Page, filter: &mut String, approval: Option<&App
         Page::Health(p) => health(ui, p),
         Page::Approvals(p) => approvals(ui, p, approval),
         Page::Activity(p) => activity(ui, p),
-        Page::Notifications(p) => notifications(ui, p),
+        Page::Notifications(p) => notifications(ui, p, &mut act),
         Page::Models(p) => models(ui, p),
         Page::Unreadable(why) => card(ui, "Unavailable", |ui| {
             ui.label("JARVIS cannot show this right now.");
@@ -916,7 +922,59 @@ fn notices(ui: &mut Ui, list: &[Notice], none: &str) {
     }
 }
 
-fn notifications(ui: &mut Ui, p: &Notifications) {
+fn speak_first(ui: &mut Ui, p: &SpeakFirst, act: &mut Option<Act>) {
+    let (tone, now) = match p.mode.as_str() {
+        "off" => (Tone::Off, "JARVIS does not speak first"),
+        "show" => (Tone::Busy, "JARVIS only shows here what it would have said"),
+        "speak" => (Tone::Good, "JARVIS may speak first"),
+        _ => (Tone::Warn, "Unknown"),
+    };
+    status(ui, tone, now);
+    dim(
+        ui,
+        "At most 3 a day, none from 22:00 to 08:00, only when you are there and watch nothing in full screen.",
+    );
+    ui.horizontal_wrapped(|ui| {
+        for (mode, words) in [("off", "Off"), ("show", "Only show"), ("speak", "Speak")] {
+            if ui.add_enabled(p.mode != mode, egui::Button::new(words)).clicked() {
+                *act = Some(Act::SpeakFirst(mode));
+            }
+        }
+    });
+    if p.trial_over {
+        ui.label("Two weeks of only showing are over. Were the messages useful? Then JARVIS may speak: click Speak.");
+    }
+    fact(ui, "Today", format!("{} of 3", p.today));
+    if p.words.is_empty() {
+        nothing(ui, "Nothing yet.");
+    }
+    for w in &p.words {
+        ui.add_space(6.0);
+        let subject = match w.kind.as_str() {
+            "goal_due" => "A goal was due",
+            "goal_needs_you" => "A goal waited for you",
+            "while_away" => "Something ended while you were away",
+            "tool_stopped" => "A tool stopped working",
+            _ => "Something else",
+        };
+        ui.label(w.text.as_deref().unwrap_or(subject));
+        let how = if w.spoken { "Said" } else { "Only shown" };
+        dim(ui, format!("{how}, {}", parts::ago(w.at, parts::now())));
+        ui.horizontal_wrapped(|ui| {
+            for (verdict, words) in [("useful", "Useful"), ("unwanted", "Not wanted")] {
+                let chosen = w.verdict.as_deref() == Some(verdict);
+                if ui.selectable_label(chosen, words).clicked() && !chosen {
+                    *act = Some(Act::Verdict(verdict, w.id.clone()));
+                }
+            }
+        });
+    }
+}
+
+fn notifications(ui: &mut Ui, p: &Notifications, act: &mut Option<Act>) {
+    if let Some(first) = &p.first {
+        card(ui, "Speaking first", |ui| speak_first(ui, first, act));
+    }
     card(ui, "Notifications", |ui| {
         notices(ui, &p.alerts, "None since JARVIS started.")
     });

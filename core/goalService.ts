@@ -7,7 +7,8 @@
  *
  * What the user hears: a goal finishing, failing, being blocked, or waiting
  * for an approval or a review is said once JARVIS is idle (never over its own
- * speech); everything else is a console line.
+ * speech) and the moment is good (core/scene.ts); everything else is a console
+ * line.
  *
  * JARVIS_GOAL_RUNTIME=0 keeps the runtime off (goals are still recorded; they
  * run at the next start with it on).
@@ -20,6 +21,7 @@ import { jevFirstJudge, modelJudge } from './goalVerifier.js';
 import { goalManager } from './goalManager.js';
 import { goalControlHooks } from './goalTools.js';
 import { goalLearning } from './goalLearning.js';
+import { atAGoodMoment } from './scene.js';
 
 let runtime: GoalRuntime | undefined;
 
@@ -50,8 +52,8 @@ async function say(text: string): Promise<void> {
   try {
     const [{ nodeBridge }, { conversationBus }] = await Promise.all([import('../bridge/nodeBridge.js'), import('./conversationBus.js')]);
     const speak = () => nodeBridge.speakToClients(text);
-    if (conversationBus.isIdle) speak();
-    else conversationBus.onceIdle(speak);
+    // Not into a film, and not to an empty room; the window shows it at once.
+    void atAGoodMoment(() => { if (conversationBus.isIdle) speak(); else conversationBus.onceIdle(speak); });
   } catch {
     // Voice is optional.
   }

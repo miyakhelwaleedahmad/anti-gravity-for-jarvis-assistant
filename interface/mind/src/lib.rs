@@ -5,6 +5,7 @@
 //! whether the owner is there. It uses no AI model and can change nothing in
 //! JARVIS (docs/implementation/JARVIS_SELF_AWARE_PLAN.md).
 
+pub mod attention;
 pub mod eyes;
 pub mod facts;
 pub mod judge;
