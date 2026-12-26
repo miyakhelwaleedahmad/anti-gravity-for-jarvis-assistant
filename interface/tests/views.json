@@ -1,5 +1,27 @@
 {
  "overview": {
+  "now": {
+   "facts": [
+    {
+     "what": "You",
+     "value": "Away: no key or mouse",
+     "since": 1798206032000,
+     "at": 1798206632000,
+     "source": "JARVIS's eyes",
+     "guessed": true,
+     "old": false
+    }
+   ],
+   "goals": [
+    {
+     "title": "Collect the prices for the camera laptops",
+     "status": "waiting",
+     "due": 1798206632000,
+     "nextRun": null,
+     "waitingFor": "approval"
+    }
+   ]
+  },
   "uptimeSeconds": 2,
   "permission": {
    "level": 1,
@@ -369,6 +391,8 @@
    "private": false,
    "owner": "here",
    "fullScreen": true,
+   "appSince": 1798206032000,
+   "ownerSince": null,
    "at": 1798206632000
   },
   "actions": [
@@ -439,6 +463,7 @@
     "waitingFor": "schedule",
     "blocked": null,
     "nextRunAt": 1798206440374,
+    "dueAt": null,
     "updatedAt": 1798206440374,
     "outcome": "Sent yesterday",
     "tasks": [

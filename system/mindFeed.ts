@@ -195,7 +195,10 @@ export class MindFeed {
     if (app !== null && !(typeof app === 'string' && PROGRAM_NAME.test(app))) return 'not a program name';
     if (owner !== 'here' && owner !== 'away' && owner !== 'locked') return 'not a scene';
     if (typeof hidden !== 'boolean' || typeof fullScreen !== 'boolean') return 'not a scene';
-    this.seenAtPc = { app, private: hidden, owner, fullScreen, at: Date.now() };
+    const at = Date.now();
+    // From the layer's 0.4.0 on.
+    const since = (seconds: unknown) => (Number.isSafeInteger(seconds) && (seconds as number) >= 0 && (seconds as number) < 1e8 ? at - (seconds as number) * 1000 : null);
+    this.seenAtPc = { app, private: hidden, owner, fullScreen, appSince: since(b['appSeconds']), ownerSince: since(b['ownerSeconds']), at };
     return undefined;
   }
 

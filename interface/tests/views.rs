@@ -53,7 +53,16 @@ fn every_screen_shows_its_data_wide_and_narrow() {
     for (screen, parts) in [
         (
             Screen::Overview,
-            &["Latest task", "Find the newest news", "Safe control", "Gemini is busy"][..],
+            &[
+                "Latest task",
+                "Find the newest news",
+                "Safe control",
+                "Gemini is busy",
+                "Away: no key or mouse, for",
+                "A guess by JARVIS's eyes",
+                "Collect the prices",
+                "Its time is over",
+            ][..],
         ),
         (
             Screen::Conversation,

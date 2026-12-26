@@ -7,7 +7,7 @@ use crate::parts::{self, Item, Tone, card, dim, fact, millis, nothing, plain, st
 use crate::theme;
 use crate::views::{
     Activity, Agents, Approvals, Browser, Call, Conversation, Goals, Health, Memory, Mind, Models, Notice,
-    Notifications, Overview, Page, Pc, Permission, Pipeline, Task, Tasks, Tools, Voice,
+    Notifications, Now, OpenGoal, Overview, Page, Pc, Permission, Pipeline, Task, Tasks, Tools, Voice,
 };
 
 /// Something the owner clicked. JARVIS decides about it with its own checks.
@@ -105,6 +105,9 @@ fn permission_card(ui: &mut Ui, p: &Permission) {
 fn overview(ui: &mut Ui, p: &Overview) {
     let n = columns(ui);
     ui.columns(n, |c| {
+        if let Some(now) = &p.now {
+            card(&mut c[0], "Now", |ui| facts_of_now(ui, now));
+        }
         card(&mut c[0], "System", |ui| {
             match &p.system {
                 // JARVIS runs, or this window would not be connected: "offline" means a main part is missing.
@@ -142,6 +145,68 @@ fn overview(ui: &mut Ui, p: &Overview) {
             notices(ui, &p.alerts, "None since JARVIS started.")
         });
     });
+}
+
+fn facts_of_now(ui: &mut Ui, p: &Now) {
+    if p.facts.is_empty() {
+        nothing(ui, "JARVIS has not looked at anything yet.");
+    }
+    let now = parts::now();
+    for f in &p.facts {
+        let long = f
+            .since
+            .map(|at| now.saturating_sub(at) / 1000)
+            .filter(|s| *s >= 60)
+            .map(|s| format!(", for {}", parts::lasts(s)));
+        fact(ui, &f.what, format!("{}{}", f.value, long.unwrap_or_default()));
+        let how = if f.guessed { "A guess" } else { "Seen" };
+        let old = if f.old {
+            ". Old: JARVIS looks again before it uses this"
+        } else {
+            ""
+        };
+        dim(ui, format!("{how} by {}, {}{old}", f.source, parts::ago(f.at, now)));
+        ui.add_space(2.0);
+    }
+    if !p.goals.is_empty() {
+        ui.separator();
+        ui.label("Your open goals");
+    }
+    for g in &p.goals {
+        open_goal(ui, g);
+    }
+}
+
+fn when_due(ui: &mut Ui, due: Option<u64>) {
+    if let Some(at) = due {
+        let left = at.saturating_sub(parts::now()) / 1000;
+        let words = if left == 0 {
+            "Its time is over".into()
+        } else {
+            format!("In {}", parts::lasts(left))
+        };
+        fact(ui, "Must be done", words);
+    }
+}
+
+fn open_goal(ui: &mut Ui, g: &OpenGoal) {
+    ui.add_space(4.0);
+    ui.label(&g.title);
+    status(ui, Tone::of(&g.status), &plain(&g.status));
+    when_due(ui, g.due);
+    if let Some(at) = g.next_run {
+        fact(ui, "Next run", next_run(at));
+    }
+    if let Some(what) = &g.waiting_for {
+        fact(ui, "Waiting for", what);
+    }
+}
+
+fn next_run(at: u64) -> String {
+    match at.saturating_sub(parts::now()) / 1000 {
+        0 => "Due now".into(),
+        left => format!("In {}", parts::lasts(left)),
+    }
 }
 
 fn task_lines(ui: &mut Ui, t: &Task, most: usize) {
@@ -623,17 +688,9 @@ fn goals(ui: &mut Ui, p: &Goals, act: &mut Option<Act>) {
                 }
             }
             if let Some(at) = g.next_run_at {
-                let left = at.saturating_sub(parts::now()) / 1000;
-                fact(
-                    ui,
-                    "Next run",
-                    if left == 0 {
-                        "Due now".into()
-                    } else {
-                        format!("In {}", parts::lasts(left))
-                    },
-                );
+                fact(ui, "Next run", next_run(at));
             }
+            when_due(ui, g.due_at);
             let over = matches!(g.status.as_str(), "completed" | "failed" | "cancelled" | "expired");
             if !over {
                 ui.horizontal_wrapped(|ui| {

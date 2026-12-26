@@ -16,7 +16,7 @@
 - JARVIS's own warnings wait for a good moment: the owner is there and nothing fills the screen
   (`self_healing/alertManager.ts`). They wait up to an hour, at most the three newest; all are in the window at once.
   Answers never wait.
-- The window's "This PC" screen has a card, "What JARVIS sees here" (window version 0.9.3).
+- The window's "PC control" screen has a card, "What JARVIS sees here" (window version 0.9.3).
 - `JARVIS_EYES=off` closes the eyes; the rest of the layer goes on.
 
 ## 05 Verification
@@ -27,7 +27,7 @@
 | `tests/sceneTest.ts` (new) and the tests of the connector, window, start and warnings | pass on Linux |
 | The real Windows program under Wine with JARVIS's real connector | it named the desktop, then Notepad; 3.4 MB of memory, no measurable processor time in 20 s |
 | Full screen, away, locked | rules tested; **Windows's own answers not seen yet**, Wine does not imitate them |
-| The owner's PC | **not run yet** |
+| The owner's PC | passed on 2026-12-26: program in front, full screen, locked (run record `2026-12-26_picture-of-now`) |
 
 ## Left out on purpose
 

@@ -16,6 +16,9 @@ export interface Scene {
   private: boolean;
   owner: 'here' | 'away' | 'locked';
   fullScreen: boolean;
+  /** Since when this program is in front, and the owner here, away or locked out; null: not told. */
+  appSince: number | null;
+  ownerSince: number | null;
   at: number;
 }
 
