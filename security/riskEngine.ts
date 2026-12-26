@@ -15,7 +15,7 @@ import * as path from 'path';
 import type { RiskTier } from '../core/toolRegistryV2.js';
 import { permissionManager, type RiskLevel as CommandClass } from './permissionManager.js';
 import { validateDeveloperCommand } from './developerCommands.js';
-import { resolveTargetUrl } from './openAppPolicy.js';
+import { openRule, resolveTargetUrl } from './openAppPolicy.js';
 import { approvedFolders, isSecurityService } from './protectedTargets.js';
 import { getWorkspaceRoot, isForeignWindowsAbsolute, isPathInside, isProtectedSystemPath } from '../core/workspaceRoot.js';
 import { isEnvFile } from './workspacePathPolicy.js';
@@ -220,6 +220,23 @@ export function assessRisk(call: { tool: string; args: Record<string, unknown>; 
       if (resolved.requiresApproval) {
         raise(3, resolved.reason ?? 'target needs approval');
         needsSession = 0; // approval alone, as open_app always required
+      }
+      break;
+    }
+    case 'control_app': {
+      // The same policy as open_app (security/openAppPolicy.ts). Close and
+      // focus act on a window that is already there.
+      if (action !== 'open' && action !== 'restart') break;
+      const rule = openRule(typeof args['target'] === 'string' ? args['target'] : '');
+      if (rule.rule === 'refuse') refused = rule.reason;
+      else if (rule.rule === 'ask') {
+        raise(rule.powerful ? 3 : 2, rule.reason);
+        askOwner = 'app not on the list';
+        if (action === 'open') needsSession = 0; // approval alone, as for open_app
+      } else if (/^(?:https?:\/\/|www\.)/i.test(rule.open)) {
+        // As control_browser open_url.
+        const nav = navigationLevel(rule.open, getRequestText(), !!getAgentPath(), servedByJarvis);
+        if (nav.level) raise(nav.level, nav.why ?? 'where it points');
       }
       break;
     }
