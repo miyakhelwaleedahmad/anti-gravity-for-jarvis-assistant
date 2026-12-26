@@ -27,7 +27,10 @@ fn words(ctx: &egui::Context, app: &mut JarvisApp, size: [f32; 2]) -> String {
                 screen_rect,
                 ..Default::default()
             },
-            |ui| app.show(ui),
+            |ui| {
+                app.think(ui.ctx());
+                app.show(ui);
+            },
         );
         output.textures_delta.clear(); // no graphics card here to send them to
         text.clear();

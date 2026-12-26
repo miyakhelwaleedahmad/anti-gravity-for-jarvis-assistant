@@ -21,6 +21,7 @@ window opens: starting the program again brings the open one to the front.
 | Click the small orb | Opens or closes the small panel |
 | Double-click the small orb | Brings the window back |
 | Drag the small orb | Moves it; the place is remembered |
+| Click beside the round orb | Goes to what lies behind it |
 | Stop | The same as saying "stop" |
 | Ctrl and + or - | Makes everything larger or smaller |
 | Close the window | Closes the window and the orb. JARVIS keeps running |
@@ -45,7 +46,7 @@ saved by the window. Its own choices are in
 | Screens | `system/interfaceViews.ts`, `src/views.rs`, `src/screens.rs`, `src/parts.rs` |
 | Messages and buttons | `src/desk.rs` |
 | Opening with JARVIS, one window only | `system/interfaceWindow.ts`, `src/single.rs` |
-| Small orb and panel | `src/companion.rs` |
+| Small orb and panel | `src/companion.rs`; on Windows the orb is a see-through picture made without the graphics card: `src/picture.rs`, `src/desktop_orb.rs` |
 | Energy core | `src/energy.rs` (states), `src/orb.rs` (drawing), `src/smooth.rs` (quality) |
 | PC check | `src/pc_check.rs` |
 
@@ -70,3 +71,5 @@ cargo build --release
 The program is then `interface/dist/release/jarvis-interface.exe`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.
+`cargo run --release --example orb_picture -- <folder>` writes the small orb's
+pictures as Windows gets them.
