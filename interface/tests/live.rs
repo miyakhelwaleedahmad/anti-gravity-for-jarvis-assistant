@@ -71,6 +71,21 @@ fn a_waiting_approval_comes_before_everything() {
 }
 
 #[test]
+fn a_long_question_is_short_at_a_glance_and_says_so() {
+    let l = Live {
+        approval: Some(Approval {
+            action: "Run PowerShell".into(),
+            target: "é".repeat(900),
+            ..Approval::default()
+        }),
+        ..live("EXECUTING")
+    };
+    let detail = l.shown(NOW).detail.unwrap();
+    assert!(detail.chars().count() < 200, "{detail}");
+    assert!(detail.ends_with("… (long: see the request)"), "{detail}");
+}
+
+#[test]
 fn done_and_failed_are_short_and_never_hide_new_work() {
     let with = |state, status: &str| Live {
         outcome: Some(Outcome {

@@ -158,6 +158,29 @@ function oneLine(text: string, max: number): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
+/** The most a question shows of its target: the start and the end of a longer one. */
+const TARGET_START = 800;
+const TARGET_END = 200;
+
+/**
+ * The target as shown: all of it, or its start and end with how much is
+ * missing between them. It was cut at 160 characters without a word, so the
+ * end of a long command could be approved unseen.
+ */
+function wholeTarget(text: string): string {
+  const flat = oneLine(text, Infinity);
+  const missing = flat.length - TARGET_START - TARGET_END;
+  return missing > 0
+    ? `${flat.slice(0, TARGET_START)}… [${missing} more characters not shown] …${flat.slice(-TARGET_END)}`
+    : flat;
+}
+
+/** The start and the end of a target that was too long to show whole. */
+export function shownParts(target: string): { start: string; end: string } | undefined {
+  const m = /^([\s\S]*)… \[\d+ more characters not shown\] …([\s\S]*)$/.exec(target);
+  return m ? { start: m[1]!, end: m[2]! } : undefined;
+}
+
 export function riskName(level: number): string {
   return RISK_NAMES[Math.max(0, Math.min(4, Math.round(level)))] ?? 'high';
 }
@@ -208,7 +231,7 @@ export function buildApprovalRequest(input: {
     ...(input.tool ? { tool: input.tool } : {}),
     action,
     why,
-    target: oneLine(input.target || '—', 160),
+    target: wholeTarget(input.target || '—'),
     expectedEffect: oneLine(input.effect || input.reason || 'Not described by this tool.', 160),
     risk,
     ...(input.riskDetail ? { riskDetail: oneLine(input.riskDetail, 100) } : {}),
@@ -268,15 +291,22 @@ const SPOKEN_REVERSIBILITY: Record<ReversibilityText, string> = {
   unknown: '',
 };
 
+/** How much of a target is said aloud. */
+const SPOKEN_TARGET = 60;
+
 /** The spoken version: short, with the target cut to a few words. */
 export function spokenApprovalRequest(r: ApprovalRequest): string {
   // Older callers write the target as "Close app: code"; say only "code".
   // A target that is a call's arguments ({"durationMinutes":15,...}) is not
   // read out: on the owner's PC it made the question long and garbled.
   const named = r.target.replace(/^[A-Za-z][A-Za-z ]{1,40}:\s+/, '');
-  const target = named && named !== '—' && !/^\s*[[{]/.test(named) ? ` on ${oneLine(named, 60)}` : '';
+  const sayable = !!named && named !== '—' && !/^\s*[[{]/.test(named);
+  const target = sayable ? ` on ${oneLine(named, SPOKEN_TARGET)}` : '';
+  // Only the start of a long one is said: the owner hears that there is more.
+  const more = sayable && named.length > SPOKEN_TARGET ? 'That is only its start; the whole of it is in the console.' : '';
   if (r.strong) {
     return `Sir, this is a critical action: ${r.action.toLowerCase()}${target}. ` +
+      `${more ? `${more} ` : ''}` +
       'It needs the code shown in the console. Voice cannot approve it.';
   }
   // A background agent's request says which agent asks, by its own name.
@@ -285,6 +315,7 @@ export function spokenApprovalRequest(r: ApprovalRequest): string {
   if (!voiceMayApprove(r)) {
     return [
       `Sir, ${asker} your approval to ${r.action.toLowerCase()}${target}${forGoal}.`,
+      more,
       `Risk level ${r.risk}.`,
       SPOKEN_REVERSIBILITY[r.reversibility],
       'Voice cannot approve this one: type approve in the console, or say cancel.',
@@ -292,6 +323,7 @@ export function spokenApprovalRequest(r: ApprovalRequest): string {
   }
   return [
     `Sir, ${asker} your approval to ${r.action.toLowerCase()}${target}${forGoal}.`,
+    more,
     `Risk level ${r.risk}.`,
     SPOKEN_REVERSIBILITY[r.reversibility],
     // Ends on "cancel": an echo of the last word can only deny.
