@@ -34,7 +34,7 @@ The setting is off unless `JARVIS_LEVEL2_POLICY=trust` is in `.env`.
 |---|---|
 | `tests/ownerTrustTest.ts` (new) | 61 checks pass |
 | 15 safety and app tests | pass |
-| Whole suite, Linux | see the pull request |
+| Whole suite, Linux | `routeGoldenTest` failed on the intended change ("what is on my screen": `windows_overview` instead of `control_system`); that one answer is recorded anew |
 | The owner's PC | **not run yet** |
 
 ## Known limits
