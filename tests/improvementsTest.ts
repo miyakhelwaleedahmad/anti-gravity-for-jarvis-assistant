@@ -113,6 +113,7 @@ console.log('\n--- 5. By words, buttons and the connector ---');
 registerAllTools();
 for (const q of ['what should you improve', 'improve yourself', 'what keeps failing', 'did the repair help']) ok(`"${q}"`, selectPlanningToolNames(q).includes('improvements'), selectPlanningToolNames(q).join(', '));
 ok('"improve my essay" is something else', !selectPlanningToolNames('improve my essay').includes('improvements'));
+ok('"what should we improve in my essay" too', !selectPlanningToolNames('what should we improve in my essay').includes('improvements'));
 const mine = issueStore.recordOccurrence({ component: 'tool:web_search', tool: 'web_search', message: 'the search failed' }).issue.issueId;
 await improvements.accept([{ issue: mine, why: 'often' }], []);
 const run = async (args: Record<string, unknown>) => { const r = await toolRegistryV2.execute('improvements', args); return { ...r, said: (() => { try { return JSON.parse(r.output); } catch { return {}; } })() }; };

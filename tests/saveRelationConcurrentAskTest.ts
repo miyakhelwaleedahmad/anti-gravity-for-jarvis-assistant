@@ -135,7 +135,7 @@ async function inRequest<T>(fn: () => Promise<T>): Promise<T> {
 }
 const inAgent = <T>(rootTaskId: string, fn: () => Promise<T>) => runAsAgent({ rootTaskId, taskId: `${rootTaskId}-t-${Math.random().toString(36).slice(2, 6)}`, agentId: `${rootTaskId}-a`, agentPath: 'JARVIS › Memory & Personalization Agent', request: 'Remember that my exam is on Friday', source: 'cli' }, fn);
 const brief = (r?: Result) => (r ? r.output.slice(0, 70) : '(no result)');
-const isSaved = (r?: Result) => !!r && r.success && /^Saved relation/.test(r.output);
+const isSaved = (r?: Result) => !!r && r.success && /^I will remember/.test(r.output);
 const isKept = (r?: Result) => !!r && r.success && /^Already kept in long-term memory/.test(r.output);
 const isDenied = (r?: Result) => !!r && !r.success && r.error === 'APPROVAL_DENIED';
 const isStopped = (r: Result) => !r.success && /stopped/i.test(r.output) && stored.length === 0;

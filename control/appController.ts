@@ -31,6 +31,11 @@ const APP_ALIASES: Record<string, string> = {
   'firefox': 'firefox.exe',
   'mozilla firefox': 'firefox.exe',
   'powershell': 'powershell.exe',
+  // Names that are no program: Windows was given them as they are, and nothing
+  // opened (owner's PC, 2026-12-26). How their window is recognised: appMatch.ts.
+  'camera': 'microsoft.windows.camera:',
+  'notifications': 'ms-settings:notifications',
+  'notification settings': 'ms-settings:notifications',
 };
 
 const PROTECTED_APPS = ['antigravity', 'code', 'windowsterminal', 'powershell', 'cmd'];

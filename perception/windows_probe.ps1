@@ -144,12 +144,18 @@ public static uint Owner(IntPtr h) { uint pid; GetWindowThreadProcessId(h, out p
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+[DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out int value, int size);
+// Shown to the owner, by the rule of the window list: a closed Store app may leave a cloaked window.
+public static bool Shown(IntPtr h) {
+  int cloaked = 0;
+  return IsWindowVisible(h) && !(DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0);
+}
 '@
       $h = New-Object IntPtr ([long]$handleText)
       $exists = [JarvisProbe.One]::IsWindow($h)
       Out-Json @{
         ok = $true; section = $section; exists = [bool]$exists
-        visible = [bool]($exists -and [JarvisProbe.One]::IsWindowVisible($h))
+        visible = [bool]($exists -and [JarvisProbe.One]::Shown($h))
         foreground = [bool]($exists -and ([JarvisProbe.One]::GetForegroundWindow() -eq $h))
         minimized = [bool]($exists -and [JarvisProbe.One]::IsIconic($h))
         maximized = [bool]($exists -and [JarvisProbe.One]::IsZoomed($h))

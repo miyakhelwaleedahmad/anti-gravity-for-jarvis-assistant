@@ -114,7 +114,25 @@ console.log('\n--- 3. An agent, a secret, forgetting ---');
   ok('a credential is refused', !secret.success && !stored.length && /don't store passwords/.test(secret.output), secret.output.slice(0, 80));
 }
 
-console.log('\n--- 4. The setting ---');
+console.log('\n--- 4. What JARVIS says ---');
+const says: Array<[string, Fact, string]> = [
+  ['remember that my favourite colour is green', ['User', 'FAVOURITE_COLOUR', 'green'], 'I will remember, sir: your favourite colour is green.'],
+  ['remember that I live in Lahore', ['User', 'LIVES_IN', 'Lahore'], 'I will remember, sir: you live in Lahore.'],
+  ['remember that Ali is 25', ['Ali', 'IS', '25'], 'I will remember, sir: Ali is 25.'],
+  ['remember that Ali 25', ['Ali', 'AGE', '25'], 'I will remember, sir: Ali AGE 25.'],
+];
+for (const [request, fact, want] of says) {
+  stored.length = 0;
+  process.env['JARVIS_LEVEL2_POLICY'] = 'trust';
+  (approvalGate as any)._promptWithTimeout = async () => 'YES';
+  beginTrace('cli', request);
+  const r = await save(fact);
+  endTrace();
+  (approvalGate as any)._promptWithTimeout = no;
+  ok(`"${want}"`, r.output === want, r.output);
+}
+
+console.log('\n--- 5. The setting ---');
 for (const policy of [undefined, 'session', 'ask']) {
   if (policy) process.env['JARVIS_LEVEL2_POLICY'] = policy; else delete process.env['JARVIS_LEVEL2_POLICY'];
   const h = await how('remember that my favourite colour is blue', ['User', 'FAVOURITE_COLOUR', 'blue']);

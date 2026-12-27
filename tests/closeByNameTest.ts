@@ -502,11 +502,28 @@ console.log('\n--- 5b. close check and retries ---');
   open.add('0x1A');
   const left = await verify({ action: 'close', target: 'notepad' }, output);
   ok('the closed window is still there: the check fails', left.status === 'failed', `${left.status}: ${left.evidence}`);
+  // WhatsApp and other apps that stay by the clock only hide their window: it still exists, but it is closed for the owner.
+  windowChecks.windowState = async () => ({ exists: true, visible: false }) as never;
+  const hidden = await verify({ action: 'close', target: 'notepad' }, output);
+  ok('the closed window is hidden, not destroyed: closed, and the check says so', hidden.status === 'verified' && /no longer shown/.test(hidden.evidence), `${hidden.status}: ${hidden.evidence}`);
+  const verifyWindow = VERIFIERS['control_window'] as typeof verify;
+  const hiddenWindow = await verifyWindow({ action: 'close', target: '0x1A' }, 'Closed window 0x1A');
+  ok('…the same for one window', hiddenWindow.status === 'verified' && /no longer shown/.test(hiddenWindow.evidence), `${hiddenWindow.status}: ${hiddenWindow.evidence}`);
+  windowChecks.windowState = async () => ({ exists: true, visible: true, minimized: true }) as never;
+  const small = await verify({ action: 'close', target: 'notepad' }, output);
+  ok('a window that was only minimised is not closed', small.status === 'failed', `${small.status}: ${small.evidence}`);
+  windowChecks.windowState = async (hwnd: string) => ({ exists: open.has(hwnd.toUpperCase().replace(/^0X/, '0x')) }) as never;
   // The target is quoted earlier in the reply and may itself look like a handle list.
   const tricky = JSON.stringify({ success: true, message: 'Closed 1 window(s) matching "x (windows 0x99)" (windows 0x1A).' });
   const read = await verify({ action: 'close', target: 'x (windows 0x99)' }, tricky);
   ok('the check reads the handle list at the end of the reply, not one inside the target', read.status === 'failed', `${read.status}: ${read.evidence}`);
   Object.assign(windowChecks, realChecks);
+  {
+    const { matchAppWindows, appWindowMatcher } = await import('../control/appMatch.js');
+    const w = (name: string, windowTitle: string) => ({ name, pid: 1, windowTitle, hwnd: '0x1' });
+    ok('"camera" is the Camera app, not a web page about cameras', matchAppWindows('camera', [w('chrome', 'camera shop - Google Chrome'), w('ApplicationFrameHost', 'Camera')]).windows.map((x) => x.windowTitle).join() === 'Camera' && !appWindowMatcher('camera').test('camera shop - Google Chrome'));
+    ok('"notifications" is the Settings window', appWindowMatcher('Notifications').test('Settings') && appWindowMatcher('notification settings').test('Settings') && !appWindowMatcher('notifications').test('notifications - Notepad'));
+  }
   // Without handles (an older reply), the rule of the close itself: a Chrome tab about notepad is not Notepad.
   const appMatch = await import('../control/appMatch.js').catch(() => null);
   ok('fallback rule: a Chrome window titled "notepad tips" is not a Notepad window left open',

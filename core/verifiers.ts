@@ -256,6 +256,16 @@ export const windowChecks = {
   windowState: async (hwnd: string) => (await import('../perception/windowsProbe.js')).windowState(hwnd),
 };
 
+/**
+ * How a closed window is: gone, or no longer shown. WhatsApp and other apps that stay by the clock only hide theirs,
+ * and Windows keeps a hidden window (owner's PC, 2026-12-27: "it said done and nothing had happened"). Undefined: still shown.
+ */
+async function closedHow(hwnd: string): Promise<'gone' | 'hidden' | undefined> {
+  const state = await windowChecks.windowState(hwnd);
+  return !state.exists ? 'gone' : state.visible === false ? 'hidden' : undefined;
+}
+const STAYS = 'no longer shown; the program may still run in the background';
+
 /** The same window handle, written in hex or decimal. */
 function sameHandle(a: string, b: string): boolean {
   try { return BigInt(a) === BigInt(b); } catch { return false; }
@@ -292,8 +302,9 @@ const verifyControlWindow: Verifier = async (args, output) => {
     if (asked && !sameHandle(named, asked)) return failed(`it acted on window ${named}, not on ${asked}, the window asked for`);
     const hwnd = asked ?? named;
     try {
-      return (await keepLooking(async () => !(await windowChecks.windowState(hwnd)).exists, 3_000))
-        ? verified('the window is gone')
+      let how: 'gone' | 'hidden' | undefined;
+      return (await keepLooking(async () => !!(how = await closedHow(hwnd)), 3_000))
+        ? verified(how === 'hidden' ? `the window is ${STAYS}` : 'the window is gone')
         : failed('the window is still open; it may be asking whether to save');
     } catch (err) {
       return failed(`whether the window closed could not be read: ${err instanceof Error ? err.message : String(err)}`);
@@ -357,12 +368,19 @@ const verifyControlApp: Verifier = async (args, output) => {
     const closed = /\(windows ([^)]*)\)\.?\s*$/.exec(messageOf(output))?.[1]?.match(/0x[0-9a-f]+/gi) ?? [];
     if (closed.length > 0) {
       try {
+        let hidden = false;
         const gone = await keepLooking(async () => {
-          for (const hwnd of closed) if ((await windowChecks.windowState(hwnd)).exists) return false;
+          hidden = false;
+          for (const hwnd of closed) {
+            const how = await closedHow(hwnd);
+            if (!how) return false;
+            if (how === 'hidden') hidden = true;
+          }
           return true;
         }, 3_000);
+        const one = closed.length === 1;
         return gone
-          ? verified(closed.length === 1 ? 'the window is gone' : `the ${closed.length} windows are gone`)
+          ? verified(`${one ? 'the window is' : `the ${closed.length} windows are`} ${hidden ? STAYS : 'gone'}`)
           : failed(`a window of ${target} is still open; it may be asking whether to save`);
       } catch (err) {
         return failed(`whether the windows closed could not be read: ${err instanceof Error ? err.message : String(err)}`);
