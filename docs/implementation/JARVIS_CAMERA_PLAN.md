@@ -37,6 +37,13 @@ the best one that is also fast, and pays for it (2026-12-27). Published results
 | MiniMax M3.1 Flash | 0.289 | first word after over 40 s | not looked up |
 | Perceptron Mk1.5 | not in that test | not found | not looked up |
 
+**Decided by the owner (2026-12-27):** YOLOX-Nano on the PC, Claude Opus 5.6 as
+the online helper, GPT-6.2 Sol when Opus does not answer. The owner can change
+both online models at any time, by asking JARVIS or in the settings, without a
+change to the code (part of step 5.1, with the model choices JARVIS already has
+in `core/modelSelection.ts`). A model that cannot take a picture is refused
+with that reason.
+
 Another test (Roboflow) puts GPT-6.3 Astra first; no Claude result was found
 there. This plan was written with the help of a Claude model, so the choice is
 not left to it: before one is built in, the same few test pictures go to Opus
@@ -50,7 +57,7 @@ exists.
 | Step | What | State |
 |---|---|---|
 | 0 | `jarvis-camera check`: which camera, how many pictures a second, how long finding things takes, what it sees. Decides the model and whether the live view can run on this PC | built; **not run on the owner's PC** |
-| 5.1 | JARVIS asks the program for one look: "what do you see?" | open |
+| 5.1 | JARVIS asks the program for one look: "what do you see?"; the online helper, its backup, and changing them | open |
 | 5.2 | Where the owner is: left, middle or right, near or far, how many people | open |
 | 5.3 | The live view in the window, in the film look | open; needs step 0 and the film look |
 | 5.4 | "Where is my bottle?" | open |
