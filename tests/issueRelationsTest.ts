@@ -46,7 +46,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-issue
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(root, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 delete process.env['JARVIS_REPAIR_RECURRENCE_LIMIT'];
 
 const { IssueStore, ISSUE_SCHEMA_VERSION } = await import('../core/issueStore.js');

@@ -30,7 +30,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-memor
 for (const d of ['memory', 'data']) fs.mkdirSync(path.join(root, d), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
 const { SecondBrain } = await import('../memory/secondBrain.js');
 const { parseNote } = await import('../memory/vault.js');
@@ -286,7 +286,7 @@ console.log('\n--- 8. Retrieve ---');
   ok('"tell me a joke": general ones only (no story or poem ones)', /science fiction/.test(joke) && !/funny stories/.test(joke) && !/short/.test(joke.split('Length:')[1]?.split('.')[1] ?? ''), joke);
   ok('not a story: no instruction at all', cr.creativeLength('what is the capital of france') === null);
   if (has('setDefaultMemoryIntelligence')) mi.setDefaultMemoryIntelligence(prevDefault);
-  delete process.env['JARVIS_OBSIDIAN_VAULT'];
+  process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 }
 
 // ── 9. No second store ───────────────────────────────────────────────────────
@@ -333,7 +333,7 @@ console.log('\n--- 10. memory_brain, catalog, verifier, planner ---');
   const no = await tool.runMemoryBrain('learn', 'what is the weather today');
   ok('learn with nothing to remember: refused, nothing written', no.success === false && no.refused === true, JSON.stringify(no));
   if (has('setDefaultMemoryIntelligence')) mi.setDefaultMemoryIntelligence(prev);
-  delete process.env['JARVIS_OBSIDIAN_VAULT'];
+  process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
   const { registerAllTools } = await import('../core/tools/index.js');
   registerAllTools();
