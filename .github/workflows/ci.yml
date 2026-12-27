@@ -146,6 +146,7 @@ jobs:
           path: |
             interface/dist/release/jarvis-interface.exe
             interface/dist/release/jarvis-mind.exe
+            interface/dist/release/jarvis-camera.exe
 
   python-checks:
     runs-on: ubuntu-latest

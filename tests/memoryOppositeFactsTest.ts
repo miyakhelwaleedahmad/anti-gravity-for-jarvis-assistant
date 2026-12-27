@@ -34,7 +34,7 @@ const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-opposite-facts-'
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(workspace, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = workspace;
 process.env['JARVIS_DATA_ROOT'] = workspace;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 process.chdir(workspace);
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

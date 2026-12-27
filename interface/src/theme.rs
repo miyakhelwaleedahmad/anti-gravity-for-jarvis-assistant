@@ -19,6 +19,7 @@ pub const OFFLINE: Color32 = Color32::from_rgb(150, 160, 168);
 
 pub fn apply(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
+    crate::film::add_fonts(ctx);
     ctx.all_styles_mut(|style| {
         style.text_styles = [
             (TextStyle::Heading, FontId::proportional(24.0)),
@@ -65,11 +66,7 @@ pub fn state_colour(state: CoreState) -> Color32 {
 
 /// A framed area for one group of information.
 pub fn card() -> egui::Frame {
-    egui::Frame::new()
-        .fill(PANEL)
-        .stroke(Stroke::new(1.0, PANEL_EDGE))
-        .corner_radius(12)
-        .inner_margin(16)
+    egui::Frame::new().inner_margin(16)
 }
 
 /// WCAG contrast ratio between two opaque colours (1 to 21).

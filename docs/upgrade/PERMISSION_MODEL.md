@@ -30,6 +30,12 @@ Level 2 policy, `JARVIS_LEVEL2_POLICY`:
 - `ask`: approval for each call, full control mode or not. Without full
   control mode the approval stands in for it during that one call, so a
   level-3 call is also asked once instead of refused.
+- `trust` (2026-12-27): as `ask`, but the everyday actions in
+  `security/ownerTrust.ts` run without a question when the owner asked for
+  them. What is not on that list asks; level 4 and refusals stay as they are.
+  A fact is kept without a question when the owner says "remember that …" and
+  the fact has the same words in the same order (`ownerSaidFact`); a fact with
+  a word added, left out or changed asks, and so does one an agent chose.
 
 The default session level is 1 ("safe control"), as the specification asks
 for level 1 ("normally allowed automatically"). Before P2 the level was 0 or 2,

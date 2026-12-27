@@ -11,9 +11,10 @@ use eframe::glow::HasContext as _;
 use crate::companion::{self, Animated, Companion, Did, Given};
 use crate::desk::{Desk, Sent, Urgent};
 use crate::energy::CoreState;
+use crate::film;
 use crate::link::{self, Follower, Link, Place};
 use crate::live::{Approval, Shown};
-use crate::orb::{self, Design, Quality};
+use crate::orb::Quality;
 use crate::parts;
 use crate::pc_check::{Check, Graphics, ORDER, OrbLook, Report, Step, quality_name};
 use crate::screens;
@@ -285,7 +286,12 @@ impl JarvisApp {
 
     fn header(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("JARVIS").size(24.0).color(theme::CYAN).strong());
+            ui.label(
+                RichText::new("JARVIS")
+                    .font(film::title(20.0))
+                    .color(theme::CYAN)
+                    .strong(),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let connected = self.link == Link::Connected;
                 let colour = if connected { theme::GREEN } else { theme::OFFLINE };
@@ -343,7 +349,7 @@ impl JarvisApp {
 
     /// The open screen's contents, or why there are none.
     fn page(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new(self.screen.title()).size(22.0));
+        ui.label(RichText::new(self.screen.title()).font(film::title(18.0)));
         match self.desk.as_ref().and_then(Desk::done) {
             Some(Sent::Sending) => parts::status(ui, parts::Tone::Busy, "Sending"),
             Some(Sent::Accepted(Some(words))) => parts::status(ui, parts::Tone::Good, &words),
@@ -360,24 +366,31 @@ impl JarvisApp {
                     self.say_box(ui);
                 });
         }
-        egui::ScrollArea::vertical().id_salt(self.screen).stick_to_bottom(chat).auto_shrink(false).show(ui, |ui| {
-            egui::Frame::new().inner_margin(egui::Margin { right: 12, ..Default::default() }).show(ui, |ui| {
-                if self.screen == Screen::Settings {
-                    self.settings_page(ui);
-                } else if let Some(page) = page {
-                    let act = screens::show(ui, &page, &mut self.filter, self.approval.as_ref());
-                    if let (Some(act), Some(desk)) = (act, &self.desk) {
-                        desk.act(act);
-                    }
-                } else if self.link == Link::Connected {
-                    parts::nothing(ui, "Loading.");
-                } else {
-                    parts::card(ui, "Not connected", |ui| {
-                        parts::nothing(ui, "This screen shows real data from JARVIS, so it is empty until JARVIS is connected.");
+        egui::ScrollArea::vertical()
+            .id_salt(self.screen)
+            .stick_to_bottom(chat)
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                egui::Frame::new()
+                    .inner_margin(egui::Margin {
+                        right: 12,
+                        ..Default::default()
+                    })
+                    .show(ui, |ui| {
+                        if self.screen == Screen::Settings {
+                            self.settings_page(ui);
+                        } else if let Some(page) = page {
+                            let act = screens::show(ui, &page, &mut self.filter, self.approval.as_ref());
+                            if let (Some(act), Some(desk)) = (act, &self.desk) {
+                                desk.act(act);
+                            }
+                        } else if self.link == Link::Connected {
+                            parts::nothing(ui, "Loading.");
+                        } else {
+                            not_connected(ui);
+                        }
                     });
-                }
             });
-        });
     }
 
     fn say_box(&mut self, ui: &mut egui::Ui) {
@@ -413,6 +426,9 @@ impl JarvisApp {
 
     fn overview(&mut self, ui: &mut egui::Ui) {
         let space = ui.available_size();
+        if film::fits(space) {
+            return self.film_overview(ui);
+        }
         let orb = (space.x * 0.5).min(620.0);
         egui::Panel::left("core")
             .frame(egui::Frame::new())
@@ -427,6 +443,29 @@ impl JarvisApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
             .show(ui, |ui| self.page(ui));
+    }
+
+    /// The first page in the look of the film; a small window keeps the plain one.
+    fn film_overview(&mut self, ui: &mut egui::Ui) {
+        film::background(ui.painter(), ui.clip_rect());
+        let page = self.desk.as_ref().and_then(|d| d.page(Screen::Overview));
+        let state = self.core.core.state();
+        let known = match page.as_deref() {
+            Some(Page::Overview(p)) if self.link == Link::Connected => Some(p),
+            _ => None,
+        };
+        let under = film::overview(ui, known.map(|p| &**p), self.core.core.scene(), state, self.quality);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(under), |ui| {
+            ui.vertical_centered(|ui| {
+                self.core_words(ui, state);
+                match page.as_deref() {
+                    _ if self.link != Link::Connected => not_connected(ui),
+                    Some(Page::Unreadable(why)) => drop(ui.label(RichText::new(why).color(theme::AMBER))),
+                    None => parts::nothing(ui, "Loading."),
+                    _ => {}
+                }
+            });
+        });
     }
 
     fn settings_page(&mut self, ui: &mut egui::Ui) {
@@ -471,9 +510,20 @@ impl JarvisApp {
         } else {
             self.quality
         };
-        let light = orb::build(Design::Fusion, quality, self.core.core.scene());
-        ui.painter()
-            .add(egui::Shape::mesh(light.to_mesh(rect.center(), side * 0.52)));
+        film::globe(
+            ui.painter(),
+            rect.center(),
+            side * 0.5 / 1.24,
+            self.core.core.scene(),
+            state,
+            quality,
+        );
+        self.core_words(ui, state);
+    }
+
+    /// What the core means, in words, and what can be done about it.
+    fn core_words(&mut self, ui: &mut egui::Ui, state: CoreState) {
+        let demo = self.demo.is_some() || self.check.is_some();
         ui.label(
             RichText::new(state.words())
                 .size(22.0)
@@ -758,6 +808,15 @@ impl JarvisApp {
             None => {}
         }
     }
+}
+
+fn not_connected(ui: &mut egui::Ui) {
+    parts::card(ui, "Not connected", |ui| {
+        parts::nothing(
+            ui,
+            "This screen shows real data from JARVIS, so it is empty until JARVIS is connected.",
+        );
+    });
 }
 
 fn read_graphics(gl: Option<&Arc<eframe::glow::Context>>) -> Graphics {

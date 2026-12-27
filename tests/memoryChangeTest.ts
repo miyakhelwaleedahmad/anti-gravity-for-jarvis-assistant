@@ -31,7 +31,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-memor
 for (const d of ['memory', 'data', path.join('data', 'logs'), 'logs']) fs.mkdirSync(path.join(root, d), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
 const { SecondBrain, terms } = await import('../memory/secondBrain.js');
 const { contentId, BRAIN_ROOT } = await import('../memory/vault.js');

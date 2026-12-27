@@ -118,6 +118,7 @@ Changes here can break LLM context injection or Redis cache behavior.
 security/approvalGate.ts           ← Human approval gating for dangerous actions
 security/approvalRequest.ts        ← What an approval request shows, and how an answer is read
 security/riskEngine.ts             ← Run / ask / refuse decision for each tool call
+security/ownerTrust.ts             ← What runs without a question when the owner sets trust
 security/commandValidator.ts       ← Command validation before execution
 security/permissionManager.ts      ← Permission check logic
 core/toolExecutionSandbox.ts       ← Concurrency caps and budgets around risky tool calls

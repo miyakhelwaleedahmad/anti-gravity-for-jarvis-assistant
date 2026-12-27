@@ -98,7 +98,7 @@ const r3 = await forget('spare keys in the red tin');
 ok('3. forgotten, and the vault result says there was no note', r3.success === true && /no note/i.test(String(r3.vault?.[0])), JSON.stringify(r3.vault));
 
 console.log('\n--- 4. No vault configured ---');
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 (memoryManager as any).db.data.longTerm.push({ id: 'nv-2', fact: 'The owner likes the blue mug', source: 'test', timestamp: Date.now(), importance: 3, lastAccessed: Date.now(), accessCount: 0, confidence: 0.8, version: 1, origin: 'user' });
 const r4 = await forget('likes the blue mug');
 ok('4. forgotten as before; the vault is reported as not configured', r4.success === true && /not configured/i.test(String(r4.vault?.[0])), JSON.stringify(r4).slice(0, 200));

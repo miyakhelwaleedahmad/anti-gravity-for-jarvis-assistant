@@ -98,6 +98,7 @@ const SECTION_WORDS: ReadonlyArray<readonly [ObservedSection, RegExp]> = [
   ['you', new RegExp([
     /\bwhat(?: am|'m) i (?:doing|working on|looking at|watching|playing|using|busy with)\b/,
     /\bwhat(?:'s| is) (?:going on|happening|in front|on my screen)\b/,
+    /\b(?:what|which|what's|tell me)\b.*\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\b/,
     /\b(?:this|which|what) (?:app|program|window)\b/,
     /\b(?:program|app|window) in front\b/,
     /\b(?:how long|since when) (?:have|am|was) i\b/,

@@ -1,7 +1,7 @@
 [workspace]
-members = ["link", "mind"]
-# So that plain "cargo test", "clippy" and "build" take all three.
-default-members = [".", "link", "mind"]
+members = ["camera", "link", "mind"]
+# So that plain "cargo test", "clippy" and "build" take all four.
+default-members = [".", "camera", "link", "mind"]
 
 [workspace.package]
 edition = "2024"
@@ -18,7 +18,7 @@ unsafe_code = "deny"
 
 [package]
 name = "jarvis-interface"
-version = "0.9.7"
+version = "0.10.0"
 edition.workspace = true
 rust-version.workspace = true
 description = "Native window for JARVIS: energy core, screens and desktop orb"

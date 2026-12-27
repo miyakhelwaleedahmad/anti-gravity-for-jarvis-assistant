@@ -231,6 +231,17 @@ fn load(follower: &Follower, screen: Screen) -> Option<Loaded> {
     })
 }
 
+/// The sentence in a tool's answer. Many tools answer with fields (JSON);
+/// fields without a sentence are nothing to read.
+pub fn for_people(answer: &str) -> Option<String> {
+    let Ok(fields) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(answer) else {
+        return Some(answer.to_owned());
+    };
+    ["message", "error"]
+        .iter()
+        .find_map(|k| fields.get(*k)?.as_str().filter(|t| !t.is_empty()).map(str::to_owned))
+}
+
 /// Sends one request, once.
 fn ask(follower: &Follower, path: &str, body: &serde_json::Value) -> Sent {
     let Some(result) = follower.post(path, body) else {
@@ -248,7 +259,7 @@ fn ask(follower: &Follower, path: &str, body: &serde_json::Value) -> Sent {
         .and_then(|v| {
             ["error", "output"]
                 .iter()
-                .find_map(|k| v[k].as_str().filter(|t| !t.is_empty()).map(str::to_owned))
+                .find_map(|k| v[k].as_str().filter(|t| !t.is_empty()).and_then(for_people))
         });
     if good {
         Sent::Accepted(said)

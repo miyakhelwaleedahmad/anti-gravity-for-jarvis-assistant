@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, Align, Color32, Layout, Pos2, RichText, Sense, Shape, Stroke, Ui, vec2};
 
+use crate::film;
 use crate::theme;
 use crate::views::At;
 
@@ -95,21 +96,26 @@ pub fn status(ui: &mut Ui, tone: Tone, words: &str) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         mark(ui, tone);
-        ui.label(RichText::new(words).color(tone.colour()));
+        // Otherwise long words make the whole page wider than the window.
+        ui.add(egui::Label::new(RichText::new(words).color(tone.colour())).wrap());
     });
 }
 
 pub fn card(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
-    theme::card().show(ui, |ui| {
+    // The panel goes behind its contents, whose height is known only afterwards.
+    let behind = ui.painter().add(Shape::Noop);
+    let shown = theme::card().show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         // Columns stretch their text by default, which leaves wide gaps between words.
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
-            ui.label(RichText::new(title).size(18.0));
+            ui.label(RichText::new(title).font(film::title(13.0)));
             ui.add_space(4.0);
             contents(ui);
         });
     });
-    ui.add_space(6.0);
+    let edge = theme::CYAN.gamma_multiply(0.55);
+    ui.painter().set(behind, film::panel(shown.response.rect, edge));
+    ui.add_space(12.0);
 }
 
 pub fn dim(ui: &mut Ui, text: impl Into<String>) {

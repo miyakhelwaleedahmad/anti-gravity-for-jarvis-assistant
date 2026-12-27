@@ -47,12 +47,21 @@ saved by the window. Its own choices are in
 | Messages and buttons | `src/desk.rs` |
 | Opening with JARVIS, one window only | `system/interfaceWindow.ts`, `link/src/single.rs` |
 | Small orb and panel | `src/companion.rs`; on Windows the orb is a see-through picture made without the graphics card: `src/picture.rs`, `src/desktop_orb.rs` |
-| Energy core | `src/energy.rs` (states), `src/orb.rs` (drawing), `src/smooth.rs` (quality) |
+| Look of the film | `src/film.rs` (globe, panels, instruments), `fonts/` (two fonts, SIL Open Font License) |
+| Energy core | `src/energy.rs` (states), `src/orb.rs` (the small orb), `src/smooth.rs` (quality) |
 | PC check | `src/pc_check.rs` |
 
 `tests/views.json` holds one real answer for each screen. The JARVIS test
 `interfaceViewsTest` and the Rust tests both read it, so a field that changes
 on one side fails a test.
+
+## The camera
+
+`camera/` is a third program, `jarvis-camera.exe`. The camera is on only while
+it runs. JARVIS does not start it yet. `jarvis-camera check` turns the camera
+on for a few seconds, says what this PC can do and what it sees, and turns it
+off. It keeps and sends no picture. The model that finds things is YOLOX-Nano
+(Megvii, Apache License 2.0, `camera/model/LICENSE`).
 
 ## The self-aware layer
 
@@ -105,7 +114,7 @@ cargo test
 cargo build --release
 ```
 
-The programs are then `jarvis-interface.exe` and `jarvis-mind.exe` in `interface/dist/release`.
+The programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.
 `cargo run --release --example orb_picture -- <folder>` writes the small orb's

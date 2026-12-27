@@ -164,6 +164,11 @@ knowScene(() => ({ app: 'chrome', private: false, owner: 'here', fullScreen: tru
 s = await all();
 knowScene(undefined);
 knowSelfPicture(undefined);
+{
+  const m = s.overview.json.data.meters;
+  ok('the instruments: measured values, and null for what is not known', (m.cpu === null || m.cpu >= 0) && (m.pc === null || (m.pc.totalMb > 0 && m.pc.freeMb <= m.pc.totalMb))
+    && (m.tools === null || (m.tools.worked <= m.tools.total && Number.isInteger(m.tools.failing))) && m.zoneMinutes === -new Date().getTimezoneOffset(), JSON.stringify(m));
+}
 ok('the picture of now', s.overview.json.data.now.facts.some((f: any) => f.what === 'In front' && f.value === 'chrome, full screen' && f.source === 'JARVIS\'s eyes') && Array.isArray(s.overview.json.data.now.goals), s.overview.text);
 ok('what it sees at the PC', s.pc.json.data.seen?.app === 'chrome' && s.pc.json.data.seen.fullScreen === true, s.pc.text);
 ok('…also of each tool', s.tools.json.data.tools.find((t: any) => t.name === 'views_test_tool')?.proof === 'little' && s.tools.json.data.tools.find((t: any) => t.name === 'views_test_tool').everFailed === 1);

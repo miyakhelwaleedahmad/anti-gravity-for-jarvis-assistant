@@ -33,7 +33,7 @@ const optional = (text: unknown, max: number): string | null => (text === undefi
 const newest = <T>(list: readonly T[], n: number): T[] => list.slice(-n).reverse();
 
 /** What the self-aware layer concluded; null without it. */
-export function mindView(p: SelfPicture | undefined): unknown {
+export function mindView(p: SelfPicture | undefined) {
   if (!p) return null;
   const { failing, ...counts } = toolsKnown(p);
   return { at: p.at, parts: p.parts.map((x) => ({ name: PART_NAMES[x.id], standing: x.standing })), ...counts, failing: failing.slice(0, 20) };
@@ -134,7 +134,15 @@ export async function jarvisViews(): Promise<ViewSet> {
       const a = agentManager.status();
       const health = healthManager.getSnapshot();
       const now = await nowPicture();
+      const mind = mindView(selfPicture());
       return {
+        // For the round instruments and the ruler of the day; null: not known.
+        meters: {
+          cpu: resourceMonitor.getLatest()?.cpuPercent ?? null,
+          pc: Object.keys(health.services).length ? { freeMb: health.metrics.freeRamMB, totalMb: health.metrics.totalRamMB } : null,
+          tools: mind ? { total: mind.total, worked: mind.worked, failing: mind.failing.length } : null,
+          zoneMinutes: -new Date().getTimezoneOffset(),
+        },
         now: {
           facts: now.facts.slice(0, 12).map((f) => ({ ...f, value: cut(f.value, 400) })),
           goals: now.goals.slice(0, 5).map((g) => ({ ...g, title: cut(g.title, 200), waitingFor: optional(g.waitingFor, 200) })),

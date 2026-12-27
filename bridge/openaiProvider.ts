@@ -132,7 +132,8 @@ export class OpenAICompatibleProvider implements ILLMProvider {
       // primary provider ("gemini-3.5-flash", "qwen/qwen3-32b"), which this
       // endpoint does not serve — sending it made every failover fail.
       model: this.model,
-      messages: request.messages,
+      // Gemini's own field (its signature on a tool call) means nothing here and may be refused.
+      messages: request.messages.map((m) => (m.tool_calls ? { ...m, tool_calls: m.tool_calls.map(({ extra_content: _, ...call }) => call) } : m)),
       temperature: request.temperature ?? 0.7,
       max_tokens: maxTokens,
     };
