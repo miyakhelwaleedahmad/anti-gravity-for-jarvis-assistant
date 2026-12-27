@@ -35,7 +35,7 @@ turn it on. No picture is kept or sent, and none reaches JARVIS. A camera that f
 "Open my webcam camera": this time an AI model answered. It was offered `open_app`, `control_app` and `windows_overview`, took the
 last one, and listed the camera instead of opening it. When opening the camera or the notifications is all the owner asks for,
 the model is now offered `control_app` only (`opensOneThing` in `core/planningToolSelection.ts`, also used without a model), and
-"webcam camera" is known as the camera. Seven new checks failed before this change and pass now; 40 test files that use these
+"webcam camera" is known as the camera. Five new checks in `tests/openAppOneRuleTest.ts` failed before this change and pass now; 40 test files that use these
 parts pass.
 
 ## Known limits
