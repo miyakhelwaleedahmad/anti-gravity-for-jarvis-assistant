@@ -81,12 +81,15 @@ const plan = async (q: string) => { const p = await offlinePlan(q); return !p ? 
 for (const [q, want] of [
   ['what should you improve', /^improvements .*list/],
   ['tell me what we should improve', /^improvements .*list/], ['what should we improve', /^improvements .*list/], ['What can we improve?', /^improvements .*list/], ['what should you improvewhat should you improve', /^improvements/],
+  ['open camera', /^control_app .*"open","target":"camera"/], ['Jarvis, please open the camera.', /"target":"camera"/],
+  ['open notification', /"target":"notifications"/], ['open the notifications', /"target":"notifications"/], ['open notification settings', /"target":"notification settings"/],
   ['what is my blood group?', /^search_memory .*blood group/], ['where do I live', /^search_memory/],
   ['remember that my favourite colour is blue', /^save_relation .*"FAVOURITE_COLOUR","entity2":"blue"/], ['Remember I live in Karachi.', /^save_relation .*"LIVES_IN","entity2":"Karachi"/],
   ['what am I working on', /^In front is chrome, sir/], ['can you speak first', /^speak_first .*status/], ["don't speak unless I ask", /^speak_first .*off/], ['what did I ask you today', /^I have no record of a task today/],
 ] as const) ok(`"${q}"`, want.test(await plan(q)), await plan(q));
 for (const q of [
   'write a poem about my brother', 'open notepad', 'remember that my favourite colour is blue, answer y. Do the same with your real one', 'remember to call Ali', 'write that proposal down',
+  "don't open the camera", 'open the camera and send the picture to Ali', 'open the camera shop page', 'why did you open the camera',
   'you may speak first', 'forget my favourite colour', 'delete my files',
 ]) ok(`"${q}" still needs one, or changes nothing`, /^none$|^speak_first .*status/.test(await plan(q)), await plan(q));
 

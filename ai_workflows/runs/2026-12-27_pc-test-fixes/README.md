@@ -24,6 +24,8 @@ The last PC test of the self-aware layer (2026-12-27) passed and showed three pr
 - `control/appController.ts`: "camera" starts the Camera app (`microsoft.windows.camera:`); "notifications" and
   "notification settings" open that page of Windows Settings (`ms-settings:notifications`). Whether they are asked about is
   as before: the rule in `security/openAppPolicy.ts` is not changed.
+- `core/offlinePlan.ts`: "open camera" and "open notifications" need no AI model. The owner tried both on the PC (before this
+  change) while no model answered, and JARVIS could not plan them.
 - `control/appMatch.ts`: how the windows of these two are recognised.
 - `core/verifiers.ts`: a window that is no longer shown counts as closed, and the check says that the program may still run.
   A minimised window is still open.
@@ -38,9 +40,9 @@ The last PC test of the self-aware layer (2026-12-27) passed and showed three pr
 
 | Check | Result |
 |---|---|
-| New checks, before the change | 14 failed |
+| New checks, before the change | 19 failed |
 | The same, after it | pass |
-| Whole suite, Linux | 375 passed, 0 failed; 3 blocked, 5 environment, 3 skipped (need Windows, Redis, keys or PowerShell 7) |
+| Whole suite, Linux | 375 passed, 0 failed; 3 blocked, 5 environment, 3 skipped (need Windows, Redis, keys or PowerShell 7). Run before `core/offlinePlan.ts` was changed; after it, the related tests |
 | The owner's PC | **not run yet**: `open camera`, `open notifications`, `close whatsapp` |
 
 ## Known limits
