@@ -68,3 +68,36 @@ fn before_it_is_connected_it_shows_offline_and_nothing_else() {
         }
     }
 }
+
+/// The owner's PC, 2026-12-27: the raw answer of a tool stood under "Notifications".
+#[test]
+fn a_tools_answer_is_shown_as_its_sentence() {
+    use jarvis_interface::desk::for_people;
+    let raw = r#"{"success":true,"mode":"speak","message":"I may speak first, sir."}"#;
+    assert_eq!(for_people(raw).as_deref(), Some("I may speak first, sir."));
+    let refused = r#"{"success":false,"error":"There is no such message."}"#;
+    assert_eq!(for_people(refused).as_deref(), Some("There is no such message."));
+    assert_eq!(for_people(r#"{"success":true}"#), None);
+    assert_eq!(for_people("Goal paused.").as_deref(), Some("Goal paused."));
+    assert_eq!(for_people("[1]").as_deref(), Some("[1]"));
+}
+
+/// …and it was so long that the cards below it ran under the energy core.
+#[test]
+fn a_long_status_line_wraps_and_does_not_widen_the_page() {
+    use jarvis_interface::parts::{Tone, status};
+    let ctx = egui::Context::default();
+    let mut used = 0.0;
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        used = ui
+            .scope(|ui| {
+                ui.set_max_width(300.0);
+                status(ui, Tone::Good, &"a few words ".repeat(40));
+            })
+            .response
+            .rect
+            .width();
+    });
+    output.textures_delta.clear();
+    assert!(used <= 301.0, "{used} points wide");
+}

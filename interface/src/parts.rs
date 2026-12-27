@@ -95,7 +95,8 @@ pub fn status(ui: &mut Ui, tone: Tone, words: &str) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         mark(ui, tone);
-        ui.label(RichText::new(words).color(tone.colour()));
+        // Otherwise long words make the whole page wider than the window.
+        ui.add(egui::Label::new(RichText::new(words).color(tone.colour())).wrap());
     });
 }
 
