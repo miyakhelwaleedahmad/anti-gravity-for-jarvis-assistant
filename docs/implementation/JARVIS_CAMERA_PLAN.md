@@ -23,11 +23,13 @@ YOLOX-Nano is small and fast, and often wrong about small or half-hidden
 things. Its larger brothers see better and need about six times the work or
 more. Which one fits is decided by the measurement in step 0.
 
-The online helper stands beside YOLOX-Nano, never in its place. First choice:
-Perceptron Mk1.5, made for points, boxes and outlines. Before it is built in,
-the same few test pictures go to it, to MiniMax M3.1 Flash and to Gemini, which
-JARVIS already uses; right answers, time and price decide. What the provider
-does with a picture is read first. None of them has been tried yet.
+The online helper stands beside YOLOX-Nano, never in its place: Perceptron
+Mk1.5 (chosen 2026-12-27; the owner asked for the one that performs best). It
+is made for points, boxes and outlines. MiniMax M3.1 Flash was looked at too:
+in published tests its first word takes over 40 seconds, and it came 24th of 39
+at drawing boxes. Perceptron's own published numbers are its maker's. So before
+it is built in, the same few test pictures go to it and to Gemini, which
+JARVIS already uses, and what the provider does with a picture is read.
 
 ## Steps
 
