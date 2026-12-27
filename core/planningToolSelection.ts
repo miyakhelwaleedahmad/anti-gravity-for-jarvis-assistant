@@ -60,9 +60,9 @@ const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\
 // "stop my web server" did not offer `dev` (P13): the server may have a name.
 const DEV_ACTION = /\b(tests?|build|lint|typecheck|type check|dev server|(?:start|stop|restart) (?:the |my )?(?:[a-z]+ )?server|npm|pnpm|script|scripts)\b/;
 /** Whether JARVIS may speak without being asked (core/firstWords.ts). */
-const QUIET_WORDS = /\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\b/;
+export const QUIET_WORDS = /\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\b/;
 /** What JARVIS should improve in itself, and whether a repair helped. */
-const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
+export const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
 const SELF_QUESTION = /\b(?:yourself|your (?:health|errors?|issues|problems|status|repairs?)|self ?check|self ?test|(?:are|were) you (?:stuck|broken|ok|okay))\b/;
 const TROUBLE_WORDS = /\b(not working|isnt working|doesnt work|wont load|not loading|broken|crash(?:ed|es|ing)?|(?:is|went|keeps going) down|error page|blank page|failing)\b/;
 /** Pressing or typing in a Windows app, a dialog or a window (P14). */
@@ -88,7 +88,7 @@ const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
 const HISTORY_QUESTION =
   /\bwhat (did|have) you (just )?(do|done|run|change|changed)\b|\b(recent|last|your) (actions|commands|tool calls)\b|\baction history\b|\b(what|when|which) (did|have) (i|we) (last )?(ask|asked|do|done|work|talk|say|said|tell|told)\b|\bwhat (were|was) (i|we) (doing|working on|talking about) \w/;
 /** A question about the owner that a remembered fact answers: home, birthday, family, what they like or once said. */
-const ABOUT_THE_OWNER =
+export const ABOUT_THE_OWNER =
   /\b(where|when) (do|did|was|were|am|have) i (live|lived|born|work|worked|study|studied|from|move|moved)\b|\bhow old am i\b|\bwho (is|was|are) my \w|\bwhat(s| is| was| are| were) my (old |new |previous |last )?(name|birthday|age|address|home|job|hobby|hobbies|favou?rite|wife|husband|brother|sister|father|mother|son|daughter|friend|blood|phone|car|university|school|college)\b|\bdid i (say|tell)\b|\bwhat do i (like|love|hate|prefer|eat)\b/;
 
 export function shouldUseHeavyContext(input: string): boolean {

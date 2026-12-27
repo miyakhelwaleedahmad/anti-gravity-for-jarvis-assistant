@@ -13,6 +13,8 @@ export interface ILLMToolCall {
     name: string;
     arguments: string; // JSON-encoded string
   };
+  /** What the provider wants back unchanged with the call: Gemini 3 refuses the next request without its signature. */
+  extra_content?: unknown;
 }
 
 // ─── Message ──────────────────────────────────────────────────────────────────

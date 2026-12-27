@@ -437,7 +437,10 @@ export class GroqProvider implements ILLMProvider {
 
       if (response.status >= 500) {
         lastError = new LLMHttpError(response.status, `${PROVIDER_LABEL()} server error ${response.status}: ${await readErrorText(response)}`);
-        console.warn(`${TAG()} ${lastError.message}.${attempt < MAX_ATTEMPTS - 1 ? " Retrying…" : ""}`);
+        // Too much demand is for one model: the last try asks the fast one (owner's PC, 2026-12-27).
+        const fast = attempt === MAX_ATTEMPTS - 2 && !request.exactModel && currentModel !== fastModel && !this.coolingDown(fastModel);
+        if (fast) currentModel = fastModel;
+        console.warn(`${TAG()} ${lastError.message}.${attempt < MAX_ATTEMPTS - 1 ? (fast ? ` Trying the fast model ${fastModel}.` : " Retrying…") : ""}`);
         await sleep(RETRY_DELAY_MS);
         continue;
       }
@@ -475,6 +478,7 @@ export class GroqProvider implements ILLMProvider {
             name: tc.function?.name ?? "",
             arguments: tc.function?.arguments ?? "{}",
           },
+          ...(tc.extra_content ? { extra_content: tc.extra_content } : {}),
         }));
         console.log(`${TAG()} 🔧 Model called ${toolCalls.length} tool(s): ${toolCalls.map(t => t.function.name).join(", ")}`);
         // Don't cache tool_call responses — they contain live call IDs
