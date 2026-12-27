@@ -858,7 +858,7 @@
     "route": "null",
     "normalized": "what is on my screen",
     "tools": [
-      "control_system"
+      "windows_overview"
     ],
     "heavy": true
   },
