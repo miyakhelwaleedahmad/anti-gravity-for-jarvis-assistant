@@ -181,7 +181,7 @@ function verbForYou(verb: string): string | null {
 }
 
 /** "User LIVES_IN Lahore" → "you live in Lahore"; null when the text is not a stored relation (relationFact()). */
-function sayRelation(fact: string): string | null {
+export function sayRelation(fact: string): string | null {
   const [, who, relation, what] = /^(\S.*?) ([A-Z]+(?:_[A-Z]+)*) (\S.*)$/.exec(fact) ?? [];
   if (!who || !relation || !what) return null;
   const words = relation.toLowerCase().split('_');

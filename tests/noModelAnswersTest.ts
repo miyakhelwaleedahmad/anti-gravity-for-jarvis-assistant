@@ -79,7 +79,8 @@ const { knowScene } = await import('../core/scene.js');
 knowScene(() => ({ app: 'chrome', private: false, owner: 'here', fullScreen: false, appSince: null, ownerSince: null, at: Date.now() }));
 const plan = async (q: string) => { const p = await offlinePlan(q); return !p ? 'none' : 'say' in p ? p.say : `${p.tool} ${JSON.stringify(p.args)}`; };
 for (const [q, want] of [
-  ['what should you improve', /^improvements .*list/], ['what should you improvewhat should you improve', /^improvements/],
+  ['what should you improve', /^improvements .*list/],
+  ['tell me what we should improve', /^improvements .*list/], ['what should we improve', /^improvements .*list/], ['What can we improve?', /^improvements .*list/], ['what should you improvewhat should you improve', /^improvements/],
   ['what is my blood group?', /^search_memory .*blood group/], ['where do I live', /^search_memory/],
   ['remember that my favourite colour is blue', /^save_relation .*"FAVOURITE_COLOUR","entity2":"blue"/], ['Remember I live in Karachi.', /^save_relation .*"LIVES_IN","entity2":"Karachi"/],
   ['what am I working on', /^In front is chrome, sir/], ['can you speak first', /^speak_first .*status/], ["don't speak unless I ask", /^speak_first .*off/], ['what did I ask you today', /^I have no record of a task today/],

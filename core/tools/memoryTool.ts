@@ -290,8 +290,9 @@ export const saveRelationTool: AgentTool = {
         await memoryManager.rememberFact(fact, 'relation', 6, undefined, key !== undefined);
         if (key !== undefined) keepAnswer(key, { yes: true, stored: true });
         await graphMemory.saveRelation(entity1, relation, entity2);
-        const where = graphMemory.isAvailable() ? 'long-term memory and the graph' : 'long-term memory';
-        return `Saved relation: (${entity1})-[${relation.toUpperCase()}]->(${entity2}) in ${where}.`;
+        // Read out as it is (owner, 2026-12-27): "your favourite colour is green", not "(User)-[FAVOURITE_COLOUR]->(green)".
+        const { sayRelation } = await import('../replyText.js');
+        return `I will remember, sir: ${sayRelation(fact) ?? fact}.`;
       } catch (err) {
         throw new Error(`save_relation failed: ${String(err)}`);
       }

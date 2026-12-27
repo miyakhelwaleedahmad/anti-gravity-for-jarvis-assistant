@@ -101,6 +101,11 @@ ok('…the question names it, at a level the voice may answer', decision?.target
 answer = true;
 r = await call('paint');
 ok('paint: the owner says yes, it starts, and is asked about once', r.success && asked.length === 1 && started.join() === 'paint', `${r.output} asked=${asked.length} started=${started}`);
+// Owner's PC, 2026-12-26 and 27: Windows was given "camera" and "notifications", which name no program, and nothing opened.
+for (const [target, uri] of [['camera', 'microsoft.windows.camera:'], ['Notifications', 'ms-settings:notifications'], ['notification settings', 'ms-settings:notifications']] as const) {
+  r = await call(target);
+  ok(`"${target}": asked as before, and Windows gets a name it knows`, r.success && asked.length === 1 && started.join() === uri, `${r.output} asked=${asked.length} started=${started}`);
+}
 r = await call('C:\\Users\\me\\Downloads\\setup.exe');
 ok('a program by its path: refused, nobody is asked, nothing starts', !r.success && r.error === 'RISK_REFUSED' && asked.length === 0 && started.length === 0, r.output);
 
