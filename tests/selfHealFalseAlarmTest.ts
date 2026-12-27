@@ -31,7 +31,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-false
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(root, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
 const { selfHealingManager } = await import('../self_healing/selfHealingManager.js');
 const { issueStore } = await import('../core/issueStore.js');
