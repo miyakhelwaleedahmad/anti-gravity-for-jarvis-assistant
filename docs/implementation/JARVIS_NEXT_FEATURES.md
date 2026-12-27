@@ -16,6 +16,18 @@ eyes" ([look/screen.jpg](look/screen.jpg)) is built into the window right after
 the self-aware layer. It needs no camera. First measure on the owner's PC what
 its graphics card can draw smoothly. State: open.
 
+The owner's decision (2026-12-27): the whole interface is in Rust. What is left
+in another language moves after the film look, in this order:
+
+| What | Now | Then |
+|---|---|---|
+| The control page in the browser (`system/controlCenter/`) | HTML, JavaScript | Removed. First ask the owner about its button that turns full control on: the window has none |
+| Preparing what the screens show (`system/interfaceViews.ts`, `system/interfaceFeed.ts`) | TypeScript | Rust, as far as possible |
+| Reading JARVIS's live state (`system/controlCenter.ts`) | TypeScript | Stays, as small as possible: only TypeScript can read the memory of JARVIS's core |
+
+Approvals, permissions and safety files are not changed for this. If one is in
+the way, the owner sees the exact lines first.
+
 ## Then: the gaps found on the way
 
 | # | What | State |
