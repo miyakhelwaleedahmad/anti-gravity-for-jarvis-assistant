@@ -47,7 +47,8 @@ saved by the window. Its own choices are in
 | Messages and buttons | `src/desk.rs` |
 | Opening with JARVIS, one window only | `system/interfaceWindow.ts`, `link/src/single.rs` |
 | Small orb and panel | `src/companion.rs`; on Windows the orb is a see-through picture made without the graphics card: `src/picture.rs`, `src/desktop_orb.rs` |
-| Energy core | `src/energy.rs` (states), `src/orb.rs` (drawing), `src/smooth.rs` (quality) |
+| Look of the film | `src/film.rs` (globe, panels, instruments), `fonts/` (two fonts, SIL Open Font License) |
+| Energy core | `src/energy.rs` (states), `src/orb.rs` (the small orb), `src/smooth.rs` (quality) |
 | PC check | `src/pc_check.rs` |
 
 `tests/views.json` holds one real answer for each screen. The JARVIS test

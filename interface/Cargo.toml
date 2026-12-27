@@ -18,7 +18,7 @@ unsafe_code = "deny"
 
 [package]
 name = "jarvis-interface"
-version = "0.9.8"
+version = "0.10.0"
 edition.workspace = true
 rust-version.workspace = true
 description = "Native window for JARVIS: energy core, screens and desktop orb"

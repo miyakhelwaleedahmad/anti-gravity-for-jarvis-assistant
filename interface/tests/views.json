@@ -1,5 +1,18 @@
 {
  "overview": {
+  "meters": {
+   "cpu": 12.4,
+   "pc": {
+    "freeMb": 14848,
+    "totalMb": 16076
+   },
+   "tools": {
+    "total": 26,
+    "worked": 3,
+    "failing": 1
+   },
+   "zoneMinutes": 300
+  },
   "now": {
    "facts": [
     {

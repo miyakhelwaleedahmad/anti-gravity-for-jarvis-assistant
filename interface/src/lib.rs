@@ -7,6 +7,7 @@ pub mod desk;
 #[cfg(windows)]
 mod desktop_orb;
 pub mod energy;
+pub mod film;
 pub mod link;
 pub mod live;
 pub mod orb;
