@@ -31,8 +31,10 @@ data! {
     }
     OpenGoal { title: String, status: String, due: Option<At>, next_run: Option<At>, waiting_for: Option<String> }
     Now { facts: Vec<NowFact>, goals: Vec<OpenGoal> }
+    Proven { total: u32, worked: u32, failing: u32 }
+    Meters { cpu: Option<f32>, pc: Option<Ram>, tools: Option<Proven>, zone_minutes: Option<i32> }
     Overview {
-        now: Option<Now>,
+        meters: Meters, now: Option<Now>,
         uptime_seconds: u64, permission: Permission, task: Option<Task>, goals: Option<GoalCount>, agents: AgentCount,
         system: Option<System>, model: Model, alerts: Vec<Notice>,
     }
@@ -203,7 +205,7 @@ impl Screen {
 /// One screen's data.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Page {
-    Overview(Overview),
+    Overview(Box<Overview>),
     Conversation(Conversation),
     Voice(Voice),
     Tasks(Tasks),
