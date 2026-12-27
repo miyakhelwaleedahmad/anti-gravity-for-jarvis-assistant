@@ -23,13 +23,21 @@ YOLOX-Nano is small and fast, and often wrong about small or half-hidden
 things. Its larger brothers see better and need about six times the work or
 more. Which one fits is decided by the measurement in step 0.
 
-The online helper stands beside YOLOX-Nano, never in its place: Perceptron
-Mk1.5 (chosen 2026-12-27; the owner asked for the one that performs best). It
-is made for points, boxes and outlines. MiniMax M3.1 Flash was looked at too:
-in published tests its first word takes over 40 seconds, and it came 24th of 39
-at drawing boxes. Perceptron's own published numbers are its maker's. So before
-it is built in, the same few test pictures go to it and to Gemini, which
-JARVIS already uses, and what the provider does with a picture is read.
+The online helper stands beside YOLOX-Nano, never in its place: **Gemini 4
+Carbon**. The owner wants the best one and pays for it (2026-12-27). Published
+results, none of them measured by us:
+
+| Model | Right boxes (Ultralytics, mAP50) | Time a picture | 1,000 pictures |
+|---|---|---|---|
+| Gemini 4 Carbon | 0.584, first of 45 | 7.6 s | $25.87 |
+| GPT-6.1 Terra | 0.560 | 5.1 s | $4.36 |
+| MiniMax M3.1 Flash | 0.289, 24th of 39 | first word after over 40 s | not looked up |
+| Perceptron Mk1.5 | not in that test; only its maker's numbers | not found | not looked up |
+
+Before it is built in, the same few test pictures go to Carbon, Terra and
+Perceptron, and what the provider does with a picture is read. It is used for
+one picture at a time, after a yes, and counts towards the daily cost limit
+(gap A) once that exists.
 
 ## Steps
 
