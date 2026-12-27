@@ -61,8 +61,8 @@ const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\
 const DEV_ACTION = /\b(tests?|build|lint|typecheck|type check|dev server|(?:start|stop|restart) (?:the |my )?(?:[a-z]+ )?server|npm|pnpm|script|scripts)\b/;
 /** Whether JARVIS may speak without being asked (core/firstWords.ts). */
 export const QUIET_WORDS = /\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\b/;
-/** What JARVIS should improve in itself, and whether a repair helped. */
-export const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
+/** What JARVIS should improve in itself, and whether a repair helped. "We" only at the end: "should we improve my essay" is something else. */
+export const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|(?:we (?:should|could|can|must|need to)|(?:should|could|can|must) we) improve(?=\W*$)|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
 const SELF_QUESTION = /\b(?:yourself|your (?:health|errors?|issues|problems|status|repairs?)|self ?check|self ?test|(?:are|were) you (?:stuck|broken|ok|okay))\b/;
 const TROUBLE_WORDS = /\b(not working|isnt working|doesnt work|wont load|not loading|broken|crash(?:ed|es|ing)?|(?:is|went|keeps going) down|error page|blank page|failing)\b/;
 /** Pressing or typing in a Windows app, a dialog or a window (P14). */

@@ -59,6 +59,8 @@ const APP_WINDOWS: Readonly<Record<string, RegExp>> = {
   // Not Windows Terminal itself: it also runs PowerShell, and JARVIS (R4-1).
   cmd: /command prompt|^cmd$/i, 'command prompt': /command prompt|^cmd$/i,
   settings: /^settings$/i, 'ms-settings': /^settings$/i,
+  notifications: /^settings$/i, 'notification settings': /^settings$/i, // a page of it
+  camera: /^camera$|^windowscamera$/i,
 };
 
 /**
@@ -77,11 +79,13 @@ const COMMAND_PROMPT: readonly AppHost[] = [
   { program: 'conhost', title: /command prompt|cmd\.exe/i },
 ];
 const SETTINGS: readonly AppHost[] = [{ program: 'systemsettings' }, { program: 'applicationframehost', title: /^settings$/i }];
+const CAMERA: readonly AppHost[] = [{ program: 'windowscamera' }, { program: 'applicationframehost', title: /^camera$/i }];
 const APP_HOSTS: Readonly<Record<string, readonly AppHost[]>> = {
   calculator: CALCULATOR, calc: CALCULATOR,
   vscode: VSCODE, 'vs code': VSCODE, code: VSCODE,
   cmd: COMMAND_PROMPT, 'command prompt': COMMAND_PROMPT,
-  settings: SETTINGS, 'ms-settings': SETTINGS,
+  settings: SETTINGS, 'ms-settings': SETTINGS, notifications: SETTINGS, 'notification settings': SETTINGS,
+  camera: CAMERA,
 };
 
 function isAppItself(hosts: readonly AppHost[], w: AppWindow): boolean {
