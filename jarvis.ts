@@ -910,7 +910,7 @@ async function startJarvis() {
         // (the owner's log: "WAKE_WORD tried to take mic but it is owned by STT").
         if (_micOwner === MicOwner.STT && !isSttListening) releaseMic(MicOwner.STT, 'idle_guard');
         // Safety guard: ensure mic is resumed when system enters IDLE (not while STT records).
-        resumeWakeWordWhenFree('idle_guard', wakeResumeDeps());
+        if (!conversationBus.isSpeaking) resumeWakeWordWhenFree('idle_guard', wakeResumeDeps());
         drainVoiceInputQueue();
       }
     });
