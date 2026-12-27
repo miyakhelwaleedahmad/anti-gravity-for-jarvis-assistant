@@ -27,6 +27,7 @@
 | Check | Result |
 |---|---|
 | `tests/noModelAnswersTest.ts` (new) | 30 checks pass; 8 fail without the protected lines |
+| First CI run (Windows) | 375 pass, 1 fails: `boundaryDoublesTest`, because the new test was not in `tests/boundary-doubles.json`. Only the related tests had been run before the push. The entry is added |
 | The owner's PC | **not run yet** |
 
 ## Known limits
