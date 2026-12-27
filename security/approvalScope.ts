@@ -33,6 +33,8 @@ export interface ApprovedCall {
    */
   grantsLevel: number;
   approvedAt: number;
+  /** No question was shown: the owner lets such calls run (security/ownerTrust.ts). */
+  byRule?: boolean;
   /** The approval request the user answered. */
   requestId?: string;
   /** The action and target the user was shown (risk engine). */

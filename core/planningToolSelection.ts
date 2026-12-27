@@ -60,9 +60,9 @@ const GIT_ACTION = /\b(git|commit|commits|branch|branches|push|repo|repository)\
 // "stop my web server" did not offer `dev` (P13): the server may have a name.
 const DEV_ACTION = /\b(tests?|build|lint|typecheck|type check|dev server|(?:start|stop|restart) (?:the |my )?(?:[a-z]+ )?server|npm|pnpm|script|scripts)\b/;
 /** Whether JARVIS may speak without being asked (core/firstWords.ts). */
-const QUIET_WORDS = /\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\b/;
+export const QUIET_WORDS = /\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\b/;
 /** What JARVIS should improve in itself, and whether a repair helped. */
-const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
+export const IMPROVE_WORDS = /\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\b/;
 const SELF_QUESTION = /\b(?:yourself|your (?:health|errors?|issues|problems|status|repairs?)|self ?check|self ?test|(?:are|were) you (?:stuck|broken|ok|okay))\b/;
 const TROUBLE_WORDS = /\b(not working|isnt working|doesnt work|wont load|not loading|broken|crash(?:ed|es|ing)?|(?:is|went|keeps going) down|error page|blank page|failing)\b/;
 /** Pressing or typing in a Windows app, a dialog or a window (P14). */
@@ -71,6 +71,11 @@ const UI_ACTION_WORDS = /\b(click|press|tap|type|fill|enter|select|choose|tick|c
 const SCREENSHOT_WORDS = /\b(screenshot|screen shot|capture (?:the |my )?screen|picture of (?:the |my )?screen)\b/;
 /** Questions about this PC's hardware and software the other tools do not answer (P14). */
 const WINDOWS_QUESTION = /\b(gpu|graphics card|video card|display|displays|monitor|monitors|screen resolution|resolution|sound device|audio device|speakers?|microphones?|mic|webcam|camera|cameras|installed|programs|services?|listening|which program|what program)\b/;
+/**
+ * "What is on my screen": the open windows, which JARVIS may always read. The planner took PowerShell for it,
+ * which asks for approval (owner's PC, 2026-12-27; speech recognition heard "what you are saying at my screen").
+ */
+export const SCREEN_QUESTION = /\b(?:what|which|whats|tell me)\b.*\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\b/;
 const BROWSER_CONTEXT = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\b/;
 const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(click|press|tap|tick|check|uncheck)\b/, 'browser_click'],
@@ -88,7 +93,7 @@ const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
 const HISTORY_QUESTION =
   /\bwhat (did|have) you (just )?(do|done|run|change|changed)\b|\b(recent|last|your) (actions|commands|tool calls)\b|\baction history\b|\b(what|when|which) (did|have) (i|we) (last )?(ask|asked|do|done|work|talk|say|said|tell|told)\b|\bwhat (were|was) (i|we) (doing|working on|talking about) \w/;
 /** A question about the owner that a remembered fact answers: home, birthday, family, what they like or once said. */
-const ABOUT_THE_OWNER =
+export const ABOUT_THE_OWNER =
   /\b(where|when) (do|did|was|were|am|have) i (live|lived|born|work|worked|study|studied|from|move|moved)\b|\bhow old am i\b|\bwho (is|was|are) my \w|\bwhat(s| is| was| are| were) my (old |new |previous |last )?(name|birthday|age|address|home|job|hobby|hobbies|favou?rite|wife|husband|brother|sister|father|mother|son|daughter|friend|blood|phone|car|university|school|college)\b|\bdid i (say|tell)\b|\bwhat do i (like|love|hate|prefer|eat)\b/;
 
 export function shouldUseHeavyContext(input: string): boolean {
@@ -292,7 +297,7 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   if (DESKTOP_UI.test(clean) && UI_ACTION_WORDS.test(clean)) addIfRegistered('ui_elements', 'ui_action');
   if (SCREENSHOT_WORDS.test(clean) && !BROWSER_CONTEXT.test(clean)) addIfRegistered('screenshot');
   if (/\b(clipboard|copied|paste)\b/.test(clean)) addIfRegistered('clipboard');
-  if (WINDOWS_QUESTION.test(clean)) addIfRegistered('windows_overview');
+  if (WINDOWS_QUESTION.test(clean) || SCREEN_QUESTION.test(clean)) addIfRegistered('windows_overview');
 
   // Files, git and project scripts (P10).
   if (FILE_ACTION.test(clean)) addIfRegistered('files');
@@ -349,7 +354,8 @@ export function selectPlanningToolNames(input: string, part = false, history: re
     addIfRegistered('control_process');
   }
 
-  if (/\b(screenshot|screen|volume|mute|service|network|disk|powershell|settings|system control)\b/.test(clean)) {
+  // For a question about the screen the word "screen" is no reason to offer it.
+  if (/\b(screenshot|screen|volume|mute|service|network|disk|powershell|settings|system control)\b/.test(SCREEN_QUESTION.test(clean) ? clean.replace(/\bscreen\b/g, '') : clean)) {
     addIfRegistered('control_system');
   }
 

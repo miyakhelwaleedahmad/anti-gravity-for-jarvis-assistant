@@ -44,7 +44,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-self-
 for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(root, dir), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 delete process.env['JARVIS_REPAIR_RECURRENCE_LIMIT'];
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -207,7 +207,7 @@ if (cmds && svc) {
     ok('4. the issue\'s own note links your note', mirrored.includes('[[PC/Speech recognition fixes|Speech recognition fixes]]'), mirrored.slice(0, 120));
     const hist = handleSelfHealCommand('self-heal history', { source: 'cli', viaWake: true }, w.service)!;
     ok('4. `self-heal history` shows the run and its result', hist.text.includes(done ? w.runner.latest()!.runId : 'x') && /WAITING_FOR_EVIDENCE|SUCCEEDED|BLOCKED|FAILED/.test(hist.text), hist.text);
-    delete process.env['JARVIS_OBSIDIAN_VAULT'];
+    process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
     const nothing = world();
     const n = handleSelfHealCommand('self-heal now', { source: 'cli', viaWake: true }, nothing.service)!;

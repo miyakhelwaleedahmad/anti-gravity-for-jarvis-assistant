@@ -150,7 +150,7 @@ const { unifiedContextBuilder } = await import('../memory/unifiedContextBuilder.
   const light = await unifiedContextBuilder.buildContext('In what language should spoken answers be after 10 PM in Urdu?', 'brain-int-2', { includeHeavy: false });
   ok('a light (simple) context does not read the vault', !/SECOND BRAIN/.test(light.mergedContext));
   const saved = process.env['JARVIS_OBSIDIAN_VAULT'];
-  delete process.env['JARVIS_OBSIDIAN_VAULT'];
+  process.env['JARVIS_OBSIDIAN_VAULT'] = '';
   const none = await unifiedContextBuilder.buildContext('Urdu spoken answers after 10 PM language', 'brain-int-3', { includeHeavy: true });
   ok('no vault configured: no second-brain section', !/SECOND BRAIN/.test(none.mergedContext));
   process.env['JARVIS_OBSIDIAN_VAULT'] = saved;

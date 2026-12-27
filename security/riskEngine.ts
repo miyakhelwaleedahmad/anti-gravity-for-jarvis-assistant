@@ -55,16 +55,20 @@ export interface RiskAssessment {
 /**
  * `session` (default): a level-2+ action needs full control mode, as before.
  * `ask`: without full control mode, JARVIS asks to approve each such action.
+ * `trust`: as `ask`, but the everyday actions in security/ownerTrust.ts run without a question.
  */
-export type Level2Policy = 'session' | 'ask';
+export type Level2Policy = 'session' | 'ask' | 'trust';
 
 export type RiskDecision =
   | { outcome: 'allow' }
   | { outcome: 'approve'; grantsLevel: number }
+  /** Runs without a question (policy `trust`, security/ownerTrust.ts), with this level for this call only. */
+  | { outcome: 'trust'; grantsLevel: number }
   | { outcome: 'deny'; code: 'PERMISSION_DENIED' | 'RISK_REFUSED'; message: string };
 
 export function level2Policy(env: Record<string, string | undefined> = process.env): Level2Policy {
-  return env['JARVIS_LEVEL2_POLICY']?.trim().toLowerCase() === 'ask' ? 'ask' : 'session';
+  const set = env['JARVIS_LEVEL2_POLICY']?.trim().toLowerCase();
+  return set === 'ask' || set === 'trust' ? set : 'session';
 }
 
 const COMMAND_CLASS_LEVEL: Record<CommandClass, RiskTier> = {
@@ -457,14 +461,15 @@ export function assessRisk(call: { tool: string; args: Record<string, unknown>; 
  */
 export function decide(
   a: RiskAssessment,
-  ctx: { sessionLevel: number; policy: Level2Policy; floor?: number },
+  ctx: { sessionLevel: number; policy: Level2Policy; floor?: number; trusted?: boolean },
 ): RiskDecision {
   if (a.refused) {
     return { outcome: 'deny', code: 'RISK_REFUSED', message: `Refused by safety policy: ${a.refused}` };
   }
   const needs = Math.max(a.needsSession, ctx.floor ?? 0);
+  if (ctx.policy === 'trust' && ctx.trusted && a.level < 4) return { outcome: 'trust', grantsLevel: Math.min(needs, 2) };
   if (ctx.sessionLevel < needs) {
-    return ctx.policy === 'ask'
+    return ctx.policy !== 'session'
       ? { outcome: 'approve', grantsLevel: Math.min(needs, 2) }
       : {
           outcome: 'deny',
