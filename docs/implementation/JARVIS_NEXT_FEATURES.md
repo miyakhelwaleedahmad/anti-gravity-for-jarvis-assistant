@@ -28,6 +28,12 @@ in another language moves after the film look, in this order:
 Approvals, permissions and safety files are not changed for this. If one is in
 the way, the owner sees the exact lines first.
 
+## Directly after the look: camera eyes, steps 5.1 to 5.5
+
+The owner's decision (2026-12-27): the camera comes before the gaps and before
+features 1 to 4. The steps are below under "Camera eyes, step by step". Step
+5.6 (the phone as a moving camera) still waits for feature 3. State: open.
+
 ## Then: the gaps found on the way
 
 | # | What | State |
@@ -44,7 +50,7 @@ the way, the owner sees the exact lines first.
 | 2 | The owner's day: calendar, mail, reminders | "Good morning, sir. You have a class at 10, and two mails need an answer." | open |
 | 3 | JARVIS on the phone | Ask or approve something away from the PC | open |
 | 4 | Eyes on the screen, only when asked | "What is this error?" | open |
-| 5 | Camera eyes, like the view in the suit (steps below) | A live picture with a box and a name around each thing; JARVIS knows where the owner stands; "there it is, sir" | open |
+| 5 | Camera eyes, like the view in the suit (steps below; 5.1 to 5.5 come first, see above) | A live picture with a box and a name around each thing; JARVIS knows where the owner stands; "there it is, sir" | open |
 | 6 | Long missions | "Research this and make me a report by tonight": work, check, report | open |
 | 7 | Home control | Lights, fan and TV by voice, with smart plugs | open |
 | 8 | Knowing who speaks | The owner's voice is obeyed; care with other people | open |
