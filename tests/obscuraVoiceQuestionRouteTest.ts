@@ -27,7 +27,7 @@ for (const dir of ['memory', 'data']) fs.mkdirSync(path.join(work, dir), { recur
 process.env['JARVIS_WORKSPACE_ROOT'] = work;
 process.env['JARVIS_DATA_ROOT'] = work;
 delete process.env['JARVIS_OBSCURA_PATH'];
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 process.chdir(work);
 
 let passed = 0;

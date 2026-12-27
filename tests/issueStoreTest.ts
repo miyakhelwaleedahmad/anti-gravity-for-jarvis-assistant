@@ -35,7 +35,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-issue
 for (const d of ['memory', 'data', path.join('data', 'logs'), 'logs']) fs.mkdirSync(path.join(root, d), { recursive: true });
 process.env['JARVIS_WORKSPACE_ROOT'] = root;
 process.env['JARVIS_DATA_ROOT'] = root;
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
 const { failureSignature, normalizeMessage, categorize } = await import('../core/failureSignature.js');
 const { sourceLocationOf, parseStack, REPO_ROOT, currentCommit } = await import('../core/sourceLocation.js');
@@ -240,7 +240,7 @@ if (linked) {
 process.env['JARVIS_OBSIDIAN_VAULT'] = vault;
 leaky.flush();
 ok('the store records the sync status on the issue', leaky.get(other.issueId)!.obsidian?.syncStatus === 'synced');
-delete process.env['JARVIS_OBSIDIAN_VAULT'];
+process.env['JARVIS_OBSIDIAN_VAULT'] = '';
 
 // ── 8. One signature across layers, recorded by the real components ──────────
 console.log('\n--- 8. The classifiers and the real recording points ---');
