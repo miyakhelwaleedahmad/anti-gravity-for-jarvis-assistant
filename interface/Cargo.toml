@@ -1,7 +1,7 @@
 [workspace]
-members = ["link", "mind"]
-# So that plain "cargo test", "clippy" and "build" take all three.
-default-members = [".", "link", "mind"]
+members = ["camera", "link", "mind"]
+# So that plain "cargo test", "clippy" and "build" take all four.
+default-members = [".", "camera", "link", "mind"]
 
 [workspace.package]
 edition = "2024"

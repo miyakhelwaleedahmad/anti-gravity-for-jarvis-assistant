@@ -54,6 +54,14 @@ saved by the window. Its own choices are in
 `interfaceViewsTest` and the Rust tests both read it, so a field that changes
 on one side fails a test.
 
+## The camera
+
+`camera/` is a third program, `jarvis-camera.exe`. The camera is on only while
+it runs. JARVIS does not start it yet. `jarvis-camera check` turns the camera
+on for a few seconds, says what this PC can do and what it sees, and turns it
+off. It keeps and sends no picture. The model that finds things is YOLOX-Nano
+(Megvii, Apache License 2.0, `camera/model/LICENSE`).
+
 ## The self-aware layer
 
 `mind/` is a second program, `jarvis-mind.exe`, without a window. JARVIS starts
@@ -105,7 +113,7 @@ cargo test
 cargo build --release
 ```
 
-The programs are then `jarvis-interface.exe` and `jarvis-mind.exe` in `interface/dist/release`.
+The programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.
 `cargo run --release --example orb_picture -- <folder>` writes the small orb's

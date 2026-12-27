@@ -1,0 +1,26 @@
+[package]
+name = "jarvis-camera"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "JARVIS's camera: runs only while it looks, and names what it sees on this PC"
+publish = false
+
+[dependencies]
+# Runs the model that finds things. Written in Rust: no other program or library to install.
+tract-onnx = "=0.23.12"
+
+[target.'cfg(windows)'.dependencies]
+# Windows' own way to a camera (src/capture.rs). The version eframe already brings.
+windows = { version = "=0.62.2", features = [
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
+
+[dev-dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["jpeg"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,71 @@
+# JARVIS's camera eyes: the plan
+
+The owner's decision (2026-12-27): the camera comes directly after the film
+look of the window, in Rust, and its first part may be built beside phase 9.
+The six steps and the look are in `JARVIS_NEXT_FEATURES.md`. This file says how.
+It is deleted when step 5.5 has passed on the owner's PC.
+
+## How it is built
+
+`interface/camera` is a program of its own, `jarvis-camera.exe`. **The camera is
+on only while this program runs**, and JARVIS starts it only when the owner asks.
+When it ends, or crashes, Windows turns the camera off. A camera that hangs
+cannot hang the window or JARVIS.
+
+| Part | With | Costs | Where the picture goes |
+|---|---|---|---|
+| The camera | Windows' own Media Foundation | nothing | stays in memory |
+| Finding things: 80 everyday kinds, with their place | YOLOX-Nano (Apache License 2.0), run by `tract`, in Rust | nothing | stays on the PC |
+| "What am I holding?", for everything else | an online model through OpenRouter (owner, 2026-12-27), only after the owner's yes | per picture; needs credit | leaves the PC, that one picture |
+| Knowing the owner's face | not chosen yet: licence and accuracy first | nothing | stays on the PC |
+
+YOLOX-Nano is small and fast, and often wrong about small or half-hidden
+things. Its larger brothers see better and need about six times the work or
+more. Which one fits is decided by the measurement in step 0.
+
+The online helper stands beside YOLOX-Nano, never in its place. The owner wants
+the best one that is also fast, and pays for it (2026-12-27). Published results
+(Ultralytics, mAP50, read in search results only; none measured by us):
+
+| Model | Right boxes | Time a picture | 1,000 pictures |
+|---|---|---|---|
+| **Claude Opus 5.6** (first choice) | 0.605, first | 1.3 s | not published |
+| Claude Sonnet 5.6 | 0.598 | 2.0 s | not published |
+| Gemini 4 Carbon | 0.584, first on an older list | 7.6 s | $25.87 |
+| GPT-6.1 Terra | 0.560 | 5.1 s | $4.36 |
+| GPT-6.2 Sol | 0.539 to 0.551 | 3.4 s | $8.10 |
+| MiniMax M3.1 Flash | 0.289 | first word after over 40 s | not looked up |
+| Perceptron Mk1.5 | not in that test | not found | not looked up |
+
+**Decided by the owner (2026-12-27):** YOLOX-Nano on the PC, Claude Opus 5.6 as
+the online helper, GPT-6.2 Sol when Opus does not answer. The owner can change
+both online models at any time, by asking JARVIS or in the settings, without a
+change to the code (part of step 5.1, with the model choices JARVIS already has
+in `core/modelSelection.ts`). A model that cannot take a picture is refused
+with that reason.
+
+Another test (Roboflow) puts GPT-6.3 Astra first; no Claude result was found
+there. This plan was written with the help of a Claude model, so the choice is
+not left to it: before one is built in, the same few test pictures go to Opus
+5.6, GPT-6.2 Sol and Gemini 4 Carbon, the owner compares the answers, and what
+the provider does with a picture is read. The helper is used for one picture at
+a time, after a yes, and counts towards the daily cost limit (gap A) once that
+exists.
+
+## Steps
+
+| Step | What | State |
+|---|---|---|
+| 0 | `jarvis-camera check`: which camera, how many pictures a second, how long finding things takes, what it sees. Decides the model and whether the live view can run on this PC | built; **not run on the owner's PC** |
+| 5.1 | JARVIS asks the program for one look: "what do you see?"; the online helper, its backup, and changing them | open |
+| 5.2 | Where the owner is: left, middle or right, near or far, how many people | open |
+| 5.3 | The live view in the window, in the film look | open; needs step 0 and the film look |
+| 5.4 | "Where is my bottle?" | open |
+| 5.5 | The owner's face | open; its own approval |
+
+## Rules
+
+- Off until asked. The window shows plainly while the camera is on.
+- No picture is saved. None leaves the PC without a yes for that picture.
+- What JARVIS says it sees comes from the model, with how sure it is. A distance from one camera is called an estimate.
+- `JARVIS_CAMERA=off` will keep it off for good (step 5.1).
