@@ -14,7 +14,9 @@ import { fits, subjects } from '../../memory/factRules.js';
 import { relationFact } from '../verifiers.js';
 import { approvalGate } from '../../security/approvalGate.js';
 import { buildApprovalRequest, voiceApprovalMaxRisk } from '../../security/approvalRequest.js';
-import { getAgentIds, getAgentPath, getGoalContext, getRequestSource, getRequestText, getTraceId } from '../traceContext.js';
+import { ownerSaidFact } from '../../security/ownerTrust.js';
+import { level2Policy } from '../../security/riskEngine.js';
+import { getAgentIds, getAgentPath, getGoalContext, getRepairReason, getRequestSource, getRequestText, getTraceId } from '../traceContext.js';
 import { stripMarkdown } from '../spokenText.js';
 import { whileOwnerAnswers } from '../toolExecutionSandbox.js';
 
@@ -163,10 +165,15 @@ export function relationRefusedInGoal(): string | undefined {
  * took from an agent's result, a page or a document is never stored on its own
  * (review M-1, M-2). With no request in flight (code calling the registry) it
  * is not asked. False: not confirmed.
+ *
+ * With JARVIS_LEVEL2_POLICY=trust the owner's own "remember that …" is the
+ * confirmation (owner, 2026-12-27), when the fact says just that.
  */
 async function ownerConfirms(fact: string): Promise<boolean> {
   const request = getRequestText();
   if (request === undefined) return true;
+  const direct = !!getRequestSource() && !getAgentPath() && !getGoalContext() && !getRepairReason();
+  if (direct && level2Policy() === 'trust' && ownerSaidFact(fact, request)) return true; // the owner's own words: no question
   const source = getRequestSource() ?? 'cli';
   // By voice, a fact that is not spoken exactly as stored (too long, or markdown that speech drops)
   // cannot be approved by voice: it needs a typed answer (review M-1, final review L-1).
