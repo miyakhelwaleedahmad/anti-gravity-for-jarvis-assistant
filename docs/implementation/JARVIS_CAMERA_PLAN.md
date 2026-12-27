@@ -56,16 +56,33 @@ exists.
 
 | Step | What | State |
 |---|---|---|
-| 0 | `jarvis-camera check`: which camera, how many pictures a second, how long finding things takes, what it sees. Decides the model and whether the live view can run on this PC | built; **not run on the owner's PC** |
-| 5.1 | JARVIS asks the program for one look: "what do you see?"; the online helper, its backup, and changing them | open |
+| 0 | `jarvis-camera check`: which camera, how many pictures a second, how long finding things takes, what it sees. Decides the model and whether the live view can run on this PC | **done** (owner's PC, 2026-12-27; the numbers are below) |
+| 5.1a | JARVIS asks the program for one look: "what do you see?", "what am I holding?"; everything on the PC | built (`2026-12-27_camera-look`); not run on the owner's PC |
+| 5.1b | The online helper, its backup, and changing them; first the comparison with the same test pictures | open; needs credit at OpenRouter |
 | 5.2 | Where the owner is: left, middle or right, near or far, how many people | open |
 | 5.3 | The live view in the window, in the film look | open; needs step 0 and the film look |
 | 5.4 | "Where is my bottle?" | open |
 | 5.5 | The owner's face | open; its own approval |
+
+## Measured on the owner's PC (step 0, 2026-12-27)
+
+| What | Measured |
+|---|---|
+| Camera | Built-in iSight, 640 x 480 |
+| Model ready | 1.5 s |
+| First picture | 1.4 s after the camera goes on |
+| Pictures a second | 14.8 |
+| Finding things in one picture | 263 ms, the slowest 274 ms |
+| Seen | person (middle, 57% sure) |
+
+So YOLOX-Nano stays: its larger brothers need about six times the work. The
+live view can move at about 15 pictures a second with new boxes about 4 times a
+second; between two looks the boxes are moved along (step 5.3).
 
 ## Rules
 
 - Off until asked. The window shows plainly while the camera is on.
 - No picture is saved. None leaves the PC without a yes for that picture.
 - What JARVIS says it sees comes from the model, with how sure it is. A distance from one camera is called an estimate.
-- `JARVIS_CAMERA=off` will keep it off for good (step 5.1).
+- `JARVIS_CAMERA=off` in `.env` keeps it off for good.
+- Only the owner's own question turns it on: not an agent, not a goal, not a text JARVIS reads.

@@ -76,6 +76,25 @@ const WINDOWS_QUESTION = /\b(gpu|graphics card|video card|display|displays|monit
  * which asks for approval (owner's PC, 2026-12-27; speech recognition heard "what you are saying at my screen").
  */
 export const SCREEN_QUESTION = /\b(?:what|which|whats|tell me)\b.*\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\b/;
+/** "What do you see", "what am I holding": one look through the camera (core/tools/cameraTool.ts). */
+const LOOK_WORDS = new RegExp([
+  'what (?:do|can) you see(?= *$| (?:now|right now|here|in front of (?:you|the camera)|around|through|with the camera|in (?:my|the) room))',
+  '^(?:can you |do you )?see (?:me|us)(?= *$| (?:now|right now|here))', // "can you" is taken off as politeness
+  'look at (?:me|us|this|my hands?)(?= *$| (?:now|and|with|through))',
+  '(?:look|see) (?:through|with|from) (?:the|my|your) (?:camera|webcam)',
+  'use (?:the|my|your) (?:camera|webcam)',
+  'in front of (?:the|my|your) (?:camera|webcam)',
+  'what (?:am i|im|i am) holding',
+  'what(?:s| is) (?:this )?in my hands?',
+].map((w) => `(?:${w})`).join('|'));
+const NOT_LOOK = /\b(?:dont|don ?t|do not|never|not|stop|screen|display|monitor|desktop|page|website|tabs?|window|code|file|folder|document)\b/;
+
+/** Whether the owner asks JARVIS to look through the camera. The camera goes on only for such words. */
+export function asksToLook(input: string): boolean {
+  const clean = normalizeVoiceInput(input).toLowerCase().replace(/[?!.,']+/g, ' ').replace(/\s+/g, ' ').trim();
+  return LOOK_WORDS.test(clean) && !NOT_LOOK.test(clean);
+}
+
 const BROWSER_CONTEXT = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\b/;
 const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(click|press|tap|tick|check|uncheck)\b/, 'browser_click'],
@@ -297,6 +316,7 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   if (DESKTOP_UI.test(clean) && UI_ACTION_WORDS.test(clean)) addIfRegistered('ui_elements', 'ui_action');
   if (SCREENSHOT_WORDS.test(clean) && !BROWSER_CONTEXT.test(clean)) addIfRegistered('screenshot');
   if (/\b(clipboard|copied|paste)\b/.test(clean)) addIfRegistered('clipboard');
+  if (asksToLook(input)) addIfRegistered('look_through_camera');
   if (WINDOWS_QUESTION.test(clean) || SCREEN_QUESTION.test(clean)) addIfRegistered('windows_overview');
 
   // Files, git and project scripts (P10).

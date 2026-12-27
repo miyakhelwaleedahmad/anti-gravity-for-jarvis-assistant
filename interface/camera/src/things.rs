@@ -4,6 +4,7 @@
 //! knows 80 everyday things and is often wrong about small or half-hidden ones,
 //! so every thing carries how sure the model is.
 
+use serde::Serialize;
 use tract_onnx::prelude::*;
 
 use crate::picture::Picture;
@@ -19,7 +20,7 @@ pub const SURE_ENOUGH: f32 = 0.4;
 const SAME_THING: f32 = 0.45;
 
 /// One thing. The box is in parts of the picture, from 0 to 1.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Thing {
     pub name: &'static str,
     pub sure: f32,
@@ -125,7 +126,7 @@ fn read(rows: &[f32], scale: f32, width: f32, height: f32) -> Vec<Thing> {
 }
 
 /// How much two boxes cover each other: 0 not at all, 1 the same box.
-fn shared(a: &Thing, b: &Thing) -> f32 {
+pub(crate) fn shared(a: &Thing, b: &Thing) -> f32 {
     let area = |t: &Thing| (t.right - t.left) * (t.bottom - t.top);
     let w = (a.right.min(b.right) - a.left.max(b.left)).max(0.0);
     let h = (a.bottom.min(b.bottom) - a.top.max(b.top)).max(0.0);
