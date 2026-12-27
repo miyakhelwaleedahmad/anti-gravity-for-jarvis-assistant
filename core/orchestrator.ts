@@ -64,6 +64,7 @@ import { plannerIntelligence } from './plannerIntelligence.js';
 import { taskGraphEngine as _tge } from './taskGraphEngine.js';
 import { LOW_RISK_TOOLS, SIMPLE_REPLY_TOOLS } from './toolNameLists.js';
 import { openAppWindowNotice } from './browserChoice.js';
+import { offlinePlan } from './offlinePlan.js';
 import { redact } from '../security/redactor.js';
 import { CONSOLE_NOTE, SPOKEN_MAX_SENTENCES, SpokenStream, stripInternalMarkup, stripMarkdown } from './spokenText.js';
 import { NO_ACTION_NOTE, TERMINAL_COMMAND_REPLY, checkReply, claimsAction, claimsCompletion, evidenceNote, gatherEvidence, honestSummary, isTerminalCommand, noActionReply, requestedAction, stepActed, streamable } from './actionHonesty.js';
@@ -1545,6 +1546,21 @@ export class JarvisOrchestrator {
           // search_memory); matching on it always picked the "system" graph.
           const cleanInput = input.replace(/\n\n\[SYSTEM NOTE:[\s\S]*$/, '');
           const lowerInput = cleanInput.toLowerCase();
+          // What JARVIS knows about itself and its owner needs no model (owner's PC, 2026-12-27).
+          const offline = await offlinePlan(cleanInput);
+          if (offline && 'say' in offline) {
+              this.speak(offline.say);
+              await agentMemory.addConversationMessage('assistant', offline.say, FROM_TOOLS);
+              Object.assign(this.planState(), { outcome: 'answered', answer: offline.say });
+              return null;
+          }
+          if (offline) {
+              console.log(`[Orchestrator] Fallback: ${offline.tool} answers without a model.`);
+              const graph = new TaskGraphBuilder(input);
+              graph.addTask({ ...offline, description: 'Answered without a model' });
+              this.planState().outcome = 'graph';
+              return graph.build();
+          }
           // The weather tool needs no model, and its reply is spoken without one
           // (owner's PC, 2026-11-30: Gemini 503, "weather in washington dc").
           const weatherPlace = /\bweather\b(?:\s+like)?\s+(?:in|for|at)\s+(.+)$/i.exec(cleanInput)?.[1]

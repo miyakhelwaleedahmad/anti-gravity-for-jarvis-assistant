@@ -332,6 +332,12 @@
       ],
       "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), tool choice, honesty check, save_relation and memory manager run; tts.py is replaced by a stand-in that reports playback, and the owner's approval by a fixed answer, so that a yes and a no can both be checked. The approval gate itself is covered by tests/approvalGateStructuredTest.ts."
     },
+    "tests/noModelAnswersTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "uses tests/fakeTts.ts: the real orchestrator.speak() and state machine run; only tts.py is replaced, by a stand-in that reports playback"
+    },
     "tests/noKeyInErrorsTest.ts": {
       "replaces": [
         "installFakeTts"
