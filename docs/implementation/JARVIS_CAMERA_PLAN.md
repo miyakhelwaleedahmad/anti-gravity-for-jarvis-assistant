@@ -16,12 +16,18 @@ cannot hang the window or JARVIS.
 |---|---|---|---|
 | The camera | Windows' own Media Foundation | nothing | stays in memory |
 | Finding things: 80 everyday kinds, with their place | YOLOX-Nano (Apache License 2.0), run by `tract`, in Rust | nothing | stays on the PC |
-| "What am I holding?", for everything else | an online model, only after the owner's yes | **to be decided by the owner** | leaves the PC, that one picture |
+| "What am I holding?", for everything else | an online model through OpenRouter (owner, 2026-12-27), only after the owner's yes | per picture; needs credit | leaves the PC, that one picture |
 | Knowing the owner's face | not chosen yet: licence and accuracy first | nothing | stays on the PC |
 
 YOLOX-Nano is small and fast, and often wrong about small or half-hidden
 things. Its larger brothers see better and need about six times the work or
 more. Which one fits is decided by the measurement in step 0.
+
+The online helper stands beside YOLOX-Nano, never in its place. First choice:
+Perceptron Mk1.5, made for points, boxes and outlines. Before it is built in,
+the same few test pictures go to it, to MiniMax M3.1 Flash and to Gemini, which
+JARVIS already uses; right answers, time and price decide. What the provider
+does with a picture is read first. None of them has been tried yet.
 
 ## Steps
 
