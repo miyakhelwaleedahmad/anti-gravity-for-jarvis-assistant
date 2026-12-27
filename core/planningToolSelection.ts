@@ -413,7 +413,8 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   }
 
   // Added to the tools chosen above, first so that the limit keeps it. It
-  // grants nothing: save_relation asks the owner before it stores a fact.
+  // grants nothing: save_relation asks the owner before it stores a fact (but
+  // for the owner's own "remember that …" under JARVIS_LEVEL2_POLICY=trust).
   const keepsFact = statesOwnerFact(input) || (!part && answersMemoryQuestion(clean, history));
   const offered = [...(keepsFact && toolRegistryV2.has('save_relation') ? new Set(['save_relation', ...requested]) : requested)];
   return (requested.has('obscura_browse') && obscuraIsBrowser ? offered.filter((t) => !JARVIS_CHROME_PAGE_TOOLS.has(t)) : offered).slice(0, 8);

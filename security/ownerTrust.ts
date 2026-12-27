@@ -100,6 +100,44 @@ export function runsWithoutAsking(a: Asked, r: RiskAssessment): boolean {
     && (!rule.also || rule.also(a, r)));
 }
 
+// ── "Remember that …" ────────────────────────────────────────────────────────
+/** Said to JARVIS, with the fact in the same sentence: not "do you remember", not "… Remember it". */
+const REMEMBER = /^(?:(?:hey|hi|ok|okay) )?(?:jarvis )?(?:please )?remember (?:that )?/;
+/** Words a fact may have or leave out: "I live in Lahore" is kept as "User LIVES_IN Lahore". "to", "from", "was" and "not" are not among them. */
+const SMALL = new Set(['a', 'an', 'the', 'that', 'is', 'are', 'am', 'has', 'have', 'in', 'on', 'at', 'of']);
+const ME = new Set(['i', 'me', 'my', 'mine', 'myself', 'user']);
+
+/** The words that carry the meaning, in their order. Signs stay part of a word: "C++" is not "C". */
+function meaning(text: string): string[] {
+  const words = text.split(' ').filter(Boolean);
+  return words.filter((w, i) => i === words.length - 1 || !SMALL.has(w)).map((w) => {
+    if (ME.has(w)) return 'user';
+    const one = w.length > 3 && !w.endsWith('ss') ? w.replace(/ies$/, 'y').replace(/(ch|sh|x|o)es$/, '$1').replace(/s$/, '') : w; // lives, live
+    return one.replace(/^(fav|col)our/, '$1or');
+  });
+}
+
+function plain(text: string): string {
+  return text.normalize('NFC').toLowerCase().replace(/[’‘]/g, "'")
+    .replace(/\bcan't\b|\bcannot\b/g, 'can not').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not').replace(/\bi'm\b/g, 'i am')
+    .replace(/'s(?=[\s_]|$)/g, '').replace(/[\s_.,;:!?"“”()[\]]+/g, ' ').trim();
+}
+
+/**
+ * Whether a fact is what the owner just said to remember: the same words in
+ * the same order, none added and none left out, but for the small ones. So
+ * "not", "if", another name or another number makes it ask. "Blue is my
+ * favourite colour" is also read as "my favourite colour is blue".
+ */
+export function ownerSaidFact(fact: string, request: string): boolean {
+  const asked = plain(request);
+  const said = asked.replace(REMEMBER, '').replace(/ please$/, '');
+  if (!REMEMBER.test(asked)) return false;
+  const want = meaning(plain(fact)).join(' ');
+  if (!want.includes(' ')) return false;
+  return [said, said.replace(/^(.+?) (?:is|are) (my .+)$/, '$2 is $1')].some((s) => meaning(s).join(' ') === want);
+}
+
 // ── PowerShell that only looks ───────────────────────────────────────────────
 const LOOKS = /^(?:get-(?:process|service|date|computerinfo|netadapter|netipaddress|netipconfiguration|volume|disk|physicaldisk|psdrive|hotfix|uptime|timezone|culture)|get-(?:ciminstance|wmiobject)(?: -classname)? win32_(?:operatingsystem|computersystem|processor|physicalmemory|logicaldisk|videocontroller|battery|bios|desktopmonitor))\b/i;
 const SHAPES = /^(?:where-object|select-object|sort-object|measure-object|group-object|format-table|format-list|format-wide|out-string)\b/i;
