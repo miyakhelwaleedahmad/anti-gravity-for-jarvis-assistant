@@ -3,7 +3,7 @@
 //! picture: what works, what worked before, what fails, what is blocked, what
 //! was never tried. Its eyes (`eyes.rs`) see which program is in front and
 //! whether the owner is there. It uses no AI model and can change nothing in
-//! JARVIS (docs/implementation/JARVIS_SELF_AWARE_PLAN.md).
+//! JARVIS (docs/SELF_AWARE_LAYER.md).
 
 pub mod attention;
 pub mod eyes;

@@ -2,7 +2,7 @@
  * system/mindFeed.ts
  * ─────────────────────────────────────────────────────────────────────────────
  * The connector between JARVIS and its self-aware layer (the Rust program
- * jarvis-mind, docs/implementation/JARVIS_SELF_AWARE_PLAN.md, phase 2).
+ * jarvis-mind, docs/SELF_AWARE_LAYER.md).
  * Served by the Control Center (system/controlCenter.ts) behind a key of its
  * own that opens nothing else.
  *
