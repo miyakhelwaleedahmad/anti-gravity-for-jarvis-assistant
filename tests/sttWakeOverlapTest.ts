@@ -28,6 +28,8 @@
  *      capture on (wakeWords.py _activate_context_capture), so the wake word
  *      still heard the sentence STT was recording. sttRecording() says when
  *      STT records, and jarvis.ts does not open the window then.
+ *   8. The IDLE guard leaves the wake word paused while JARVIS speaks: it heard
+ *      its own reply (owner's PC, 2026-12-27).
  */
 
 import * as fs from 'fs';
@@ -170,6 +172,32 @@ console.log('\n--- 7. The follow-up window waits too ---');
   const guard = idleHandler.search(/sttRecording\(/);
   const send = idleHandler.search(/action: 'context_active'/);
   ok('7. the idle handler checks sttRecording before it opens the follow-up window', guard >= 0 && send > guard, idleHandler.slice(0, 160));
+}
+
+console.log('\n--- 8. JARVIS does not hear itself ---');
+{
+  // Owner's PC, 2026-12-27 19:54: "Still working on it" was playing when the request failed. The state went to IDLE, the
+  // wake word was resumed, and it heard the next reply: "I am experiencing difficulty … open my camera" became one command.
+  // The handler of jarvis.ts itself is run here, with stand-ins for what it uses.
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'jarvis.ts'), 'utf8').replace(/\r\n/g, '\n');
+  const from = src.indexOf("agentStateMachine.on('state_changed', (state) => {");
+  const body = src.slice(src.indexOf('{', from) + 1, src.indexOf('\n    });', from));
+  const run = (state: string, isSpeaking: boolean) => {
+    const w = world('NONE', false, 0);
+    new Function('state', 'AgentState', 'conversationBus', '_micOwner', 'MicOwner', 'isSttListening', 'releaseMic', 'resumeWakeWordWhenFree', 'wakeResumeDeps', 'drainVoiceInputQueue', body)(
+      state, { IDLE: 'IDLE' }, { isSpeaking }, 'NONE', { STT: 'STT' }, false, () => {}, (why: string, deps: any) => resumeWakeWordWhenFree(why, deps, {}), () => w.deps, () => {});
+    return w.resumed.length;
+  };
+  ok('8. IDLE while JARVIS speaks: the microphone stays off', from > 0 && run('IDLE', true) === 0, `${run('IDLE', true)} resume(s)`);
+  ok('8. IDLE and silent: it is turned on, as before', run('IDLE', false) === 1, `${run('IDLE', false)} resume(s)`);
+  ok('8. another state: nothing', run('PLANNING', false) === 0);
+  const { conversationBus } = await import('../core/conversationBus.js');
+  let speakingAtEnd: boolean | undefined;
+  conversationBus.on('speaking:end', () => { speakingAtEnd = conversationBus.isSpeaking; });
+  conversationBus.speakingStarted();
+  const during = conversationBus.isSpeaking;
+  conversationBus.speakingEnded();
+  ok('8. when the reply ends, speaking is over before the microphone is asked for', during && speakingAtEnd === false);
 }
 
 console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
