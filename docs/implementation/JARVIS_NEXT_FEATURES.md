@@ -1,8 +1,9 @@
 # JARVIS: what comes after the self-aware layer
 
-The owner's decision (2026-12-26): when the self-aware layer is finished
-(phase 9 of `JARVIS_SELF_AWARE_PLAN.md`), this list is next, and it is not left
-until all of it is built. The owner asked to be reminded of it.
+The owner's decision (2026-12-26): when the self-aware layer is finished,
+this list is next, and it is not left until all of it is built. The owner
+asked to be reminded of it. The layer passed its PC test on 2026-12-27
+(`docs/SELF_AWARE_LAYER.md`, with what is still open).
 
 **For whoever works on JARVIS:** when a piece of work is finished, or the owner
 asks what is next, name the first open line here. Each feature gets its own
@@ -14,7 +15,9 @@ when every line is done or the owner drops it.
 The owner's decision (2026-12-26): the film look described below under "camera
 eyes" ([look/screen.jpg](look/screen.jpg)) is built into the window right after
 the self-aware layer. It needs no camera. First measure on the owner's PC what
-its graphics card can draw smoothly. State: open.
+its graphics card can draw smoothly. State: the first part is built (PR 130)
+and not yet judged by the owner; the opening light, panels that draw themselves
+and the shapes of the menu and buttons are open.
 
 The owner's decision (2026-12-27): the whole interface is in Rust. What is left
 in another language moves after the film look, in this order:
@@ -32,7 +35,8 @@ the way, the owner sees the exact lines first.
 
 The owner's decision (2026-12-27): the camera comes before the gaps and before
 features 1 to 4. The steps are below under "Camera eyes, step by step". Step
-5.6 (the phone as a moving camera) still waits for feature 3. State: open.
+5.6 (the phone as a moving camera) still waits for feature 3. State: a program
+that tests the camera is built (PR 129), not yet run on the owner's PC.
 
 ## Then: the gaps found on the way
 

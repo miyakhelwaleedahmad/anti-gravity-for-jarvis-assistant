@@ -55,12 +55,27 @@ texts, without keys.
 | Check | Cloud machine | The owner's PC |
 |---|---|---|
 | Phases 1 to 3: facts, self-picture, eyes | pass | **pass** (2026-12-26) |
-| Phase 4: what happens now (`2026-12-26_picture-of-now`) | pass | not tested yet |
-| Phase 5: doubt before it starts (`2026-12-26_self-judgement`) | pass | not tested yet |
-| Phase 6: speaking first (`2026-12-26_speaking-first`) | pass | not tested yet |
-| Phase 7: memory (`2026-12-26_better-memory`) | pass | not tested yet |
-| Phase 8: improvement (`2026-12-26_controlled-improvement`) | pass | not tested yet |
-| Whole test suite | 369 passed, 0 failed; 2 voice tests could not run (they need a Python with pygame) | not run |
+| Phase 4: what happens now (`2026-12-26_picture-of-now`) | pass | **pass** (2026-12-27): the "Now" card; "what am I working on" named the program in front |
+| Phase 5: doubt before it starts (`2026-12-26_self-judgement`) | pass | not seen yet: no tool with a bad record was asked for in the test |
+| Phase 6: speaking first (`2026-12-26_speaking-first`) | pass | the card and its switch: **pass** (2026-12-27); JARVIS speaking first by itself: not seen yet |
+| Phase 7: memory (`2026-12-26_better-memory`) | pass | **pass** (2026-12-27): blue, then green; only green is known. "I found nothing about that" for the blood group |
+| Phase 8: improvement (`2026-12-26_controlled-improvement`) | pass | the list: **pass** (2026-12-27); a written proposal and a repair: not tested |
+| Whole test suite (2026-12-27) | 375 passed, 0 failed; 3 blocked, 5 environment, 3 skipped | not run |
+
+The memory and improvement tests on the PC ran while no AI model answered
+(Gemini busy, no credit at OpenRouter), so they also show that JARVIS answers
+these by itself.
+
+## Found by the PC test
+
+| What | State |
+|---|---|
+| Tests wrote made-up notes into the owner's Obsidian vault, and JARVIS believed one | repaired (PR 125); the owner still has to look at the old notes (PR 128) |
+| Questions for opening an app, for looking at the screen and for "remember that" | repaired (PR 126, 131); on the PC only "remember that" was tried again |
+| No answer when no AI model could be reached | repaired for what JARVIS knows itself (PR 124) |
+| `control_app` said "done" and nothing had happened; it came back 4 times after it was solved. JARVIS named this itself | **open** |
+| "What **we** should improve" is not understood without an AI model; "what **you** should improve" is | **open** |
+| After saving a fact JARVIS reads out "Saved relation: (User)-[FAVOURITE COLOUR]->(green)" | **open** |
 
 Measured for ten minutes with 88 tools, 40 recorded problems and a tool call
 every 6 seconds (Linux, release build, 4 cores, eyes closed):
