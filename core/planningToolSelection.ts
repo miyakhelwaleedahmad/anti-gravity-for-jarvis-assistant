@@ -71,6 +71,11 @@ const UI_ACTION_WORDS = /\b(click|press|tap|type|fill|enter|select|choose|tick|c
 const SCREENSHOT_WORDS = /\b(screenshot|screen shot|capture (?:the |my )?screen|picture of (?:the |my )?screen)\b/;
 /** Questions about this PC's hardware and software the other tools do not answer (P14). */
 const WINDOWS_QUESTION = /\b(gpu|graphics card|video card|display|displays|monitor|monitors|screen resolution|resolution|sound device|audio device|speakers?|microphones?|mic|webcam|camera|cameras|installed|programs|services?|listening|which program|what program)\b/;
+/**
+ * "What is on my screen": the open windows, which JARVIS may always read. The planner took PowerShell for it,
+ * which asks for approval (owner's PC, 2026-12-27; speech recognition heard "what you are saying at my screen").
+ */
+export const SCREEN_QUESTION = /\b(?:what|which|whats|tell me)\b.*\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\b/;
 const BROWSER_CONTEXT = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\b/;
 const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(click|press|tap|tick|check|uncheck)\b/, 'browser_click'],
@@ -292,7 +297,7 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   if (DESKTOP_UI.test(clean) && UI_ACTION_WORDS.test(clean)) addIfRegistered('ui_elements', 'ui_action');
   if (SCREENSHOT_WORDS.test(clean) && !BROWSER_CONTEXT.test(clean)) addIfRegistered('screenshot');
   if (/\b(clipboard|copied|paste)\b/.test(clean)) addIfRegistered('clipboard');
-  if (WINDOWS_QUESTION.test(clean)) addIfRegistered('windows_overview');
+  if (WINDOWS_QUESTION.test(clean) || SCREEN_QUESTION.test(clean)) addIfRegistered('windows_overview');
 
   // Files, git and project scripts (P10).
   if (FILE_ACTION.test(clean)) addIfRegistered('files');
@@ -349,7 +354,8 @@ export function selectPlanningToolNames(input: string, part = false, history: re
     addIfRegistered('control_process');
   }
 
-  if (/\b(screenshot|screen|volume|mute|service|network|disk|powershell|settings|system control)\b/.test(clean)) {
+  // For a question about the screen the word "screen" is no reason to offer it.
+  if (/\b(screenshot|screen|volume|mute|service|network|disk|powershell|settings|system control)\b/.test(SCREEN_QUESTION.test(clean) ? clean.replace(/\bscreen\b/g, '') : clean)) {
     addIfRegistered('control_system');
   }
 

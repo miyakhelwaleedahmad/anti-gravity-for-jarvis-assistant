@@ -29,6 +29,7 @@ import { TOOL_CATALOG, deriveMeta } from './toolCatalog.js';
 import { assessRisk, callLabel, decide, level2Policy, type RiskAssessment, type RiskDecision } from '../security/riskEngine.js';
 import { approvalGate } from '../security/approvalGate.js';
 import { currentApproval, isSameCall, runApproved, withoutApproval, type ApprovedCall } from '../security/approvalScope.js';
+import { runsWithoutAsking } from '../security/ownerTrust.js';
 import { getAgentIds, getAgentPath, getGoalContext, getRepairReason, getRequestSource, getRequestText } from './traceContext.js';
 import { buildApprovalRequest } from '../security/approvalRequest.js';
 import { redact, redactDeep } from '../security/redactor.js';
@@ -752,7 +753,7 @@ export class ToolRegistryV2 {
       if (!permissionSession.checkPermission(tool.requiredLevel, name)) {
         // Policy `ask`: an approval can stand in for full control mode, so the
         // risk engine below decides — still before anything runs.
-        if (level2Policy() === 'ask' && tool.requiredLevel <= 2) {
+        if (level2Policy() !== 'session' && tool.requiredLevel <= 2) {
           belowFloor = true;
         } else {
           securityAuditLogger.denied(
@@ -808,6 +809,10 @@ export class ToolRegistryV2 {
         sessionLevel: permissionSession.getCurrentLevel(),
         policy: level2Policy(),
         floor: belowFloor ? tool.requiredLevel : 0,
+        trusted: level2Policy() === 'trust' && runsWithoutAsking({
+          tool: name, args, request: getRequestText(),
+          direct: !!getRequestSource() && !getAgentPath() && !getGoalContext() && !getRepairReason(),
+        }, assessment),
       });
     } catch (err) {
       // Fail closed: a call whose risk cannot be assessed does not run.
@@ -830,6 +835,14 @@ export class ToolRegistryV2 {
       return { success: false, output: overLimit, error: 'RATE_LIMITED', tool: name, durationMs: Date.now() - start };
     }
     let approvedCall: ApprovedCall | undefined;
+    if (decision.outcome === 'trust' && (assessment.level >= 2 || decision.grantsLevel > 0)) {
+      console.log(`[ToolRegistry] ✓ ${callLabel(name, assessment.action)}: done without asking (JARVIS_LEVEL2_POLICY=trust).`);
+      approvedCall = {
+        tool: name, args, level: assessment.level, grantsLevel: decision.grantsLevel, approvedAt: Date.now(), byRule: true,
+        ...(assessment.action ? { action: assessment.action } : {}),
+        ...(assessment.target ? { target: assessment.target } : {}),
+      };
+    }
     if (decision.outcome === 'approve') {
       const label = callLabel(name, assessment.action);
       const actionMeta = assessment.action ? tool.meta?.actions?.[assessment.action] : undefined;
