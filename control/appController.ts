@@ -35,6 +35,7 @@ const APP_ALIASES: Record<string, string> = {
   // opened (owner's PC, 2026-12-26). How their window is recognised: appMatch.ts.
   'camera': 'microsoft.windows.camera:',
   'webcam': 'microsoft.windows.camera:',
+  'webcam camera': 'microsoft.windows.camera:',
   'notifications': 'ms-settings:notifications',
   'notification settings': 'ms-settings:notifications',
 };

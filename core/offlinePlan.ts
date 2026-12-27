@@ -15,7 +15,7 @@
  */
 
 import { nowPicture } from './nowPicture.js';
-import { ABOUT_THE_OWNER, asksToLook, IMPROVE_WORDS, QUIET_WORDS } from './planningToolSelection.js';
+import { ABOUT_THE_OWNER, asksToLook, IMPROVE_WORDS, opensOneThing, QUIET_WORDS } from './planningToolSelection.js';
 
 export type OfflinePlan = { tool: string; args: Record<string, unknown> } | { say: string };
 
@@ -25,9 +25,6 @@ const EARLIER_DAY = /\bwhat did (?:i|we) (?:ask|say|do|tell)\b.*?\b(today|yester
 const PLAIN_FACT = /^(?:please )?remember (?:that )?my (favou?rite [a-z ]{2,24}|name|birthday|age|university|home city|city) is ([\p{L}\p{N}][\p{L}\p{N} '-]{0,40})$/iu;
 const PLAIN_HOME = /^(?:please )?remember (?:that )?i live in ([\p{L}][\p{L} '-]{1,40})$/iu;
 
-/** The whole sentence, nothing before or after. Other apps ("open notepad") have a direct route (core/deterministicRoutes.ts). */
-const OPEN = /^(?:(?:hey |ok )?jarvis,? )?(?:please )?open (?:the |my )?(?:(camera|web ?cam)(?: app)?|(notification settings)|notifications?)(?: please)?$/;
-
 export async function offlinePlan(input: string): Promise<OfflinePlan | undefined> {
   const asked = input.trim().replace(/[.!?]+$/, '').trim();
   const clean = asked.toLowerCase().replace(/’/g, "'");
@@ -35,8 +32,8 @@ export async function offlinePlan(input: string): Promise<OfflinePlan | undefine
   if (fact) return { tool: 'save_relation', args: { entity1: 'User', relation: fact[1]!.trim().toUpperCase().replace(/\s+/g, '_'), entity2: fact[2]!.trim() } };
   const home = PLAIN_HOME.exec(asked);
   if (home) return { tool: 'save_relation', args: { entity1: 'User', relation: 'LIVES_IN', entity2: home[1]!.trim() } };
-  const open = OPEN.exec(clean);
-  if (open) return { tool: 'control_app', args: { action: 'open', target: open[1] ? 'camera' : open[2] ?? 'notifications' } };
+  const open = opensOneThing(asked);
+  if (open) return { tool: 'control_app', args: { action: 'open', target: open } };
   if (asksToLook(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'look_through_camera', args: {} };
   // "Do not", "write", "forget": a change needs the words understood, not only found.
   if (IMPROVE_WORDS.test(clean) && !/\bwrite\b/.test(clean)) return { tool: 'improvements', args: { action: 'list' } };
