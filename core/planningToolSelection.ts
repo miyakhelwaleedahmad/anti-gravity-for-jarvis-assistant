@@ -95,6 +95,15 @@ export function asksToLook(input: string): boolean {
   return LOOK_WORDS.test(clean) && !NOT_LOOK.test(clean);
 }
 
+/** The whole sentence, nothing before or after: the camera and the notification page have words that offered other tools. */
+const OPEN_ONE = /^(?:(?:hey |ok )?jarvis )?(?:please )?open (?:the |my )?(?:((?:web ?cam ?)?camera|web ?cam)(?: app)?|(notification settings)|notifications?)(?: please)?$/;
+
+/** "Open my webcam": what control_app opens, when that is all the owner asks for. Other apps have their own ways. */
+export function opensOneThing(input: string): 'camera' | 'notifications' | 'notification settings' | undefined {
+  const m = OPEN_ONE.exec(normalizeVoiceInput(input).toLowerCase().replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim());
+  return !m ? undefined : m[1] ? 'camera' : m[2] ? 'notification settings' : 'notifications';
+}
+
 const BROWSER_CONTEXT = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\b/;
 const BROWSER_ACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(click|press|tap|tick|check|uncheck)\b/, 'browser_click'],
@@ -220,6 +229,12 @@ export function selectPlanningToolNames(input: string, part = false, history: re
       if (toolRegistryV2.has(name) && !toolRegistryV2.unavailableBecause(name)) requested.add(name);
     }
   };
+
+  // Offered the list of cameras as well, the model listed them and opened nothing (owner's PC, 2026-12-27).
+  if (!part && opensOneThing(input)) {
+    addIfRegistered('control_app');
+    if (requested.size) return [...requested];
+  }
 
   // The default browser is a setting, not a page to open: its tool comes first.
   if (DEFAULT_BROWSER.test(clean)) addIfRegistered('browser_settings');

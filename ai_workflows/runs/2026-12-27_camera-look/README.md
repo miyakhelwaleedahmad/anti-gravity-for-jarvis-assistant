@@ -27,7 +27,16 @@ turn it on. No picture is kept or sent, and none reaches JARVIS. A camera that f
 | The Windows program under Wine (no camera there) | says "Windows finds no camera" as JSON |
 | `tests/cameraLookTest.ts` (new) | 55 checks pass; the camera program is a stand-in there |
 | Whole suite, Linux | 376 passed, 0 failed; 3 blocked, 5 environment, 3 skipped. Four of them compare the number of tools (88, now 89) or list the test's stand-ins; they were updated and run again |
-| `jarvis-camera look` with a real camera, and "what do you see?" on the owner's PC | **not run yet** |
+| `jarvis-camera look` with the owner's real camera, 2026-12-27 | **pass**, twice: one person, 64% and 88% sure |
+| "What do you see?" in JARVIS on the owner's PC | **not run yet** |
+
+## 06 After the owner's test (same day)
+
+"Open my webcam camera": this time an AI model answered. It was offered `open_app`, `control_app` and `windows_overview`, took the
+last one, and listed the camera instead of opening it. When opening the camera or the notifications is all the owner asks for,
+the model is now offered `control_app` only (`opensOneThing` in `core/planningToolSelection.ts`, also used without a model), and
+"webcam camera" is known as the camera. Seven new checks failed before this change and pass now; 40 test files that use these
+parts pass.
 
 ## Known limits
 
