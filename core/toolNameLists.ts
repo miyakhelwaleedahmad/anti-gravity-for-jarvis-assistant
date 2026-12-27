@@ -28,5 +28,5 @@ export const SIMPLE_REPLY_TOOLS: readonly string[] = [
   // by a reply model.
   'site_search', 'youtube_search',
   // Their result has a sentence to say; a second model call only cost time, and failed when no model answers.
-  'improvements', 'speak_first',
+  'improvements', 'speak_first', 'look_through_camera',
 ];

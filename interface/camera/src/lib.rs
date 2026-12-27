@@ -6,5 +6,6 @@
 
 pub mod capture;
 pub mod check;
+pub mod look;
 pub mod picture;
 pub mod things;

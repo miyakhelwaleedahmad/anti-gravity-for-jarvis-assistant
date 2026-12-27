@@ -8,14 +8,14 @@
  * without a model.
  *
  * Fixed words only. It chooses a tool that reads, the switch for speaking
- * first, opening the Camera app or the notification page of Windows (the
+ * first, one look through the camera, opening the Camera app or the notification page of Windows (the
  * registry decides whether to ask, as for every open), or saving one plain
  * fact, which asks the owner as always. Everything
  * else still says that no model can be reached.
  */
 
 import { nowPicture } from './nowPicture.js';
-import { ABOUT_THE_OWNER, IMPROVE_WORDS, QUIET_WORDS } from './planningToolSelection.js';
+import { ABOUT_THE_OWNER, asksToLook, IMPROVE_WORDS, QUIET_WORDS } from './planningToolSelection.js';
 
 export type OfflinePlan = { tool: string; args: Record<string, unknown> } | { say: string };
 
@@ -26,7 +26,7 @@ const PLAIN_FACT = /^(?:please )?remember (?:that )?my (favou?rite [a-z ]{2,24}|
 const PLAIN_HOME = /^(?:please )?remember (?:that )?i live in ([\p{L}][\p{L} '-]{1,40})$/iu;
 
 /** The whole sentence, nothing before or after. Other apps ("open notepad") have a direct route (core/deterministicRoutes.ts). */
-const OPEN = /^(?:(?:hey |ok )?jarvis,? )?(?:please )?open (?:the |my )?(?:(camera)(?: app)?|(notification settings)|notifications?)(?: please)?$/;
+const OPEN = /^(?:(?:hey |ok )?jarvis,? )?(?:please )?open (?:the |my )?(?:(camera|web ?cam)(?: app)?|(notification settings)|notifications?)(?: please)?$/;
 
 export async function offlinePlan(input: string): Promise<OfflinePlan | undefined> {
   const asked = input.trim().replace(/[.!?]+$/, '').trim();
@@ -36,7 +36,8 @@ export async function offlinePlan(input: string): Promise<OfflinePlan | undefine
   const home = PLAIN_HOME.exec(asked);
   if (home) return { tool: 'save_relation', args: { entity1: 'User', relation: 'LIVES_IN', entity2: home[1]!.trim() } };
   const open = OPEN.exec(clean);
-  if (open) return { tool: 'control_app', args: { action: 'open', target: open[1] ?? open[2] ?? 'notifications' } };
+  if (open) return { tool: 'control_app', args: { action: 'open', target: open[1] ? 'camera' : open[2] ?? 'notifications' } };
+  if (asksToLook(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'look_through_camera', args: {} };
   // "Do not", "write", "forget": a change needs the words understood, not only found.
   if (IMPROVE_WORDS.test(clean) && !/\bwrite\b/.test(clean)) return { tool: 'improvements', args: { action: 'list' } };
   if (QUIET_WORDS.test(clean.replace(/'/g, ' '))) {

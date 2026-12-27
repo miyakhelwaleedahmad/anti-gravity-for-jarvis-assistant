@@ -82,6 +82,7 @@ for (const [q, want] of [
   ['what should you improve', /^improvements .*list/],
   ['tell me what we should improve', /^improvements .*list/], ['what should we improve', /^improvements .*list/], ['What can we improve?', /^improvements .*list/], ['what should you improvewhat should you improve', /^improvements/],
   ['open camera', /^control_app .*"open","target":"camera"/], ['Jarvis, please open the camera.', /"target":"camera"/],
+  ['open webcam', /"target":"camera"/], ['open my webcam', /"target":"camera"/], ['open the web cam', /"target":"camera"/],
   ['open notification', /"target":"notifications"/], ['open the notifications', /"target":"notifications"/], ['open notification settings', /"target":"notification settings"/],
   ['what is my blood group?', /^search_memory .*blood group/], ['where do I live', /^search_memory/],
   ['remember that my favourite colour is blue', /^save_relation .*"FAVOURITE_COLOUR","entity2":"blue"/], ['Remember I live in Karachi.', /^save_relation .*"LIVES_IN","entity2":"Karachi"/],

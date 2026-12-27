@@ -60,7 +60,7 @@ const APP_WINDOWS: Readonly<Record<string, RegExp>> = {
   cmd: /command prompt|^cmd$/i, 'command prompt': /command prompt|^cmd$/i,
   settings: /^settings$/i, 'ms-settings': /^settings$/i,
   notifications: /^settings$/i, 'notification settings': /^settings$/i, // a page of it
-  camera: /^camera$|^windowscamera$/i,
+  camera: /^camera$|^windowscamera$/i, webcam: /^camera$|^windowscamera$/i,
 };
 
 /**
@@ -85,7 +85,7 @@ const APP_HOSTS: Readonly<Record<string, readonly AppHost[]>> = {
   vscode: VSCODE, 'vs code': VSCODE, code: VSCODE,
   cmd: COMMAND_PROMPT, 'command prompt': COMMAND_PROMPT,
   settings: SETTINGS, 'ms-settings': SETTINGS, notifications: SETTINGS, 'notification settings': SETTINGS,
-  camera: CAMERA,
+  camera: CAMERA, webcam: CAMERA,
 };
 
 function isAppItself(hosts: readonly AppHost[], w: AppWindow): boolean {
