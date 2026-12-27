@@ -9,7 +9,7 @@ import { execFile, spawn as startProcess } from 'child_process';
 import { getWindowsState, openAppsOrWhy, type WindowsStateResult } from '../perception/windowsState.js';
 import { runAutomateScript } from './helper.js';
 import { browserCloseRefusal, browserPageRefusal, hasHandle, matchAppWindows, oneWindowOrAsk, planAppClose, programFor, programKey } from './appMatch.js';
-import { withoutApproval } from '../security/approvalScope.js';
+import { currentApproval, withoutApproval } from '../security/approvalScope.js';
 import { permissionSession } from './permissionSession.js';
 import { approvalGate } from '../security/approvalGate.js';
 import { rollbackManager } from './rollbackManager.js';
@@ -172,7 +172,9 @@ export class AppController {
     // Several windows, or a name that is not quite the program's: the owner sees
     // the list first. Asked outside an approved call: the registry's approval of
     // "close notepad" did not show which windows (approvalScope.coversNested).
-    if ((windows.length > 1 || !plan.exact) && !protectedWindow) {
+    // All windows of exactly the program the owner named: not asked when the owner lets closing run.
+    const letRun = plan.exact && currentApproval()?.byRule === true;
+    if ((windows.length > 1 || !plan.exact) && !protectedWindow && !letRun) {
       const titles = windows.map((w) => `"${w.windowTitle}"`).join(', ').slice(0, 240);
       const what = windows.length > 1 ? `${windows.length} windows` : '1 window';
       const approved = await withoutApproval(() => this.deps.approve('Close Matching Windows', `Close ${what} matching ${target}: ${titles}`));
