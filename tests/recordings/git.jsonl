@@ -1,0 +1,27 @@
+{"in":{"action":"status"},"out":{"success":true,"action":"status","repo":"<work>/projects/gitplace","files":[],"branch":"main"}}
+{"in":{"action":"log"},"out":{"success":true,"action":"log","repo":"<work>/projects/gitplace","commits":[]}}
+{"in":{"action":"commit","message":"nothing"},"out":{"success":false,"action":"commit","error":"There is nothing to commit."}}
+{"in":{"action":"status"},"out":{"success":true,"action":"status","repo":"<work>/projects/gitplace","files":[{"path":"a.txt","state":"untracked"},{"path":"b c.txt","state":"untracked"}],"branch":"main"}}
+{"in":{"action":"commit"},"out":{"success":false,"action":"commit","error":"Say the commit message."}}
+{"in":{"action":"commit","message":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":{"success":false,"action":"commit","error":"The commit message is longer than 500 characters."}}
+{"in":{"action":"commit","message":"first","paths":["a.txt"]},"out":{"success":true,"action":"commit","repo":"<work>/projects/gitplace","commit":"<commit>","did":"committed \"first\" (<commit>)","check":{"status":"verified","evidence":"the last commit is <commit> with that message, and nothing is left staged"}}}
+{"in":{"action":"commit","message":"second\n\nwith more"},"out":{"success":true,"action":"commit","repo":"<work>/projects/gitplace","commit":"<commit>","did":"committed \"second\" (<commit>)","check":{"status":"verified","evidence":"the last commit is <commit> with that message, and nothing is left staged"}}}
+{"in":{"action":"status"},"out":{"success":true,"action":"status","repo":"<work>/projects/gitplace","files":[{"path":"a.txt","state":"modified (staged), modified"}],"branch":"main"}}
+{"in":{"action":"diff"},"out":{"success":true,"action":"diff","repo":"<work>/projects/gitplace","diff":"diff --git a/a.txt b/a.txt\nindex <commit>..<commit> 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,3 @@\n one\n more\n+still\n","lines":9,"truncated":false}}
+{"in":{"action":"diff","staged":true},"out":{"success":true,"action":"diff","repo":"<work>/projects/gitplace","diff":"diff --git a/a.txt b/a.txt\nindex <commit>..<commit> 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n one\n+more\n","lines":8,"truncated":false}}
+{"in":{"action":"diff","path":"b c.txt"},"out":{"success":true,"action":"diff","repo":"<work>/projects/gitplace","diff":"","lines":1,"truncated":false}}
+{"in":{"action":"diff","path":"../x"},"out":{"success":false,"action":"diff","error":"../x is not inside the repository."}}
+{"in":{"action":"diff","path":"--output=x"},"out":{"success":false,"action":"diff","error":"\"--output=x\" is not a path in the repository."}}
+{"in":{"action":"commit","message":"with a key file"},"out":{"success":false,"action":"commit","error":"JARVIS does not commit key or credential files (id_rsa); add them to .gitignore."}}
+{"in":{"action":"commit","message":"with a password"},"out":{"success":false,"action":"commit","error":"JARVIS does not commit c.txt: it holds what looks like a key or password."}}
+{"in":{"action":"switch","branch":"work","create":true},"out":{"success":true,"action":"switch","repo":"<work>/projects/gitplace","branch":"work","did":"created and switched to work","check":{"status":"verified","evidence":"the repository is on work"}}}
+{"in":{"action":"branches"},"out":{"success":true,"action":"branches","repo":"<work>/projects/gitplace","branches":[{"name":"main","current":false},{"name":"work","current":true}]}}
+{"in":{"action":"switch","branch":"nowhere"},"out":{"success":false,"action":"switch","error":"git switch failed: fatal: invalid reference: nowhere"}}
+{"in":{"action":"switch","branch":"-f"},"out":{"success":false,"action":"switch","error":"Say which branch."}}
+{"in":{"action":"switch","branch":"a..b"},"out":{"success":false,"action":"switch","error":"\"a..b\" is not a valid branch name."}}
+{"in":{"tool":"git_push"},"out":{"success":false,"action":"push","error":"The branch has no upstream and there is no \"origin\" remote."}}
+{"in":{"tool":"git_push"},"out":{"success":true,"action":"push","repo":"<work>/projects/gitplace","branch":"work","target":"origin/work","did":"pushed work to origin/work","check":{"status":"verified","evidence":"origin/work has the same commit as work (<commit>)"}}}
+{"in":{"action":"status"},"out":{"success":true,"action":"status","repo":"<work>/projects/gitplace","files":[{"path":"a.txt","state":"modified (staged), modified"}],"branch":"work","upstream":"origin/work","ahead":0,"behind":0}}
+{"in":{"tool":"git_push"},"out":{"success":true,"action":"push","repo":"<work>/projects/gitplace","branch":"work","target":"origin/work","did":"pushed work to origin/work","check":{"status":"verified","evidence":"origin/work has the same commit as work (<commit>)"}}}
+{"in":{"action":"log","count":1},"out":{"success":true,"action":"log","repo":"<work>/projects/gitplace","commits":[{"hash":"<commit>","author":"Recorder","when":"<ago>","subject":"second"}]}}
+{"in":{"action":"fly"},"out":{"success":false,"action":"fly","error":"Unknown git action \"fly\"."}}

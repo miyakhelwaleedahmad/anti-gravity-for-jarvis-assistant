@@ -1,0 +1,112 @@
+{"in":{"fact":"User LIVES_IN Lahore"},"out":{"one":{"who":"owner","slot":"home","value":"lahore"},"about":["live #2","lahore"],"says":"is"}}
+{"in":{"fact":"User LIVES_IN Karachi"},"out":{"one":{"who":"owner","slot":"home","value":"karachi"},"about":["live #2","karachi"],"says":"is"}}
+{"in":{"fact":"User lives in Lahore, Pakistan"},"out":{"one":{"who":"owner","slot":"home","value":"lahore pakistan"},"about":["live #2","lahore","pakistan"],"says":"is"}}
+{"in":{"fact":"User HOME_CITY Multan"},"out":{"one":{"who":"owner","slot":"home","value":"multan"},"about":["home #2","city #2","multan"],"says":"is"}}
+{"in":{"fact":"User LIKES tea"},"out":{"one":null,"about":["like #0","tea"],"says":"is"}}
+{"in":{"fact":"User DISLIKES tea"},"out":{"one":null,"about":["dislike #1","tea"],"says":"not"}}
+{"in":{"fact":"User IS vegetarian"},"out":{"one":null,"about":["vegetarian #11"],"says":"is"}}
+{"in":{"fact":"User IS_NOT vegetarian"},"out":{"one":null,"about":["not","vegetarian #11"],"says":"not"}}
+{"in":{"fact":"User FAVOURITE_COLOUR green"},"out":{"one":{"who":"owner","slot":"favorite color","value":"green"},"about":["favourite #0","colour #12","green"],"says":"is"}}
+{"in":{"fact":"User FAVORITE_COLOR blue"},"out":{"one":{"who":"owner","slot":"favorite color","value":"blue"},"about":["favorite #0","color #12","blue"],"says":"is"}}
+{"in":{"fact":"My favourite food is biryani"},"out":{"one":{"who":"owner","slot":"favorite food","value":"biryani"},"about":["favourite #0","food #11","biryani"],"says":"is"}}
+{"in":{"fact":"User HAS_BIRTHDAY 5 May"},"out":{"one":{"who":"owner","slot":"birthday","value":"5 may"},"about":["birthday #5"],"says":"is"}}
+{"in":{"fact":"User BORN_IN 1999"},"out":{"one":{"who":"owner","slot":"birth year","value":"1999"},"about":["born #5","1999"],"says":"is"}}
+{"in":{"fact":"User BORN_IN Multan"},"out":{"one":{"who":"owner","slot":"birthplace","value":"multan"},"about":["born #5","multan"],"says":"is"}}
+{"in":{"fact":"User AGE 27"},"out":{"one":{"who":"owner","slot":"age","value":"27"},"about":["age #6","27"],"says":"is"}}
+{"in":{"fact":"User STUDIES_AT a university"},"out":{"one":{"who":"owner","slot":"study","value":"a university"},"about":["study #4","university #4"],"says":"is"}}
+{"in":{"fact":"Ali LIVES_IN Karachi"},"out":{"one":{"who":"ali","slot":"home","value":"karachi"},"about":["ali","live #2","karachi"],"says":"is"}}
+{"in":{"fact":"Ali IS_BROTHER_OF User"},"out":{"one":null,"about":["ali","brother #9"],"says":"is"}}
+{"in":{"fact":"User used to live in Quetta"},"out":{"one":null,"about":["used","live #2","quetta"],"says":"is"}}
+{"in":{"fact":"User WANTS to live in Paris"},"out":{"one":null,"about":["want","live #2","pari"],"says":"is"}}
+{"in":{"fact":"User WORKS_ON JARVIS"},"out":{"one":null,"about":["work #3"],"says":"is"}}
+{"in":{"fact":"User HAS_BLOOD_GROUP B positive"},"out":{"one":null,"about":["blood","group","positive"],"says":"is"}}
+{"in":{"fact":"User NAME Owner"},"out":{"one":{"who":"owner","slot":"name","value":"owner"},"about":["name #7"],"says":"is"}}
+{"in":{"fact":"User IS ALLERGIC_TO nuts"},"out":{"one":null,"about":["allergic #15","nut"],"says":"is"}}
+{"in":{"fact":"User never drinks coffee"},"out":{"one":null,"about":["never","drink","coffee"],"says":"not"}}
+{"in":{"fact":"User drinks coffee"},"out":{"one":null,"about":["drink","coffee"],"says":"is"}}
+{"in":{"fact":"User LIVES_AT 5 Mall Road"},"out":{"one":{"who":"owner","slot":"address","value":"5 mall road"},"about":["live #2","mall","road"],"says":"is"}}
+{"in":{"newer":"User LIVES_IN Lahore","older":"User LIVES_IN Karachi"},"out":"a newer home"}
+{"in":{"newer":"User LIVES_IN Lahore","older":"User HOME_CITY Multan"},"out":"a newer home"}
+{"in":{"newer":"User LIVES_IN Karachi","older":"User LIVES_IN Lahore"},"out":"a newer home"}
+{"in":{"newer":"User LIVES_IN Karachi","older":"User lives in Lahore, Pakistan"},"out":"a newer home"}
+{"in":{"newer":"User LIVES_IN Karachi","older":"User HOME_CITY Multan"},"out":"a newer home"}
+{"in":{"newer":"User lives in Lahore, Pakistan","older":"User LIVES_IN Karachi"},"out":"a newer home"}
+{"in":{"newer":"User lives in Lahore, Pakistan","older":"User HOME_CITY Multan"},"out":"a newer home"}
+{"in":{"newer":"User HOME_CITY Multan","older":"User LIVES_IN Lahore"},"out":"a newer home"}
+{"in":{"newer":"User HOME_CITY Multan","older":"User LIVES_IN Karachi"},"out":"a newer home"}
+{"in":{"newer":"User HOME_CITY Multan","older":"User lives in Lahore, Pakistan"},"out":"a newer home"}
+{"in":{"newer":"User LIKES tea","older":"User DISLIKES tea"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User DISLIKES tea","older":"User LIKES tea"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User DISLIKES tea","older":"User AGE 27"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User IS vegetarian","older":"User IS_NOT vegetarian"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User IS_NOT vegetarian","older":"User IS vegetarian"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User FAVOURITE_COLOUR green","older":"User FAVORITE_COLOR blue"},"out":"a newer favorite color"}
+{"in":{"newer":"User FAVORITE_COLOR blue","older":"User FAVOURITE_COLOUR green"},"out":"a newer favorite color"}
+{"in":{"newer":"User AGE 27","older":"User DISLIKES tea"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User never drinks coffee","older":"User drinks coffee"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"newer":"User drinks coffee","older":"User never drinks coffee"},"out":"opposite of a newer fact about the same subject"}
+{"in":{"opposite":["User DISLIKES tea","User LIKES tea"]},"out":true}
+{"in":{"opposite":["User IS vegetarian","User IS_NOT vegetarian"]},"out":true}
+{"in":{"opposite":["User AGE 27","User DISLIKES tea"]},"out":true}
+{"in":{"opposite":["User drinks coffee","User never drinks coffee"]},"out":true}
+{"in":{"question":"where do I live"},"out":{"needs":0.34,"fits":{"User LIVES_IN Lahore":1,"User LIVES_IN Karachi":1,"User lives in Lahore, Pakistan":1,"User HOME_CITY Multan":0.9,"Ali LIVES_IN Karachi":1,"User used to live in Quetta":1,"User WANTS to live in Paris":1,"User LIVES_AT 5 Mall Road":1}}}
+{"in":{"question":"what is my favourite colour"},"out":{"needs":0.34,"fits":{"User LIKES tea":0.45,"User FAVOURITE_COLOUR green":1,"User FAVORITE_COLOR blue":0.9,"My favourite food is biryani":0.5}}}
+{"in":{"question":"do I like tea"},"out":{"needs":0.34,"fits":{"User LIKES tea":1,"User DISLIKES tea":0.5,"User FAVOURITE_COLOUR green":0.45,"User FAVORITE_COLOR blue":0.45,"My favourite food is biryani":0.45}}}
+{"in":{"question":"when was I born"},"out":{"needs":0.34,"fits":{"User HAS_BIRTHDAY 5 May":0.9,"User BORN_IN 1999":1,"User BORN_IN Multan":1}}}
+{"in":{"question":"how old am I"},"out":{"needs":0.34,"fits":{"User AGE 27":0.9}}}
+{"in":{"question":"where does Ali live"},"out":{"needs":0.34,"fits":{"User LIVES_IN Lahore":0.5,"User LIVES_IN Karachi":0.5,"User lives in Lahore, Pakistan":0.5,"User HOME_CITY Multan":0.45,"Ali LIVES_IN Karachi":1,"Ali IS_BROTHER_OF User":0.5,"User used to live in Quetta":0.5,"User WANTS to live in Paris":0.5,"User LIVES_AT 5 Mall Road":0.5}}}
+{"in":{"question":"what is my blood group"},"out":{"needs":0.34,"fits":{"User HAS_BLOOD_GROUP B positive":1}}}
+{"in":{"question":"who is my brother"},"out":{"needs":0.34,"fits":{"Ali IS_BROTHER_OF User":1}}}
+{"in":{"question":"what is my wife's name"},"out":{"needs":0.34,"fits":{}}}
+{"in":{"question":"what do you know about me"},"out":{"needs":0.34,"fits":{"User LIVES_IN Lahore":0.5,"User LIVES_IN Karachi":0.5,"User lives in Lahore, Pakistan":0.5,"User HOME_CITY Multan":0.5,"User LIKES tea":0.5,"User DISLIKES tea":0.5,"User IS vegetarian":0.5,"User IS_NOT vegetarian":0.5,"User FAVOURITE_COLOUR green":0.5,"User FAVORITE_COLOR blue":0.5,"My favourite food is biryani":0.5,"User HAS_BIRTHDAY 5 May":0.5,"User BORN_IN 1999":0.5,"User BORN_IN Multan":0.5,"User AGE 27":0.5,"User STUDIES_AT a university":0.5,"Ali LIVES_IN Karachi":0.5,"Ali IS_BROTHER_OF User":0.5,"User used to live in Quetta":0.5,"User WANTS to live in Paris":0.5,"User WORKS_ON JARVIS":0.5,"User HAS_BLOOD_GROUP B positive":0.5,"User NAME Owner":0.5,"User IS ALLERGIC_TO nuts":0.5,"User never drinks coffee":0.5,"User drinks coffee":0.5,"User LIVES_AT 5 Mall Road":0.5}}}
+{"in":{"question":"vegetarian research cricket"},"out":{"needs":0.333333,"fits":{"User IS vegetarian":0.333333,"User IS_NOT vegetarian":0.333333,"My favourite food is biryani":0.3}}}
+{"in":{"question":"what do I drink"},"out":{"needs":0.34,"fits":{"User never drinks coffee":1,"User drinks coffee":1}}}
+{"in":{"question":"am I allergic to something"},"out":{"needs":0.34,"fits":{"User IS ALLERGIC_TO nuts":0.5}}}
+{"in":{"question":"what is my address"},"out":{"needs":0.34,"fits":{"User LIVES_IN Lahore":0.9,"User LIVES_IN Karachi":0.9,"User lives in Lahore, Pakistan":0.9,"User HOME_CITY Multan":0.9,"Ali LIVES_IN Karachi":0.9,"User used to live in Quetta":0.9,"User WANTS to live in Paris":0.9,"User LIVES_AT 5 Mall Road":0.9}}}
+{"in":{"question":"quantum physics"},"out":{"needs":0.34,"fits":{}}}
+{"in":{"question":""},"out":{"needs":0.34,"fits":{"User LIVES_IN Lahore":0.5,"User LIVES_IN Karachi":0.5,"User lives in Lahore, Pakistan":0.5,"User HOME_CITY Multan":0.5,"User LIKES tea":0.5,"User DISLIKES tea":0.5,"User IS vegetarian":0.5,"User IS_NOT vegetarian":0.5,"User FAVOURITE_COLOUR green":0.5,"User FAVORITE_COLOR blue":0.5,"My favourite food is biryani":0.5,"User HAS_BIRTHDAY 5 May":0.5,"User BORN_IN 1999":0.5,"User BORN_IN Multan":0.5,"User AGE 27":0.5,"User STUDIES_AT a university":0.5,"Ali LIVES_IN Karachi":0.5,"Ali IS_BROTHER_OF User":0.5,"User used to live in Quetta":0.5,"User WANTS to live in Paris":0.5,"User WORKS_ON JARVIS":0.5,"User HAS_BLOOD_GROUP B positive":0.5,"User NAME Owner":0.5,"User IS ALLERGIC_TO nuts":0.5,"User never drinks coffee":0.5,"User drinks coffee":0.5,"User LIVES_AT 5 Mall Road":0.5}}}
+{"in":{"said":"Forget my story preferences"},"out":{"op":"forget","domain":"creative","subject":"story"}}
+{"in":{"said":"Forget my story preferences."},"out":{"op":"forget","domain":"creative","subject":"story"}}
+{"in":{"said":"I dislike scary stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"scary","phrase":"scary stories","explicit":false,"changed":false,"confidence":0.9,"words":"I dislike scary stories"}]}}
+{"in":{"said":"I dislike scary stories."},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"scary","phrase":"scary stories","explicit":false,"changed":false,"confidence":0.9,"words":"I dislike scary stories."}]}}
+{"in":{"said":"I don't like funny stories anymore"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"funny","phrase":"funny stories","explicit":false,"changed":true,"confidence":0.9,"words":"I don't like funny stories anymore"}]}}
+{"in":{"said":"I don't like sad stories anymore"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"sad","phrase":"sad stories","explicit":false,"changed":true,"confidence":0.9,"words":"I don't like sad stories anymore"}]}}
+{"in":{"said":"I don't like sad stories anymore."},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"sad","phrase":"sad stories","explicit":false,"changed":true,"confidence":0.9,"words":"I don't like sad stories anymore."}]}}
+{"in":{"said":"I dont want any more horror stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"horror","phrase":"horror stories","explicit":false,"changed":false,"confidence":0.9,"words":"I dont want any more horror stories"}]}}
+{"in":{"said":"I enjoy adventure stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"adventure","phrase":"adventure stories","explicit":false,"changed":false,"confidence":0.9,"words":"I enjoy adventure stories"}]}}
+{"in":{"said":"I hate knock knock jokes"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"joke","stance":"dislike","topic":"knock knock","phrase":"knock knock jokes","explicit":false,"changed":false,"confidence":0.9,"words":"I hate knock knock jokes"}]}}
+{"in":{"said":"I kind of like scary stories, not sure"},"out":{"op":"ask","question":"Should I remember that you like scary stories, sir?"}}
+{"in":{"said":"I like adventure stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"adventure","phrase":"adventure stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like adventure stories"}]}}
+{"in":{"said":"I like and dislike scary stories"},"out":{"op":"ask","question":"You said you both like and dislike scary stories, sir. Which should I remember?"}}
+{"in":{"said":"I like funny and adventure stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"funny","phrase":"funny stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny and adventure stories"},{"domain":"creative","subject":"story","stance":"like","topic":"adventure","phrase":"adventure stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny and adventure stories"}]}}
+{"in":{"said":"I like funny stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"funny","phrase":"funny stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny stories"}]}}
+{"in":{"said":"I like funny stories and open notepad"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"funny","phrase":"funny stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny stories and open notepad"}]}}
+{"in":{"said":"I like funny stories and play some music on youtube"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"funny","phrase":"funny stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny stories and play some music on youtube"}]}}
+{"in":{"said":"I like funny stories, open notepad"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"funny","phrase":"funny stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny stories, open notepad"}]}}
+{"in":{"said":"I like funny stories."},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"funny","phrase":"funny stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like funny stories."}]}}
+{"in":{"said":"I like horror stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"horror","phrase":"horror stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like horror stories"}]}}
+{"in":{"said":"I like long stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"long","phrase":"long stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like long stories"}]}}
+{"in":{"said":"I like sad stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"sad","phrase":"sad stories","explicit":false,"changed":false,"confidence":0.9,"words":"I like sad stories"}]}}
+{"in":{"said":"I like sad stories now"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"sad","phrase":"sad stories","explicit":false,"changed":true,"confidence":0.9,"words":"I like sad stories now"}]}}
+{"in":{"said":"I love sci-fi"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"creative","stance":"like","topic":"science fiction","phrase":"science fiction","explicit":false,"changed":false,"confidence":0.75,"words":"I love sci-fi"}]}}
+{"in":{"said":"I love science fiction"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"creative","stance":"like","topic":"science fiction","phrase":"science fiction","explicit":false,"changed":false,"confidence":0.75,"words":"I love science fiction"}]}}
+{"in":{"said":"I love science fiction and play some music on youtube"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"creative","stance":"like","topic":"science fiction","phrase":"science fiction","explicit":false,"changed":false,"confidence":0.75,"words":"I love science fiction and play some music on youtube"}]}}
+{"in":{"said":"I love science fiction, tell me a story"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"creative","stance":"like","topic":"science fiction","phrase":"science fiction","explicit":false,"changed":false,"confidence":0.75,"words":"I love science fiction, tell me a story"}]}}
+{"in":{"said":"I love science fiction."},"out":{"op":"save","candidates":[{"domain":"creative","subject":"creative","stance":"like","topic":"science fiction","phrase":"science fiction","explicit":false,"changed":false,"confidence":0.75,"words":"I love science fiction."}]}}
+{"in":{"said":"I love stories about dragons"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"dragons","phrase":"stories about dragons","explicit":false,"changed":false,"confidence":0.9,"words":"I love stories about dragons"}]}}
+{"in":{"said":"I prefer short poems"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"poem","stance":"like","topic":"short","phrase":"short poems","explicit":false,"changed":false,"confidence":0.9,"words":"I prefer short poems"}]}}
+{"in":{"said":"I prefer short poems."},"out":{"op":"save","candidates":[{"domain":"creative","subject":"poem","stance":"like","topic":"short","phrase":"short poems","explicit":false,"changed":false,"confidence":0.9,"words":"I prefer short poems."}]}}
+{"in":{"said":"I really like sad stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"sad","phrase":"sad stories","explicit":false,"changed":false,"confidence":0.9,"words":"I really like sad stories"}]}}
+{"in":{"said":"No more scary stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"scary","phrase":"scary stories","explicit":false,"changed":false,"confidence":0.9,"words":"No more scary stories"}]}}
+{"in":{"said":"Remember that I enjoy adventure stories"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"adventure","phrase":"adventure stories","explicit":true,"changed":false,"confidence":1,"words":"Remember that I enjoy adventure stories"}]}}
+{"in":{"said":"Remember that I enjoy adventure stories."},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"like","topic":"adventure","phrase":"adventure stories","explicit":true,"changed":false,"confidence":1,"words":"Remember that I enjoy adventure stories."}]}}
+{"in":{"said":"What are my story preferences?"},"out":{"op":"recall","domain":"creative","subject":"story"}}
+{"in":{"said":"do you remember my story preferences?"},"out":{"op":"recall","domain":"creative","subject":"story"}}
+{"in":{"said":"forget my story preferences"},"out":{"op":"forget","domain":"creative","subject":"story"}}
+{"in":{"said":"forget that I dislike scary stories"},"out":{"op":"forget","domain":"creative","subject":"story","topic":"scary"}}
+{"in":{"said":"forget that I like scary stories"},"out":{"op":"forget","domain":"creative","subject":"story","topic":"scary"}}
+{"in":{"said":"i dont like sad stories anymore"},"out":{"op":"save","candidates":[{"domain":"creative","subject":"story","stance":"dislike","topic":"sad","phrase":"sad stories","explicit":false,"changed":true,"confidence":0.9,"words":"i dont like sad stories anymore"}]}}
+{"in":{"said":"tell me my story preferences"},"out":{"op":"recall","domain":"creative","subject":"story"}}
+{"in":{"said":"what are my story preferences"},"out":{"op":"recall","domain":"creative","subject":"story"}}
+{"in":{"said":"what kind of stories do i like"},"out":{"op":"recall","domain":"creative","subject":"story"}}
+{"in":{"said":"what stories do I like"},"out":{"op":"recall","domain":"creative","subject":"story"}}

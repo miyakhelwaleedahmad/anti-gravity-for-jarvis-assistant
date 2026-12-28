@@ -23,6 +23,15 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `plans.jsonl` | 53 | plans: which steps wait, how they run, how a failure is read and what is done about it | every system |
 | `replies.jsonl` | 393 | what may be said: a claim held against the steps, a reply spoken in pieces, results in words | every system |
 | `tools.jsonl` | 91 | every tool as a model sees it, what JARVIS knows about it, which arguments are refused | every system |
+| `facts.jsonl` | 112 | facts: which one replaces which, how well one answers a question, preferences in a sentence | every system |
+| `memory.jsonl` | 14 | a life of facts: remembered, found, faded, forgotten; and the memory put before a model | every system |
+| `notes.jsonl` | 52 | notes in an Obsidian vault: where one goes, what the file holds, what is found again | every system |
+| `agents.jsonl` | 287 | which tools each kind of agent may use, when work is split, the limits | every system |
+| `goals.jsonl` | 144 | goals: allowed changes, what a failure leads to, plans refused, when something runs again | every system |
+| `research.jsonl` | 21 | what agents write down for each other, and who waits for a place | every system |
+| `doing.jsonl` | 179 | tools at work: files, the web with a stand-in server, what the hands are told, settings | every system |
+| `git.jsonl` | 27 | git in a small repository of its own | where there is git |
+| `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
 
 `phrases.json` and `inputs.json` are the inputs, collected from the tests that existed on 2026-12-28.
@@ -40,12 +49,26 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 - Waiting times between two tries are shortened in `requests` and `plans`; the times themselves are in `core/taskGraphEngine.ts`.
 - `secrets.jsonl`: a text in pieces; `["aB3", 35]` is "aB3" repeated to 35 letters. No whole key is in any file, not even an invented one.
 
+## The whole program from outside
+
+`tests/brainOutsideTest.ts` starts a copy of JARVIS in an empty folder, as the owner starts it, and connects stand-ins for
+hearing, wake word and speaking to its port. It plays every situation of the voice (`tests/record/scenes.ts`): "Jarvis" alone,
+words over the voice, a yes too early, a lost connection, a stranger at the port. Then come the window's port and the end.
+Before this, the voice handling in `jarvis.ts` had no test. Nothing in it knows how JARVIS is made, so the Rust brain can take
+the same test:
+
+```
+set JARVIS_BRAIN_UNDER_TEST=["C:\\path\\to\\jarvis-brain.exe"]        (CMD)
+npx tsx tests/brainOutsideTest.ts
+```
+
 ## Compare and record
 
 ```
 npx tsx tests/brainRecordingsTest.ts            compare
 npx tsx tests/brainRecordingsTest.ts risk       only one
 npx tsx tests/brainRecordingsTest.ts --record risk
+npx tsx tests/brainOutsideTest.ts               the whole program (45 seconds)
 ```
 
 Record again only for a change of behaviour that is meant, and look at the difference first. The Windows files are recorded on Windows.
@@ -60,9 +83,16 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - A refused command is explained with the pattern that caught it ("/format\s+[a-z]:/i"), read aloud.
 - The owner's sentence goes to the model twice: as the last line of the talk and as the question.
 - "What does the config say?" with a long file ends in "Done, sir. The result is in the console."
+- What JARVIS hears within half a second after it starts to speak is thrown away as its own echo, a real question too.
+- A fact from the web that says the opposite of the owner's own word is kept beside it, more than once.
+- "JARVIS is online" is written a few milliseconds before the port is open.
 - `streamDirectChat` in `core/orchestrator.ts` is never reached: a fixed command answers every greeting before it.
 
 ## Not in here yet
 
 The timing of an approval (two channels, waiting, the clock) is checked by `approvalGate*`, `voiceApproval*` and
 `nestedApprovalTest`. Which branch `git_push` goes to is only recorded for a project without a branch.
+
+What only Windows itself can answer is not a recording: the window list, buttons in other programs, the clipboard, screenshots
+(`control/uiAutomation.ts`, `control/desktopControl.ts`, `control/helper.ts`), and Chrome's pages. Their tests with stand-ins stay
+(`windowsToolsTest`, `browserContractsB2Test` and others); the Rust parts are tried on the owner's PC.
