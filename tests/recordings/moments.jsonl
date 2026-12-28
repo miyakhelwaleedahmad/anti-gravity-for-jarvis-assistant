@@ -1,0 +1,374 @@
+{"in":{"afterShallITryAgain":"yes"},"out":{"type":"continue_confirmed","reply":""}}
+{"in":{"afterShallITryAgain":"Yes please"},"out":{"type":"continue_confirmed","reply":""}}
+{"in":{"afterShallITryAgain":"yeah"},"out":{"type":"continue_confirmed","reply":""}}
+{"in":{"afterShallITryAgain":"go ahead"},"out":{"type":"continue_confirmed","reply":""}}
+{"in":{"afterShallITryAgain":"try again"},"out":{"type":"continue_confirmed","reply":""}}
+{"in":{"afterShallITryAgain":"no"},"out":{"type":"continue_declined","reply":"Understood, sir. I will leave it."}}
+{"in":{"afterShallITryAgain":"No thanks"},"out":{"type":"continue_declined","reply":"Understood, sir. I will leave it."}}
+{"in":{"afterShallITryAgain":"leave it"},"out":{"type":"continue_declined","reply":"Understood, sir. I will leave it."}}
+{"in":{"afterShallITryAgain":"don't"},"out":{"type":"continue_declined","reply":"Understood, sir. I will leave it."}}
+{"in":{"afterShallITryAgain":"dont"},"out":{"type":"continue_declined","reply":"Understood, sir. I will leave it."}}
+{"in":{"afterShallITryAgain":"okay"},"out":{"type":"simple_reply","reply":"Understood."}}
+{"in":{"afterShallITryAgain":"maybe"},"out":null}
+{"in":{"afterShallITryAgain":"stop"},"out":{"type":"stop","reply":"Stopped, sir."}}
+{"in":{"afterShallITryAgain":"yes do it now"},"out":null}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"red"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"my cat"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"Lahore"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"a very long answer with many many words"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"no"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"open chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"what is it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"delete it"},"out":"files"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":""},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"blue and green"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Tell me the object and I'll save it to memory.","said":"forget it"},"out":"search_memory save_relation forget_memory"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"red"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"my cat"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"Lahore"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"a very long answer with many many words"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"no"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"open chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"what is it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"delete it"},"out":"files"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":""},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"blue and green"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What should I remember, sir?","said":"forget it"},"out":"search_memory save_relation forget_memory"}
+{"in":{"jarvisSaid":"I will remember that.","said":"red"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"my cat"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"Lahore"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"a very long answer with many many words"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"no"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"open chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"jarvisSaid":"I will remember that.","said":"what is it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"delete it"},"out":"files"}
+{"in":{"jarvisSaid":"I will remember that.","said":""},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"blue and green"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"I will remember that.","said":"forget it"},"out":"search_memory save_relation forget_memory"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"red"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"my cat"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"Lahore"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"a very long answer with many many words"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"no"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"open chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"what is it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"delete it"},"out":"files"}
+{"in":{"jarvisSaid":"What colour do you like?","said":""},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"blue and green"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"What colour do you like?","said":"forget it"},"out":"search_memory save_relation forget_memory"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"red"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"my cat"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"Lahore"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"a very long answer with many many words"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"no"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"open chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"what is it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"delete it"},"out":"files"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":""},"out":"list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"blue and green"},"out":"save_relation list_capabilities web_search get_system_info"}
+{"in":{"jarvisSaid":"Your memory is good. Let me know what to add.","said":"forget it"},"out":"search_memory save_relation forget_memory"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"everyday","browserNow":null,"said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"everyday","browserNow":"everyday","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"everyday","browserNow":"jarvis","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"read this page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"open github.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view open_app control_app"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"what does the page say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"click the login button"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"summarize it"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"close the browser"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_browser get_system_info get_system_state"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"scroll down on the page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"what does it say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"everyday","browserNow":"obscura","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"jarvis","browserNow":null,"said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"jarvis","browserNow":"everyday","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"jarvis","browserNow":"jarvis","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"read this page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"open github.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view open_app control_app"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"what does the page say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"click the login button"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"summarize it"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"close the browser"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_browser get_system_info get_system_state"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"scroll down on the page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"what does it say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"jarvis","browserNow":"obscura","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"read this page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"open github.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view open_app control_app"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"what does the page say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"click the login button"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"close the browser"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_browser get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"scroll down on the page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"obscura","browserNow":null,"said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"obscura","browserNow":"everyday","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"read this page"},"out":"browser_state browser_read_page browser_page_structure read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"open github.com"},"out":"open_app control_app"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"what does the page say"},"out":"browser_state browser_read_page browser_page_structure"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"click the login button"},"out":"browser_click browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"summarize it"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"close the browser"},"out":"control_browser browser_tab browser_state browser_read_page browser_page_structure get_system_info get_system_state get_pc_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"scroll down on the page"},"out":"browser_scroll browser_state browser_read_page browser_page_structure control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"what does it say"},"out":"list_capabilities web_search get_system_info"}
+{"in":{"usualBrowser":"obscura","browserNow":"jarvis","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"read this page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"open github.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view open_app control_app"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"what does the page say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"click the login button"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"summarize it"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"search for cats"},"out":"web_search deep_search"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"open example.com in my chrome"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"use obscura to read example.com"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view read_file write_file control_file"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"close the browser"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_browser get_system_info get_system_state"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"scroll down on the page"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view control_mouse"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"what is the weather"},"out":"get_weather"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"what does it say"},"out":"obscura_browse obscura_read obscura_tabs obscura_wait obscura_view"}
+{"in":{"usualBrowser":"obscura","browserNow":"obscura","said":"use your chrome to open example.com"},"out":"open_app control_app browser_navigate browser_state browser_read_page browser_page_structure get_system_info get_system_state"}
+{"in":{"browserWord":"my chrome"},"out":"everyday"}
+{"in":{"browserWord":"Mine"},"out":"everyday"}
+{"in":{"browserWord":"JARVIS's Chrome"},"out":"jarvis"}
+{"in":{"browserWord":"your"},"out":"jarvis"}
+{"in":{"browserWord":"obscura browser"},"out":"obscura"}
+{"in":{"browserWord":"firefox"},"out":null}
+{"in":{"browserWord":""},"out":null}
+{"in":{"browserWord":"jarvis’s"},"out":"jarvis"}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I am so sad today"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I am so sad today"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I'm not sad"},"out":null}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I had a really bad day"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I had a really bad day"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I'm bored"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I am driving"},"out":{"kinds":["driving"],"guidance":"they are driving: easy to follow by ear, simple and clear, nothing that needs close attention","said":"I am driving"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I feel great"},"out":{"kinds":["happy"],"guidance":"they are in a good mood: make it upbeat and fun","said":"I feel great"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I don't feel tired"},"out":null}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"cheer me up"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"cheer me up"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"it is for my kids"},"out":{"kinds":["children"],"guidance":"it is for children: simple words, kind characters, nothing frightening","said":"it is for my kids"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I'm stressed and tired"},"out":{"kinds":["stressed"],"guidance":"they seem stressed: make it calm and reassuring, at a slow pace, with a peaceful ending","said":"I'm stressed and tired"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I said \"I am angry\" to him"},"out":{"kinds":["frustrated"],"guidance":"they seem frustrated: make it light and funny, without heavy conflict","said":"I said \"I am angry\" to him"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"I can't say I feel sad"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I can't say I feel sad"}}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"do not cheer me up"},"out":null}
+{"in":{"mood":"tell me a story","minutesAgo":5,"ownerSaid":"hello"},"out":null}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I am so sad today"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I'm not sad"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I had a really bad day"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I'm bored"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I am driving"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I feel great"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I don't feel tired"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"cheer me up"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"it is for my kids"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I'm stressed and tired"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I said \"I am angry\" to him"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"I can't say I feel sad"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"do not cheer me up"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"I'm bored, tell me a joke","minutesAgo":5,"ownerSaid":"hello"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored, tell me a joke"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I am so sad today"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I'm not sad"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I had a really bad day"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I'm bored"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I am driving"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I feel great"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I don't feel tired"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"cheer me up"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"it is for my kids"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I'm stressed and tired"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I said \"I am angry\" to him"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"I can't say I feel sad"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"do not cheer me up"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"tell me a bedtime story","minutesAgo":5,"ownerSaid":"hello"},"out":{"kinds":["sleep"],"guidance":"it is for sleep: make it soothing, quiet and slow, with no cliffhanger or excitement at the end","said":"tell me a bedtime story"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I am so sad today"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I am so sad today"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I'm not sad"},"out":null}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I had a really bad day"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I had a really bad day"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I'm bored"},"out":{"kinds":["bored"],"guidance":"they are bored: make it lively and surprising, with a twist","said":"I'm bored"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I am driving"},"out":{"kinds":["driving"],"guidance":"they are driving: easy to follow by ear, simple and clear, nothing that needs close attention","said":"I am driving"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I feel great"},"out":{"kinds":["happy"],"guidance":"they are in a good mood: make it upbeat and fun","said":"I feel great"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I don't feel tired"},"out":null}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"cheer me up"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"cheer me up"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"it is for my kids"},"out":{"kinds":["children"],"guidance":"it is for children: simple words, kind characters, nothing frightening","said":"it is for my kids"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I'm stressed and tired"},"out":{"kinds":["stressed"],"guidance":"they seem stressed: make it calm and reassuring, at a slow pace, with a peaceful ending","said":"I'm stressed and tired"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I said \"I am angry\" to him"},"out":{"kinds":["frustrated"],"guidance":"they seem frustrated: make it light and funny, without heavy conflict","said":"I said \"I am angry\" to him"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"I can't say I feel sad"},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I can't say I feel sad"}}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"do not cheer me up"},"out":null}
+{"in":{"mood":"write a poem about driving lessons","minutesAgo":5,"ownerSaid":"hello"},"out":null}
+{"in":{"mood":"tell me a story","talk":"sad 19 minutes ago, then JARVIS \"I am bored\", then \"open chrome\""},"out":{"kinds":["low"],"guidance":"they seem low: make it gentle and warm, with a hopeful, comforting ending, and nothing that deepens the sadness","said":"I am so sad"}}
+{"in":{"mood":"tell me a story","talk":"sad 21 minutes ago"},"out":null}
+{"in":{"mood":"I am so happy word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 word30 word31 word32 word33 word34 word35 word36 word37 word38 word39"},"out":{"kinds":["happy"],"guidance":"they are in a good mood: make it upbeat and fun","said":"I am so happy word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15 word16 word17 word18 word19 word20 word21 wo"}}
+{"in":{"faceKnownAndNoModel":"who am I"},"out":{"tool":"owner_face","args":{}}}
+{"in":{"faceKnownAndNoModel":"do you know me?"},"out":{"tool":"owner_face","args":{}}}
+{"in":{"faceKnownAndNoModel":"who is in front of the camera"},"out":{"tool":"owner_face","args":{}}}
+{"in":{"faceKnownAndNoModel":"who are you"},"out":null}
+{"in":{"schedule":"every 2 hours","zone":"Asia/Karachi"},"out":{"type":"interval","everyMs":7200000}}
+{"in":{"schedule":"every 15 minutes","zone":"Asia/Karachi"},"out":{"type":"interval","everyMs":900000}}
+{"in":{"schedule":"every 3 days","zone":"Asia/Karachi"},"out":{"type":"interval","everyMs":259200000}}
+{"in":{"schedule":"hourly","zone":"Asia/Karachi"},"out":{"type":"interval","everyMs":3600000}}
+{"in":{"schedule":"Every Hour","zone":"Asia/Karachi"},"out":{"type":"interval","everyMs":3600000}}
+{"in":{"schedule":"daily at 9","zone":"Asia/Karachi"},"out":{"type":"daily","time":"09.00","timezone":"Asia/Karachi"}}
+{"in":{"schedule":"daily at 9pm","zone":"Asia/Karachi"},"out":{"type":"daily","time":"21.00","timezone":"Asia/Karachi"}}
+{"in":{"schedule":"daily 12am","zone":"Asia/Karachi"},"out":{"type":"daily","time":"00.00","timezone":"Asia/Karachi"}}
+{"in":{"schedule":"every day at 12:30 pm","zone":"Asia/Karachi"},"out":{"type":"daily","time":"12.30","timezone":"Asia/Karachi"}}
+{"in":{"schedule":"daily at 25","zone":"Asia/Karachi"},"out":"\"daily at 25\" has no valid time of day"}
+{"in":{"schedule":"daily at 13pm","zone":"Asia/Karachi"},"out":"\"daily at 13pm\" has no valid time of day"}
+{"in":{"schedule":"weekdays at 8am","zone":"Asia/Karachi"},"out":{"type":"daily","time":"08.00","timezone":"Asia/Karachi","weekdays":[1,2,3,4,5]}}
+{"in":{"schedule":"every weekday at 07:45","zone":"Asia/Karachi"},"out":{"type":"daily","time":"07.45","timezone":"Asia/Karachi","weekdays":[1,2,3,4,5]}}
+{"in":{"schedule":"on weekdays 18:00","zone":"Asia/Karachi"},"out":{"type":"daily","time":"18.00","timezone":"Asia/Karachi","weekdays":[1,2,3,4,5]}}
+{"in":{"schedule":"every monday at 18:00","zone":"Asia/Karachi"},"out":{"type":"daily","time":"18.00","timezone":"Asia/Karachi","weekdays":[1]}}
+{"in":{"schedule":"mondays and fridays at 9","zone":"Asia/Karachi"},"out":{"type":"daily","time":"09.00","timezone":"Asia/Karachi","weekdays":[1,5]}}
+{"in":{"schedule":"every monday, wednesday and friday at 6:15 am","zone":"Asia/Karachi"},"out":{"type":"daily","time":"06.15","timezone":"Asia/Karachi","weekdays":[1,3,5]}}
+{"in":{"schedule":"on sunday 10","zone":"Asia/Karachi"},"out":{"type":"daily","time":"10.00","timezone":"Asia/Karachi","weekdays":[0]}}
+{"in":{"schedule":"every funday at 9","zone":"Asia/Karachi"},"out":"\"every funday at 9\" is not a schedule I can read (try \"every 2 hours\", \"daily at 9\", \"weekdays at 8am\", \"every monday at <time>\", \"in 30 minutes\")"}
+{"in":{"schedule":"once at 2027-01-05T09:00","zone":"Asia/Karachi"},"out":{"type":"once","at":1799139600000}}
+{"in":{"schedule":"2027-01-05 09:00","zone":"Asia/Karachi"},"out":{"type":"once","at":1799139600000}}
+{"in":{"schedule":"2027-01-05T09:00:30z","zone":"Asia/Karachi"},"out":{"type":"once","at":1799139630000}}
+{"in":{"schedule":"at 2027-01-05T09:00+05:00","zone":"Asia/Karachi"},"out":{"type":"once","at":1799121600000}}
+{"in":{"schedule":"2027-01-05T09:00-03:30","zone":"Asia/Karachi"},"out":{"type":"once","at":1799152200000}}
+{"in":{"schedule":"2027-01-05T09:00+0530","zone":"Asia/Karachi"},"out":{"type":"once","at":1799119800000}}
+{"in":{"schedule":"2027-01-05T24:00","zone":"Asia/Karachi"},"out":{"type":"once","at":1799193600000}}
+{"in":{"schedule":"2027-01-05T25:00","zone":"Asia/Karachi"},"out":"\"2027-01-05T25:00\" is not a date I can read"}
+{"in":{"schedule":"2027-02-30T09:00","zone":"Asia/Karachi"},"out":{"type":"once","at":1803978000000}}
+{"in":{"schedule":"2027-13-01T09:00","zone":"Asia/Karachi"},"out":"\"2027-13-01T09:00\" is not a date I can read"}
+{"in":{"schedule":"in 30 minutes","zone":"Asia/Karachi"},"out":{"type":"once","minutesFromNow":30}}
+{"in":{"schedule":"in 2 hours","zone":"Asia/Karachi"},"out":{"type":"once","minutesFromNow":120}}
+{"in":{"schedule":"in 1 day","zone":"Asia/Karachi"},"out":{"type":"once","minutesFromNow":1440}}
+{"in":{"schedule":"in an hour","zone":"Asia/Karachi"},"out":"\"in an hour\" is not a schedule I can read (try \"every 2 hours\", \"daily at 9\", \"weekdays at 8am\", \"every monday at <time>\", \"in 30 minutes\")"}
+{"in":{"schedule":"soon","zone":"Asia/Karachi"},"out":"\"soon\" is not a schedule I can read (try \"every 2 hours\", \"daily at 9\", \"weekdays at 8am\", \"every monday at <time>\", \"in 30 minutes\")"}
+{"in":{"schedule":"","zone":"Asia/Karachi"},"out":"\"\" is not a schedule I can read (try \"every 2 hours\", \"daily at 9\", \"weekdays at 8am\", \"every monday at <time>\", \"in 30 minutes\")"}
+{"in":{"schedule":"every 0 minutes","zone":"Asia/Karachi"},"out":{"type":"interval","everyMs":0}}
+{"in":{"schedule":"  Daily   at   9 ","zone":"Asia/Karachi"},"out":{"type":"daily","time":"09.00","timezone":"Asia/Karachi"}}
+{"in":{"route":"show me trending videos on youtube in the background"},"out":null}
+{"in":{"route":"show me trending videos on youtube"},"out":{"type":"youtube_trending","target":"{\"type\":\"youtube_trending\"}","reply":""}}
+{"in":{"route":"search youtube for cats and play the best one"},"out":{"type":"youtube_search","target":"{\"type\":\"youtube_search\",\"query\":\"cats\",\"open\":\"best\"}","reply":""}}
+{"in":{"route":"search youtube for cats and play the first video"},"out":{"type":"youtube_search","target":"{\"type\":\"youtube_search\",\"query\":\"cats\",\"open\":\"first\"}","reply":""}}
+{"in":{"route":"what is trending in music while i work"},"out":{"type":"delegate","target":"what is trending in music","specialist":"research_agent","reply":""}}
+{"in":{"selfHeal":"self-heal close iss-0123456789ab iss-0123456789ab"},"out":{"kind":"close","ids":["iss-0123456789ab"]}}
+{"in":{"selfHeal":"self-heal close iss-0123456789ab nonsense"},"out":{"kind":"help","unknown":"close iss-0123456789ab nonsense"}}
+{"in":{"selfHeal":"self-heal issue iss-0123456789ab"},"out":{"kind":"issues","id":"iss-0123456789ab"}}
+{"in":{"selfHeal":"self-heal issue 7"},"out":{"kind":"help","unknown":"issue 7"}}
+{"in":{"fullControl":"enable full contrl mode"},"out":true}
+{"in":{"fullControl":"enable full kontroll mode"},"out":true}
+{"in":{"fullControl":"enable full contaner mode"},"out":false}
+{"in":{"fullControl":"enable full consol mode"},"out":true}
+{"in":{"fullControl":"enable full contrast"},"out":false}
+{"in":{"fullControl":"enable full controls now"},"out":false}
+{"in":{"fullControl":"turn on full control"},"out":true}
+{"in":{"reply":"No tab is open, so nothing was closed."},"out":{"closed":false,"opened":false,"done":false}}
+{"in":{"reply":"I have not closed the tab."},"out":{"closed":false,"opened":false,"done":false}}
+{"in":{"reply":"The tab is closed."},"out":{"closed":true,"opened":false,"done":false}}
+{"in":{"reply":"I couldn't close it."},"out":{"closed":false,"opened":false,"done":false}}
+{"in":{"reply":"No problem, sir, I closed it."},"out":{"closed":true,"opened":false,"done":true}}
+{"in":{"reply":"Tell me the name and I'll close it."},"out":{"closed":false,"opened":false,"done":false}}
+{"in":{"reply":"I'll close it once you confirm."},"out":{"closed":false,"opened":false,"done":false}}
+{"in":{"reply":"Closing it now."},"out":{"closed":true,"opened":false,"done":false}}
+{"in":{"reply":"It is now open."},"out":{"closed":false,"opened":true,"done":false}}
+{"in":{"reply":"I closed one, but the other is not closed."},"out":{"closed":true,"opened":false,"done":true}}
+{"in":{"heard":"open","thenHeard":"chrome"},"out":{"joined":"open chrome","gathered":"open chrome","cleaned":"chrome"}}
+{"in":{"heard":"open","thenHeard":"close notepad"},"out":{"joined":"close notepad","gathered":"open close notepad","cleaned":"close notepad"}}
+{"in":{"heard":"","thenHeard":"chrome"},"out":{"joined":"chrome","gathered":"chrome","cleaned":"chrome"}}
+{"in":{"heard":"open","thenHeard":""},"out":{"joined":"","gathered":"open","cleaned":""}}
+{"in":{"heard":"search","thenHeard":"for cats please"},"out":{"joined":"search for cats","gathered":"search for cats","cleaned":"for cats"}}
+{"in":{"heard":"open the","thenHeard":"you tube"},"out":{"joined":"open the youtube","gathered":"open the youtube","cleaned":"youtube"}}
+{"in":{"heard":"play","thenHeard":"a song for me"},"out":{"joined":"play a song","gathered":"play a song","cleaned":"a song"}}
+{"in":{"heard":"close","thenHeard":"the note pad"},"out":{"joined":"close the notepad","gathered":"close the notepad","cleaned":"the notepad"}}
+{"in":{"heard":"go to","thenHeard":"git hub"},"out":{"joined":"go to github","gathered":"go to github","cleaned":"github"}}
+{"in":{"heard":"open","thenHeard":"one two three four five six seven eight nine ten eleven twelve thirteen"},"out":{"joined":"open one two three four five six seven eight nine ten eleven twelve thirteen","gathered":"open one two three four five six seven eight nine ten eleven","cleaned":"one two three four five six seven eight nine ten eleven twelve thirteen"}}
+{"in":{"preference":"Remember this preference: I like Tea."},"out":"I like Tea."}
+{"in":{"preference":"remember my preference that I like Tea"},"out":"I like Tea"}
+{"in":{"preference":"remember the preference is dark Mode"},"out":"dark Mode"}
+{"in":{"preference":"Remember this preference"},"out":""}
+{"in":{"preference":"remember that I like tea"},"out":""}

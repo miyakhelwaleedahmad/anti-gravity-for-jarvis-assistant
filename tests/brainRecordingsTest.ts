@@ -27,6 +27,7 @@ await new SkillLoader(path.join(FOLDER, '..', '..', 'skills')).loadSkills();
 process.chdir(work); // a path without a folder is read from here
 const { settings } = await import('./record/settings.js');
 const { words } = await import('./record/words.js');
+const { moments } = await import('./record/moments.js');
 const guard = await import('./record/guard.js');
 const asks = await import('./record/approvals.js');
 const { plans, replies, tools } = await import('./record/plans.js');
@@ -37,7 +38,7 @@ const { doing, git, notesOfAgents } = await import('./record/doing.js');
 const { requests } = await import('./record/requests.js');
 const recordings: Recording[] = [
   patterns(builtRules), settings(),
-  words(work),
+  words(work), moments(work),
   guard.commands(work), guard.addresses(work), guard.labels(), guard.paths(work), guard.risk(work),
   asks.questions(), asks.answers(), asks.covered(), asks.secrets(), asks.remote(),
   models(work), tools(work), plans(work), replies(work),
