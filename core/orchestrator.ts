@@ -64,7 +64,7 @@ import { plannerIntelligence } from './plannerIntelligence.js';
 import { taskGraphEngine as _tge } from './taskGraphEngine.js';
 import { LOW_RISK_TOOLS, SIMPLE_REPLY_TOOLS } from './toolNameLists.js';
 import { openAppWindowNotice } from './browserChoice.js';
-import { offlinePlan } from './offlinePlan.js';
+import { cameraPlan, offlinePlan } from './offlinePlan.js';
 import { redact } from '../security/redactor.js';
 import { CONSOLE_NOTE, SPOKEN_MAX_SENTENCES, SpokenStream, stripInternalMarkup, stripMarkdown } from './spokenText.js';
 import { NO_ACTION_NOTE, TERMINAL_COMMAND_REPLY, checkReply, claimsAction, claimsCompletion, evidenceNote, gatherEvidence, honestSummary, isTerminalCommand, noActionReply, requestedAction, stepActed, streamable } from './actionHonesty.js';
@@ -1284,6 +1284,15 @@ export class JarvisOrchestrator {
   }
 
   private async planPhase(input: string): Promise<TaskGraph | null> {
+    // The owner's own words for the camera need no model: one answered "do you know me" from memory (owner's PC, 2026-12-28).
+    const camera = cameraPlan(input);
+    if (camera) {
+      console.log(`[Orchestrator] 🧠 PLANNING — ${camera.tool}, without a model.`);
+      const graph = new TaskGraphBuilder(input);
+      graph.addTask({ ...camera, description: 'The camera, asked for by the owner' });
+      this.planState().outcome = 'graph';
+      return graph.build();
+    }
     console.log('[Orchestrator] 🧠 PLANNING — calling LLM...');
     this.planState().outcome = 'interrupted';
     const planPrepStart = performance.now();

@@ -10,6 +10,8 @@
  *   4. only the owner's own words; the switch; an old camera program
  *   5. it is never an approval: nothing in security/ asks for it
  *   6. without an AI model, through the real orchestrator
+ *   7. with one that would rather talk: the camera is used all the same (owner's PC,
+ *      2026-12-28: "do you know me" was answered from memory, without a look)
  * The program itself is a stand-in; it has its own tests in interface/camera.
  */
 
@@ -180,6 +182,7 @@ console.log('\n--- 5. Never an approval ---');
 console.log('\n--- 6. No AI model ---');
 for (const s of ['learn my face', 'do you recognise me', 'forget my face']) ok(`"${s}"`, JSON.stringify(await offlinePlan(s)) === '{"tool":"owner_face","args":{}}');
 ok('not more than was asked', await offlinePlan('forget my face and shut down the pc') === undefined);
+ok('not again for a plan that is made anew', await offlinePlan('learn my face\n\n[SYSTEM NOTE: owner_face failed]') === undefined);
 {
   const { modelRouter } = await import('../bridge/modelRouter.js');
   const { orchestrator } = await import('../core/orchestrator.js');
@@ -199,6 +202,26 @@ ok('not more than was asked', await offlinePlan('forget my face and shut down th
     console.log = console.error = console.warn = () => {};
     try { await orchestrator.process(say, 'cli'); } finally { console.log = log; console.error = err; console.warn = warn; }
     ok(`"${say}", spoken: ${want}`, want.test(spoken.join(' ')) && words.length === 1, `${words}; ${JSON.stringify(spoken)}`);
+  }
+
+  console.log('\n--- 7. A model that would rather talk ---');
+  let asked = 0;
+  const talk = 'I know you, sir. Your favourite colour is green.';
+  modelRouter.chat = async () => { asked++; return { content: talk } as never; };
+  modelRouter.streamChat = async function* () { asked++; yield talk; } as never;
+  know(true);
+  for (const [say, says, want, word] of [
+    ['do you know me', who('yes'), /^It is you, sir\.$/, 'who'],
+    ['do you recognise me', who('no'), /^I see somebody I do not know, sir\.$/, 'who'],
+    ['Jarvis, take my picture', problem('not_saved'), /^I could not save the picture, sir\./, 'photo'],
+    ['what do you see', JSON.stringify({ answer: 'seen', dark: false, things: [] }), /^I see nothing I can name, sir\./, 'look'],
+    ['do you know my name', '', /favourite colour is green/, ''],
+  ] as const) {
+    spoken.length = 0; answer = says; words = []; asked = 0;
+    const log = console.log; const err = console.error; const warn = console.warn;
+    console.log = console.error = console.warn = () => {};
+    try { await orchestrator.process(say, 'cli'); } finally { console.log = log; console.error = err; console.warn = warn; }
+    ok(`"${say}": ${word ? 'the camera, and no model is asked' : 'the model, as before'}`, want.test(spoken.join(' ')) && words.join() === word && (asked === 0) === !!word, `${words}; ${asked} asked; ${JSON.stringify(spoken)}`);
   }
 }
 

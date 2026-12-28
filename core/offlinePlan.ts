@@ -27,6 +27,21 @@ const EARLIER_DAY = /\bwhat did (?:i|we) (?:ask|say|do|tell)\b.*?\b(today|yester
 const PLAIN_FACT = /^(?:please )?remember (?:that )?my (favou?rite [a-z ]{2,24}|name|birthday|age|university|home city|city) is ([\p{L}\p{N}][\p{L}\p{N} '-]{0,40})$/iu;
 const PLAIN_HOME = /^(?:please )?remember (?:that )?i live in ([\p{L}][\p{L} '-]{1,40})$/iu;
 
+/**
+ * The owner's own words for the camera: their face, a photo, one look. The
+ * orchestrator uses this also when a model answers. Offered the one tool for
+ * it, a model said "I know you, sir" and never looked (owner's PC, 2026-12-28).
+ */
+export function cameraPlan(input: string): { tool: string; args: Record<string, unknown> } | undefined {
+  // A plan made anew after a failure: not the same step once more.
+  if (input.includes('[SYSTEM NOTE:')) return undefined;
+  const asked = input.trim().replace(/[.!?]+$/, '').trim();
+  if (faceQuestion(asked)) return { tool: 'owner_face', args: {} };
+  if (/\b(?:and|then)\b/i.test(asked)) return undefined;
+  if (asksForPhoto(asked)) return { tool: 'take_photo', args: {} };
+  return asksToLook(asked) ? { tool: 'look_through_camera', args: {} } : undefined;
+}
+
 export async function offlinePlan(input: string): Promise<OfflinePlan | undefined> {
   const asked = input.trim().replace(/[.!?]+$/, '').trim();
   const clean = asked.toLowerCase().replace(/’/g, "'");
@@ -36,9 +51,8 @@ export async function offlinePlan(input: string): Promise<OfflinePlan | undefine
   if (home) return { tool: 'save_relation', args: { entity1: 'User', relation: 'LIVES_IN', entity2: home[1]!.trim() } };
   const app = oneAppAction(asked);
   if (app) return { tool: 'control_app', args: app };
-  if (faceQuestion(asked)) return { tool: 'owner_face', args: {} };
-  if (asksForPhoto(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'take_photo', args: {} };
-  if (asksToLook(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'look_through_camera', args: {} };
+  const camera = cameraPlan(input);
+  if (camera) return camera;
   // "Do not", "write", "forget": a change needs the words understood, not only found.
   if (IMPROVE_WORDS.test(clean) && !/\bwrite\b/.test(clean)) return { tool: 'improvements', args: { action: 'list' } };
   if (QUIET_WORDS.test(clean.replace(/'/g, ' '))) {

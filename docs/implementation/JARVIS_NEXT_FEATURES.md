@@ -42,9 +42,10 @@ that tests the camera is built (PR 129), not yet run on the owner's PC.
 
 The owner's decision (2026-12-28): when the camera work is finished, JARVIS's
 brain moves from TypeScript and Python to Rust, in phases. The mission, its
-rules and its gates are in [JARVIS_RUST_BRAIN.md](JARVIS_RUST_BRAIN.md). Whether
-the gaps and features below wait for it is the owner's to say in its phase 0;
-proposed is that they do, so that nothing is built twice.
+rules and its gates are in [JARVIS_RUST_BRAIN.md](JARVIS_RUST_BRAIN.md). The
+gaps and features below wait for it, so that nothing is built twice. **The
+phone (feature 3) comes directly after it** (owner, 2026-12-28: first the
+brain, then the phone).
 
 ## Then: the gaps found on the way
 
@@ -66,6 +67,21 @@ proposed is that they do, so that nothing is built twice.
 | 6 | Long missions | "Research this and make me a report by tonight": work, check, report | open |
 | 7 | Home control | Lights, fan and TV by voice, with smart plugs | open |
 | 8 | Knowing who speaks | The owner's voice is obeyed; care with other people | open |
+| 9 | Plugins, as in Claude (owner, 2026-12-28): Gmail, Notion and more, added by the owner | A Plugins screen in the JARVIS window: click Connect beside Notion, or say "add Notion"; sign in once, then say "put this in my Notion" | open; proposed directly after the phone, before feature 2, which then uses it |
+
+### Plugins (feature 9)
+
+The open standard behind Claude's connectors is MCP. JARVIS already speaks it
+with the Obscura browser, on this PC only (`control/obscura/`). Looked up
+2026-12-28, in search results only: there is an official Rust package for it
+(`rmcp`, with sign-in), Notion runs its own server, and Google runs one for
+Gmail, Calendar, Drive and others, which needs a free or paid Google Cloud
+project to be set up first. So it belongs in the Rust brain, after it is done.
+
+- **They are added in the JARVIS window and by voice** (owner, 2026-12-28). In the window: a Plugins screen with a list to choose from, a Connect button, a switch for on and off, Remove, and what each one may do (read, send, change, delete). By voice: "add Notion", "turn Gmail off", "remove Notion", "which plugins do I have". Adding and removing ask for a yes, and only the owner's own words count: no model, no agent and no web page can add one. Both ways use the same list.
+- Signing in happens in the browser. JARVIS never sees a password, and the key it gets is locked with the Windows account.
+- Every tool of a plugin goes through the same registry, risk levels and approvals. Reading may be allowed once; sending, changing and deleting ask each time.
+- What a mail or a page says is data, never an order.
 
 ### Camera eyes, step by step
 
