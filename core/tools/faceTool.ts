@@ -18,6 +18,23 @@ import type { AgentTool } from '../toolRegistryV2.js';
 import { getRequestSource, getRequestText } from '../traceContext.js';
 import { askCamera, noCameraNow, ownerAsked, TOO_DARK } from './cameraTool.js';
 
+/**
+ * Said as the camera goes on. Without it nothing was heard after the yes: the
+ * owner said "approve Jarvis" again, and that stopped the learning (owner's PC,
+ * 2026-12-28). Tests put a stand-in here.
+ */
+export const faceCue = {
+  /** The voice needs about this long to begin. */
+  waitMs: 3_000,
+  async say(text: string): Promise<void> {
+    console.log(`[Face] ${text}`);
+    try {
+      (await import('../../bridge/nodeBridge.js')).nodeBridge.speakToClients(text, { allowRepeat: true });
+    } catch { /* no bridge: the line above is there to read */ }
+  },
+};
+const LOOK_NOW = 'Look at the camera now, sir, and turn your head slowly to both sides until I speak again.';
+
 /** How long the owner has to say yes; no answer is a no. */
 const ANSWER_SECONDS = 25;
 
@@ -89,7 +106,7 @@ export const faceTool: AgentTool = {
   riskLevel: 'low',
   // Its question to the owner does not count against its time.
   asksOwner: true,
-  timeNeededMs: () => 45_000,
+  timeNeededMs: () => 50_000,
   // Asked once: a second try is the owner's to ask for.
   retryPolicy: { maxRetries: 0 },
   inputSchema: {},
@@ -108,7 +125,11 @@ export const faceTool: AgentTool = {
     const say = (message: string, more: Record<string, unknown> = {}) => JSON.stringify({ success: true, message, ...more });
     const reason = noCameraNow(want !== 'forget');
     if (reason) return say(reason);
-    if (want === 'learn' && !(await ownerAllows())) return say('Then I do not learn your face, sir.');
+    if (want === 'learn') {
+      if (!(await ownerAllows())) return say('Then I do not learn your face, sir.');
+      await faceCue.say(LOOK_NOW);
+      await new Promise((r) => { setTimeout(r, faceCue.waitMs); });
+    }
     const got = await askCamera<Done>(want, readAnswer, signal);
     if ('problem' in got) return got.broken ? no(got.problem) : say(got.problem);
     return say(got.message, { did: want, ...got.more });

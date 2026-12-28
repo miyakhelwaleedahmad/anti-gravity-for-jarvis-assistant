@@ -34,6 +34,7 @@ const { faceQuestion, ownerFace } = await import('../core/faceWords.js');
 const { asksToLook } = await import('../core/cameraWords.js');
 const { offlinePlan } = await import('../core/offlinePlan.js');
 const { cameraProgram } = await import('../core/tools/cameraTool.js');
+const { faceCue } = await import('../core/tools/faceTool.js');
 const { approvalGate } = await import('../security/approvalGate.js');
 const { beginTrace, endTrace } = await import('../core/traceContext.js');
 const { installFakeTts } = await import('./fakeTts.js');
@@ -54,6 +55,10 @@ const questions: Array<Record<string, unknown>> = [];
 let yes = true;
 (approvalGate as unknown as Record<string, unknown>)['requestApproval'] = async (r: Record<string, unknown>) => { questions.push(r); return yes; };
 let words: string[] = [];
+/** What was said, and whether the camera was still off then. */
+const cues: Array<{ text: string; before: boolean }> = [];
+faceCue.waitMs = 0;
+faceCue.say = async (text) => { cues.push({ text, before: words.length === 0 }); };
 let answer = '';
 let result: Record<string, unknown> = {};
 cameraProgram.find = () => 'C:\\jarvis-camera.exe';
@@ -69,7 +74,7 @@ const forgotten = (had = true) => JSON.stringify({ answer: 'forgotten', had });
 const who = (owner: string, faces = 1, like = 0.71234, dark = false) => JSON.stringify({ answer: 'who', dark, faces, owner, like });
 const problem = (kind: string) => JSON.stringify({ answer: 'problem', kind, why: 'the program\'s own words' });
 const ask = async (request: string, says: string) => {
-  words = []; questions.length = 0; answer = says;
+  words = []; questions.length = 0; cues.length = 0; answer = says;
   beginTrace('voice', request);
   try {
     const r = await toolRegistryV2.execute('owner_face', {});
@@ -102,11 +107,12 @@ ok('a look stays a look', asksToLook('who is in front of the camera') && selectP
 console.log('\n--- 2. Learning needs a yes ---');
 yes = false;
 let r = await ask('learn my face', learned());
-ok('after a no the camera stays off', r.success && r.said === 'Then I do not learn your face, sir.' && !words.length && !ownerFace.known(), r.said);
+ok('after a no the camera stays off and nobody is told to look', !cues.length && r.success && r.said === 'Then I do not learn your face, sir.' && !words.length && !ownerFace.known(), r.said);
 yes = true;
 process.env['JARVIS_LEVEL2_POLICY'] = 'trust';
 r = await ask('learn my face', learned());
 const q = questions[0]!;
+ok('after the yes JARVIS says to look, before the camera goes on', cues.length === 1 && cues[0]!.before && /^Look at the camera now, sir/.test(cues[0]!.text), JSON.stringify(cues));
 ok('asked once, also with "trust"', questions.length === 1 && words.join() === 'learn');
 ok('the question is a real one', q['risk'] === 2 && q['tool'] === 'owner_face', JSON.stringify(q['action']));
 ok('… and says it all: camera, numbers, no picture', /^The camera is on for about ten seconds.*I keep numbers and no picture\.$/.test(String(q['expectedEffect'])) && q['target'] === 'this PC only', String(q['expectedEffect']));
@@ -115,7 +121,7 @@ ok('learned', r.success && ownerFace.known() && /^I know your face now, sir\. .*
 r = await ask('learn my face again', learned(true));
 ok('a new one replaces the old one, and that is asked', /in place of the face I know now/.test(String(questions[0]?.['target'])) && /^I know your face anew, sir\./.test(r.said), r.said);
 r = await ask('do you recognise me', who('yes'));
-ok('no question for a look at the face', !questions.length && words.join() === 'who');
+ok('no question and no word before a look at the face', !questions.length && !cues.length && words.join() === 'who');
 r = await ask('forget my face', forgotten());
 ok('forgotten at once', !questions.length && words.join() === 'forget' && r.said === 'I forgot your face, sir. What I had kept is deleted.' && !ownerFace.known(), r.said);
 r = await ask('forget my face', forgotten(false));

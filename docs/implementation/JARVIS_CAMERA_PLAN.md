@@ -67,7 +67,7 @@ exists.
 | 5.3 | The live view in the window, in the film look | built (`2026-12-28_camera-live`), not tried on the owner's PC yet |
 | - | "Take my picture": one photo that is kept (owner, 2026-12-28) | built (`2026-12-28_take-my-picture`), not tried on the owner's PC yet |
 | 5.4 | "Where is my bottle?" | built with 5.2, for one look; in the live view a ring shows the thing that is clicked |
-| 5.5 | The owner's face: "learn my face", "do you recognise me?", "forget my face", and "you" in the live view | built (`2026-12-28_owner-face`; approved by the owner, 2026-12-28), not tried on the owner's PC yet |
+| 5.5 | The owner's face: "learn my face", "do you recognise me?", "forget my face", and "you" in the live view | built (`2026-12-28_owner-face`; approved by the owner, 2026-12-28). First try on the PC (2026-12-28): asked and approved, then stopped by a second "approve"; corrected in `2026-12-28_face-cue` |
 
 ## The owner's face (step 5.5)
 
