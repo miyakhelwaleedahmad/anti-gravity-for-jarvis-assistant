@@ -8,7 +8,7 @@
 import { execFile, spawn as startProcess } from 'child_process';
 import { getWindowsState, openAppsOrWhy, type WindowsStateResult } from '../perception/windowsState.js';
 import { runAutomateScript } from './helper.js';
-import { browserCloseRefusal, browserPageRefusal, hasHandle, matchAppWindows, oneWindowOrAsk, planAppClose, programFor, programKey } from './appMatch.js';
+import { browserCloseRefusal, browserPageRefusal, hasHandle, isNotificationPanel, matchAppWindows, oneWindowOrAsk, panelInFront, planAppClose, programFor, programKey } from './appMatch.js';
 import { currentApproval, withoutApproval } from '../security/approvalScope.js';
 import { permissionSession } from './permissionSession.js';
 import { approvalGate } from '../security/approvalGate.js';
@@ -36,7 +36,6 @@ const APP_ALIASES: Record<string, string> = {
   'camera': 'microsoft.windows.camera:',
   'webcam': 'microsoft.windows.camera:',
   'webcam camera': 'microsoft.windows.camera:',
-  'notifications': 'ms-settings:notifications',
   'notification settings': 'ms-settings:notifications',
 };
 
@@ -89,6 +88,11 @@ export class AppController {
     if (rule.rule === 'ask' && !(await this.deps.approve('Open App', `Open app: ${target}`))) {
       throw new Error(`Open cancelled: opening "${target}" was not approved.`);
     }
+    if (isNotificationPanel(target)) {
+      if (panelInFront((await this.deps.windows()).activeWindow)) return 'The notifications are already open on the right of the screen.';
+      await this.pressPanelKey();
+      return 'I opened the notifications on the right of the screen.';
+    }
     const resolved = rule.rule === 'open' ? rule.open : this.resolveTarget(target);
     const isUrl = /^https?:\/\//i.test(resolved) || /^www\./i.test(resolved);
     const finalTarget = isUrl && !resolved.startsWith('http') ? `https://${resolved}` : resolved;
@@ -138,10 +142,24 @@ export class AppController {
     });
   }
 
+  /** Windows+A opens the notifications, and closes them when they are open: look first. */
+  private async pressPanelKey(): Promise<void> {
+    await this.deps.automate(['-Action', 'press-key', '-Key', 'a', '-Modifiers', 'win']);
+  }
+
   public async closeApp(target: string): Promise<string> {
     // Level 2 required to close apps
     if (!permissionSession.checkPermission(2, `Close app ${target}`)) {
       throw new Error('Permission Level 2 required to close apps.');
+    }
+
+    if (isNotificationPanel(target)) {
+      const state = await this.deps.windows();
+      // Not read is not "not open".
+      if (!state.activeWindow.title && state.unavailable) throw new Error(`The window in front could not be read: ${state.unavailable}`);
+      if (!panelInFront(state.activeWindow)) return 'The notifications are not open.';
+      await this.pressPanelKey();
+      return 'I closed the notifications.';
     }
 
     const program = programFor(target);

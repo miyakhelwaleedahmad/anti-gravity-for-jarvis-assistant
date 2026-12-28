@@ -95,13 +95,20 @@ export function asksToLook(input: string): boolean {
   return LOOK_WORDS.test(clean) && !NOT_LOOK.test(clean);
 }
 
-/** The whole sentence, nothing before or after: the camera and the notification page have words that offered other tools. */
-const OPEN_ONE = /^(?:(?:hey |ok )?jarvis )?(?:please )?open (?:the |my )?(?:((?:web ?cam ?)?camera|web ?cam)(?: app)?|(notification settings)|notifications?)(?: please)?$/;
+/** The whole sentence, nothing before or after: the camera and the notifications have words that offered other tools. */
+const POLITE = '(?:(?:hey |ok )?jarvis )?(?:please )?';
+const PANEL = '(?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))(?: please)?';
+const OPEN_ONE = new RegExp(`^${POLITE}open (?:the |my )?(?:((?:web ?cam ?)?camera|web ?cam)(?: app)?|notification settings)(?: please)?$`);
+const OPEN_PANEL = new RegExp(`^${POLITE}(?:open|show(?: me)?|maximi[sz]e) ${PANEL}$`);
+const CLOSE_PANEL = new RegExp(`^${POLITE}close ${PANEL}$`);
 
-/** "Open my webcam": what control_app opens, when that is all the owner asks for. Other apps have their own ways. */
-export function opensOneThing(input: string): 'camera' | 'notifications' | 'notification settings' | undefined {
-  const m = OPEN_ONE.exec(normalizeVoiceInput(input).toLowerCase().replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim());
-  return !m ? undefined : m[1] ? 'camera' : m[2] ? 'notification settings' : 'notifications';
+/** "Open my webcam", "close the notifications": the control_app call, when that is all the owner asks for. Other apps have their own ways. */
+export function oneAppAction(input: string): { action: 'open' | 'close'; target: 'camera' | 'notifications' | 'notification settings' } | undefined {
+  const clean = normalizeVoiceInput(input).toLowerCase().replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (OPEN_PANEL.test(clean)) return { action: 'open', target: 'notifications' };
+  if (CLOSE_PANEL.test(clean)) return { action: 'close', target: 'notifications' };
+  const m = OPEN_ONE.exec(clean);
+  return m ? { action: 'open', target: m[1] ? 'camera' : 'notification settings' } : undefined;
 }
 
 const BROWSER_CONTEXT = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\b/;
@@ -231,7 +238,7 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   };
 
   // Offered the list of cameras as well, the model listed them and opened nothing (owner's PC, 2026-12-27).
-  if (!part && opensOneThing(input)) {
+  if (!part && oneAppAction(input)) {
     addIfRegistered('control_app');
     if (requested.size) return [...requested];
   }

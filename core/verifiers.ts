@@ -11,7 +11,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { appWindowMatcher, appWindowsLeft } from '../control/appMatch.js';
+import { appWindowMatcher, appWindowsLeft, isNotificationPanel, panelInFront } from '../control/appMatch.js';
 
 // How an app's window is recognised by title or program (control/appMatch.ts).
 export { appWindowMatcher };
@@ -254,6 +254,8 @@ function messageOf(output: string): string {
 export const windowChecks = {
   onWindows: (): boolean => process.platform === 'win32',
   windowState: async (hwnd: string) => (await import('../perception/windowsProbe.js')).windowState(hwnd),
+  /** The window in front; its title is empty when it could not be read. */
+  inFront: async () => (await (await import('../perception/windowsState.js')).getWindowsState({ waitMs: 1_000 })).activeWindow,
 };
 
 /**
@@ -358,6 +360,17 @@ const verifyControlApp: Verifier = async (args, output) => {
   if (!windowChecks.onWindows()) return unverifiable(ON_WINDOWS);
   const target = text(args, 'target');
   if (!target) return unverifiable('no app was named');
+  // Never "failed" for the panel: the step would be tried again, and the same keys close it.
+  if (isNotificationPanel(target) && (action === 'open' || action === 'close')) {
+    let title = '';
+    const seen = await keepLooking(async () => {
+      const active = await windowChecks.inFront();
+      title = active.title;
+      return action === 'open' ? panelInFront(active) : !!title && !panelInFront(active);
+    }, 3_000);
+    if (seen) return verified(action === 'open' ? 'the notifications are open on the right of the screen' : 'the notifications are closed');
+    return unverifiable(title ? `the window in front is "${title.slice(0, 60)}"` : 'which window is in front could not be read');
+  }
   if (action === 'open' || action === 'restart') {
     return (await appState(target, true, APP_OPEN_WAIT_MS)) ? verified(`${target} is running`) : failed(`${target} is not running`);
   }

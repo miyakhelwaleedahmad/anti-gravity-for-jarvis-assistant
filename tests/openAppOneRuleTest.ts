@@ -102,14 +102,14 @@ answer = true;
 r = await call('paint');
 ok('paint: the owner says yes, it starts, and is asked about once', r.success && asked.length === 1 && started.join() === 'paint', `${r.output} asked=${asked.length} started=${started}`);
 // Owner's PC, 2026-12-26 and 27: Windows was given "camera" and "notifications", which name no program, and nothing opened.
-for (const [target, uri] of [['camera', 'microsoft.windows.camera:'], ['webcam', 'microsoft.windows.camera:'], ['webcam camera', 'microsoft.windows.camera:'], ['Notifications', 'ms-settings:notifications'], ['notification settings', 'ms-settings:notifications']] as const) {
+for (const [target, uri] of [['camera', 'microsoft.windows.camera:'], ['webcam', 'microsoft.windows.camera:'], ['webcam camera', 'microsoft.windows.camera:'], ['notification settings', 'ms-settings:notifications']] as const) {
   r = await call(target);
   ok(`"${target}": asked as before, and Windows gets a name it knows`, r.success && asked.length === 1 && started.join() === uri, `${r.output} asked=${asked.length} started=${started}`);
 }
 // Owner's PC, 2026-12-27 20:20: the model answered this time, was offered the list of cameras too, and only listed them.
 {
   const { selectPlanningToolNames } = await import('../core/planningToolSelection.js');
-  for (const q of ['open my webcam camera', 'open camera', 'Jarvis, please open the camera', 'open notifications']) ok(`"${q}": the model is offered the one tool that can open it`, selectPlanningToolNames(q).join() === 'control_app', selectPlanningToolNames(q).join());
+  for (const q of ['open my webcam camera', 'open camera', 'Jarvis, please open the camera', 'open notifications', 'show me my notifications', 'maximize the notification bar', 'close the notifications']) ok(`"${q}": the model is offered the one tool that can open it`, selectPlanningToolNames(q).join() === 'control_app', selectPlanningToolNames(q).join());
   for (const [q, tool] of [['open the camera and tell me the weather', 'get_weather'], ['which camera do I have', 'windows_overview'], ['open notepad', 'open_app']] as const) ok(`"${q}": offered ${tool} as before`, selectPlanningToolNames(q).includes(tool), selectPlanningToolNames(q).join());
 }
 r = await call('C:\\Users\\me\\Downloads\\setup.exe');
@@ -140,6 +140,34 @@ ok('…and opened after a yes', started.join() === 'powershell.exe', `${m} ${sta
 started.length = 0; windows = 0;
 m = await error(() => make().restartApp('C:\\x\\setup.exe'));
 ok('restart of a refused target closes nothing first', /safety policy/i.test(m) && windows === 0 && started.length === 0, `${m} windows=${windows}`);
+
+// Owner's PC, 2026-12-28: "open notification" opened a page of Settings; the owner meant the panel on the right.
+{
+  let title = 'Inbox - Google Chrome';
+  let unavailable: string | undefined;
+  const keys: string[] = [];
+  const panel = new AppController({
+    windows: async () => ({ activeWindow: { title, processName: 'x', pid: 1 }, openApps: [], ...(unavailable ? { unavailable } : {}) }) as any,
+    automate: async (args) => { keys.push(args.join(' ')); title = title === 'Action center' ? 'Inbox - Google Chrome' : 'Action center'; return ''; },
+    approve: async () => true,
+    spawn: fakeSpawn as any,
+  });
+  const WIN_A = '-Action press-key -Key a -Modifiers win';
+  permissionSession.activateFullControl();
+  started.length = 0;
+  m = await error(() => panel.openApp('Notifications'));
+  ok('notifications: Windows+A, and nothing is started', keys.join('|') === WIN_A && started.length === 0 && /on the right of the screen/.test(m), `${m} ${keys} ${started}`);
+  m = await error(() => panel.openApp('notification bar'));
+  ok('…open already: the keys would close it, so they are not pressed', keys.length === 1 && /already open/.test(m), `${m} ${keys}`);
+  m = await error(() => panel.closeApp('notifications'));
+  ok('…closed with the same keys', keys.length === 2 && title !== 'Action center' && /I closed/.test(m), `${m} ${keys}`);
+  m = await error(() => panel.closeApp('action center'));
+  ok('…not open: closing it presses nothing, which would open it', keys.length === 2 && /not open/.test(m), `${m} ${keys}`);
+  title = ''; unavailable = 'PowerShell is busy';
+  m = await error(() => panel.closeApp('notifications'));
+  ok('…the window in front cannot be read: nothing is pressed, and that is said', keys.length === 2 && /could not be read/.test(m), `${m} ${keys}`);
+  permissionSession.deactivateFullControl('test');
+}
 
 console.log('\n--- 4. Agents ---');
 const scope = { tools: ['control_app:open'], maxRisk: 2 } as any;

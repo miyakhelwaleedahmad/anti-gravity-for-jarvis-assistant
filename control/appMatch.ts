@@ -59,7 +59,7 @@ const APP_WINDOWS: Readonly<Record<string, RegExp>> = {
   // Not Windows Terminal itself: it also runs PowerShell, and JARVIS (R4-1).
   cmd: /command prompt|^cmd$/i, 'command prompt': /command prompt|^cmd$/i,
   settings: /^settings$/i, 'ms-settings': /^settings$/i,
-  notifications: /^settings$/i, 'notification settings': /^settings$/i, // a page of it
+  'notification settings': /^settings$/i, // a page of it
   camera: /^camera$|^windowscamera$/i, webcam: /^camera$|^windowscamera$/i, 'webcam camera': /^camera$|^windowscamera$/i,
 };
 
@@ -84,7 +84,7 @@ const APP_HOSTS: Readonly<Record<string, readonly AppHost[]>> = {
   calculator: CALCULATOR, calc: CALCULATOR,
   vscode: VSCODE, 'vs code': VSCODE, code: VSCODE,
   cmd: COMMAND_PROMPT, 'command prompt': COMMAND_PROMPT,
-  settings: SETTINGS, 'ms-settings': SETTINGS, notifications: SETTINGS, 'notification settings': SETTINGS,
+  settings: SETTINGS, 'ms-settings': SETTINGS, 'notification settings': SETTINGS,
   camera: CAMERA, webcam: CAMERA, 'webcam camera': CAMERA,
 };
 
@@ -107,6 +107,22 @@ export function programFor(target: string): string {
 /** The browser's name when `program` is a web browser. */
 export function browserName(program: string): string | undefined {
   return BROWSERS[programKey(program)];
+}
+
+const NOTIFICATION_PANEL = /^(?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))$/i;
+
+/**
+ * The panel of Windows that slides in on the right with the notifications. It
+ * is no program: nothing starts it but Windows+A, Windows leaves it out of the
+ * list of windows, and it goes away when another window comes in front.
+ */
+export function isNotificationPanel(target: string): boolean {
+  return NOTIFICATION_PANEL.test(target.trim());
+}
+
+/** Whether the window in front is that panel, by the name an English Windows gives it. */
+export function panelInFront(active: { title: string }): boolean {
+  return /^action cent(?:er|re)$/i.test(active.title.trim());
 }
 
 export function appWindowMatcher(target: string): RegExp {

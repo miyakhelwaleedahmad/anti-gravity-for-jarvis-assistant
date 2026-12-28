@@ -80,7 +80,7 @@ const says: Array<[string, string, string]> = [
   ['what do you see', seen([at('person', 0.2, 0.9), at('person', 0.8, 0.8), at('knife', 0.1), at('knife', 0.2), at('scissors', 0.5)]), 'I see 2 people, 2 knives and scissors in the middle, sir.'],
   ['what do you see', seen([]), 'I see nothing I can name, sir. On my own I know only 80 everyday things.'],
   ['what do you see', seen([at('cup', 0.5)], true), 'The picture is nearly black, sir. Is something in front of the camera?'],
-  ['what am I holding', seen([at('person', 0.5, 0.9), at('bottle', 0.4, 0.8)]), 'I see a bottle in the middle, sir. Whether it is in your hand I cannot tell.'],
+  ['what am I holding', seen([at('person', 0.5, 0.9), at('bottle', 0.4, 0.8)]), 'It looks like a bottle in the middle, sir, but I know only 80 everyday things, so it may be something else. Whether it is in your hand I cannot tell.'],
   ['what am I holding', seen([at('person', 0.5, 0.9)]), 'I see a person, sir, but nothing in the hand that I can name. On my own I know only 80 everyday things.'],
 ];
 for (const [q, look, want] of says) { const r = await ask(q, look); ok(`"${want}"`, r.success && r.said === want && started === 1, r.said); }
