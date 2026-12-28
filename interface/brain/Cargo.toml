@@ -1,0 +1,15 @@
+[package]
+name = "jarvis-brain"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "JARVIS's brain in Rust. Phase 2: it starts and stops, and does nothing yet"
+publish = false
+
+[dependencies]
+jarvis-base = { path = "../base" }
+tokio = { workspace = true, features = ["rt-multi-thread", "signal"] }
+tracing.workspace = true
+
+[lints]
+workspace = true

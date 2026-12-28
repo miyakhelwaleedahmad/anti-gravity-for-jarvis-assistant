@@ -139,7 +139,15 @@ jobs:
       - name: Test
         run: cargo test --locked
       - name: Build
-        run: cargo build --locked --release --bins
+        run: cargo build --locked --release --bins --workspace --exclude jarvis-brain
+      # The Rust brain saves its work when a part of it breaks, so it is built in
+      # its own way (interface/Cargo.toml). It starts, does nothing and stops.
+      - name: Build the brain
+        run: cargo build --locked --profile brain -p jarvis-brain
+      - name: Start and stop the brain
+        run: |
+          dist/brain/jarvis-brain.exe check
+          dist/brain/jarvis-brain.exe try
       - uses: actions/upload-artifact@v7
         with:
           name: jarvis-interface-windows
@@ -147,6 +155,7 @@ jobs:
             interface/dist/release/jarvis-interface.exe
             interface/dist/release/jarvis-mind.exe
             interface/dist/release/jarvis-camera.exe
+            interface/dist/brain/jarvis-brain.exe
 
   python-checks:
     runs-on: ubuntu-latest

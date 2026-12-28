@@ -10,8 +10,10 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { patterns, watchBuiltRules } from './record/patterns.js';
 import { compare, FOLDER, ownWorkspace, type Recording } from './record/recorder.js';
 
+const builtRules = watchBuiltRules();
 const work = ownWorkspace();
 // As on the owner's PC, on every system: which tools exist does not depend on where this runs.
 (await import('../core/capabilities.js')).capabilityHost.platform = () => 'win32';
@@ -23,6 +25,7 @@ const { SkillLoader } = await import('../core/skillLoader.js');
 await new SkillLoader(path.join(FOLDER, '..', '..', 'skills')).loadSkills();
 
 process.chdir(work); // a path without a folder is read from here
+const { settings } = await import('./record/settings.js');
 const { words } = await import('./record/words.js');
 const guard = await import('./record/guard.js');
 const asks = await import('./record/approvals.js');
@@ -33,6 +36,7 @@ const { agents, goals } = await import('./record/work.js');
 const { doing, git, notesOfAgents } = await import('./record/doing.js');
 const { requests } = await import('./record/requests.js');
 const recordings: Recording[] = [
+  patterns(builtRules), settings(),
   words(work),
   guard.commands(work), guard.addresses(work), guard.labels(), guard.paths(work), guard.risk(work),
   asks.questions(), asks.answers(), asks.covered(), asks.secrets(), asks.remote(),
