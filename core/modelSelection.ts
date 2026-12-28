@@ -8,6 +8,8 @@
  *   conversation   Gemini            JARVIS_MODEL_CONVERSATION
  *   research       GPT (OpenRouter)  JARVIS_MODEL_AGENT_RESEARCH_AGENT
  *   coding         Claude (OpenRouter) JARVIS_MODEL_CODING, JARVIS_MODEL_AGENT_CODING_AGENT
+ *   camera         sees pictures (OpenRouter)  JARVIS_CAMERA_MODEL
+ *   camera backup  the same                    JARVIS_CAMERA_BACKUP_MODEL
  *
  * A choice is one of the specialist's approved models (built in, or the
  * owner's own list in JARVIS_MODEL_CHOICES_<SPECIALIST>="name=id, …"), and
@@ -21,6 +23,9 @@
  *
  * Fixed, shown but never chosen here: Jev (decisions, core/decisions/jevClient.ts)
  * and Gemini's backup (JARVIS_FALLBACK_MODEL, Qwen).
+ *
+ * The camera's two models (owner, 2026-12-27) are not routed by routeFor():
+ * core/onlineEyes.ts asks them itself, one after the other (cameraModels()).
  *
  * Research and coding need the OpenRouter clients of Phase 2: until then they
  * are listed with their approved models but cannot be chosen.
@@ -40,8 +45,8 @@ import { dataRoot, getWorkspaceRoot } from './workspaceRoot.js';
 
 type Env = Record<string, string | undefined>;
 
-export type ModelFamily = 'gemini' | 'openai' | 'anthropic';
-export type SpecialistId = 'conversation' | 'research' | 'coding';
+export type ModelFamily = 'gemini' | 'openai' | 'anthropic' | 'seeing';
+export type SpecialistId = 'conversation' | 'research' | 'coding' | 'camera' | 'camera_backup';
 
 export interface ModelChoice {
   /** The name the owner says or types, e.g. "terra". */
@@ -61,14 +66,30 @@ export interface SpecialistDef {
   defaultChoices: readonly ModelChoice[];
 }
 
-const FAMILY_NAME: Record<ModelFamily, string> = { gemini: 'Gemini', openai: 'GPT', anthropic: 'Claude' };
+const FAMILY_NAME: Record<ModelFamily, string> = { gemini: 'Gemini', openai: 'GPT', anthropic: 'Claude', seeing: 'picture-reading' };
 
 /** An id of the family, without a ":variant" (":batch", ":free"), which is another way of serving it. */
 const FAMILY_ID: Record<ModelFamily, RegExp> = {
   gemini: /^gemini-[a-z0-9.-]+$/i,
   openai: /^openai\/[a-z0-9.-]+$/i,
   anthropic: /^anthropic\/[a-z0-9.-]+$/i,
+  seeing: /^(?:anthropic|openai|google)\/[a-z0-9.-]+$/i,
 };
+
+/**
+ * The camera's online models, and no others (owner, 2026-12-28): `opus` is asked
+ * first, `sol` is the backup. Both take a picture, by their pages at OpenRouter.
+ */
+const SEEING: readonly ModelChoice[] = [
+  { name: 'opus', id: 'anthropic/claude-opus-5.6' },
+  { name: 'sol', id: 'openai/gpt-6.2-sol' },
+];
+const CAMERA_KEYS = { camera: ['JARVIS_CAMERA_MODEL', 'anthropic/claude-opus-5.6'], camera_backup: ['JARVIS_CAMERA_BACKUP_MODEL', 'openai/gpt-6.2-sol'] } as const;
+
+/** The camera's online models in the order they are asked: the owner's choice, the .env value, or the built-in one. */
+export function cameraModels(env: Env = process.env): string[] {
+  return [...new Set(Object.values(CAMERA_KEYS).map(([key, builtIn]) => env[key]?.trim() || builtIn))];
+}
 
 /**
  * The approved models (owner, 2026-12-10), copied from OpenRouter's catalogue
@@ -102,6 +123,8 @@ export const SPECIALISTS: readonly SpecialistDef[] = [
       { name: 'opus', id: 'anthropic/claude-opus-5.5' },
     ],
   },
+  { id: 'camera', label: 'Camera', family: 'seeing', keys: [CAMERA_KEYS.camera[0]], aliases: ['camera', 'eyes', 'webcam'], defaultChoices: SEEING },
+  { id: 'camera_backup', label: 'Camera backup', family: 'seeing', keys: [CAMERA_KEYS.camera_backup[0]], aliases: ['camera backup', 'backup camera', 'eyes backup'], defaultChoices: SEEING },
 ];
 
 /** Words for the fixed models, so a request to change them gets a clear answer. */
@@ -262,6 +285,7 @@ export class ModelSelectionStore {
 
   /** Why the specialist cannot be given a model now, or undefined when it can. */
   unavailable(s: SpecialistDef): string | undefined {
+    if (s.family === 'seeing') return undefined;
     if (s.family === 'gemini') {
       return this.primary() === 'gemini' ? undefined : `its choices are Gemini models, but the main provider is ${this.primary()}`;
     }
@@ -270,7 +294,7 @@ export class ModelSelectionStore {
 
   /** The setting value a choice is written as: a bare model for the main provider, or provider:model. */
   private settingValue(s: SpecialistDef, choice: ModelChoice): string {
-    return s.family === 'gemini' ? choice.id : `openrouter:${choice.id}`;
+    return s.family === 'gemini' || s.family === 'seeing' ? choice.id : `openrouter:${choice.id}`;
   }
 
   private applyAll(): void {
@@ -376,6 +400,10 @@ export class ModelSelectionStore {
       const model = agent && route.source === 'default' ? env['JARVIS_AGENT_MODEL']?.trim() || llmConfig.fastModel : route.model;
       return { part, model, provider: route.provider === 'default' ? this.primary() : route.provider, builtIn: route.source === 'default' };
     };
+    if (s.id === 'camera' || s.id === 'camera_backup') {
+      const [key, builtIn] = CAMERA_KEYS[s.id];
+      return [{ part: '', model: env[key]?.trim() || builtIn, provider: 'openrouter', builtIn: !env[key]?.trim() }];
+    }
     if (s.id === 'conversation') return [routed('', routeFor('conversation', env), false)];
     if (s.id === 'research') return [routed('', routeFor('planning', env, 'research_agent'), true)];
     return [routed('code repair', routeFor('coding', env), false), routed('coding agent', routeFor('planning', env, 'coding_agent'), true)];

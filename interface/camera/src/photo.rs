@@ -87,19 +87,23 @@ pub fn save(picture: &Picture, folder: &Path, when: &str) -> io::Result<PathBuf>
 }
 
 fn write(picture: &Picture, file: std::fs::File) -> io::Result<()> {
+    let mut out = BufWriter::new(file);
+    jpeg(picture, &mut out)?;
+    out.flush()?;
+    out.get_ref().sync_all()
+}
+
+pub(crate) fn jpeg(picture: &Picture, out: impl io::Write) -> io::Result<()> {
     let side = |v: usize| u32::try_from(v).map_err(io::Error::other);
     let rgb: Vec<u8> = picture.bgr.chunks_exact(3).flat_map(|p| [p[2], p[1], p[0]]).collect();
-    let mut out = BufWriter::new(file);
-    JpegEncoder::new_with_quality(&mut out, QUALITY)
+    JpegEncoder::new_with_quality(out, QUALITY)
         .write_image(
             &rgb,
             side(picture.width)?,
             side(picture.height)?,
             ExtendedColorType::Rgb8,
         )
-        .map_err(io::Error::other)?;
-    out.flush()?;
-    out.get_ref().sync_all()
+        .map_err(io::Error::other)
 }
 
 #[cfg(windows)]

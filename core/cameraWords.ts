@@ -31,6 +31,8 @@ const LOOK_WORDS = anyOf([
   `in front of ${EYES}`,
   'what (?:am i|im|i am) holding',
   'what(?: ?s| is) (?:this )?in my hands?',
+  '^(?:please )?(?:recogni[sz]e|identify) (?:this|it|what i am holding)(?: thing)?(?= *$| (?:now|please|for me))',
+  '^what(?: ?s| is) this thing(?= *$| (?:here|now|i am holding))',
 ]);
 
 const PLACE = '(?:here|there|in (?:the|my|this) room|in front of (?:you|the camera)|behind me|with me|around me)';
@@ -75,7 +77,7 @@ export function lookQuestion(input: string): LookQuestion | undefined {
   }
   if (PEOPLE_WORDS.test(clean)) return { want: 'people' };
   if (!LOOK_WORDS.test(clean)) return undefined;
-  return { want: /\bhold|\bhands?\b/.test(clean) ? 'held' : 'see' };
+  return { want: /\bhold|\bhands?\b|\b(?:recogni[sz]e|identify)\b|\bthis thing\b|\blook at this\b/.test(clean) ? 'held' : 'see' };
 }
 
 const PICTURE = '(?:picture|photo|photograph|pic|selfie)';

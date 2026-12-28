@@ -44,6 +44,10 @@ change to the code (part of step 5.1, with the model choices JARVIS already has
 in `core/modelSelection.ts`). A model that cannot take a picture is refused
 with that reason.
 
+**Only these three (owner, 2026-12-28):** YOLOX-Nano, Claude Opus 5.6 and GPT-6.2 Sol,
+no other model for recognising things. So the comparison planned below, with
+Gemini 4 Carbon, is not made; `model set camera` swaps the two online ones.
+
 Another test (Roboflow) puts GPT-6.3 Astra first; no Claude result was found
 there. This plan was written with the help of a Claude model, so the choice is
 not left to it: before one is built in, the same few test pictures go to Opus
@@ -58,7 +62,7 @@ exists.
 |---|---|---|
 | 0 | `jarvis-camera check`: which camera, how many pictures a second, how long finding things takes, what it sees. Decides the model and whether the live view can run on this PC | **done** (owner's PC, 2026-12-27; the numbers are below) |
 | 5.1a | JARVIS asks the program for one look: "what do you see?", "what am I holding?"; everything on the PC | built (`2026-12-27_camera-look`). The program's look passed with the real camera (owner's PC, 2026-12-27: a person, 64% and 88% sure); the question in JARVIS worked twice (owner's PC, 2026-12-28), but a perfume bottle was called a cell phone: it is not one of the 80 things |
-| 5.1b | The online helper, its backup, and changing them; first the comparison with the same test pictures | open; needs credit at OpenRouter |
+| 5.1b | The online helper, its backup, and changing them | built (`2026-12-28_online-eyes`) and tested with stand-ins; a real answer needs credit at OpenRouter |
 | 5.2 | Where the owner is: left, middle or right, near or far, how many people | built (`2026-12-28_camera-where`), not tried on the owner's PC yet |
 | 5.3 | The live view in the window, in the film look | built (`2026-12-28_camera-live`), not tried on the owner's PC yet |
 | - | "Take my picture": one photo that is kept (owner, 2026-12-28) | built (`2026-12-28_take-my-picture`), not tried on the owner's PC yet |

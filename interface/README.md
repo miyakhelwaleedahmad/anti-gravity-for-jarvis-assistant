@@ -62,6 +62,10 @@ it runs. JARVIS starts it for one look when the owner asks "what do you see?",
 "am I near or far?" or "where is my bottle?"
 (`jarvis-camera look`, `core/tools/cameraTool.ts`), from `interface\dist`.
 
+For "what am I holding?" JARVIS may ask to send the one picture to an online
+model (`jarvis-camera see`, `core/onlineEyes.ts`): Claude Opus 5.6, then GPT-6.2
+Sol, then the model on this PC. Nothing is sent without your yes.
+
 The Camera screen shows the live picture with a name on each thing
 (`jarvis-camera live`, `src/camera.rs`). Click a name in the list to put the
 ring on it. The camera goes off when you leave the screen, minimize or close

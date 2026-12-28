@@ -38,6 +38,14 @@ features 1 to 4. The steps are below under "Camera eyes, step by step". Step
 5.6 (the phone as a moving camera) still waits for feature 3. State: a program
 that tests the camera is built (PR 129), not yet run on the owner's PC.
 
+## Directly after the camera: the whole brain in Rust
+
+The owner's decision (2026-12-28): when the camera work is finished, JARVIS's
+brain moves from TypeScript and Python to Rust, in phases. The mission, its
+rules and its gates are in [JARVIS_RUST_BRAIN.md](JARVIS_RUST_BRAIN.md). Whether
+the gaps and features below wait for it is the owner's to say in its phase 0;
+proposed is that they do, so that nothing is built twice.
+
 ## Then: the gaps found on the way
 
 | # | What | State |

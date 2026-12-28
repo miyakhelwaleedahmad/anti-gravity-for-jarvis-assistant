@@ -12,7 +12,8 @@
  *   model reset <specialist>                   back to its default
  *   model help
  *
- * Specialists: conversation (Gemini), research (GPT), coding (Claude).
+ * Specialists: conversation (Gemini), research (GPT), coding (Claude), camera
+ * and camera backup (models that read pictures).
  * Every command runs model_settings through toolRegistryV2.execute, as the
  * owner's own command (asOwner). Any other sentence that starts with "model"
  * ("model trains near me") is left to the orchestrator.
@@ -33,7 +34,8 @@ export function parseModelCommand(text: string): ModelCommand | undefined {
   const m = /^model (status|list|set|reset|help)(?: (.*))?$/i.exec(t);
   if (!m) return undefined;
   const verb = m[1]!.toLowerCase();
-  const rest = (m[2] ?? '').trim();
+  // "camera backup" is one specialist.
+  const rest = (m[2] ?? '').trim().replace(/^(camera|eyes) backup\b/i, '$1-backup');
   const [specialist = '', ...words] = rest.split(' ').filter(Boolean);
   // Extra words after the specialist (two commands pasted on one line) are not
   // "no specialist": say that list and reset take one, and what was read.
@@ -54,7 +56,7 @@ const HELP = [
   '  model list <specialist>              its approved models',
   '  model set <specialist> <model>       e.g. model set conversation flash',
   '  model reset <specialist>             back to its default',
-  'Specialists: conversation (Gemini), research (GPT), coding (Claude).',
+  'Specialists: conversation (Gemini), research (GPT), coding (Claude), camera and camera backup (Claude or GPT).',
 ].join('\n');
 
 function statusText(r: { specialists?: SpecialistStatus[]; fixed?: { label: string; model: string; note: string }[]; problem?: string | null; warnings?: string[] }): string {
