@@ -17,7 +17,7 @@ const BETWEEN: usize = 2;
 /// A slow camera does not stay on longer than this.
 const LONGEST: Duration = Duration::from_secs(8);
 /// Darker than this, something probably covers it.
-const DARK: u8 = 8;
+pub(crate) const DARK: u8 = 8;
 /// Boxes of one kind that cover each other this much are the same thing, a moment later.
 const STILL_THERE: f32 = 0.3;
 
@@ -41,15 +41,7 @@ pub fn run() -> Answer {
     let finder = std::thread::spawn(Finder::new);
     let pictures = match take() {
         Ok(pictures) => pictures,
-        Err(e) => {
-            let kind = match e {
-                NoPicture::NoCamera => "no_camera",
-                NoPicture::NotAllowed => "not_allowed",
-                NoPicture::InUse => "in_use",
-                NoPicture::Failed(_) => "failed",
-            };
-            return problem(kind, e.to_string());
-        }
+        Err(e) => return problem(kind(&e), e.to_string()),
     };
     let found = finder
         .join()
@@ -70,8 +62,18 @@ pub fn run() -> Answer {
     }
 }
 
+/// The word JARVIS knows the reason by.
+pub(crate) fn kind(e: &NoPicture) -> &'static str {
+    match e {
+        NoPicture::NoCamera => "no_camera",
+        NoPicture::NotAllowed => "not_allowed",
+        NoPicture::InUse => "in_use",
+        NoPicture::Failed(_) => "failed",
+    }
+}
+
 /// The camera is on in here only.
-fn take() -> Result<Vec<Picture>, NoPicture> {
+pub(crate) fn take() -> Result<Vec<Picture>, NoPicture> {
     let mut camera = Camera::open(0)?;
     let mut last = camera.picture()?;
     let on = Instant::now();

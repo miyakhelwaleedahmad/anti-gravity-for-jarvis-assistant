@@ -15,7 +15,7 @@ import { toolRegistryV2 } from './toolRegistryV2.js';
 import { isEnableFullControlPhrase } from './fullControlPhrase.js';
 import { delegationFit, goalIntent } from './delegationRouting.js';
 import { normalizeVoiceInput } from './voiceInput.js';
-import { asksToLook } from './cameraWords.js';
+import { asksForPhoto, asksToLook } from './cameraWords.js';
 import { browserNamedIn, currentTaskBrowser, defaultBrowser } from './browserChoice.js';
 import { detectMemory, splitClauses } from '../memory/memoryIntelligence.js';
 import { requestedAction } from './actionHonesty.js';
@@ -80,7 +80,7 @@ export const SCREEN_QUESTION = /\b(?:what|which|whats|tell me)\b.*\b(?:on|at|in)
 /** The whole sentence, nothing before or after: the camera and the notifications have words that offered other tools. */
 const POLITE = '(?:(?:hey |ok )?jarvis )?(?:please )?';
 const PANEL = '(?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))(?: please)?';
-const OPEN_ONE = new RegExp(`^${POLITE}open (?:the |my )?(?:((?:web ?cam ?)?camera|web ?cam)(?: app)?|notification settings)(?: please)?$`);
+const ONE = new RegExp(`^${POLITE}(open|close) (?:the |my )?(?:((?:web ?cam ?)?camera|web ?cam)(?: app)?|notification settings)(?: please)?$`);
 const OPEN_PANEL = new RegExp(`^${POLITE}(?:open|show(?: me)?|maximi[sz]e) ${PANEL}$`);
 const CLOSE_PANEL = new RegExp(`^${POLITE}close ${PANEL}$`);
 
@@ -89,8 +89,8 @@ export function oneAppAction(input: string): { action: 'open' | 'close'; target:
   const clean = normalizeVoiceInput(input).toLowerCase().replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (OPEN_PANEL.test(clean)) return { action: 'open', target: 'notifications' };
   if (CLOSE_PANEL.test(clean)) return { action: 'close', target: 'notifications' };
-  const m = OPEN_ONE.exec(clean);
-  return m ? { action: 'open', target: m[1] ? 'camera' : 'notification settings' } : undefined;
+  const m = ONE.exec(clean);
+  return m ? { action: m[1] as 'open' | 'close', target: m[2] ? 'camera' : 'notification settings' } : undefined;
 }
 
 const BROWSER_CONTEXT = /\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\b/;
@@ -320,6 +320,7 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   if (DESKTOP_UI.test(clean) && UI_ACTION_WORDS.test(clean)) addIfRegistered('ui_elements', 'ui_action');
   if (SCREENSHOT_WORDS.test(clean) && !BROWSER_CONTEXT.test(clean)) addIfRegistered('screenshot');
   if (/\b(clipboard|copied|paste)\b/.test(clean)) addIfRegistered('clipboard');
+  if (asksForPhoto(input)) addIfRegistered('take_photo');
   if (asksToLook(input)) addIfRegistered('look_through_camera');
   if (WINDOWS_QUESTION.test(clean) || SCREEN_QUESTION.test(clean)) addIfRegistered('windows_overview');
 

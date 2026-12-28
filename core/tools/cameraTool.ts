@@ -32,7 +32,9 @@ const SURE = 0.7;
 /** Finds and runs the camera program; tests put a stand-in here. */
 export const cameraProgram = {
   find: (): string | undefined => placesOf('jarvis-camera.exe').map((p) => path.join(REPO, p)).find((file) => fs.existsSync(file)),
-  run: (program: string, signal?: AbortSignal) => runProcess(program, ['look'], { cwd: REPO, timeoutMs: LONGEST_MS, ...(signal ? { signal } : {}) }),
+  run: (program: string, word: 'look' | 'photo', signal?: AbortSignal) => runProcess(program, [word], { cwd: REPO, timeoutMs: LONGEST_MS, ...(signal ? { signal } : {}) }),
+  /** Whether Windows' own Camera app is open: it keeps the camera for itself. */
+  appOpen: async (): Promise<boolean> => (await import('../../control/appController.js')).appController.isAppOpen('camera'),
 };
 
 const DID_NOT_WORK = 'The camera did not work, sir.';
@@ -42,31 +44,69 @@ const REASONS: Record<string, string> = {
   no_camera: 'Windows finds no camera, sir.',
   not_allowed: 'Windows does not let programs use the camera, sir. Allow desktop apps in Settings, Privacy, Camera.',
 };
+const APP_HAS_IT = 'The Camera app is using the camera, sir. Say "close the camera", then ask me again.';
 const TOO_LONG = 'The camera took too long, sir, so I turned it off.';
-const broke = (problem = DID_NOT_WORK): Look => ({ problem, broken: true });
+/** `broken`: the camera or its program failed. Otherwise the owner can put it right, and saying so is the answer. */
+interface Problem { problem: string; broken: boolean }
+const broke = (problem = DID_NOT_WORK): Problem => ({ problem, broken: true });
 
 /** The box is in parts of the picture, from 0 to 1. */
 interface Thing { name: string; sure: number; left: number; top: number; right: number; bottom: number }
-/** `broken`: the camera or its program failed. Otherwise the owner can put it right, and saying so is the answer. */
-type Look = { dark: boolean; things: Thing[] } | { problem: string; broken: boolean };
+type Look = { dark: boolean; things: Thing[] };
 
-function read(stdout: string): Look {
+function readLook(a: Record<string, unknown>): Look | undefined {
+  if (a['answer'] !== 'seen' || !Array.isArray(a['things'])) return undefined;
+  const things: Thing[] = a['things'].map((t: Record<string, unknown>) => ({
+    name: String(t['name']), sure: Number(t['sure']), left: Number(t['left']), top: Number(t['top']), right: Number(t['right']), bottom: Number(t['bottom']),
+  }));
+  const part = (v: number) => v >= 0 && v <= 1;
+  if (things.some((t) => !/^[a-z][a-z ]{1,30}$/.test(t.name) || ![t.sure, t.left, t.top, t.right, t.bottom].every(part) || t.left > t.right || t.top > t.bottom)) return undefined;
+  return { dark: a['dark'] === true, things };
+}
+
+/**
+ * Runs the camera program once and reads its one line of JSON; `read` gives
+ * undefined for an answer that is not right. A camera that failed is not
+ * turned on again for the same request: a failed step is tried three times.
+ */
+let failedFor: { request: string; problem: Problem } | undefined;
+export async function askCamera<T extends object>(word: 'look' | 'photo', read: (answer: Record<string, unknown>) => T | Problem | undefined, signal?: AbortSignal): Promise<T | Problem> {
+  const request = getTraceId() ?? getRequestText() ?? '';
+  if (failedFor?.request === request) return failedFor.problem;
+  const got = await once(word, read, signal).catch(() => broke());
+  failedFor = 'problem' in got && got.broken ? { request, problem: got } : undefined;
+  return got;
+}
+
+async function once<T extends object>(word: 'look' | 'photo', read: (answer: Record<string, unknown>) => T | Problem | undefined, signal?: AbortSignal): Promise<T | Problem> {
+  const r = await cameraProgram.run(cameraProgram.find()!, word, signal);
+  if (r.cancelled) return { problem: 'I stopped, sir. The camera is off.', broken: false };
+  if (r.timedOut) return broke(TOO_LONG);
+  // It explains itself when it does not know the word.
+  if (/^jarvis-camera check\b/.test(r.stdout.trim())) return { problem: 'My camera program is older than this, sir. It needs its update first.', broken: false };
   try {
-    const a = JSON.parse(stdout.trim().split('\n').at(-1) ?? '');
-    if (a.answer === 'problem') {
-      const reason = REASONS[String(a.kind)];
-      return reason ? { problem: reason, broken: false } : broke(a.kind === 'slow' ? TOO_LONG : DID_NOT_WORK);
-    }
-    if (a.answer !== 'seen' || !Array.isArray(a.things)) return broke();
-    const things: Thing[] = a.things.map((t: Record<string, unknown>) => ({
-      name: String(t['name']), sure: Number(t['sure']), left: Number(t['left']), top: Number(t['top']), right: Number(t['right']), bottom: Number(t['bottom']),
-    }));
-    const part = (v: number) => v >= 0 && v <= 1;
-    if (things.some((t) => !/^[a-z][a-z ]{1,30}$/.test(t.name) || ![t.sure, t.left, t.top, t.right, t.bottom].every(part) || t.left > t.right || t.top > t.bottom)) return broke();
-    return { dark: a.dark === true, things };
+    const answer = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as Record<string, unknown>;
+    const got = read(answer);
+    if (got) return got;
+    if (answer['answer'] !== 'problem') return broke();
+    if (answer['kind'] === 'in_use' && (await cameraProgram.appOpen().catch(() => false))) return { problem: APP_HAS_IT, broken: false };
+    const reason = REASONS[String(answer['kind'])];
+    return reason ? { problem: reason, broken: false } : broke(answer['kind'] === 'slow' ? TOO_LONG : DID_NOT_WORK);
   } catch {
     return broke();
   }
+}
+
+/** The camera is only for the owner's own words: not for an agent, a goal or a repair. */
+export function ownerAsked(words: (request: string) => boolean): boolean {
+  const request = getRequestText();
+  return !!request && !getAgentPath() && !getGoalContext() && !getRepairReason() && words(request);
+}
+
+/** Why the camera cannot be used at all, said to the owner. */
+export function noCameraNow(): string | undefined {
+  if (!switchedOn('JARVIS_CAMERA')) return 'My camera is switched off, sir (JARVIS_CAMERA=off in .env).';
+  return cameraProgram.find() ? undefined : 'My camera program is not on this PC, sir: interface\\dist\\jarvis-camera.exe is missing.';
 }
 
 const MANY: Record<string, string> = { person: 'people', knife: 'knives', mouse: 'mice', sheep: 'sheep' };
@@ -141,22 +181,14 @@ export function sayLook(look: { dark: boolean; things: Thing[] }, request: strin
 }
 
 /** One look at a time: a second question while the camera is on gets the same look. */
-let looking: Promise<Look> | undefined;
-/** A camera that failed is not turned on again for the same request: a failed step is tried three times. */
-let failedFor: { request: string; look: Look } | undefined;
-
-async function look(program: string, signal?: AbortSignal): Promise<Look> {
-  const r = await cameraProgram.run(program, signal);
-  if (r.cancelled) return { problem: 'I stopped, sir. The camera is off.', broken: false };
-  return r.timedOut ? broke(TOO_LONG) : read(r.stdout);
-}
+let looking: Promise<Look | Problem> | undefined;
 
 export const cameraTool: AgentTool = {
   name: 'look_through_camera',
   description:
     'Looks once through the owner\'s camera and names the everyday things it sees, with their side ("what do you see?", "what am I holding?"), ' +
     'how many people are there and whether they are near or far ("am I near or far?"), or where one thing is ("where is my bottle?"). ' +
-    'It works on this PC; no picture is kept or sent. Not for the screen (windows_overview, screenshot) and not for opening the Camera app (control_app).',
+    'It works on this PC; no picture is kept or sent. Not for a photo (take_photo), not for the screen (windows_overview, screenshot) and not for opening the Camera app (control_app).',
   riskLevel: 'low',
   inputSchema: {},
   fallbacks: [],
@@ -168,24 +200,18 @@ export const cameraTool: AgentTool = {
 
   async execute(_args, signal) {
     const no = (error: string) => JSON.stringify({ success: false, error });
-    const request = getRequestText();
-    if (!request || getAgentPath() || getGoalContext() || getRepairReason() || !asksToLook(request)) return no('I look through the camera only when you ask me to, sir.');
+    if (!ownerAsked(asksToLook)) return no('I look through the camera only when you ask me to, sir.');
     // The owner's question is answered with the reason; nothing failed.
     const notNow = (message: string) => JSON.stringify({ success: true, looked: false, message });
-    if (!switchedOn('JARVIS_CAMERA')) return notNow('My camera is switched off, sir (JARVIS_CAMERA=off in .env).');
-    const program = cameraProgram.find();
-    if (!program) return notNow('My camera program is not on this PC, sir: interface\\dist\\jarvis-camera.exe is missing.');
-    const id = getTraceId() ?? request;
-    if (failedFor?.request !== id) {
-      looking ??= look(program, signal).catch(() => broke()).finally(() => { looking = undefined; });
-    }
-    const seen = failedFor?.request === id ? failedFor.look : await looking!;
-    failedFor = 'problem' in seen && seen.broken ? { request: id, look: seen } : undefined;
+    const reason = noCameraNow();
+    if (reason) return notNow(reason);
+    looking ??= askCamera('look', readLook, signal).finally(() => { looking = undefined; });
+    const seen = await looking;
     if ('problem' in seen) return seen.broken ? no(seen.problem) : notNow(seen.problem);
     return JSON.stringify({
       success: true,
       looked: true,
-      message: sayLook(seen, request),
+      message: sayLook(seen, getRequestText() ?? ''),
       things: seen.things.map((t) => ({ name: t.name, sure: Math.round(t.sure * 100), where: side(t), ...(t.name === 'person' ? { distance: distance(t) } : {}) })),
     });
   },

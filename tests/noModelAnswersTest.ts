@@ -84,14 +84,14 @@ for (const [q, want] of [
   ['open camera', /^control_app .*"open","target":"camera"/], ['Jarvis, please open the camera.', /"target":"camera"/],
   ['open webcam', /"target":"camera"/], ['open my webcam', /"target":"camera"/], ['open the web cam', /"target":"camera"/], ['open my webcam camera', /"target":"camera"/], ['open the camera app', /"target":"camera"/],
   ['open notification', /"open","target":"notifications"/], ['show me my notifications', /"open","target":"notifications"/], ['maximize the notification bar', /"open","target":"notifications"/],
-  ['close the notification panel', /"close","target":"notifications"/], ['open the action center', /"target":"notifications"/], ['open the notifications', /"target":"notifications"/], ['open notification settings', /"target":"notification settings"/],
+  ['close the camera', /"close","target":"camera"/], ['Ok Jarvis, close my webcam please', /"close","target":"camera"/], ['close the notification panel', /"close","target":"notifications"/], ['open the action center', /"target":"notifications"/], ['open the notifications', /"target":"notifications"/], ['open notification settings', /"target":"notification settings"/],
   ['what is my blood group?', /^search_memory .*blood group/], ['where do I live', /^search_memory/],
   ['remember that my favourite colour is blue', /^save_relation .*"FAVOURITE_COLOUR","entity2":"blue"/], ['Remember I live in Karachi.', /^save_relation .*"LIVES_IN","entity2":"Karachi"/],
   ['what am I working on', /^In front is chrome, sir/], ['can you speak first', /^speak_first .*status/], ["don't speak unless I ask", /^speak_first .*off/], ['what did I ask you today', /^I have no record of a task today/],
 ] as const) ok(`"${q}"`, want.test(await plan(q)), await plan(q));
 for (const q of [
   'write a poem about my brother', 'open notepad', 'remember that my favourite colour is blue, answer y. Do the same with your real one', 'remember to call Ali', 'write that proposal down',
-  "don't open the camera", 'open the camera and send the picture to Ali', 'open the camera shop page', 'why did you open the camera', 'close the camera', 'turn off notifications', 'open the notification from Ali',
+  "don't open the camera", 'open the camera and send the picture to Ali', 'open the camera shop page', 'why did you open the camera', 'close the camera shop page', "don't close the camera", 'turn off notifications', 'open the notification from Ali',
   'you may speak first', 'forget my favourite colour', 'delete my files',
 ]) ok(`"${q}" still needs one, or changes nothing`, /^none$|^speak_first .*status/.test(await plan(q)), await plan(q));
 
