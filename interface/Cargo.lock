@@ -1898,6 +1898,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-memory"
+version = "0.1.0"
+dependencies = [
+ "jarvis-base",
+ "jarvis-core",
+ "jarvis-models",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
 name = "jarvis-mind"
 version = "0.7.0"
 dependencies = [

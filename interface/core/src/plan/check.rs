@@ -3,6 +3,7 @@
 //! (`core/reflectionEngine.ts`, `core/plannerIntelligence.ts`). No model is asked.
 
 use jarvis_base::hits;
+use jarvis_base::numbers::fixed;
 use jarvis_base::time::now_ms;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -340,7 +341,7 @@ pub fn likely_to_fail(plan: &Plan, tools: &dyn Tools) -> Option<Doubt> {
     if known {
         let good = f64::from(past.good) / calls;
         if good < 0.5 {
-            reasons.push(format!("Low success rate: {:.0}%", good * 100.0));
+            reasons.push(format!("Low success rate: {}%", fixed(good * 100.0, 0)));
         }
         if past.broken {
             reasons.push(format!(
@@ -352,8 +353,8 @@ pub fn likely_to_fail(plan: &Plan, tools: &dyn Tools) -> Option<Doubt> {
         }
         if past.usual_ms > SLOW_MS {
             reasons.push(format!(
-                "High avg latency: {:.1}s (timeout risk)",
-                past.usual_ms / 1000.0
+                "High avg latency: {}s (timeout risk)",
+                fixed(past.usual_ms / 1000.0, 1)
             ));
         }
     } else {
@@ -363,8 +364,8 @@ pub fn likely_to_fail(plan: &Plan, tools: &dyn Tools) -> Option<Doubt> {
         let others = facts.instead.iter().map(|other| (other, confidence(other, tools)));
         let best = others.reduce(|best, other| if other.1 > best.1 { other } else { best });
         if let Some((other, other_score)) = best.filter(|(_, other)| *other > score) {
-            let percent = other_score * 100.0;
-            reasons.push(format!("Fallback \"{other}\" has higher confidence ({percent:.0}%)"));
+            let percent = fixed(other_score * 100.0, 0);
+            reasons.push(format!("Fallback \"{other}\" has higher confidence ({percent}%)"));
         }
     }
     if reasons.is_empty() {
@@ -372,7 +373,7 @@ pub fn likely_to_fail(plan: &Plan, tools: &dyn Tools) -> Option<Doubt> {
     }
     let bad = f64::from(past.calls - past.good.min(past.calls)) / calls.max(1.0);
     if known && (past.broken || bad >= HIGH_FAILURE_RATE) {
-        reasons.push(format!("Historical failure rate: {:.0}%", bad * 100.0));
+        reasons.push(format!("Historical failure rate: {}%", fixed(bad * 100.0, 0)));
     }
     let missing = missing(step, tools);
     if !missing.is_empty() {

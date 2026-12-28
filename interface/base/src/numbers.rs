@@ -40,6 +40,16 @@ pub fn number(text: &str) -> f64 {
     }
 }
 
+/// `x.toFixed(digits)`: exactly in the middle it goes away from zero, and not to
+/// the even number as Rust does.
+pub fn fixed(x: f64, digits: usize) -> String {
+    let exact = format!("{x:.80}");
+    let rest = exact.find('.').and_then(|dot| exact.get(dot + 1 + digits..));
+    let is_middle = rest.is_some_and(|rest| rest.starts_with('5') && rest[1..].bytes().all(|b| b == b'0'));
+    let x = if is_middle { f64::from_bits(x.to_bits() + 1) } else { x };
+    format!("{x:.digits$}")
+}
+
 /// `parseInt(text, 10)`: the whole number a text starts with.
 pub fn leading_whole(text: &str) -> Option<f64> {
     WHOLE.find(text)?.text(1).parse().ok()

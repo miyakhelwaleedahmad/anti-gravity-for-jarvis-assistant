@@ -1,0 +1,87 @@
+{
+  "shortTerm": [
+    {
+      "id": "1-a",
+      "role": "user",
+      "content": "where do I live",
+      "timestamp": 1798459199000
+    },
+    {
+      "id": "2-b",
+      "role": "assistant",
+      "content": "In Lahore, sir.",
+      "timestamp": 1798459199100,
+      "tags": [
+        "from_tool_output"
+      ]
+    }
+  ],
+  "longTerm": [
+    {
+      "id": "3-c",
+      "fact": "User LIVES_IN Lahore",
+      "source": "conversation",
+      "origin": "user",
+      "timestamp": 1798372800000,
+      "importance": 5.5,
+      "lastAccessed": 1798455600000,
+      "accessCount": 2,
+      "confidence": 0.8,
+      "version": 1
+    },
+    {
+      "id": "4-d",
+      "fact": "User LIKES tea",
+      "source": "relation",
+      "origin": "user",
+      "timestamp": 1798372800000,
+      "importance": 7.25,
+      "lastAccessed": 1798455600000,
+      "accessCount": 2,
+      "confidence": 0.8,
+      "version": 1,
+      "confirmed": true
+    },
+    {
+      "id": "5-e",
+      "fact": "A laptop of 2026 costs 900 euros",
+      "source": "web",
+      "origin": "external",
+      "timestamp": 1798372800000,
+      "importance": 3.1,
+      "lastAccessed": 1798455600000,
+      "accessCount": 2,
+      "confidence": 0.8,
+      "version": 1,
+      "decayedThrough": 1798452000000,
+      "somethingNew": {
+        "a": [
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "sessionId": "1798372800000-abc1234",
+  "sessionSummary": null,
+  "superseded": [
+    {
+      "id": "6-f",
+      "fact": "User LIVES_IN Karachi",
+      "source": "conversation",
+      "origin": "user",
+      "timestamp": 1798372800000,
+      "importance": 5,
+      "lastAccessed": 1798455600000,
+      "accessCount": 2,
+      "confidence": 0.8,
+      "version": 1,
+      "supersededAt": 1798379200000,
+      "supersededBy": "3-c",
+      "reason": "a newer home"
+    }
+  ],
+  "laterVersion": {
+    "kept": true
+  }
+}
