@@ -108,3 +108,34 @@ anything, so it costs nothing.
 - Replies of single tools (YouTube, trending videos, the PC's state) come with the tools (phase 6).
 - The number of a failure that the repair part recognises it by (`failureSignature`): phase 7.
 - What is remembered about a plan: phase 5.
+
+## Piece 4: the way of a tool call (`interface/tools`)
+
+The registry belongs to phase 6. It comes now because a whole request cannot be held against its recording without it. The
+tools themselves still belong to phase 6: none of them does anything in Rust yet.
+
+| Part | What it does | Takes over from (`core/`) |
+|---|---|---|
+| `tools.json` | the 91 tools as data: arguments, risks, what the owner is told, what takes over | `toolCatalog.ts` and the head of each tool |
+| `about` | reads that list; wrong arguments, the risk of an action, whether a call only looks | `toolRegistryV2`, `actionHonesty` |
+| `registry` | the one way in: arguments, the guard's permit, trying again, another tool, a look afterwards | `toolRegistryV2`, `verifiers` (`verifyCall`) |
+| `budget` | the time a tool has, also while the owner thinks; one that does not stop holds nobody up | `toolExecutionSandbox` |
+| `books`, `lines` | how a tool did so far; the two logs, in the same files and form | `toolRegistryV2`, `actionAuditLog` |
+| `guard/rate` | how often in a minute | `toolRegistryV2` |
+
+What a tool gets when it runs (`Work`) can only be made from a permit of the guard. The compiler sees to that.
+
+### Checked
+
+- New recording `registry.jsonl`: 28 situations with 104 calls of made-up tools, played by the old registry and by the new one.
+  All the same: the outcome, what ran, what the owner was asked, the numbers, the history and both logs.
+- `tools.jsonl`: all 91 tools the same, with every argument that is refused.
+- 11 tests for what the recording does not show: waiting times, the owner's time, a tool that breaks, a late result.
+- 42 rules broken on purpose. 34 were noticed at once; 8 got new tests and are noticed now.
+
+### Different on purpose
+
+- A key in a tool's error is no longer kept in the numbers in memory. The old brain removed it everywhere but there.
+- A tool that breaks (a panic) is a failed call. JARVIS goes on.
+
+**New packages:** none.

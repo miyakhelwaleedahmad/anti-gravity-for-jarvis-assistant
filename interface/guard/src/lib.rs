@@ -10,6 +10,7 @@ mod guard;
 pub mod permit;
 pub mod projects;
 pub mod question;
+mod rate;
 pub mod remote;
 pub mod risk;
 pub mod session;

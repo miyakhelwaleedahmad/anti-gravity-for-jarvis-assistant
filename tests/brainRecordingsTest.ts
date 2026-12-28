@@ -35,13 +35,14 @@ const { models } = await import('./record/models.js');
 const { facts, memory, notes } = await import('./record/memory.js');
 const { agents, goals } = await import('./record/work.js');
 const { doing, git, notesOfAgents } = await import('./record/doing.js');
+const { registry } = await import('./record/registry.js');
 const { requests } = await import('./record/requests.js');
 const recordings: Recording[] = [
   patterns(builtRules), settings(),
   words(work), moments(work),
   guard.commands(work), guard.addresses(work), guard.labels(), guard.paths(work), guard.risk(work),
   asks.questions(), asks.answers(), asks.covered(), asks.secrets(), asks.remote(),
-  models(work), tools(work), plans(work), replies(work),
+  models(work), tools(work), registry(work), plans(work), replies(work),
   // Before the requests: those put a script in the place of every tool.
   doing(work), git(work), notesOfAgents(work),
   requests(work),
