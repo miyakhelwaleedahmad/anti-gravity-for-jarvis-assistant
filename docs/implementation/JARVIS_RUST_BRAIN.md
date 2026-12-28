@@ -4,8 +4,10 @@ One mission file. It joins the owner's mission text of 2026-12-28 with what is
 known about JARVIS from the code and from the owner's PC. It is both the plan
 and the prompt: whoever works on this reads the whole file first.
 
-**State: waiting. It starts when the camera work is finished (section 1). When
-everything is finished and confirmed, this file is deleted (section 14).**
+**State: phase 0 is done (report: `ai_workflows/runs/2026-12-28_rust-brain-phase-0/`).
+Phase 1 is running since 2026-12-28, by the owner's word; a few camera checks on the
+owner's PC go on beside it. When everything is finished and confirmed, this file is
+deleted (section 14).**
 
 ---
 

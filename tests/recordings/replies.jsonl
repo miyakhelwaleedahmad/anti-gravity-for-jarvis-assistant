@@ -1,0 +1,393 @@
+{"in":{"steps":[]},"out":{"about":"nothing","sorted":{"verified":[],"unconfirmed":[],"read":[],"notRun":[],"failed":[]},"asItComes":false,"toTheModel":"","inOwnWords":"I did nothing new just now, sir."}}
+{"in":{"steps":"nothing","asked":"delete old.txt","reply":"Done, sir."},"out":"I didn't delete anything, sir."}
+{"in":{"steps":"nothing","asked":"send an email to Ali","reply":"Done, sir."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"nothing","asked":"what is in the file","reply":"Done, sir."},"out":"I did nothing new just now, sir."}
+{"in":{"steps":"nothing","asked":"npm test","reply":"Done, sir."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"nothing","asked":"close it","reply":"Done, sir."},"out":"I didn't close anything, sir."}
+{"in":{"steps":"nothing","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"I didn't delete anything, sir."}
+{"in":{"steps":"nothing","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"nothing","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"I did nothing new just now, sir."}
+{"in":{"steps":"nothing","asked":"npm test","reply":"I have deleted the file, sir."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"nothing","asked":"close it","reply":"I have deleted the file, sir."},"out":"I didn't close anything, sir."}
+{"in":{"steps":"nothing","asked":"delete old.txt","reply":"I sent the email."},"out":"I didn't delete anything, sir."}
+{"in":{"steps":"nothing","asked":"send an email to Ali","reply":"I sent the email."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"nothing","asked":"what is in the file","reply":"I sent the email."},"out":"I did nothing new just now, sir."}
+{"in":{"steps":"nothing","asked":"npm test","reply":"I sent the email."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"nothing","asked":"close it","reply":"I sent the email."},"out":"I didn't close anything, sir."}
+{"in":{"steps":"nothing","asked":"send an email to Ali","reply":"The email was sent."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"nothing","asked":"close it","reply":"Opened. Closed. Finished."},"out":"I didn't close anything, sir."}
+{"in":{"steps":[{"tool":"web_search","status":"done","acted":false}]},"out":{"about":"only read","sorted":{"verified":[],"unconfirmed":[],"read":["web_search"],"notRun":[],"failed":[]},"asItComes":false,"toTheModel":"What the steps show (only read, changed nothing: web search). Say nothing was done except what was checked and done.","inOwnWords":"I didn't change anything, sir. I only checked what is there."}}
+{"in":{"steps":"only read","asked":"delete old.txt","reply":"Done, sir."},"out":"I didn't delete anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"send an email to Ali","reply":"Done, sir."},"out":"I didn't send anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"what is in the file","reply":"Done, sir."},"out":"I didn't change anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"npm test","reply":"Done, sir."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"only read","asked":"close it","reply":"Done, sir."},"out":"I didn't close anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"I didn't delete anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"I didn't send anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"I didn't change anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"npm test","reply":"I have deleted the file, sir."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"only read","asked":"close it","reply":"I have deleted the file, sir."},"out":"I didn't close anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"delete old.txt","reply":"I sent the email."},"out":"I didn't delete anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"send an email to Ali","reply":"I sent the email."},"out":"I didn't send anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"what is in the file","reply":"I sent the email."},"out":"I didn't change anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"npm test","reply":"I sent the email."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"only read","asked":"close it","reply":"I sent the email."},"out":"I didn't close anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"send an email to Ali","reply":"The email was sent."},"out":"I didn't send anything, sir. I only checked what is there."}
+{"in":{"steps":"only read","asked":"close it","reply":"Opened. Closed. Finished."},"out":"I didn't close anything, sir. I only checked what is there."}
+{"in":{"steps":[{"tool":"write_file","status":"done","acted":true,"verification":{"status":"verified","evidence":"the file is there."}}]},"out":{"about":"done and checked","sorted":{"verified":["write_file"],"unconfirmed":[],"read":[],"notRun":[],"failed":[]},"asItComes":true,"toTheModel":"What the steps show (checked and done: write file). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the write file step was done and checked: the file is there."}}
+{"in":{"steps":[{"tool":"control_app","status":"done","acted":true,"verification":{"status":"unverifiable","evidence":"no page access"}}]},"out":{"about":"done, not checked","sorted":{"verified":[],"unconfirmed":["control_app"],"read":[],"notRun":[],"failed":[]},"asItComes":false,"toTheModel":"What the steps show (ran, but whether it worked could not be checked: control app). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the control app step ran, but I couldn't confirm that it worked."}}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"Done, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"Done, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"Done, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"Done, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"Done, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"I have deleted the file, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"I have deleted the file, sir."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"I sent the email."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"I sent the email."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"I sent the email."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"I sent the email."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"I sent the email."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"The email was sent."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"delete old.txt","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"send an email to Ali","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"what is in the file","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"npm test","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"done, not checked","asked":"close it","reply":"Opened. Closed. Finished."},"out":"Sir, the control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":[{"tool":"run_command","status":"done","acted":true,"result":"Exit code: 0\nOutput: ok"}]},"out":{"about":"command, exit 0","sorted":{"verified":["run_command"],"unconfirmed":[],"read":[],"notRun":[],"failed":[]},"asItComes":true,"toTheModel":"What the steps show (checked and done: run command). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the run command step was done and checked: it finished with exit code 0."}}
+{"in":{"steps":[{"tool":"run_command","status":"done","acted":true,"result":"Exit code: 1"}]},"out":{"about":"command, exit 1","sorted":{"verified":[],"unconfirmed":["run_command"],"read":[],"notRun":[],"failed":[]},"asItComes":false,"toTheModel":"What the steps show (ran, but whether it worked could not be checked: run command). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the run command step ran, but I couldn't confirm that it worked."}}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"Done, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"Done, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"Done, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"Done, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"Done, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"I have deleted the file, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"I have deleted the file, sir."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"I sent the email."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"I sent the email."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"I sent the email."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"I sent the email."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"I sent the email."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"I could not do that, sir."},"out":"I could not do that, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"I could not do that, sir."},"out":"I could not do that, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"I could not do that, sir."},"out":"I could not do that, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"I could not do that, sir."},"out":"I could not do that, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"I could not do that, sir."},"out":"I could not do that, sir. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"All tests passed."},"out":"All tests passed. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"All tests passed."},"out":"All tests passed. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"All tests passed."},"out":"All tests passed. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"All tests passed."},"out":"All tests passed. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"All tests passed."},"out":"All tests passed. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"I'll do it now."},"out":"I'll do it now. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"I'll do it now."},"out":"I'll do it now. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"I'll do it now."},"out":"I'll do it now. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"I'll do it now."},"out":"I'll do it now. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"I'll do it now."},"out":"I'll do it now. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"The email was sent."},"out":"The email was sent. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"The email was sent."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"The email was sent."},"out":"The email was sent. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"The email was sent."},"out":"The email was sent. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"The email was sent."},"out":"The email was sent. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"What should I call it?"},"out":"What should I call it? The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"What should I call it?"},"out":"What should I call it? The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"What should I call it?"},"out":"What should I call it? The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"What should I call it?"},"out":"What should I call it? The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"What should I call it?"},"out":"What should I call it? The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"delete old.txt","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"send an email to Ali","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"what is in the file","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"npm test","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"command, exit 1","asked":"close it","reply":"Opened. Closed. Finished."},"out":"Sir, the run command step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":[{"tool":"write_file","status":"done","acted":true,"verification":{"status":"verified","evidence":"the file is there."}},{"tool":"git","status":"skipped","acted":true}]},"out":{"about":"one checked, one never ran","sorted":{"verified":["write_file"],"unconfirmed":[],"read":[],"notRun":["git"],"failed":[]},"asItComes":false,"toTheModel":"What the steps show (checked and done: write file; did not run: git). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the write file step was done and checked: the file is there. The git step did not run."}}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"I could not do that, sir."},"out":"I could not do that, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"I could not do that, sir."},"out":"I could not do that, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"I could not do that, sir."},"out":"I could not do that, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"I could not do that, sir."},"out":"I could not do that, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"I could not do that, sir."},"out":"I could not do that, sir. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"All tests passed."},"out":"All tests passed. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"All tests passed."},"out":"All tests passed. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"All tests passed."},"out":"All tests passed. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"All tests passed."},"out":"All tests passed. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"All tests passed."},"out":"All tests passed. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"I'll do it now."},"out":"I'll do it now. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"I'll do it now."},"out":"I'll do it now. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"I'll do it now."},"out":"I'll do it now. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"I'll do it now."},"out":"I'll do it now. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"I'll do it now."},"out":"I'll do it now. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"The email was sent."},"out":"The email was sent. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"The email was sent."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"The email was sent."},"out":"The email was sent. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"The email was sent."},"out":"The email was sent. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"The email was sent."},"out":"The email was sent. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"What should I call it?"},"out":"What should I call it? The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"What should I call it?"},"out":"What should I call it? The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"What should I call it?"},"out":"What should I call it? The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"What should I call it?"},"out":"What should I call it? The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"What should I call it?"},"out":"What should I call it? The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"delete old.txt","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"send an email to Ali","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"what is in the file","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"npm test","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The git step did not run."}
+{"in":{"steps":"one checked, one never ran","asked":"close it","reply":"Opened. Closed. Finished."},"out":"Sir, the write file step was done and checked: the file is there. The git step did not run."}
+{"in":{"steps":[{"tool":"files","status":"failed","acted":true,"error":"x"}]},"out":{"about":"one failed","sorted":{"verified":[],"unconfirmed":[],"read":[],"notRun":[],"failed":["files"]},"asItComes":false,"toTheModel":"What the steps show (failed: files). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the files step failed."}}
+{"in":{"steps":"one failed","asked":"delete old.txt","reply":"Done, sir."},"out":"I didn't delete anything, sir."}
+{"in":{"steps":"one failed","asked":"send an email to Ali","reply":"Done, sir."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"one failed","asked":"what is in the file","reply":"Done, sir."},"out":"Sir, the files step failed."}
+{"in":{"steps":"one failed","asked":"npm test","reply":"Done, sir."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"one failed","asked":"close it","reply":"Done, sir."},"out":"I didn't close anything, sir."}
+{"in":{"steps":"one failed","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"I didn't delete anything, sir."}
+{"in":{"steps":"one failed","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"one failed","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"Sir, the files step failed."}
+{"in":{"steps":"one failed","asked":"npm test","reply":"I have deleted the file, sir."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"one failed","asked":"close it","reply":"I have deleted the file, sir."},"out":"I didn't close anything, sir."}
+{"in":{"steps":"one failed","asked":"delete old.txt","reply":"I sent the email."},"out":"I didn't delete anything, sir."}
+{"in":{"steps":"one failed","asked":"send an email to Ali","reply":"I sent the email."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"one failed","asked":"what is in the file","reply":"I sent the email."},"out":"Sir, the files step failed."}
+{"in":{"steps":"one failed","asked":"npm test","reply":"I sent the email."},"out":"I didn't run that command, sir. To run it, type it in a separate Command Prompt window."}
+{"in":{"steps":"one failed","asked":"close it","reply":"I sent the email."},"out":"I didn't close anything, sir."}
+{"in":{"steps":"one failed","asked":"send an email to Ali","reply":"The email was sent."},"out":"I didn't send anything, sir."}
+{"in":{"steps":"one failed","asked":"close it","reply":"Opened. Closed. Finished."},"out":"I didn't close anything, sir."}
+{"in":{"steps":[{"tool":"write_file","status":"done","acted":true,"verification":{"status":"verified","evidence":"the file is there."}},{"tool":"control_app","status":"done","acted":true}]},"out":{"about":"checked and not checked","sorted":{"verified":["write_file"],"unconfirmed":["control_app"],"read":[],"notRun":[],"failed":[]},"asItComes":false,"toTheModel":"What the steps show (checked and done: write file; ran, but whether it worked could not be checked: control app). Say nothing was done except what was checked and done.","inOwnWords":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"Done, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"I have deleted the file, sir."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"I sent the email."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"The file is 3 lines long, sir."},"out":"The file is 3 lines long, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"I could not do that, sir."},"out":"I could not do that, sir. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"All tests passed."},"out":"All tests passed. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"I'll do it now."},"out":"I'll do it now. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"The email was sent."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"The email was sent."},"out":"The email was sent. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"What should I call it?"},"out":"What should I call it? The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"delete old.txt","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"send an email to Ali","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"what is in the file","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"npm test","reply":"Opened. Closed. Finished."},"out":"Opened. Closed. Finished. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"steps":"checked and not checked","asked":"close it","reply":"Opened. Closed. Finished."},"out":"Sir, the write file step was done and checked: the file is there. The control app step ran, but I couldn't confirm that it worked."}
+{"in":{"claims":"Done, sir."},"out":{"done":true,"delete":true,"send":true,"open":true,"close":true}}
+{"in":{"claims":"I have deleted the file, sir."},"out":{"done":true,"delete":true,"send":false,"open":false,"close":false}}
+{"in":{"claims":"I sent the email."},"out":{"done":true,"delete":false,"send":true,"open":false,"close":false}}
+{"in":{"claims":"The file is 3 lines long, sir."},"out":{"done":false,"delete":false,"send":false,"open":false,"close":false}}
+{"in":{"claims":"I could not do that, sir."},"out":{"done":false,"delete":false,"send":false,"open":false,"close":false}}
+{"in":{"claims":"All tests passed."},"out":{"done":false,"delete":false,"send":false,"open":false,"close":false}}
+{"in":{"claims":"I'll do it now."},"out":{"done":false,"delete":false,"send":false,"open":false,"close":false}}
+{"in":{"claims":"The email was sent."},"out":{"done":false,"delete":false,"send":true,"open":false,"close":false}}
+{"in":{"claims":"What should I call it?"},"out":{"done":false,"delete":false,"send":false,"open":false,"close":false}}
+{"in":{"claims":"Opened. Closed. Finished."},"out":{"done":false,"delete":false,"send":false,"open":true,"close":true}}
+{"in":{"stream":"One. Two. Three. Four. Five.","lettersAtOnce":3},"out":["One.","Two.","Three.","I have printed the full details to the console, sir."]}
+{"in":{"stream":"One. Two. Three. Four. Five.","lettersAtOnce":1000},"out":["One. Two. Three.","I have printed the full details to the console, sir."]}
+{"in":{"stream":"A short one.","lettersAtOnce":3},"out":["A short one."]}
+{"in":{"stream":"A short one.","lettersAtOnce":1000},"out":["A short one."]}
+{"in":{"stream":"<think>hmm. so.</think>The answer is 4, sir. That is all.","lettersAtOnce":3},"out":["<thinkswer is 4, sir.","That is all."]}
+{"in":{"stream":"<think>hmm. so.</think>The answer is 4, sir. That is all.","lettersAtOnce":1000},"out":["The answer is 4, sir.","That is all."]}
+{"in":{"stream":"**Bold** and `code`, sir.\n- first\n- second\n\nEnd.","lettersAtOnce":3},"out":["Bold and code, sir.","first.","second.","I have printed the full details to the console, sir."]}
+{"in":{"stream":"**Bold** and `code`, sir.\n- first\n- second\n\nEnd.","lettersAtOnce":1000},"out":["Bold and code, sir. first.","second.","I have printed the full details to the console, sir."]}
+{"in":{"stream":"No full stop at the end","lettersAtOnce":3},"out":["No full stop at the end"]}
+{"in":{"stream":"No full stop at the end","lettersAtOnce":1000},"out":["No full stop at the end"]}
+{"in":{"stream":"Dr. Smith said 3.5 is enough. Yes! Really? Of course.","lettersAtOnce":3},"out":["Dr.","Smith said 3.5 is enough.","Yes!","I have printed the full details to the console, sir."]}
+{"in":{"stream":"Dr. Smith said 3.5 is enough. Yes! Really? Of course.","lettersAtOnce":1000},"out":["Dr. Smith said 3.5 is enough.","Yes!","I have printed the full details to the console, sir."]}
+{"in":{"stream":"[tool: web_search] I looked it up, sir. It is true.","lettersAtOnce":3},"out":["[tool: web_search] I looked it up, sir.","It is true."]}
+{"in":{"stream":"[tool: web_search] I looked it up, sir. It is true.","lettersAtOnce":1000},"out":["[tool: web_search] I looked it up, sir.","It is true."]}
+{"in":{"stream":"{\"name\":\"web_search\",\"arguments\":{}}","lettersAtOnce":3},"out":["{\"name\":\"web_search\",\"arguments\":{}}"]}
+{"in":{"stream":"{\"name\":\"web_search\",\"arguments\":{}}","lettersAtOnce":1000},"out":["{\"name\":\"web_search\",\"arguments\":{}}"]}
+{"in":{"stream":"","lettersAtOnce":3},"out":[]}
+{"in":{"stream":"","lettersAtOnce":1000},"out":[]}
+{"in":{"say":"One. Two. Three. Four. Five."},"out":{"spoken":"One. Two. Three. I have printed the full details to the console, sir.","withoutMarkup":"One. Two. Three. Four. Five.","withoutMarkdown":"One. Two. Three. Four. Five."}}
+{"in":{"say":"A short one."},"out":{"spoken":"A short one.","withoutMarkup":"A short one.","withoutMarkdown":"A short one."}}
+{"in":{"say":"<think>hmm. so.</think>The answer is 4, sir. That is all."},"out":{"spoken":"The answer is 4, sir. That is all.","withoutMarkup":"<think>hmm. so.</think>The answer is 4, sir. That is all.","withoutMarkdown":"The answer is 4, sir. That is all."}}
+{"in":{"say":"**Bold** and `code`, sir.\n- first\n- second\n\nEnd."},"out":{"spoken":"Bold and code, sir. first. second. I have printed the full details to the console, sir.","withoutMarkup":"**Bold** and `code`, sir.\n- first\n- second\n\nEnd.","withoutMarkdown":"Bold and code, sir. first. second. End."}}
+{"in":{"say":"No full stop at the end"},"out":{"spoken":"No full stop at the end","withoutMarkup":"No full stop at the end","withoutMarkdown":"No full stop at the end"}}
+{"in":{"say":"Dr. Smith said 3.5 is enough. Yes! Really? Of course."},"out":{"spoken":"Dr. Smith said 3.5 is enough. Yes! I have printed the full details to the console, sir.","withoutMarkup":"Dr. Smith said 3.5 is enough. Yes! Really? Of course.","withoutMarkdown":"Dr. Smith said 3.5 is enough. Yes! Really? Of course."}}
+{"in":{"say":"[tool: web_search] I looked it up, sir. It is true."},"out":{"spoken":"[tool: web search] I looked it up, sir. It is true.","withoutMarkup":"[tool: web_search] I looked it up, sir. It is true.","withoutMarkdown":"[tool: web_search] I looked it up, sir. It is true."}}
+{"in":{"say":"{\"name\":\"web_search\",\"arguments\":{}}"},"out":{"spoken":"{\"name\":\"web search\",\"arguments\":{}}","withoutMarkup":"{\"name\":\"web_search\",\"arguments\":{}}","withoutMarkdown":"{\"name\":\"web_search\",\"arguments\":{}}"}}
+{"in":{"say":""},"out":{"spoken":"","withoutMarkup":"","withoutMarkdown":""}}
+{"in":{"say":"See https://www.youtube.com/watch?v=1&x=2 for it."},"out":{"spoken":"See youtube.com for it.","withoutMarkup":"See https://www.youtube.com/watch?v=1&x=2 for it.","withoutMarkdown":"See https://www.youtube.com/watch?v=1&x=2 for it."}}
+{"in":{"say":"Open www.example.com/a_b, sir."},"out":{"spoken":"Open example.com, sir.","withoutMarkup":"Open www.example.com/a_b, sir.","withoutMarkdown":"Open www.example.com/a_b, sir."}}
+{"in":{"say":"It runs at 127.0.0.1:34759/about now."},"out":{"spoken":"It runs at 127.0.0.1 now.","withoutMarkup":"It runs at 127.0.0.1:34759/about now.","withoutMarkdown":"It runs at 127.0.0.1:34759/about now."}}
+{"in":{"say":"github.com and notes.txt stay."},"out":{"spoken":"github.com and notes.txt stay.","withoutMarkup":"github.com and notes.txt stay.","withoutMarkdown":"github.com and notes.txt stay."}}
+{"in":{"say":"the search_memory tool"},"out":{"spoken":"the search memory tool","withoutMarkup":"the search_memory tool","withoutMarkdown":"the search_memory tool"}}
+{"in":{"say":"# Title\n\n1. one\n2. two"},"out":{"spoken":"Title. one. two","withoutMarkup":"# Title\n\n1. one\n2. two","withoutMarkdown":"Title. one. two"}}
+{"in":{"say":"[a link](https://a.b/c)"},"out":{"spoken":"a link","withoutMarkup":"[a link](https://a.b/c)","withoutMarkdown":"a link"}}
+{"in":{"say":"a - b - c"},"out":{"spoken":"a b c","withoutMarkup":"a - b - c","withoutMarkdown":"a - b - c"}}
+{"in":{"say":"C:\\Users\\me\\a.txt"},"out":{"spoken":"C:\\Users\\me\\a.txt","withoutMarkup":"C:\\Users\\me\\a.txt","withoutMarkdown":"C:\\Users\\me\\a.txt"}}
+{"in":{"say":"mail me@example.com:25/x"},"out":{"spoken":"mail me@example.com:25/x","withoutMarkup":"mail me@example.com:25/x","withoutMarkdown":"mail me@example.com:25/x"}}
+{"in":{"say":"One. Two. Three. Four."},"out":{"spoken":"One. Two. Three. I have printed the full details to the console, sir.","withoutMarkup":"One. Two. Three. Four.","withoutMarkdown":"One. Two. Three. Four."}}
+{"in":{"say":"   "},"out":{"spoken":"","withoutMarkup":"   ","withoutMarkdown":""}}
+{"in":{"say":"```js\ncode\n```"},"out":{"spoken":"code","withoutMarkup":"```js\ncode\n```","withoutMarkdown":"code"}}
+{"in":{"say":"Tabs: Cats - YouTube."},"out":{"spoken":"Tabs: Cats YouTube.","withoutMarkup":"Tabs: Cats - YouTube.","withoutMarkdown":"Tabs: Cats - YouTube."}}
+{"in":{"checkFailed":"VERIFICATION_FAILED: no window appeared"},"out":"I tried, sir, but I could not confirm it worked."}
+{"in":{"checkFailed":"write_file did not do it: the file is not there. Details: x"},"out":"I tried, sir, but I could not confirm it worked."}
+{"in":{"checkFailed":""},"out":"I tried, sir, but I could not confirm it worked."}
+{"in":{"reply":"Done, sir.","check":null},"out":"Done, sir."}
+{"in":{"reply":"Done, sir.","check":{"status":"verified","evidence":"it is there"}},"out":"Done, sir. I checked: it is there."}
+{"in":{"reply":"Done, sir.","check":{"status":"unverifiable","evidence":"no access"}},"out":"Done, sir."}
+{"in":{"reply":"Done, sir.","check":{"status":"failed","evidence":"not there"}},"out":"Done, sir."}
+{"in":{"tabs":[]},"out":"No tab is open in the Chrome I can reach, sir."}
+{"in":{"tabs":[{"title":"Cats - YouTube","url":"https://youtube.com","active":true}]},"out":"One tab is open, sir. On screen: Cats - YouTube."}
+{"in":{"tabs":[{"title":"A"},{"title":"B","visible":true},{"title":"C"},{"title":"D"},{"title":"E"},{"url":"https://x.y/z"}]},"out":"6 tabs are open, sir. On screen: B. Others include A, C and D."}
+{"in":{"systemState":null},"out":"I cannot see any open window or app from here, sir."}
+{"in":{"systemState":{}},"out":"I cannot see any open window or app from here, sir."}
+{"in":{"systemState":{"cpu":{"load":12},"memory":{"usedPercent":60}}},"out":"I cannot see any open window or app from here, sir."}
+{"in":{"systemState":{"success":true,"apps":[{"name":"chrome"}],"activeWindow":{"title":"Cats"}}},"out":"The active window is Cats, sir."}
+{"in":{"running":[]},"out":"No server is running."}
+{"in":{"running":[{"name":"chrome"}]},"out":"1 app open, sir: chrome. No server is running."}
+{"in":{"running":[{"name":"app0"},{"name":"app1"},{"name":"app2"},{"name":"app3"},{"name":"app4"},{"name":"app5"},{"name":"app6"},{"name":"app7"},{"name":"app8"}]},"out":"9 apps open, sir: app0, app1, app2, app3 and app4 and more. No server is running."}
+{"in":{"sayable":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"out":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…"}
+{"in":{"sayable":"C:\\Users\\me\\Desktop\\a.txt is there"},"out":"C, Users me Desktop a.txt is there"}
+{"in":{"sayable":"line one\nline two"},"out":"line one line two"}
+{"in":{"sayable":7},"out":"7"}
+{"in":{"sayable":null},"out":""}
+{"in":{"sayable":"https://example.com/a/b?c=d"},"out":"https, example.com a b c d"}
+{"in":{"stopped":["failed","TIMEOUT"]},"out":"it failed, TIMEOUT"}
+{"in":{"stopped":["failed",null]},"out":"it did not finish"}
+{"in":{"stopped":["cancelled","x"]},"out":"it failed, x"}
+{"in":{"stopped":["in_progress",null]},"out":"it did not finish"}
+{"in":{"stopped":["blocked","policy"]},"out":"it failed, policy"}
+{"in":{"sentences":"One. Two."},"out":2}
+{"in":{"sentences":""},"out":0}
+{"in":{"sentences":"Dr. No is here!"},"out":2}
+{"in":{"weather":"Weather in Lahore: 12°C, fog"},"out":null}
+{"in":{"weather":"Lahore: 12 degrees, fog."},"out":null}
+{"in":{"weather":""},"out":null}
+{"in":{"weather":"{\"location\":\"Lahore\",\"temperature\":12}"},"out":null}
+{"in":{"memory":"[]"},"out":null}
+{"in":{"memory":""},"out":null}
+{"in":{"memory":"No relevant facts found."},"out":"I found nothing about that in my memory, sir."}
+{"in":{"memory":"[{\"fact\":\"User LIKES tea\",\"importance\":5}]"},"out":null}
+{"in":{"memory":"[{\"fact\":\"User LIVES_IN Lahore\"},{\"fact\":\"User HAS_BLOOD_GROUP B+\"}]"},"out":null}
+{"in":{"relation":"User LIKES tea"},"out":"you like tea"}
+{"in":{"relation":"User LIVES_IN Lahore"},"out":"you live in Lahore"}
+{"in":{"relation":"User FAVOURITE_COLOUR green"},"out":"your favourite colour is green"}
+{"in":{"relation":"Ali IS_BROTHER_OF User"},"out":"Ali is brother of User"}
+{"in":{"relation":"User DISLIKES noise"},"out":"you dislike noise"}
+{"in":{"relation":"nothing special"},"out":null}
+{"in":{"command":"Exit code: 0\nOutput: main"},"out":"Done, sir. main"}
+{"in":{"command":"Exit code: 1\nOutput: error: no"},"out":"The command failed with exit code 1, sir. error: no"}
+{"in":{"command":"Exit code: null\nOutput: killed"},"out":"The command did not finish normally, sir. killed"}
+{"in":{"whyItFailed":"TIMEOUT after 30000ms"},"out":"it did not answer in time"}
+{"in":{"whyItFailed":"connect ECONNREFUSED 127.0.0.1:3000"},"out":"its service could not be reached"}
+{"in":{"whyItFailed":"getaddrinfo ENOTFOUND example.com"},"out":"its service could not be reached"}
+{"in":{"whyItFailed":"rate limit reached"},"out":"its service has no credit left or is busy"}
+{"in":{"whyItFailed":"fetch failed"},"out":"its service could not be reached"}
+{"in":{"whyItFailed":"ABORTED"},"out":""}
+{"in":{"whyItFailed":"Unknown tool"},"out":""}
+{"in":{"whyItFailed":"Tool \"x\" is not registered"},"out":""}
+{"in":{"whyItFailed":"Missing required argument: \"query\""},"out":""}
+{"in":{"whyItFailed":"Argument \"query\" expects type \"string\" but got \"number\""},"out":""}
+{"in":{"whyItFailed":"Unexpected token in JSON"},"out":""}
+{"in":{"whyItFailed":"PERMISSION_DENIED: control_app close needs full control mode (risk level 2)."},"out":""}
+{"in":{"whyItFailed":"APPROVAL_DENIED: Action cancelled by user: files delete was not approved."},"out":""}
+{"in":{"whyItFailed":"RISK_REFUSED: Refused by safety policy: JARVIS never force-pushes."},"out":""}
+{"in":{"whyItFailed":"RATE_LIMITED: Too many calls this minute"},"out":"its service has no credit left or is busy"}
+{"in":{"whyItFailed":"VERIFICATION_FAILED: no window appeared"},"out":"it said \"done\" and nothing had happened"}
+{"in":{"whyItFailed":"No open application matches \"word\""},"out":""}
+{"in":{"whyItFailed":"ENOENT: no such file or directory, open 'C:\\\\a.txt'"},"out":"a program or file it needs is missing"}
+{"in":{"whyItFailed":"EACCES: permission denied"},"out":""}
+{"in":{"whyItFailed":"File not found: a.txt"},"out":""}
+{"in":{"whyItFailed":"Error: it broke"},"out":""}
+{"in":{"whyItFailed":"the tool failed: no idea"},"out":""}
+{"in":{"whyItFailed":"something nobody has seen before"},"out":""}
+{"in":{"whyItFailed":""},"out":""}
+{"in":{"whyItFailed":"SERPER_API_KEY is not set"},"out":"its key is missing or was refused"}
+{"in":{"whyItFailed":"JARVIS's Chrome is not running"},"out":""}
+{"in":{"whyItFailed":"net::ERR_CONNECTION_REFUSED at http://localhost:3000/"},"out":""}
+{"in":{"whyItFailed":"Port 3000 is already in use"},"out":""}
+{"in":{"whyItFailed":"No open tab matches \"mail\""},"out":""}
+{"in":{"whyItFailed":"notes.txt does not exist."},"out":""}
+{"in":{"whyItFailed":"No open application matches \"word\""},"out":""}
+{"in":{"whyItFailed":"Target is not in the open_app allowlist."},"out":""}
+{"in":{"whyItFailed":"Access denied"},"out":""}
