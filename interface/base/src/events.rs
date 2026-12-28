@@ -13,6 +13,8 @@ pub enum Event {
     Ready,
     /// The brain ends, and why.
     Ending { why: String },
+    /// What JARVIS is doing: "PLANNING", "SPEAKING" …
+    State(&'static str),
     /// A part works, or does not, and what is known about it.
     Health {
         part: &'static str,

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::plan::Check;
 
-fn joined(items: &[String]) -> String {
+pub(super) fn joined(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),

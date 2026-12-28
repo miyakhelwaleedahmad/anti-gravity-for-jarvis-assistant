@@ -1828,7 +1828,10 @@ name = "jarvis-brain"
 version = "0.1.0"
 dependencies = [
  "jarvis-base",
+ "jarvis-core",
  "jarvis-models",
+ "jarvis-tools",
+ "jiff",
  "tokio",
  "tracing",
 ]

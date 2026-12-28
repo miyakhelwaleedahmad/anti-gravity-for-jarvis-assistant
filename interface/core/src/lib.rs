@@ -3,5 +3,7 @@
 
 pub mod honesty;
 pub mod plan;
+pub mod request;
 pub mod say;
+pub mod tool;
 pub mod words;

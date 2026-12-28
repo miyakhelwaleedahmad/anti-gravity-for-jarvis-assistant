@@ -22,7 +22,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `covered.jsonl` | 22 | whether a yes also answers a question inside the same call | every system |
 | `secrets.jsonl` | 54 | keys and passwords in a text | every system |
 | `remote.jsonl` | 30 | a request from another device (switched off today) | every system |
-| `requests.jsonl` | 29 | whole requests: what the model is asked, which tools run, what the owner is asked, what is said, through which states | every system |
+| `requests.jsonl` | 61 | whole requests, 250 sentences: what the model is asked, which tools run, what the owner is asked, what is said, through which states, what becomes of the goal | every system |
 | `plans.jsonl` | 60 | plans: which steps wait, how they run, how a failure is read and what is done about it | every system |
 | `replies.jsonl` | 432 | what may be said: a claim held against the steps, a reply spoken in pieces, results in words | every system |
 | `tools.jsonl` | 91 | every tool as a model sees it, what JARVIS knows about it, which arguments are refused | every system |
@@ -98,6 +98,13 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - A model's hidden thinking is spoken in part when its first letters arrive in two pieces ("<thinkswer is 4, sir."). The Rust
   brain does not copy this one.
 - A goal for "2027-02-30" is planned for 2 March, without a word about it.
+- A model that answers nothing, or only thinks, leaves JARVIS silent: the owner hears nothing at all. The Rust brain says that it
+  has no answer, and does not copy this one.
+- The same sentence within a minute gets the memory as it was the first time, without what was said since
+  (`memory/unifiedContextBuilder.ts`; `invalidateSession` is never called).
+- "Write me a poem" ends with a poem and a failed goal: "write" is taken as work, and no tool ran.
+- A call of a tool that was not offered, written as text by a model, is read aloud: "{"name":"run command", …".
+- After "no" to a question, the goal is kept as one to try again.
 
 ## Not in here yet
 

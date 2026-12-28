@@ -227,6 +227,7 @@ pub fn valid(plan: &Plan, tools: &dyn Tools) -> Validity {
 /// Too few calls say nothing.
 const ENOUGH_CALLS: u32 = 3;
 const LOW: f64 = 0.45;
+const HIGH_FAILURE_RATE: f64 = 0.4;
 const SLOW_MS: f64 = 10_000.0;
 
 /// How likely a tool works, from 0 to 1, by how it did so far.
@@ -273,7 +274,7 @@ fn outlook_of(step: &Step, tools: &dyn Tools) -> Outlook {
     if calls < ENOUGH_CALLS {
         return Outlook::Low;
     }
-    if broken || f64::from(calls - good.min(calls)) / f64::from(calls) >= 0.4 {
+    if broken || f64::from(calls - good.min(calls)) / f64::from(calls) >= HIGH_FAILURE_RATE {
         Outlook::High
     } else if confidence(&step.tool, tools) < LOW || usual_ms > SLOW_MS {
         Outlook::Medium
@@ -299,6 +300,85 @@ pub fn outlook(plan: &Plan, tools: &dyn Tools) -> Outlook {
     } else {
         Outlook::Low
     }
+}
+
+/// The step that is most likely to fail, and all that speaks against it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Doubt {
+    pub tool: String,
+    pub reasons: Vec<String>,
+}
+
+impl Doubt {
+    /// The reason to say aloud.
+    pub fn why(&self) -> Option<&str> {
+        let plain = |r: &&String| hits!("failure rate|not registered|missing required", "i", r);
+        self.reasons.iter().find(plain).map(String::as_str)
+    }
+}
+
+pub fn likely_to_fail(plan: &Plan, tools: &dyn Tools) -> Option<Doubt> {
+    let steps = plan.steps.iter().filter(|step| step.state == State::Pending);
+    let step = steps
+        .into_iter()
+        .find(|step| outlook_of(step, tools) == Outlook::High)?;
+    let tool = &step.tool;
+    let doubt = |reasons| Doubt {
+        tool: tool.clone(),
+        reasons,
+    };
+    let Some(facts) = tools.facts(tool) else {
+        return Some(doubt(vec![format!(
+            "Tool \"{tool}\" is not registered in the registry."
+        )]));
+    };
+    let past = tools.past(tool);
+    let score = confidence(tool, tools);
+    let calls = f64::from(past.calls);
+    let mut reasons = Vec::new();
+    let known = past.calls >= ENOUGH_CALLS;
+    if known {
+        let good = f64::from(past.good) / calls;
+        if good < 0.5 {
+            reasons.push(format!("Low success rate: {:.0}%", good * 100.0));
+        }
+        if past.broken {
+            reasons.push(format!(
+                "Tool is degraded ({} consecutive failures)",
+                past.failed_in_a_row
+            ));
+        } else if past.failed_in_a_row >= 2 {
+            reasons.push(format!("{} consecutive recent failures", past.failed_in_a_row));
+        }
+        if past.usual_ms > SLOW_MS {
+            reasons.push(format!(
+                "High avg latency: {:.1}s (timeout risk)",
+                past.usual_ms / 1000.0
+            ));
+        }
+    } else {
+        reasons.push("Insufficient execution history — using neutral confidence.".into());
+    }
+    if score < LOW {
+        let others = facts.instead.iter().map(|other| (other, confidence(other, tools)));
+        let best = others.reduce(|best, other| if other.1 > best.1 { other } else { best });
+        if let Some((other, other_score)) = best.filter(|(_, other)| *other > score) {
+            let percent = other_score * 100.0;
+            reasons.push(format!("Fallback \"{other}\" has higher confidence ({percent:.0}%)"));
+        }
+    }
+    if reasons.is_empty() {
+        reasons.push(format!("Confidence based on {} historical calls", past.calls));
+    }
+    let bad = f64::from(past.calls - past.good.min(past.calls)) / calls.max(1.0);
+    if known && (past.broken || bad >= HIGH_FAILURE_RATE) {
+        reasons.push(format!("Historical failure rate: {:.0}%", bad * 100.0));
+    }
+    let missing = missing(step, tools);
+    if !missing.is_empty() {
+        reasons.push(format!("Missing required args: {}", missing.join(", ")));
+    }
+    Some(doubt(reasons))
 }
 
 /// Another way for a failed step, the best one first.

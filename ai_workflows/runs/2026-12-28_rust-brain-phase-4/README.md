@@ -139,3 +139,44 @@ What a tool gets when it runs (`Work`) can only be made from a permit of the gua
 - A tool that breaks (a panic) is a failed call. JARVIS goes on.
 
 **New packages:** none.
+
+## Piece 5: a whole request (`interface/core/src/request`)
+
+| Part | What it does | Takes over from |
+|---|---|---|
+| `request` | one request at a time; a newer one ends the older; "stop"; the offer to go on; when a request is over | `core/orchestrator.ts` (`process`) |
+| `request/fixed` | every fixed command with its tool and its reply, "why isn't it working" with its repairs | `orchestrator` (`runAgentLoop`, first part) |
+| `request/planning` | what the model is told, "still working", its answer as a plan or as words, what works without a model | `orchestrator` (`planPhase`) |
+| `request/work` | the check before, a new plan, running, judging, repairing | `orchestrator` (`runAgentLoop`, `recoverPhase`, `repairPhase`), `selfJudgement` |
+| `request/answer` | the tool's own words or a model's, held against what the steps show, also while they still arrive | `orchestrator` (`handleSuccess`, `streamSynthesis`) |
+| `request/states` | what JARVIS is doing right now | `agentStateMachine` |
+| `request/around` | what a request needs from memory, PC, voice and goals: promises that the later phases keep | |
+| `say/commands` | the PC's state, servers, diagnosis, YouTube in words | `replyText`, `voiceSummaries` |
+
+### Checked
+
+- `requests.jsonl` was extended from 28 talks to 60, with 250 sentences: every kind of fixed command with a good result, a bad one
+  and a refusal; wrong plans; a tool that always fails; long talks; streams that break off; no model at all. The old brain and
+  the new one go the same way in all of them, through the real guard and the real registry, but for one talk (below).
+- 12 tests for what a recording does not show: a newer request, "stop", a slow model, a planning that takes too long, speaking over
+  JARVIS, an offer that grows old, a known repair, text on the screen that gives orders.
+- 53 rules broken on purpose. 35 were noticed at once; 12 got new cases or tests and are noticed now; 2 were not needed and are
+  gone. 4 are a second net behind another rule (at most three repairs, a tool that cannot run on this PC, steps that were left out,
+  a state set by a request that is over).
+- The tests also ran as Windows programs under Wine. That found a mistake in a test: a folder's name with Windows' own prefix.
+
+**To try on the owner's PC, without any risk:** `jarvis-brain.exe what open notepad` says what the brain would make of a sentence. It
+does nothing with it and asks no model.
+
+### Different on purpose
+
+- A model that answers nothing: the old brain was silent. The new one says that it has no answer, or does what it can without one.
+- After a failed plan, a search without a model looks for the owner's words. The old brain searched for its own note about the failure too.
+- "Obscura has no window, so I used your everyday Chrome" comes from the tool that opened it, as `notice` in its answer.
+
+### Not in it yet
+
+- The memory, the voice, the goals and the view of the PC behind a request: phases 5 to 8. In the tests stand-ins keep their promises.
+- The clocks that end speaking or listening when the voice program breaks: with the voice (phase 7 and 8).
+- **The shadow beside the old brain** (section 9 of the plan). The Rust side can think now. But the old brain must hand over what it
+  heard and what the model answered, and that needs lines in protected files (`jarvis.ts`, `core/orchestrator.ts`): the owner decides.
