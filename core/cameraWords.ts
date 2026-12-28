@@ -78,6 +78,20 @@ export function lookQuestion(input: string): LookQuestion | undefined {
   return { want: /\bhold|\bhands?\b/.test(clean) ? 'held' : 'see' };
 }
 
+const PICTURE = '(?:picture|photo|photograph|pic|selfie)';
+const OF_ME = ' of (?:me|mine|myself|us)';
+/** "Take my picture". "Click a picture" is said too; "click the picture" is a button on a page. */
+const PHOTO_WORDS = new RegExp(`\\b(?:(?:take|capture|snap) (?:(?:a|an|one|my|our|the|another) )?${PICTURE}(?:${OF_ME})?|click (?:(?:a|my|our) )?${PICTURE}${OF_ME}|click a ${PICTURE})(?= *$| (?:now|right now|please|again|and|then|with (?:the|my|your) (?:camera|webcam))\\b)`);
+
+/** "How do I take a picture", "remind me to take a photo": no photo now. */
+const NOT_NOW = /\b(?:how|why|when|who|should|did|would|if|after|before|later|tomorrow|remind|remember|learn|can i|could i|may i)\b/;
+
+/** Whether the owner asks for a photo that is kept. */
+export function asksForPhoto(input: string): boolean {
+  const clean = normalizeVoiceInput(input).toLowerCase().replace(/[?!.,'’]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return PHOTO_WORDS.test(clean) && !NOT_LOOK.test(clean) && !NOT_NOW.test(clean);
+}
+
 /** Whether the owner asks JARVIS to look through the camera. */
 export function asksToLook(input: string): boolean {
   return lookQuestion(input) !== undefined;

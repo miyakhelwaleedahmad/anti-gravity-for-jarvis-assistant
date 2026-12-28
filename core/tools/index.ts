@@ -30,6 +30,7 @@ import { selfCheckTool } from './selfCheckTool.js';
 import { improvementsTool } from './improvementsTool.js';
 import { speakFirstTool } from './speakFirstTool.js';
 import { cameraTool } from './cameraTool.js';
+import { photoTool } from './photoTool.js';
 import { selfRepairTool } from './selfRepairTool.js';
 import { codeRepairTool } from './codeRepairTool.js';
 import { secondBrainTool } from './secondBrainTool.js';
@@ -75,7 +76,7 @@ export function registerAllTools(): void {
     selfCheckTool,
     speakFirstTool,
     improvementsTool,
-    cameraTool,
+    cameraTool, photoTool,
     selfRepairTool,
     codeRepairTool,
     secondBrainTool,

@@ -8,14 +8,14 @@
  * without a model.
  *
  * Fixed words only. It chooses a tool that reads, the switch for speaking
- * first, one look through the camera, opening the Camera app, opening or closing the notifications of Windows (the
+ * first, one look through the camera, one photo, opening or closing the Camera app or the notifications of Windows (the
  * registry decides whether to ask, as for every app), or saving one plain
  * fact, which asks the owner as always. Everything
  * else still says that no model can be reached.
  */
 
 import { nowPicture } from './nowPicture.js';
-import { asksToLook } from './cameraWords.js';
+import { asksForPhoto, asksToLook } from './cameraWords.js';
 import { ABOUT_THE_OWNER, IMPROVE_WORDS, oneAppAction, QUIET_WORDS } from './planningToolSelection.js';
 
 export type OfflinePlan = { tool: string; args: Record<string, unknown> } | { say: string };
@@ -35,6 +35,7 @@ export async function offlinePlan(input: string): Promise<OfflinePlan | undefine
   if (home) return { tool: 'save_relation', args: { entity1: 'User', relation: 'LIVES_IN', entity2: home[1]!.trim() } };
   const app = oneAppAction(asked);
   if (app) return { tool: 'control_app', args: app };
+  if (asksForPhoto(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'take_photo', args: {} };
   if (asksToLook(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'look_through_camera', args: {} };
   // "Do not", "write", "forget": a change needs the words understood, not only found.
   if (IMPROVE_WORDS.test(clean) && !/\bwrite\b/.test(clean)) return { tool: 'improvements', args: { action: 'list' } };

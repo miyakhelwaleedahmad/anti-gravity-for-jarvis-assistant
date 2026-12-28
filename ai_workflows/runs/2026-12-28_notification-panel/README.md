@@ -29,7 +29,7 @@ The owner's PC, 2026-12-28, 08:58 to 09:00, JARVIS at b93bc49, no AI model answe
 |---|---|
 | Unit tests: `openAppOneRuleTest`, `closeByNameTest`, `noModelAnswersTest`, `cameraLookTest` | pass (169, 99, 54 and 55 checks) |
 | Full suite on Linux | 376 passed, 0 failed; 3 blocked, 5 need Windows, Redis, a key or a virtualenv, 3 skipped |
-| The owner's PC | **not run yet**: whether the panel opens, and whether Windows names it "Action center" there |
+| The owner's PC, 2026-12-28, 10:24 to 10:26 | the panel opened and closed, and the check saw both; the perfume bottle "looks like a cell phone …, so it may be something else" |
 
 Naming perfume and other things outside the 80 needs the online helper (camera step 5.1b), which needs credit at OpenRouter.
 
