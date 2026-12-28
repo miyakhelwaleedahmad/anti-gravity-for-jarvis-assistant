@@ -37,6 +37,7 @@ Thumbs.db
 data/runtime/*.json
 # Browser screenshots (P9) and the file tools' trash and backups (P10): user data
 data/screenshots/
+data/measure/
 data/trash/
 # The test project pnpm verify:windows makes for one run (P14)
 data/verify-windows-*/

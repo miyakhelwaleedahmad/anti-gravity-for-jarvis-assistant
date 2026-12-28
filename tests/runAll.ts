@@ -177,6 +177,8 @@ const SLOW_TEST_LIMIT_MS: Record<string, number> = {
   devStopDeadlineTest: 250_000,
   // 169 s on the owner's PC, 59 s on Windows CI, 31 s on Linux (2026-12-22).
   serverContainmentTest: 600_000,
+  // 46 s on Linux: the whole program, situation by situation, with their real pauses (2026-12-28).
+  brainOutsideTest: 300_000,
 };
 const timeLimitFor = (name: string): number => Math.max(TIMEOUT_MS, SLOW_TEST_LIMIT_MS[name] ?? 0);
 /**

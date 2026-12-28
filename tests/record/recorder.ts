@@ -10,6 +10,7 @@
  *
  *   npx tsx tests/brainRecordingsTest.ts            compare
  *   npx tsx tests/brainRecordingsTest.ts --record   write the files anew (only for an intended change)
+ *   npx tsx tests/brainOutsideTest.ts               the same for the whole program, from outside
  */
 
 import * as fs from 'fs';
@@ -26,6 +27,8 @@ export interface Recording {
   about: string;
   /** Answers that hold for Windows only (its paths and rules): not compared elsewhere. */
   windowsOnly?: boolean;
+  /** Why it cannot be compared on this PC, if it cannot. */
+  notHere?(): string | undefined;
   cases(): Promise<Case[]> | Case[];
 }
 export interface Case { in: unknown; out: unknown }
@@ -35,7 +38,7 @@ export function ownWorkspace(): string {
   const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-rec-')));
   for (const dir of ['memory', 'data', 'projects']) fs.mkdirSync(path.join(work, dir), { recursive: true });
   // Settings of the PC this runs on must not change an answer.
-  for (const name of Object.keys(process.env)) if (/^(?:JARVIS|GEMINI|GROQ|ANTHROPIC|OPENROUTER|REDIS|NEO4J|SERPER|YOUTUBE|VISION|LLM)_/.test(name)) delete process.env[name];
+  for (const name of Object.keys(process.env)) if (name === 'GITHUB_TOKEN' || (name !== 'JARVIS_BRAIN_UNDER_TEST' && /^(?:JARVIS|GEMINI|GROQ|ANTHROPIC|OPENROUTER|REDIS|NEO4J|SERPER|YOUTUBE|VISION|LLM)_/.test(name))) delete process.env[name];
   Object.assign(process.env, {
     JARVIS_WORKSPACE_ROOT: work, JARVIS_DATA_ROOT: work, JARVIS_PROJECT_DIRS: path.join(work, 'projects'),
     TZ: 'UTC', REDIS_URL: 'redis://127.0.0.1:1', REDIS_PORT: '1',
@@ -82,4 +85,37 @@ export const line = (c: Case) => JSON.stringify({ in: c.in, out: c.out });
 /** An answer, or that it threw: that is an answer too. */
 export async function answer(fn: () => unknown): Promise<unknown> {
   try { return (await fn()) ?? null; } catch (e) { return { threw: (e as Error).message }; }
+}
+
+/** Compares each recording with its file, or writes it (`--record`), all of them or the one named. Returns the exit code. */
+export async function compare(title: string, recordings: Recording[], say: (line: string) => void): Promise<number> {
+  const record = process.argv.includes('--record');
+  const only = process.argv.slice(2).find((a) => !a.startsWith('--'));
+  let passed = 0;
+  let failed = 0;
+  say(`\n=== ${title} ===\n`);
+  for (const r of recordings) {
+    if (only && r.name !== only) continue;
+    if (r.windowsOnly && process.platform !== 'win32') { say(`  ${r.name}: for Windows only, not compared here`); continue; }
+    const missing = r.notHere?.();
+    if (missing) { say(`  ${r.name}: not compared, ${missing}`); continue; }
+    const now = (await r.cases()).map(line);
+    if (record) {
+      fs.writeFileSync(fileOf(r), `${now.join('\n')}\n`);
+      say(`  recorded ${now.length} for ${r.name}`);
+      continue;
+    }
+    const then = fs.existsSync(fileOf(r)) ? fs.readFileSync(fileOf(r), 'utf8').trimEnd().split(/\r?\n/) : [];
+    const different = now.flatMap((l, i) => (l === then[i] ? [] : [[then[i] ?? '(not recorded)', l]]));
+    passed += now.length - different.length;
+    failed += different.length + Math.max(0, then.length - now.length);
+    say(`  ${r.name}: ${now.length - different.length} of ${now.length} as recorded`);
+    for (const [was, is] of different.slice(0, 5)) {
+      // From a little before the first difference.
+      const at = Math.max(0, [...was!].findIndex((c, i) => c !== is![i]) - 120);
+      console.error(`  FAIL: ${r.name}: ${is!.slice(0, 160)}\n    was …${was!.slice(at, at + 500)}\n    now …${is!.slice(at, at + 500)}`);
+    }
+  }
+  say(`\n=== Results: ${passed} passed, ${failed} failed ===`);
+  return failed > 0 ? 1 : 0;
 }
