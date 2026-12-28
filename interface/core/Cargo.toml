@@ -9,9 +9,16 @@ publish = false
 [dependencies]
 jarvis-base = { path = "../base" }
 jarvis-guard = { path = "../guard" }
+jarvis-models = { path = "../models" }
+futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 jiff.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

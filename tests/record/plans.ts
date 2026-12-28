@@ -20,6 +20,9 @@ const PLANS: Plan[] = [
   { about: 'only an unknown tool', goal: 'x', calls: [['make_coffee', { sugar: 1 }]] },
   { about: 'play means play', goal: 'open youtube and play a song of Sanam', calls: [['youtube_search', { query: 'Sanam' }]] },
   { about: 'a required argument is missing', goal: 'weather', calls: [['get_weather', {}]] },
+  { about: 'it may have happened: not tried again', goal: 'search', calls: [['web_search', { query: 'a' }]], gives: { web_search: ['!TIMEOUT (outcome unknown): JARVIS stopped waiting for it after 5 seconds', 'found'] } },
+  { about: 'no right to it, and then it works', goal: 'read', calls: [['read_file', { filePath: 'a' }]], gives: { read_file: ['!EPERM: operation needs a permission', 'found'] } },
+  { about: 'the first one is wanted', goal: 'play the first song of Sanam', calls: [['youtube_search', { query: 'Sanam', open: 'first' }]] },
   { about: 'write and delete the same file', goal: 'x', calls: [['write_file', { filePath: 'a.txt', content: 'x' }], ['control_file', { action: 'delete', path: 'a.txt' }]] },
 ];
 
@@ -93,7 +96,8 @@ export const plans = (work: string): Recording => ({
         };
       }), work) });
     }
-    for (const said of [undefined, '{"class":"network_error","strategy":"retry_with_delay","context":"the line is slow"}', '```json\n{"class":"plan_error","strategy":"replan","context":"use another tool"}\n```', '{"class":"nonsense","strategy":"format_disk"}', 'I do not know']) {
+    for (const said of [undefined, '{"class":"network_error","strategy":"retry_with_delay","context":"the line is slow"}', '```json\n{"class":"plan_error","strategy":"replan","context":"use another tool"}\n```', '{"class":"nonsense","strategy":"format_disk"}', 'I do not know',
+      '<think>{"failureClass":"tool_error"}</think>Here: {"failureClass":"network_error","repairStrategy":"retry_with_delay","context":"the line is slow"}', '{"failureClass":"plan_error","repairStrategy":"replan","context":"use another tool"}', '{"failureClass":"unknown","repairStrategy":"abort"}', '{"failureClass":"outcome_unknown","repairStrategy":"retry_same"}']) {
       advice = said; askedModel.length = 0;
       cases.push({ in: { failed: 'web_search', error: 'something nobody has seen before', modelSays: said ?? null }, out: plain(await answer(async () => {
         const graph = TaskGraphBuilder.fromToolCalls('do it', calls([['web_search', { query: 'a' }]]));
@@ -123,7 +127,16 @@ const CLAIMS = ['Done, sir.', 'I have deleted the file, sir.', 'I sent the email
 const ASKED = ['delete old.txt', 'send an email to Ali', 'what is in the file', 'npm test', 'close it'];
 
 const STREAMS = ['One. Two. Three. Four. Five.', 'A short one.', '<think>hmm. so.</think>The answer is 4, sir. That is all.', '**Bold** and `code`, sir.\n- first\n- second\n\nEnd.', 'No full stop at the end', 'Dr. Smith said 3.5 is enough. Yes! Really? Of course.', '[tool: web_search] I looked it up, sir. It is true.', '{"name":"web_search","arguments":{}}', ''];
-const SPOKEN = ['See https://www.youtube.com/watch?v=1&x=2 for it.', 'Open www.example.com/a_b, sir.', 'It runs at 127.0.0.1:34759/about now.', 'github.com and notes.txt stay.', 'the search_memory tool', '# Title\n\n1. one\n2. two', '[a link](https://a.b/c)', 'a - b - c', 'C:\\Users\\me\\a.txt', 'mail me@example.com:25/x', 'One. Two. Three. Four.', '   ', '```js\ncode\n```', 'Tabs: Cats - YouTube.'];
+const SPOKEN = ['See https://www.youtube.com/watch?v=1&x=2 for it.', 'Open www.example.com/a_b, sir.', 'It runs at 127.0.0.1:34759/about now.', 'github.com and notes.txt stay.', 'the search_memory tool', '# Title\n\n1. one\n2. two', '[a link](https://a.b/c)', 'a - b - c', 'C:\\Users\\me\\a.txt', 'mail me@example.com:25/x', 'One. Two. Three. Four.', '   ', '```js\ncode\n```', 'Tabs: Cats - YouTube.', 'GitHub.com, sir. LOCALHOST:3000/a.'];
+
+/** Answers of search_memory (core/tools/memoryTool.ts). */
+const MEMORY = [
+  '1. [importance: 5, id: a1, from you] User LIKES tea\n2. [importance: 5, id: a2, from you] User LIVES_IN Lahore (Update: User LIVES_IN Karachi)\n3. [importance: 1, id: a3, from research] Research (2026-12-01) "tea": Tea is old.\nReally.',
+  '1. [importance: 5, id: b1, before: from you until 2026-10-01] User WORKS_AT Acme\n2. [importance: 5, id: b2, from a talk] User HAS_CAT Mimi\n3. [importance: 5, id: b3, from a talk] something said\n4. [importance: 5, id: b4, from you] User LIKES tea\n5. [importance: 5, id: b5, from you] User OWNS a car\n6. [importance: 5, id: b6, from you] User PLAYS chess',
+  '1. [importance: 2, id: c1, from research] Research (2026-12-01) "tea": Tea is old and good. Is it?\n2. [importance: 2, id: c2, from research] Another note.', '1. [importance: 2, id: d1, from you] ' + 'a long note '.repeat(30),
+  '1. [importance: 5, id: e1, from you] a list\n7. [importance: 5, id: e7, from you] inside it\n2. [importance: 5, id: e2, from research] Tea IS_A drink',
+  'Error: the memory is closed',
+];
 
 export const replies = (work: string): Recording => ({
   name: 'replies',
@@ -160,12 +173,17 @@ export const replies = (work: string): Recording => ({
     each('tabs', said.tabsSummary, [[], [{ title: 'Cats - YouTube', url: 'https://youtube.com', active: true }], [{ title: 'A' }, { title: 'B', visible: true }, { title: 'C' }, { title: 'D' }, { title: 'E' }, { url: 'https://x.y/z' }]]);
     each('systemState', said.systemStateSummary, [null, {}, { cpu: { load: 12 }, memory: { usedPercent: 60 } }, { success: true, apps: [{ name: 'chrome' }], activeWindow: { title: 'Cats' } }]);
     each('running', (x) => said.runningSummary(x, 'No server is running.'), [[], [{ name: 'chrome' }], Array.from({ length: 9 }, (_, i) => ({ name: `app${i}` }))]);
-    each('sayable', said.sayable, ['a'.repeat(200), 'C:\\Users\\me\\Desktop\\a.txt is there', 'line one\nline two', 7, null, 'https://example.com/a/b?c=d']);
+    each('sayable', said.sayable, ['a'.repeat(200), 'C:\\Users\\me\\Desktop\\a.txt is there', 'line one\nline two', 7, null, 'https://example.com/a/b?c=d', 'the password: correct-horse-battery is wrong.']);
     each('stopped', (x) => said.unfinishedReason(x[0], x[1]), [['failed', 'TIMEOUT'], ['failed', undefined], ['cancelled', 'x'], ['in_progress', undefined], ['blocked', 'policy']]);
     each('sentences', said.sentenceCount, ['One. Two.', '', 'Dr. No is here!']);
-    each('weather', reply.describeWeatherResult, ['Weather in Lahore: 12°C, fog', 'Lahore: 12 degrees, fog.', '', J({ location: 'Lahore', temperature: 12 })]);
-    each('memory', reply.describeMemoryResult, ['[]', '', 'No relevant facts found.', J([{ fact: 'User LIKES tea', importance: 5 }]), J([{ fact: 'User LIVES_IN Lahore' }, { fact: 'User HAS_BLOOD_GROUP B+' }])]);
-    each('relation', reply.sayRelation, ['User LIKES tea', 'User LIVES_IN Lahore', 'User FAVOURITE_COLOUR green', 'Ali IS_BROTHER_OF User', 'User DISLIKES noise', 'nothing special']);
+    each('weather', reply.describeWeatherResult, ['Weather in Lahore: 12°C, fog', 'Lahore: 12 degrees, fog.', '', J({ location: 'Lahore', temperature: 12 }),
+      'Weather for Lahore, Pakistan:\nCondition: Light Rain\nTemperature: 12.5 °C (feels like 10 °C)', 'Weather for Oslo:\nCondition: Unknown\nTemperature: -3 °C (feels like -3 °C)', 'Weather for Rome:\nTemperature: 70 °F']);
+    each('memory', reply.describeMemoryResult, ['[]', '', 'No relevant facts found.', J([{ fact: 'User LIKES tea', importance: 5 }]), J([{ fact: 'User LIVES_IN Lahore' }, { fact: 'User HAS_BLOOD_GROUP B+' }]), ...MEMORY]);
+    cases.push({ in: { memories: MEMORY.slice(0, 2) }, out: reply.describeMemoryResult(...MEMORY.slice(0, 2)) });
+    each('relation', reply.sayRelation, ['User LIKES tea', 'User LIVES_IN Lahore', 'User FAVOURITE_COLOUR green', 'Ali IS_BROTHER_OF User', 'User DISLIKES noise', 'nothing special',
+      'User IS_A engineer', 'User IS_A the boss', 'User IS_AN teacher', 'User NEVER_EATS fish', 'User NO_LONGER_LIKES tea', 'User NOT_LIKES tea', 'User NOT fat', 'User IS_NOT_A child', 'User ALLERGIC_TO nuts', 'User STUDIES maths', 'User TEACHES art', 'User WAS_BORN_IN Lahore', 'The owner HAS_CAT Mimi', 'The PDF failed', 'Ali OWNS a car', 'User DOESNT_LIKE rain', 'User']);
+    each('goOn', (x) => (x.offer ? said.continueOffer(x.offer, 'it was interrupted') : said.continueQuestion(x.last, x.onScreen)), [{ offer: 'write a "long" text; now!' }, {}, { last: { description: 'open chrome.', done: true }, onScreen: 'Cats [1] - YouTube' }, { onScreen: 'x'.repeat(80) }]);
+    each('repairFailed', (r) => reply.repairFailure(r), [{ error: 'APPROVAL_DENIED' }, { error: 'RATE_LIMITED' }, { error: 'PERMISSION_DENIED: x' }, { error: 'RISK_REFUSED', output: 'Refused by safety policy: no' }, { error: 'x', output: 'it broke' }, { output: 'said', verification: { evidence: 'nothing is there' } }]);
     each('command', reply.describeCommandResult, ['Exit code: 0\nOutput: main', 'Exit code: 1\nOutput: error: no', 'Exit code: null\nOutput: killed']);
     each('whyItFailed', plainReason, FAILURES.map((f) => f[2]));
     return cases.map((c) => ({ in: c.in, out: plain(c.out, work) }));

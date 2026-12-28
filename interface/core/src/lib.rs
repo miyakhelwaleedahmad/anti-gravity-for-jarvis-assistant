@@ -2,4 +2,6 @@
 //! about the work. Nothing here acts: that needs the guard's permit.
 
 pub mod honesty;
+pub mod plan;
+pub mod say;
 pub mod words;

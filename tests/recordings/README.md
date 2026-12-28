@@ -23,8 +23,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `secrets.jsonl` | 54 | keys and passwords in a text | every system |
 | `remote.jsonl` | 30 | a request from another device (switched off today) | every system |
 | `requests.jsonl` | 29 | whole requests: what the model is asked, which tools run, what the owner is asked, what is said, through which states | every system |
-| `plans.jsonl` | 53 | plans: which steps wait, how they run, how a failure is read and what is done about it | every system |
-| `replies.jsonl` | 393 | what may be said: a claim held against the steps, a reply spoken in pieces, results in words | every system |
+| `plans.jsonl` | 60 | plans: which steps wait, how they run, how a failure is read and what is done about it | every system |
+| `replies.jsonl` | 432 | what may be said: a claim held against the steps, a reply spoken in pieces, results in words | every system |
 | `tools.jsonl` | 91 | every tool as a model sees it, what JARVIS knows about it, which arguments are refused | every system |
 | `facts.jsonl` | 112 | facts: which one replaces which, how well one answers a question, preferences in a sentence | every system |
 | `memory.jsonl` | 14 | a life of facts: remembered, found, faded, forgotten; and the memory put before a model | every system |
@@ -94,6 +94,8 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - A fact from the web that says the opposite of the owner's own word is kept beside it, more than once.
 - "JARVIS is online" is written a few milliseconds before the port is open.
 - `streamDirectChat` in `core/orchestrator.ts` is never reached: a fixed command answers every greeting before it.
+- A model's hidden thinking is spoken in part when its first letters arrive in two pieces ("<thinkswer is 4, sir."). The Rust
+  brain does not copy this one.
 - A goal for "2027-02-30" is planned for 2 March, without a word about it.
 
 ## Not in here yet
