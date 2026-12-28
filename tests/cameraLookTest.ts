@@ -4,6 +4,8 @@
  * Camera eyes, step 5.1 (docs/implementation/JARVIS_CAMERA_PLAN.md): "what do
  * you see?" starts jarvis-camera for one look and says what is in it.
  *
+ * Steps 5.2 (who is there, near or far) and 5.4 ("where is my bottle?") use the same look.
+ *
  *   1. which questions are for the camera, and which are not
  *   2. what JARVIS says, with how sure it is
  *   3. the camera stays off: no question of the owner, an agent, the switch
@@ -27,7 +29,8 @@ delete process.env['JARVIS_CAMERA'];
 
 const { registerAllTools } = await import('../core/tools/index.js');
 const { toolRegistryV2 } = await import('../core/toolRegistryV2.js');
-const { asksToLook, selectPlanningToolNames } = await import('../core/planningToolSelection.js');
+const { selectPlanningToolNames } = await import('../core/planningToolSelection.js');
+const { asksToLook, lookQuestion } = await import('../core/cameraWords.js');
 const { offlinePlan } = await import('../core/offlinePlan.js');
 const { cameraProgram } = await import('../core/tools/cameraTool.js');
 const { beginTrace, endTrace } = await import('../core/traceContext.js');
@@ -42,8 +45,8 @@ function ok(label: string, condition: boolean, detail = ''): void {
 }
 registerAllTools();
 
-type Thing = { name: string; sure: number; left: number; right: number };
-const at = (name: string, middle: number, sure = 0.8): Thing => ({ name, sure, left: middle - 0.1, right: middle + 0.1 });
+type Thing = { name: string; sure: number; left: number; top: number; right: number; bottom: number };
+const at = (name: string, middle: number, sure = 0.8, wide = 0.2, top = 0.3, bottom = 0.7): Thing => ({ name, sure, left: middle - wide / 2, top, right: middle + wide / 2, bottom });
 const seen = (things: Thing[], dark = false) => JSON.stringify({ answer: 'seen', dark, things });
 const problem = (kind: string) => JSON.stringify({ answer: 'problem', kind, why: 'Windows\' own words' });
 let started = 0;
@@ -70,6 +73,21 @@ for (const q of ['what do you see', 'Jarvis, what can you see right now?', 'what
 for (const q of ['what do you see on my screen', 'open camera', 'close the camera', 'what is wrong with my camera', 'which camera do I have', 'look at this page', 'look at my code', 'can you see the open tabs', 'what do you see as the best option', "don't use the camera", 'can you see what is wrong with my project', 'see you tomorrow', 'never look at me']) {
   ok(`not: "${q}"`, !asksToLook(q) && !selectPlanningToolNames(q).includes('look_through_camera'));
 }
+const wants = (q: string) => { const w = lookQuestion(q); return !w ? 'none' : w.want === 'thing' ? w.kinds.join('+') : w.want; };
+for (const [want, questions] of Object.entries({
+  held: ['what am I holding', "what's in my hand"],
+  see: ['what do you see', 'who is in front of the camera'],
+  people: ['how many people do you see', 'How many people are there in my room?', 'how many people are in the room right now', 'is anyone here', 'is there someone behind me', 'is somebody else in the room', 'where am I', 'where am I sitting', 'am I near or far', 'am I too close to the camera', 'how far am I from you'],
+  bottle: ['where is my bottle', "Jarvis, where's my bottle?", 'where did I put my water bottle', 'can you see my bottle', 'tell me where my bottle is'],
+  'cell phone': ['where is my phone', 'where is my mobile phone right now'],
+  'backpack+handbag+suitcase': ['where is my bag'], scissors: ['where are the scissors'], remote: ['where is the TV remote'],
+  none: ['how many people live in Karachi', 'how many people are there in Pakistan', 'is anyone there who can fix my car', 'where am I going wrong', 'where am I from', 'how far am I from Lahore', 'am I close to finishing', 'where is my book saved', 'where is my book file', 'where is my brother', 'where is my car', 'where is the train', 'where is my keyboard shortcut', 'where is my phone number', "I don't know where my bottle is", 'where is my mouse on the screen', 'remember where my phone is', 'where is my bottle factory'],
+})) for (const q of questions) ok(`${want}: "${q}"`, wants(q) === want && selectPlanningToolNames(q).includes('look_through_camera') === (want !== 'none'), wants(q));
+{
+  const known = new Set([...(/const NAMES[^=]*=\s*\[([\s\S]*?)\];/.exec(fs.readFileSync(new URL('../interface/camera/src/things.rs', import.meta.url), 'utf8'))?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]!));
+  const named = ['bag', 'glass', 'ball', 'mug', 'sofa', 'plant', 'teddy', 'purse', 'television', 'hair dryer', 'computer mouse', 'cup', 'laptop', 'tie'].flatMap((x) => { const w = lookQuestion(`where is my ${x}`); return w?.want === 'thing' ? w.kinds : ['?']; });
+  ok('every thing asked for has a name the camera program knows', known.size === 80 && named.every((k) => known.has(k)), `${known.size} ${named.filter((k) => !known.has(k))}`);
+}
 
 console.log('\n--- 2. What JARVIS says ---');
 const says: Array<[string, string, string]> = [
@@ -82,6 +100,21 @@ const says: Array<[string, string, string]> = [
   ['what do you see', seen([at('cup', 0.5)], true), 'The picture is nearly black, sir. Is something in front of the camera?'],
   ['what am I holding', seen([at('person', 0.5, 0.9), at('bottle', 0.4, 0.8)]), 'It looks like a bottle in the middle, sir, but I know only 80 everyday things, so it may be something else. Whether it is in your hand I cannot tell.'],
   ['what am I holding', seen([at('person', 0.5, 0.9)]), 'I see a person, sir, but nothing in the hand that I can name. On my own I know only 80 everyday things.'],
+  // Step 5.2: who is there, on which side, near or far.
+  ['am I near or far', seen([at('person', 0.5, 0.9, 0.5)]), 'I see one person, sir, in the middle of the picture and close to the camera. The distance is an estimate.'],
+  ['where am I', seen([at('person', 0.2, 0.6, 0.2)]), 'I think I see one person, sir, on the left of the picture and a few steps from the camera. The distance is an estimate.'],
+  ['how many people do you see', seen([at('person', 0.2, 0.9, 0.1), at('person', 0.8, 0.8, 0.36), at('cup', 0.5)]), 'I see 2 people, sir. The nearest is on the right of the picture and close to the camera. The distance is an estimate.'],
+  ['is anyone here', seen([at('person', 0.9, 0.9, 0.1)]), 'I see one person, sir, on the right of the picture and far from the camera. The distance is an estimate.'],
+  ['is anyone here', seen([at('chair', 0.5)]), 'I see nobody, sir.'],
+  ['is anyone here', seen([], true), 'The picture is nearly black, sir. Is something in front of the camera?'],
+  // Step 5.4: where one thing is.
+  ['where is my bottle', seen([at('person', 0.5, 0.9, 0.5), at('bottle', 0.1), at('cup', 0.3)]), 'I see a bottle on the left of the picture, sir, near a cup.'],
+  ['where is my bottle', seen([at('person', 0.5, 0.9, 0.5), at('bottle', 0.8, 0.5, 0.1)]), 'I think I see a bottle on the right of the picture, sir, near a person.'],
+  ['where is my phone', seen([at('cell phone', 0.5), at('cup', 0.1)]), 'I see a cell phone in the middle of the picture, sir.'],
+  ['where is my bottle', seen([at('bottle', 0.1), at('bottle', 0.9)]), 'I see 2 bottles, sir, the clearest on the left of the picture.'],
+  ['where is my bag', seen([at('backpack', 0.1), at('suitcase', 0.9)]), 'I see a backpack on the left and a suitcase on the right of the picture, sir.'],
+  ['where is my phone', seen([at('person', 0.5)]), 'I do not see a phone, sir. I see only what is in front of the camera.'],
+  ['where are the scissors', seen([]), 'I do not see scissors, sir. I see only what is in front of the camera.'],
 ];
 for (const [q, look, want] of says) { const r = await ask(q, look); ok(`"${want}"`, r.success && r.said === want && started === 1, r.said); }
 
@@ -106,7 +139,7 @@ console.log('\n--- 3. The camera stays off ---');
 console.log('\n--- 4. What can go wrong ---');
 const wrong: Array<[string, RegExp, boolean]> = [['in_use', /another program is using the camera/i, true], ['no_camera', /finds no camera/i, true], ['not_allowed', /Settings.*Camera/, true], ['slow', /took too long/i, false], ['failed', /did not work/i, false], ['new_kind', /did not work/i, false]];
 for (const [kind, want, answered] of wrong) { const r = await ask('what do you see', problem(kind)); ok(`${kind}: ${answered ? 'the owner can put it right' : 'a failure'}`, r.success === answered && want.test(r.said) && !/see (?:a|nothing)/.test(r.said), r.said); }
-for (const bad of ['', 'not json', '{"answer":"seen"}', '{"answer":"seen","dark":false,"things":[{"name":"<script>","sure":"x"}]}']) { const r = await ask('what do you see', bad); ok(`a broken answer: ${bad.slice(0, 40)}`, !r.success && /did not work/i.test(r.said), r.said); }
+for (const bad of ['', 'not json', '{"answer":"seen"}', '{"answer":"seen","dark":false,"things":[{"name":"<script>","sure":"x"}]}', '{"answer":"seen","dark":false,"things":[{"name":"cup","sure":0.8,"left":0.1,"right":0.3}]}']) { const r = await ask('what do you see', bad); ok(`a broken answer: ${bad.slice(0, 40)}`, !r.success && /did not work/i.test(r.said), r.said); }
 result = { timedOut: true, stdout: '' };
 ok('the program hangs', /took too long/i.test((await ask('what do you see')).said));
 result = {};
@@ -116,6 +149,7 @@ cameraProgram.find = () => 'C:\\jarvis-camera.exe';
 
 console.log('\n--- 5. No AI model ---');
 ok('the plan', JSON.stringify(await offlinePlan('Jarvis, what do you see?')) === '{"tool":"look_through_camera","args":{}}', JSON.stringify(await offlinePlan('what do you see')));
+ok('step 5.2 and 5.4 too', JSON.stringify([await offlinePlan('how many people do you see'), await offlinePlan('where is my phone?')]).match(/look_through_camera/g)?.length === 2);
 ok('not more than was asked', await offlinePlan('look at me and send Ali a message') === undefined);
 {
   const { modelRouter } = await import('../bridge/modelRouter.js');

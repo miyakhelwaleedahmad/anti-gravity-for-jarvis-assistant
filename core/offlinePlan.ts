@@ -15,7 +15,8 @@
  */
 
 import { nowPicture } from './nowPicture.js';
-import { ABOUT_THE_OWNER, asksToLook, IMPROVE_WORDS, oneAppAction, QUIET_WORDS } from './planningToolSelection.js';
+import { asksToLook } from './cameraWords.js';
+import { ABOUT_THE_OWNER, IMPROVE_WORDS, oneAppAction, QUIET_WORDS } from './planningToolSelection.js';
 
 export type OfflinePlan = { tool: string; args: Record<string, unknown> } | { say: string };
 
