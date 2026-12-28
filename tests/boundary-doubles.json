@@ -421,6 +421,12 @@
         "installFakeTts"
       ],
       "reason": "uses tests/fakeTts.ts: the real orchestrator.speak(), announce() and state machine run; only tts.py is replaced, by a stand-in that reports playback, so what is said before a plan runs can be read. The model, the tools and the owner's answer are stand-ins"
+    },
+    "tests/record/requests.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "records whole requests (phase 1 of the Rust brain): what reaches the speaker is written down through the real speak(); nothing is played"
     }
   }
 }

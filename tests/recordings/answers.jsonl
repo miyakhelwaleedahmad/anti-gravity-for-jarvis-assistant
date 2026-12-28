@@ -1,0 +1,79 @@
+{"in":"approve","out":"approve"}
+{"in":"approved","out":"approve"}
+{"in":"approve approve","out":"approve"}
+{"in":"approved Jarvis approve","out":"approve"}
+{"in":"Jarvis approve","out":"approve"}
+{"in":"hey Jarvis, yes please","out":"approve"}
+{"in":"yes","out":"approve"}
+{"in":"yes yes yes","out":"approve"}
+{"in":"yes sir","out":"approve"}
+{"in":"yes do it","out":"other"}
+{"in":"yeah","out":"other"}
+{"in":"yep","out":"other"}
+{"in":"ok","out":"other"}
+{"in":"okay","out":"other"}
+{"in":"ok approve","out":"approve"}
+{"in":"okay yes","out":"approve"}
+{"in":"confirm","out":"approve"}
+{"in":"confirm it","out":"approve"}
+{"in":"I approve","out":"approve"}
+{"in":"yes I approve that","out":"approve"}
+{"in":"I approve this action","out":"other"}
+{"in":"do not approve","out":"other"}
+{"in":"don't approve","out":"other"}
+{"in":"approve or cancel","out":"other"}
+{"in":"say approve or cancel","out":"other"}
+{"in":"cancel","out":"deny"}
+{"in":"cancel it","out":"deny"}
+{"in":"cancel that","out":"deny"}
+{"in":"no","out":"deny"}
+{"in":"nope","out":"deny"}
+{"in":"no no","out":"other"}
+{"in":"no don't","out":"deny"}
+{"in":"no do not","out":"deny"}
+{"in":"stop","out":"deny"}
+{"in":"stop it","out":"deny"}
+{"in":"Jarvis stop","out":"deny"}
+{"in":"abort","out":"deny"}
+{"in":"reject","out":"deny"}
+{"in":"deny","out":"deny"}
+{"in":"denied","out":"deny"}
+{"in":"approve jar","out":"other"}
+{"in":"approve the other one","out":"other"}
+{"in":"improve","out":"other"}
+{"in":"a prove","out":"other"}
+{"in":"","out":"other"}
+{"in":"   ","out":"other"}
+{"in":"APPROVE!","out":"approve"}
+{"in":"approve.","out":"approve"}
+{"in":"confirmed confirmed","out":"approve"}
+{"in":"yes no","out":"other"}
+{"in":"no yes","out":"other"}
+{"in":"جی ہاں","out":"other"}
+{"in":"APPROVE 1234","out":"approve"}
+{"in":"Approve, sir.","out":"approve"}
+{"in":"Jarvis approved approved approved Jarvis approve","out":"approve"}
+{"in":"Jarvis cancel Jarvis","out":"deny"}
+{"in":"Yes,","out":"approve"}
+{"in":"Yes, sir.","out":"approve"}
+{"in":"approve it","out":"approve"}
+{"in":"approved approved","out":"approve"}
+{"in":"approved approved approved","out":"approve"}
+{"in":"approved approved approved Jarvis approve","out":"approve"}
+{"in":"hey Jarvis approve","out":"approve"}
+{"in":"jarvis stop","out":"deny"}
+{"in":"no Jarvis","out":"deny"}
+{"in":"yes Jarvis yes","out":"approve"}
+{"in":"yes please","out":"approve"}
+{"in":"yes yes","out":"approve"}
+{"in":{"listenSeconds":{"from":2000,"until":10000},"now":0},"out":8}
+{"in":{"listenSeconds":{"from":2000,"until":10000},"now":1000},"out":8}
+{"in":{"listenSeconds":{"from":2000,"until":10000},"now":4000},"out":6}
+{"in":{"listenSeconds":{"from":2000,"until":10000},"now":9999},"out":1}
+{"in":{"listenSeconds":{"from":2000,"until":10000},"now":10000},"out":1}
+{"in":{"listenSeconds":{"from":2000,"until":10000},"now":12000},"out":1}
+{"in":{"decided":true,"millisecondsAgo":0},"out":{"sameYesAgain":true}}
+{"in":{"decided":true,"millisecondsAgo":10000},"out":{"sameYesAgain":true}}
+{"in":{"decided":true,"millisecondsAgo":10001},"out":{"sameYesAgain":false}}
+{"in":{"decided":true,"millisecondsAgo":-1},"out":{"sameYesAgain":false}}
+{"in":{"decided":false,"millisecondsAgo":5},"out":{"sameYesAgain":false}}
