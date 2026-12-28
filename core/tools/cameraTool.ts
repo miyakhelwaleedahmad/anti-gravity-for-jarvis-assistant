@@ -30,16 +30,17 @@ import type { AgentTool } from '../toolRegistryV2.js';
 import { getAgentPath, getGoalContext, getRepairReason, getRequestSource, getRequestText, getTraceId } from '../traceContext.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-/** The program ends by itself after 15 s; this is for one that does not. */
+/** The program ends by itself after 15 s, and after 30 s when it learns a face; this is for one that does not. */
 const LONGEST_MS = 18_000;
+const LONGEST_LEARN_MS = 33_000;
 /** From here on it is "I see", below "I think I see". */
 const SURE = 0.7;
 
-type CameraWord = 'look' | 'see' | 'photo';
+type CameraWord = 'look' | 'see' | 'photo' | 'learn' | 'who' | 'forget';
 /** Finds and runs the camera program; tests put a stand-in here. */
 export const cameraProgram = {
   find: (): string | undefined => placesOf('jarvis-camera.exe').map((p) => path.join(REPO, p)).find((file) => fs.existsSync(file)),
-  run: (program: string, word: CameraWord, signal?: AbortSignal) => runProcess(program, [word], { cwd: REPO, timeoutMs: LONGEST_MS, ...(signal ? { signal } : {}) }),
+  run: (program: string, word: CameraWord, signal?: AbortSignal) => runProcess(program, [word], { cwd: REPO, timeoutMs: word === 'learn' ? LONGEST_LEARN_MS : LONGEST_MS, ...(signal ? { signal } : {}) }),
   /** Whether Windows' own Camera app is open: it keeps the camera for itself. */
   appOpen: async (): Promise<boolean> => (await import('../../control/appController.js')).appController.isAppOpen('camera'),
 };
@@ -52,6 +53,7 @@ const REASONS: Record<string, string> = {
   not_allowed: 'Windows does not let programs use the camera, sir. Allow desktop apps in Settings, Privacy, Camera.',
 };
 const APP_HAS_IT = 'The Camera app is using the camera, sir. Say "close the camera", then ask me again.';
+export const TOO_DARK = 'The picture is nearly black, sir. Is something in front of the camera?';
 const TOO_LONG = 'The camera took too long, sir, so I turned it off.';
 /** `broken`: the camera or its program failed. Otherwise the owner can put it right, and saying so is the answer. */
 interface Problem { problem: string; broken: boolean; old?: true }
@@ -112,9 +114,9 @@ export function ownerAsked(words: (request: string) => boolean): boolean {
   return !!request && !getAgentPath() && !getGoalContext() && !getRepairReason() && words(request);
 }
 
-/** Why the camera cannot be used at all, said to the owner. */
-export function noCameraNow(): string | undefined {
-  if (!switchedOn('JARVIS_CAMERA')) return 'My camera is switched off, sir (JARVIS_CAMERA=off in .env).';
+/** Why the camera cannot be used at all, said to the owner. `goesOn`: false for work of its program without the camera. */
+export function noCameraNow(goesOn = true): string | undefined {
+  if (goesOn && !switchedOn('JARVIS_CAMERA')) return 'My camera is switched off, sir (JARVIS_CAMERA=off in .env).';
   return cameraProgram.find() ? undefined : 'My camera program is not on this PC, sir: interface\\dist\\jarvis-camera.exe is missing.';
 }
 
@@ -173,7 +175,7 @@ function sayWhere(things: Thing[], said: string, kinds: readonly string[]): stri
 }
 
 export function sayLook(look: { dark: boolean; things: Thing[] }, request: string): string {
-  if (look.dark) return 'The picture is nearly black, sir. Is something in front of the camera?';
+  if (look.dark) return TOO_DARK;
   const question = lookQuestion(request);
   if (question?.want === 'people') return sayPeople(look.things);
   if (question?.want === 'thing') return sayWhere(look.things, question.said, question.kinds);

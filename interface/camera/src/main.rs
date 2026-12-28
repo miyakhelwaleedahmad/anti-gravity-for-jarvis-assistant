@@ -1,11 +1,13 @@
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use jarvis_camera::capture::Camera;
+use jarvis_camera::face::Faces;
 use jarvis_camera::live;
 use jarvis_camera::look::{self, Answer};
+use jarvis_camera::owner::{self, Following, Owner};
 use jarvis_camera::photo;
 use jarvis_camera::things::Finder;
 
@@ -14,11 +16,14 @@ use jarvis_camera::things::Finder;
 const END: Duration = Duration::from_secs(90);
 /// The same for one look, which JARVIS waits for.
 const END_LOOK: Duration = Duration::from_secs(15);
+/// Learning a face takes longer: the owner turns the head meanwhile.
+const END_LEARN: Duration = Duration::from_secs(30);
 
 /// `jarvis-camera check` looks for a few seconds, says what it measured and
 /// ends. `look` is for JARVIS: one line of JSON with what is seen; `see`
 /// adds the picture. `live` is for
-/// the JARVIS window and ends with it. `photo` keeps one picture. Without a word it does nothing, so the
+/// the JARVIS window and ends with it. `photo` keeps one picture. `learn`, `who`
+/// and `forget` are about the owner's face. Without a word it does nothing, so the
 /// camera is never on by accident.
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
@@ -61,6 +66,24 @@ fn main() -> ExitCode {
                 photo::Answer::Problem { .. } => ExitCode::FAILURE,
             }
         }
+        Some(word @ ("learn" | "who" | "forget")) if std::env::args().count() == 2 => {
+            let end = if word == "learn" { END_LEARN } else { END_LOOK };
+            std::thread::spawn(move || {
+                std::thread::sleep(end);
+                println!("{}", owner::line(&owner::problem("slow", "the camera took too long")));
+                std::process::exit(3);
+            });
+            let answer = match word {
+                "learn" => owner::learn(),
+                "who" => owner::who(),
+                _ => owner::forget(),
+            };
+            println!("{}", owner::line(&answer));
+            match answer {
+                owner::Answer::Problem { .. } => ExitCode::FAILURE,
+                _ => ExitCode::SUCCESS,
+            }
+        }
         Some("live") if std::env::args().count() == 2 => {
             show();
             ExitCode::SUCCESS
@@ -72,6 +95,11 @@ fn main() -> ExitCode {
                 "jarvis-camera see      the same, and the picture itself for JARVIS, which asks before it goes online"
             );
             println!("jarvis-camera photo    takes one photo and keeps it in your Pictures folder, under JARVIS");
+            println!(
+                "jarvis-camera learn    learns your face in ten seconds: numbers only, locked with your Windows account"
+            );
+            println!("jarvis-camera who      says whether it is you in front of the camera");
+            println!("jarvis-camera forget   deletes what it knows of your face");
             println!("jarvis-camera live     the live view, for the JARVIS window only");
             ExitCode::from(2)
         }
@@ -93,17 +121,25 @@ fn show() {
         std::process::exit(0);
     });
     let out = Mutex::new(std::io::stdout());
-    // The model gets ready while the camera does.
-    let mut finder = Err(Some(std::thread::spawn(Finder::new)));
+    // The models get ready while the camera does.
+    let mut getting_ready = Some(std::thread::spawn(|| {
+        let finder = Finder::new().map_err(|e| e.to_string())?;
+        // With a face to know, the owner is called "you". Without the face models the names still come.
+        let known = Owner::known().and_then(|o| Some((o, Faces::new().ok()?)));
+        Ok::<_, String>((finder, known))
+    }));
+    let mut ready = None;
+    let mut following = Following::default();
     let find = move |picture: &_| {
-        if let Err(getting_ready) = &mut finder {
-            let ready = getting_ready.take().and_then(|t| t.join().ok());
-            finder = Ok(ready.ok_or("the model did not start")?.map_err(|e| e.to_string())?);
+        if let Some(getting_ready) = getting_ready.take() {
+            ready = Some(getting_ready.join().map_err(|_| "the model did not start")??);
         }
-        match &finder {
-            Ok(f) => f.find(picture).map_err(|e| e.to_string()),
-            Err(_) => Err("the model did not start".into()),
+        let (finder, known) = ready.as_ref().ok_or("the model did not start")?;
+        let mut things = finder.find(picture).map_err(|e| e.to_string())?;
+        if let Some((known, faces)) = known {
+            following.name(&mut things, Instant::now(), || owner::spot(faces, known, picture))?;
         }
+        Ok(things)
     };
     let mut camera = match Camera::open(0) {
         Ok(camera) => camera,

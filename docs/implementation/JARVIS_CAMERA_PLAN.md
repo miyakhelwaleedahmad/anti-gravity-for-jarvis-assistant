@@ -17,7 +17,7 @@ cannot hang the window or JARVIS.
 | The camera | Windows' own Media Foundation | nothing | stays in memory |
 | Finding things: 80 everyday kinds, with their place | YOLOX-Nano (Apache License 2.0), run by `tract`, in Rust | nothing | stays on the PC |
 | "What am I holding?", for everything else | an online model through OpenRouter (owner, 2026-12-27), only after the owner's yes | per picture; needs credit | leaves the PC, that one picture |
-| Knowing the owner's face | not chosen yet: licence and accuracy first | nothing | stays on the PC |
+| Knowing the owner's face | YuNet (MIT) finds the face, SFace (Apache License 2.0) compares it, both run by `tract` | nothing | stays on the PC |
 
 YOLOX-Nano is small and fast, and often wrong about small or half-hidden
 things. Its larger brothers see better and need about six times the work or
@@ -67,7 +67,27 @@ exists.
 | 5.3 | The live view in the window, in the film look | built (`2026-12-28_camera-live`), not tried on the owner's PC yet |
 | - | "Take my picture": one photo that is kept (owner, 2026-12-28) | built (`2026-12-28_take-my-picture`), not tried on the owner's PC yet |
 | 5.4 | "Where is my bottle?" | built with 5.2, for one look; in the live view a ring shows the thing that is clicked |
-| 5.5 | The owner's face | open; its own approval |
+| 5.5 | The owner's face: "learn my face", "do you recognise me?", "forget my face", and "you" in the live view | built (`2026-12-28_owner-face`; approved by the owner, 2026-12-28), not tried on the owner's PC yet |
+
+## The owner's face (step 5.5)
+
+**Why these two models (looked up 2026-12-28).** The owner's university system
+uses ArcFace from InsightFace; its ready-made models are for non-commercial
+research only, and this repository is public. The online models do not help:
+Claude's documentation says that it does not name people in pictures, and no
+model for faces was found at OpenRouter. YuNet and SFace may be used freely,
+and both run in Rust. They come on top of the three models above, for the
+face alone (owner, 2026-12-28).
+
+**The limit.** The makers of SFace call two faces one person from 0.363 on
+(0.994 right in their own test). JARVIS says "it is you" from 0.45, and between
+0.30 and 0.45 "I am not sure". 0.45 is a choice, not a measurement: a public
+set of faces could not be reached from the development machine. The answer
+carries the number (`like`), so the owner's own test can correct it: with and
+without glasses, in low light, and with another person.
+
+**What it cannot do.** It takes a photo of the owner for the owner. So a known
+face never approves, unlocks or allows anything.
 
 ## Measured on the owner's PC (step 0, 2026-12-27)
 
@@ -88,6 +108,7 @@ second; between two looks the boxes are moved along (step 5.3).
 
 - Off until asked. The window shows plainly while the camera is on.
 - No picture is saved, except one photo when the owner says "take my picture" (owner, 2026-12-28): in the Pictures folder, under JARVIS. If Windows keeps that folder in OneDrive, OneDrive copies it too. None leaves the PC through JARVIS without a yes for that picture.
+- Of a face only the owner's is kept, only after "learn my face" and a yes: 128 numbers for each of about 12 pictures, no picture, in the owner's Windows folder (`%LOCALAPPDATA%\JARVIS\owner-face.bin`), locked with their Windows account. "Forget my face" deletes it. Nobody else is ever learned or named.
 - What JARVIS says it sees comes from the model, with how sure it is. A distance from one camera is called an estimate.
 - `JARVIS_CAMERA=off` in `.env` keeps it off for good.
 - Only the owner's own question turns it on: not an agent, not a goal, not a text JARVIS reads.

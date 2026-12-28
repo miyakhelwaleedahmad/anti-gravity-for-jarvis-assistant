@@ -79,7 +79,7 @@ where the suit shows the world outside with boxes around things and says
 | 5.2 | Where the owner is: left, middle or right, near or far, one person or more | open |
 | 5.3 | The live view in the window: the camera's picture with a box and a name around each thing | open |
 | 5.4 | "Where is my bottle?": the thing asked for gets its own bright box, and JARVIS says where it is | open |
-| 5.5 | Recognising the owner's face; the face data stays on the PC | open |
+| 5.5 | Recognising the owner's face; the face data stays on the PC | built, not tried on the owner's PC yet ([plan](JARVIS_CAMERA_PLAN.md)) |
 | 5.6 | The phone as a moving camera: the owner points it at something, and the same live view, ring and card show on the phone **and** on the PC's screen at once (owner, 2026-12-26) | open, after feature 3 |
 
 **The look the owner wants** (from a video of film scenes, 2026-12-26: "it

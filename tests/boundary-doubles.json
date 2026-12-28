@@ -344,6 +344,12 @@
       ],
       "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), offline plan, registry and camera tool run; only tts.py and the camera program are replaced by stand-ins, so the spoken reply can be read without a camera."
     },
+    "tests/ownerFaceTest.ts": {
+      "replaces": [
+        "installFakeTts"
+      ],
+      "reason": "Uses tests/fakeTts.ts: the real orchestrator.process(), offline plan, registry and face tool run; only tts.py and the camera program are replaced by stand-ins, so the spoken reply can be read without a camera."
+    },
     "tests/noKeyInErrorsTest.ts": {
       "replaces": [
         "installFakeTts"

@@ -31,6 +31,9 @@ const LARGEST: u32 = 40_000_000;
 /// The camera program gets this long to end by itself.
 const LET_GO: Duration = Duration::from_secs(3);
 
+/// The camera program's name for the owner, once it has learned their face (camera/src/owner.rs).
+const OWNER: &str = "you";
+
 const NOT_UNDERSTOOD: &str =
     "The camera program did not answer as expected. It may be older than this window: replace both programs.";
 
@@ -48,6 +51,16 @@ pub struct Thing {
 impl Thing {
     fn place(&self) -> Rect {
         Rect::from_min_max(pos2(self.left, self.top), pos2(self.right, self.bottom))
+    }
+
+    /// How sure the name is. For the owner that would be how sure it is a
+    /// person, which says nothing about whose face it is.
+    fn certainty(&self) -> String {
+        if self.name == OWNER {
+            "your face".into()
+        } else {
+            percent(self.sure)
+        }
     }
 
     fn is_right(&self) -> bool {
@@ -491,31 +504,34 @@ impl Camera {
 
     /// What is seen. A click puts the ring on that thing, another takes it away.
     fn list(&mut self, ui: &mut Ui, seen: Rect, looked: bool, speed: Option<f32>) {
-        let mut names: Vec<(String, usize, f32)> = Vec::new();
+        let mut names: Vec<(&Thing, usize)> = Vec::new();
         for m in self.marks.iter().filter(|m| m.light > 0.5) {
-            match names.iter_mut().find(|(n, ..)| *n == m.thing.name) {
-                Some((_, count, sure)) => {
+            match names.iter_mut().find(|(t, _)| t.name == m.thing.name) {
+                Some((surest, count)) => {
                     *count += 1;
-                    *sure = sure.max(m.thing.sure);
+                    if m.thing.sure > surest.sure {
+                        *surest = &m.thing;
+                    }
                 }
-                None => names.push((m.thing.name.clone(), 1, m.thing.sure)),
+                None => names.push((&m.thing, 1)),
             }
         }
         // By name, so that a line does not move away under the mouse.
-        names.sort_by(|a, b| a.0.cmp(&b.0));
+        names.sort_by(|a, b| a.0.name.cmp(&b.0.name));
         names.truncate(9);
         let mut rows: Vec<Row> = names
             .iter()
-            .map(|(name, count, sure)| Row {
+            .map(|(thing, count)| Row {
                 name: if *count > 1 {
-                    format!("{name} ({count})")
+                    format!("{} ({count})", thing.name)
                 } else {
-                    name.clone()
+                    thing.name.clone()
                 },
-                value: percent(*sure),
+                value: thing.certainty(),
                 colour: ICE,
             })
             .collect();
+        let names: Vec<String> = names.iter().map(|(t, _)| t.name.clone()).collect();
         if rows.is_empty() {
             let words = if looked { "nothing I can name" } else { "looking" };
             rows.push(film::row("Seen", words));
@@ -528,7 +544,7 @@ impl Camera {
         let at = Rect::from_min_size(pos2(seen.right() - size.x - 14.0, seen.top() + 14.0), size);
         film::shade(ui.painter(), at);
         film::draw_panel(ui, at, "SEEN", &rows);
-        for (i, (name, ..)) in names.iter().enumerate() {
+        for (i, name) in names.iter().enumerate() {
             let line = film::line(at, i);
             let response = ui
                 .interact(line, ui.scope_id().with(("seen", name)), Sense::click())
@@ -585,7 +601,7 @@ fn facts(m: &Mark, all: &[Mark]) -> Vec<Row> {
         });
     let mut rows = vec![
         film::row("Where", side(m.place)),
-        film::row("Sure", percent(m.thing.sure)),
+        film::row("Sure", m.thing.certainty()),
     ];
     if let Some(o) = near {
         rows.push(film::row("Near", o.thing.name.clone()));
@@ -632,7 +648,7 @@ fn tag(p: &Painter, at: Pos2, m: &Mark, light: f32) {
     p.text(
         number,
         Align2::LEFT_CENTER,
-        percent(m.thing.sure),
+        m.thing.certainty(),
         film::strong(14.0),
         faint(LINE, light),
     );
@@ -672,7 +688,7 @@ fn ring(p: &Painter, r: Rect, m: &Mark, turn: f32, closing: f32) {
         -turn * 0.4,
         Stroke::new(1.6, faint(LINE, light)),
     );
-    let text = format!("{}  {}", m.thing.name.to_uppercase(), percent(m.thing.sure));
+    let text = format!("{}  {}", m.thing.name.to_uppercase(), m.thing.certainty());
     let words = p.layout_no_wrap(text, film::title(11.0), theme::BACKGROUND);
     let size = words.size() + vec2(18.0, 8.0);
     // On the ring, but never outside the picture.

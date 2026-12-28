@@ -75,9 +75,19 @@ the window, and after ten minutes.
 `core/tools/photoTool.ts`) and keeps it in your Pictures folder, under JARVIS,
 always as a new file. It is the only time a picture is kept.
 
+"Learn my face" (`jarvis-camera learn`, `core/tools/faceTool.ts`) asks you
+first, then looks at your face for about ten seconds and keeps numbers, no
+picture, in your own Windows folder, locked with your Windows account. "Do you
+recognise me?" (`who`) says whether it is you, the Camera screen calls you
+"you", and "forget my face" (`forget`) deletes the numbers. JARVIS never names
+anybody else. A photo of you looks like you to it, so your face never approves
+or unlocks anything.
+
 `jarvis-camera check` turns the camera on for a few seconds, says what this PC
 can do and what it sees, and turns it off. It keeps and sends no picture. The model that finds things is YOLOX-Nano
-(Megvii, Apache License 2.0, `camera/model/LICENSE`).
+(Megvii, Apache License 2.0, `camera/model/LICENSE`). Faces are found by YuNet
+(Shiqi Yu, MIT, `YUNET-LICENSE` there) and compared by SFace (Apache License
+2.0, `SFACE-LICENSE`), both from the OpenCV Zoo.
 
 ## The self-aware layer
 
