@@ -16,6 +16,7 @@ import { isEnableFullControlPhrase } from './fullControlPhrase.js';
 import { delegationFit, goalIntent } from './delegationRouting.js';
 import { normalizeVoiceInput } from './voiceInput.js';
 import { asksForPhoto, asksToLook } from './cameraWords.js';
+import { faceQuestion } from './faceWords.js';
 import { browserNamedIn, currentTaskBrowser, defaultBrowser } from './browserChoice.js';
 import { detectMemory, splitClauses } from '../memory/memoryIntelligence.js';
 import { requestedAction } from './actionHonesty.js';
@@ -222,6 +223,11 @@ export function selectPlanningToolNames(input: string, part = false, history: re
   // Offered the list of cameras as well, the model listed them and opened nothing (owner's PC, 2026-12-27).
   if (!part && oneAppAction(input)) {
     addIfRegistered('control_app');
+    if (requested.size) return [...requested];
+  }
+  // Alone: offered the memory tools too, "remember my face" would be noted as a fact.
+  if (!part && faceQuestion(input)) {
+    addIfRegistered('owner_face');
     if (requested.size) return [...requested];
   }
 

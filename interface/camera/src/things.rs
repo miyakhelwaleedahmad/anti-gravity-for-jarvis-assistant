@@ -46,40 +46,13 @@ impl Finder {
 
     /// The things in the picture, the surest first.
     pub fn find(&self, picture: &Picture) -> TractResult<Vec<Thing>> {
-        let (input, scale) = squared(picture);
+        let (input, scale) = picture.squared(SIDE, GREY);
         let input = Tensor::from_shape(&[1, 3, SIDE, SIDE], &input)?;
         let answer = self.model.run(tvec!(input.into()))?;
         let answer = answer[0].to_plain_array_view::<f32>()?;
         let rows = answer.as_slice().unwrap_or(&[]);
         Ok(read(rows, scale, picture.width as f32, picture.height as f32))
     }
-}
-
-/// The picture made to fit the model's square, grey where it does not reach,
-/// and how much smaller it became.
-fn squared(p: &Picture) -> (Vec<f32>, f32) {
-    let scale = (SIDE as f32 / p.width as f32).min(SIDE as f32 / p.height as f32);
-    let (w, h) = ((p.width as f32 * scale) as usize, (p.height as f32 * scale) as usize);
-    let mut out = vec![GREY; 3 * SIDE * SIDE];
-    // Between which two points each new point lies, and how far.
-    let between = |to: usize, size: usize| {
-        let at = ((to as f32 + 0.5) / scale - 0.5).clamp(0.0, (size - 1) as f32);
-        let first = at as usize;
-        (first, (first + 1).min(size - 1), at - first as f32)
-    };
-    let across: Vec<_> = (0..w).map(|x| between(x, p.width)).collect();
-    for y in 0..h {
-        let (y0, y1, down) = between(y, p.height);
-        for (x, &(x0, x1, right)) in across.iter().enumerate() {
-            for colour in 0..3 {
-                let at = |x: usize, y: usize| f32::from(p.bgr[(y * p.width + x) * 3 + colour]);
-                let upper = at(x0, y0) * (1.0 - right) + at(x1, y0) * right;
-                let lower = at(x0, y1) * (1.0 - right) + at(x1, y1) * right;
-                out[(colour * SIDE + y) * SIDE + x] = upper * (1.0 - down) + lower * down;
-            }
-        }
-    }
-    (out, scale)
 }
 
 /// The model's numbers as things. It answers with one row for each square of
@@ -218,20 +191,5 @@ mod tests {
             .is_empty()
         );
         assert!(read(&[], 1.0, 416.0, 416.0).is_empty());
-    }
-
-    #[test]
-    fn a_wide_picture_is_grey_below() {
-        let (square, scale) = squared(&Picture {
-            width: 832,
-            height: 416,
-            bgr: [10, 20, 30].repeat(832 * 416),
-        });
-        assert_eq!(scale, 0.5);
-        assert_eq!(
-            (square[0], square[SIDE * SIDE], square[2 * SIDE * SIDE]),
-            (10.0, 20.0, 30.0)
-        );
-        assert_eq!((square[207 * SIDE], square[208 * SIDE]), (10.0, GREY));
     }
 }

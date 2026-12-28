@@ -134,6 +134,19 @@ fn what_the_camera_program_sends_is_shown_until_it_ends() {
 }
 
 #[test]
+fn the_owner_is_called_you_without_a_number_that_means_something_else() {
+    let (ctx, mut camera) = (context(), Camera::default());
+    draw(&ctx, &mut camera, true, true, Vec::new());
+    camera.show_from(sender(vec![found("you", 0.1)], 10_000), || {});
+    // The mark, and a moment later the list.
+    let text = until(&ctx, &mut camera, "you\n");
+    assert!(text.contains("YOU") && !text.contains('%'), "{text}");
+    camera.choose("you");
+    let text = until(&ctx, &mut camera, "on the left");
+    assert!(text.contains("YOU  your face") && !text.contains('%'), "{text}");
+}
+
+#[test]
 fn it_goes_off_when_jarvis_says_so_and_not_for_a_lost_connection() {
     let (ctx, mut camera) = (context(), Camera::default());
     draw(&ctx, &mut camera, true, true, Vec::new());
@@ -158,8 +171,9 @@ fn anything_else_than_the_camera_program_turns_it_off_with_a_reason() {
         let (ctx, mut camera) = (context(), Camera::default());
         draw(&ctx, &mut camera, true, true, Vec::new());
         camera.show_from(bytes, || {});
-        until(&ctx, &mut camera, "did not answer as expected");
-        assert!(!camera.is_on());
+        // The reason may come one picture before the screen with the camera off.
+        let text = until(&ctx, &mut camera, "The camera is off");
+        assert!(text.contains("did not answer as expected") && !camera.is_on(), "{text}");
     }
     let (ctx, mut camera) = (context(), Camera::default());
     draw(&ctx, &mut camera, true, true, Vec::new());
