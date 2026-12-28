@@ -40,7 +40,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 `phrases.json` and `inputs.json` are the inputs, collected from the tests that existed on 2026-12-28; `texts.json` has the
 texts for the word rules that no sentence looks like.
 
-The Rust brain is held against these files by its own tests: `interface/base/tests/`, `interface/guard/tests/` and `interface/core/tests/`.
+The Rust brain is held against these files by its own tests: `interface/base/tests/`, `interface/guard/tests/`,
+`interface/core/tests/` and `interface/models/tests/`.
 
 ## How to read them
 

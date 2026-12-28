@@ -9,11 +9,17 @@ use tokio_util::sync::CancellationToken;
 
 use crate::fault::{Fault, Kind};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Stop {
     token: CancellationToken,
     /// Why, from the innermost stop to the end of JARVIS.
     why: Vec<Arc<OnceLock<String>>>,
+}
+
+impl Default for Stop {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Stop {
@@ -106,13 +112,13 @@ mod tests {
 
     #[tokio::test]
     async fn what_was_stopped_before_does_not_begin() {
-        let stop = Stop::new();
+        let stop = Stop::default();
         stop.stop("too late");
         let fault = stop
             .unless(async { assert!(!stop.is_stopped(), "it began") })
             .await
             .unwrap_err();
-        assert_eq!(fault.kind, Kind::Stopped);
+        assert_eq!((fault.kind, fault.what()), (Kind::Stopped, "too late"));
     }
 
     #[tokio::test(start_paused = true)]

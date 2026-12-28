@@ -37,3 +37,48 @@ The word rules were taken over by a program, not typed again, and stay in their 
 - Found and copied: "2027-02-30" becomes 2 March without a word (`tests/recordings/README.md`).
 
 **Not tested:** the owner's PC. There is nothing to try there yet.
+
+## Piece 2: the models (`interface/models`)
+
+| Part | What it does | Takes over from |
+|---|---|---|
+| `providers`, `choices` | providers, models and time limits from the settings, and the owner's saved choices | `config/llmconfig`, `config/llmTiming`, the reading half of `core/modelSelection` |
+| `route` | which model does which work; whether checking uses another model than writing | `bridge/modelCategories` |
+| `router` | who is asked, in which order; strict routes; streams | `bridge/modelRouter` |
+| `compatible`, `backup`, `claude` | Gemini or Groq; OpenRouter; Claude without its library | `groqProvider`, `openaiProvider`, `anthropicProvider` |
+| `breaker`, `turn` | the pause after too many requests, slow providers; the owner goes first | `providerGuard`, `core/foregroundGate` |
+| `usage`, `status` | tokens and cost in the same file, in the same form; what the window shows | `usageLedger`, `llmStatus` |
+| `wire` | the connection itself, with Windows' own encryption | `fetch`, `axios` |
+
+`jarvis-brain models` asks every provider whether the address, the key and the model names are right. No model writes
+anything, so it costs nothing.
+
+### Checked
+
+- `models.jsonl`: all 73 cases the same: 13 sets of routes, 11 sets of keys, 16 orders with one or both providers down, and every
+  request to Gemini, the backup and Claude, word for word.
+- 20 tests for what a recording does not show: time limits, a slow provider, stopping, the same question twice, no quota for an
+  hour, streams that break before and after the first word, strict routes, keys in a question, the file of the records.
+- 34 rules broken on purpose. 24 were noticed at once; 9 got a new test and are noticed now. One changes nothing.
+- The real connection: against a small server on this PC, and encrypted on Linux. On Windows the encrypted one is tested by GitHub only.
+- Found: a request without a stop of its own lost the reason it was stopped for (`base`, corrected).
+
+### Different on purpose
+
+1. The time limit holds for the whole answer. The old one ended when an answer began, so a server that stopped in the middle was waited
+   for without end. A stream may be silent for 60 seconds.
+2. The same question is remembered with its length and temperature. Before, another length got the old answer.
+3. Claude's errors keep their number, so a refused key is known as one ("unknown" before).
+4. A tool call from the backup without a number gets one, as with Gemini.
+
+### Not in it yet
+
+- Changing a model by command: that is a tool (phase 6).
+- Whether the checking specialist can really be answered by the same model, asked at the provider (`qaIndependence`): with the
+  agents (phase 7). The settings alone are compared already.
+- The camera's online eyes: phase 6.
+
+**New packages, all from the owner's list:** `futures-util`; `reqwest` now goes online. On Windows it uses Windows' own encryption
+(`native-tls`, `schannel`), on the Linux development machine `rustls` with `ring`. The Windows program is 2.7 MB.
+
+**Not tested:** the owner's PC. To try: `jarvis-brain.exe models`.

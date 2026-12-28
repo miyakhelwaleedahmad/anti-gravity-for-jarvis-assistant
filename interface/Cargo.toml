@@ -1,7 +1,7 @@
 [workspace]
-members = ["base", "brain", "camera", "core", "guard", "link", "mind"]
+members = ["base", "brain", "camera", "core", "guard", "link", "mind", "models"]
 # So that plain "cargo test", "clippy" and "build" take all of them.
-default-members = [".", "base", "brain", "camera", "core", "guard", "link", "mind"]
+default-members = [".", "base", "brain", "camera", "core", "guard", "link", "mind", "models"]
 
 [workspace.package]
 edition = "2024"
@@ -15,9 +15,10 @@ ureq = { version = "=3.6.0", default-features = false }
 # The Rust brain (docs/implementation/JARVIS_RUST_BRAIN.md), approved by the owner on 2026-12-28.
 tokio = { version = "=1.55.1", features = ["rt", "macros", "time", "sync"] }
 tokio-util = "=0.7.20"
-# Its addresses are read as a browser reads them. Going online comes with the models (phase 4).
+# Its addresses are read as a browser reads them. How it encrypts is chosen in models/Cargo.toml.
 reqwest = { version = "=0.13.5", default-features = false }
 jiff = { version = "=1.1.1", default-features = false, features = ["std", "alloc", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.24", default-features = false, features = ["registry", "std"] }
 
