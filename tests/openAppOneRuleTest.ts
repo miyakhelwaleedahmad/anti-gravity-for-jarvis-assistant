@@ -109,7 +109,7 @@ for (const [target, uri] of [['camera', 'microsoft.windows.camera:'], ['webcam',
 // Owner's PC, 2026-12-27 20:20: the model answered this time, was offered the list of cameras too, and only listed them.
 {
   const { selectPlanningToolNames } = await import('../core/planningToolSelection.js');
-  for (const q of ['open my webcam camera', 'open camera', 'Jarvis, please open the camera', 'open notifications', 'show me my notifications', 'maximize the notification bar', 'close the notifications']) ok(`"${q}": the model is offered the one tool that can open it`, selectPlanningToolNames(q).join() === 'control_app', selectPlanningToolNames(q).join());
+  for (const q of ['open my webcam camera', 'open camera', 'Jarvis, please open the camera', 'open notifications', 'show me my notifications', 'maximize the notification bar', 'close the notifications', 'close the camera']) ok(`"${q}": the model is offered the one tool that can open it`, selectPlanningToolNames(q).join() === 'control_app', selectPlanningToolNames(q).join());
   for (const [q, tool] of [['open the camera and tell me the weather', 'get_weather'], ['which camera do I have', 'windows_overview'], ['open notepad', 'open_app']] as const) ok(`"${q}": offered ${tool} as before`, selectPlanningToolNames(q).includes(tool), selectPlanningToolNames(q).join());
 }
 r = await call('C:\\Users\\me\\Downloads\\setup.exe');

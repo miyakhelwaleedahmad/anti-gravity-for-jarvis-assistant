@@ -61,6 +61,7 @@ exists.
 | 5.1b | The online helper, its backup, and changing them; first the comparison with the same test pictures | open; needs credit at OpenRouter |
 | 5.2 | Where the owner is: left, middle or right, near or far, how many people | built (`2026-12-28_camera-where`), not tried on the owner's PC yet |
 | 5.3 | The live view in the window, in the film look | built (`2026-12-28_camera-live`), not tried on the owner's PC yet |
+| - | "Take my picture": one photo that is kept (owner, 2026-12-28) | built (`2026-12-28_take-my-picture`), not tried on the owner's PC yet |
 | 5.4 | "Where is my bottle?" | built with 5.2, for one look; in the live view a ring shows the thing that is clicked |
 | 5.5 | The owner's face | open; its own approval |
 
@@ -82,7 +83,7 @@ second; between two looks the boxes are moved along (step 5.3).
 ## Rules
 
 - Off until asked. The window shows plainly while the camera is on.
-- No picture is saved. None leaves the PC without a yes for that picture.
+- No picture is saved, except one photo when the owner says "take my picture" (owner, 2026-12-28): in the Pictures folder, under JARVIS. If Windows keeps that folder in OneDrive, OneDrive copies it too. None leaves the PC through JARVIS without a yes for that picture.
 - What JARVIS says it sees comes from the model, with how sure it is. A distance from one camera is called an estimate.
 - `JARVIS_CAMERA=off` in `.env` keeps it off for good.
 - Only the owner's own question turns it on: not an agent, not a goal, not a text JARVIS reads.

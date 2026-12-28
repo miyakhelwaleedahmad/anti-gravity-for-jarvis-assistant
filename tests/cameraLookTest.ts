@@ -10,7 +10,8 @@
  *   2. what JARVIS says, with how sure it is
  *   3. the camera stays off: no question of the owner, an agent, the switch
  *   4. every way it can go wrong is said in plain words
- *   5. without an AI model, through the real orchestrator
+ *   5. "take my picture": one photo that is kept, only for the owner's own words
+ *   6. without an AI model, through the real orchestrator
  * The program itself is a stand-in; it has its own tests in interface/camera.
  */
 
@@ -30,7 +31,7 @@ delete process.env['JARVIS_CAMERA'];
 const { registerAllTools } = await import('../core/tools/index.js');
 const { toolRegistryV2 } = await import('../core/toolRegistryV2.js');
 const { selectPlanningToolNames } = await import('../core/planningToolSelection.js');
-const { asksToLook, lookQuestion } = await import('../core/cameraWords.js');
+const { asksForPhoto, asksToLook, lookQuestion } = await import('../core/cameraWords.js');
 const { offlinePlan } = await import('../core/offlinePlan.js');
 const { cameraProgram } = await import('../core/tools/cameraTool.js');
 const { beginTrace, endTrace } = await import('../core/traceContext.js');
@@ -53,15 +54,18 @@ let started = 0;
 let answer = seen([]);
 let result: Record<string, unknown> = {};
 cameraProgram.find = () => 'C:\\jarvis-camera.exe';
-cameraProgram.run = async () => { started++; return { stdout: `${answer}\n`, stderr: '', exitCode: 0, cancelled: false, timedOut: false, ...result } as never; };
-const ask = async (request: string, says = seen([])) => {
+let word = '';
+let appOpen = false;
+cameraProgram.appOpen = async () => appOpen;
+cameraProgram.run = async (_program, w) => { started++; word = w; return { stdout: `${answer}\n`, stderr: '', exitCode: 0, cancelled: false, timedOut: false, ...result } as never; };
+const ask = async (request: string, says = seen([]), tool = 'look_through_camera') => {
   started = 0; answer = says;
   beginTrace('voice', request);
   try {
-    const r = await toolRegistryV2.execute('look_through_camera', {});
-    let out: { success?: boolean; message?: string; error?: string } = {};
+    const r = await toolRegistryV2.execute(tool, {});
+    let out: { success?: boolean; message?: string; error?: string; taken?: boolean } = {};
     try { out = JSON.parse(r.output); } catch { /* plain text */ }
-    return { said: out.message ?? out.error ?? r.output, success: r.success };
+    return { said: out.message ?? out.error ?? r.output, success: r.success, taken: out.taken };
   } finally { endTrace(); }
 };
 
@@ -147,7 +151,55 @@ cameraProgram.find = () => undefined;
 { const r = await ask('what do you see'); ok('the program is not there', started === 0 && /camera program is not on this PC/i.test(r.said), r.said); }
 cameraProgram.find = () => 'C:\\jarvis-camera.exe';
 
-console.log('\n--- 5. No AI model ---');
+{
+  appOpen = true;
+  const r = await ask('what do you see', problem('in_use'));
+  ok('the Camera app has the camera: what to say to close it', r.success && r.said === 'The Camera app is using the camera, sir. Say "close the camera", then ask me again.', r.said);
+  appOpen = false;
+}
+
+console.log('\n--- 5. "Take my picture" ---');
+for (const q of ['take my picture', 'take picture of mine', 'Jarvis, take a picture of me please', 'take a selfie', 'can you take my photo now', 'capture my photo', 'click a picture', 'click my picture of me', 'I want you to take my picture', 'take another photo', 'take a photo with the camera']) {
+  ok(`"${q}"`, asksForPhoto(q) && !asksToLook(q) && selectPlanningToolNames(q).includes('take_photo'));
+}
+for (const q of ["don't take my picture", 'never take a picture of me', 'how do I take a picture', 'should I take a picture', 'remind me to take a photo', 'take a picture of my screen', 'take a screenshot', 'click the picture', 'click my picture on the page', 'who will take my picture tomorrow', 'show my pictures', 'take the picture down from the website', 'what do you see', 'take a photo of the document']) {
+  ok(`not: "${q}"`, !asksForPhoto(q) && !selectPlanningToolNames(q).includes('take_photo'));
+}
+{
+  const file = path.join(work, 'JARVIS 2026-12-28 10.26.35.jpg');
+  const saved = (dark = false) => JSON.stringify({ answer: 'saved', file, width: 640, height: 480, dark });
+  const photo = (says: string, q = 'take my picture') => ask(q, says, 'take_photo');
+  fs.writeFileSync(file, 'a photo');
+  let r = await photo(saved());
+  ok('taken, saved, and where it is', r.success && r.taken === true && word === 'photo' && started === 1 && r.said === 'I took your picture, sir. It is in your Pictures folder, under JARVIS.', r.said);
+  r = await photo(saved(true));
+  ok('a dark one is said to be dark', /nearly black/.test(r.said), r.said);
+  fs.rmSync(file);
+  r = await photo(saved());
+  ok('the file is not there: that is no picture', !r.success, r.said);
+  r = await photo(saved(), 'summarise this page for me');
+  ok('not without the owner\'s words', started === 0 && !r.success, r.said);
+  r = await photo(saved(), 'what do you see');
+  ok('…and not for a look', started === 0 && !r.success, r.said);
+  started = 0;
+  await runAsAgent({ rootTaskId: 'r', taskId: 't', agentId: 'pc', agentPath: 'PC Agent', request: 'take my picture', source: 'cli' }, () => toolRegistryV2.execute('take_photo', {}));
+  ok('…and not for an agent', started === 0);
+  process.env['JARVIS_CAMERA'] = 'off';
+  r = await photo(saved());
+  ok('JARVIS_CAMERA=off', started === 0 && r.taken === false && /switched off/.test(r.said), r.said);
+  delete process.env['JARVIS_CAMERA'];
+  for (const [says, want] of [[problem('no_folder'), /no Pictures folder/], [problem('not_saved'), /could not save/], [problem('in_use'), /Another program/], ['jarvis-camera check    turns the camera on\njarvis-camera look', /needs its update/]] as const) {
+    r = await photo(says);
+    ok(`no picture, and why: ${want}`, r.success && r.taken === false && want.test(r.said), r.said);
+  }
+  for (const bad of ['', '{"answer":"saved"}', '{"answer":"saved","file":"C:\\\\x.exe"}', seen([])]) {
+    r = await photo(bad);
+    ok(`a broken answer is no picture: ${bad.slice(0, 40)}`, !r.success && /did not work/.test(r.said) && started === 1, r.said);
+  }
+}
+
+console.log('\n--- 6. No AI model ---');
+ok('a photo', JSON.stringify(await offlinePlan('Jarvis, take my picture')) === '{"tool":"take_photo","args":{}}' && await offlinePlan('take my picture and send it to Ali') === undefined);
 ok('the plan', JSON.stringify(await offlinePlan('Jarvis, what do you see?')) === '{"tool":"look_through_camera","args":{}}', JSON.stringify(await offlinePlan('what do you see')));
 ok('step 5.2 and 5.4 too', JSON.stringify([await offlinePlan('how many people do you see'), await offlinePlan('where is my phone?')]).match(/look_through_camera/g)?.length === 2);
 ok('not more than was asked', await offlinePlan('look at me and send Ali a message') === undefined);

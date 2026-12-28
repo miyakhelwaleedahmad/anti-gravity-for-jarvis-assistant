@@ -67,6 +67,10 @@ The Camera screen shows the live picture with a name on each thing
 ring on it. The camera goes off when you leave the screen, minimize or close
 the window, and after ten minutes.
 
+"Take my picture" takes one photo (`jarvis-camera photo`,
+`core/tools/photoTool.ts`) and keeps it in your Pictures folder, under JARVIS,
+always as a new file. It is the only time a picture is kept.
+
 `jarvis-camera check` turns the camera on for a few seconds, says what this PC
 can do and what it sees, and turns it off. It keeps and sends no picture. The model that finds things is YOLOX-Nano
 (Megvii, Apache License 2.0, `camera/model/LICENSE`).
