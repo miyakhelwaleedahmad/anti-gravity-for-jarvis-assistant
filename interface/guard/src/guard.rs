@@ -1,0 +1,239 @@
+//! The guard itself: one way in for every call of a tool.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use jarvis_base::settings::Settings;
+use jarvis_base::stop::Stop;
+use serde_json::Value;
+
+use crate::audit::Audit;
+use crate::files::{Disk, Files, Folders};
+use crate::gate::{Decided, Front, Gate};
+use crate::permit::{By, Permit, Running};
+use crate::projects::{Projects, roots};
+use crate::question::{About, AgentIds, Goal, Question, Source, Undo};
+use crate::risk::{Args, Asker, Decision, Policy, Seen, assess, call_name, decide};
+use crate::session::Session;
+use crate::trust::without_asking;
+
+/// One call of a tool, with what the tool says about itself.
+#[derive(Clone, Copy, Debug)]
+pub struct Call<'a> {
+    pub tool: &'a str,
+    pub args: &'a Args,
+    /// The risk of this action in the tool's own words.
+    pub risk: u8,
+    /// The session level the tool always needs.
+    pub floor: u8,
+    pub effect: &'a str,
+    pub undo: Undo,
+}
+
+/// Who wants it.
+#[derive(Clone, Debug, Default)]
+pub struct Who {
+    /// The owner's words, or the agent's task.
+    pub request: Option<String>,
+    /// How the owner's request came in; `None` for work nobody asked for just now.
+    pub source: Option<Source>,
+    /// "Research Agent › Browser Worker"
+    pub agent: Option<String>,
+    pub agent_ids: Option<AgentIds>,
+    pub goal: Option<Goal>,
+    /// The failure that is being repaired.
+    pub repairs: Option<String>,
+}
+
+impl Who {
+    /// The owner asked for it, in this request.
+    fn is_direct(&self) -> bool {
+        self.source.is_some() && self.agent.is_none() && self.goal.is_none() && self.repairs.is_none()
+    }
+}
+
+/// Why a call does not run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum No {
+    /// Full control mode is needed first.
+    Permission(String),
+    /// Refused, whatever the owner says.
+    Risk(String),
+    /// The owner said no, or nothing.
+    Owner(String),
+}
+
+impl No {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Permission(_) => "PERMISSION_DENIED",
+            Self::Risk(_) => "RISK_REFUSED",
+            Self::Owner(_) => "APPROVAL_DENIED",
+        }
+    }
+
+    pub fn what(&self) -> &str {
+        match self {
+            Self::Permission(what) | Self::Risk(what) | Self::Owner(what) => what,
+        }
+    }
+}
+
+pub struct Guard {
+    pub folders: Folders,
+    pub gate: Gate,
+    pub session: Session,
+    disk: Arc<dyn Disk>,
+    audit: Arc<Audit>,
+    settings: Settings,
+    policy: Policy,
+}
+
+impl Guard {
+    /// `data`: JARVIS's data folder.
+    pub fn new(folders: Folders, disk: Arc<dyn Disk>, front: Arc<dyn Front>, data: &Path, settings: &Settings) -> Self {
+        let audit = Arc::new(Audit::new(data));
+        Self {
+            folders,
+            gate: Gate::new(front, Arc::clone(&audit), settings),
+            session: Session::new(data, settings, Arc::clone(&audit)),
+            disk,
+            audit,
+            policy: Policy::of(settings),
+            settings: settings.clone(),
+        }
+    }
+
+    /// Whether the call may run: at once, by the owner's rule, or after the
+    /// owner's yes. Without a permit from here no tool runs.
+    ///
+    /// # Errors
+    /// Why not.
+    pub async fn permit(&self, call: Call<'_>, who: &Who, seen: &dyn Seen, stop: &Stop) -> Result<Permit, No> {
+        let session = self.session.level();
+        let below = session < call.floor;
+        // The owner's yes can stand for full control mode, and for nothing above it.
+        if below && (self.policy == Policy::Session || call.floor > 2) {
+            self.audit.denied(
+                call.tool,
+                "HIGH_RISK",
+                &format!("Dispatch denied: requires permission level {}", call.floor),
+                call.tool,
+            );
+            return Err(No::Permission(format!(
+                "Tool \"{}\" requires permission level {}. Enable a full-control session first, sir.",
+                call.tool, call.floor
+            )));
+        }
+
+        let files = Files {
+            folders: &self.folders,
+            disk: &*self.disk,
+        };
+        let roots = roots(&files, &self.settings);
+        let projects = Projects {
+            files: &files,
+            roots: &roots,
+        };
+        let asker = Asker {
+            request: who.request.as_deref(),
+            agent: who.agent.as_deref(),
+            direct: who.is_direct(),
+        };
+        let risk = assess(call.tool, call.args, call.risk, &asker, &files, &projects, seen);
+        let trusted = self.policy == Policy::Trust && without_asking(call.tool, call.args, &asker, &risk, &files);
+        let decision = decide(&risk, session, self.policy, if below { call.floor } else { 0 }, trusted);
+        let permit = |stands_for, by| {
+            Permit::new(
+                call.tool,
+                call.args,
+                risk.action.clone(),
+                risk.target.clone(),
+                risk.level,
+                stands_for,
+                by,
+            )
+        };
+        let denied = |why: &str| {
+            tracing::warn!("{why}");
+            self.audit
+                .denied(call.tool, &format!("LEVEL_{}", risk.level), why, call.tool);
+        };
+        let name = call_name(call.tool, risk.action.as_deref());
+        let stands_for = match decision {
+            Decision::Refuse(why) => {
+                denied(&why);
+                return Err(No::Risk(why));
+            }
+            Decision::NeedsSession(why) => {
+                denied(&why);
+                return Err(No::Permission(why));
+            }
+            Decision::Run => return Ok(permit(0, By::Level)),
+            Decision::RunByRule { stands_for } => {
+                if risk.level < 2 && stands_for == 0 {
+                    return Ok(permit(0, By::Level));
+                }
+                tracing::info!("{name}: done without asking (JARVIS_LEVEL2_POLICY=trust).");
+                return Ok(permit(stands_for, By::Rule));
+            }
+            Decision::Ask { stands_for } => stands_for,
+        };
+
+        let args = Value::Object(call.args.clone()).to_string();
+        let question = Question::new(About {
+            tool: Some(call.tool),
+            action: risk.action.as_deref(),
+            title: None,
+            target: risk.target.as_deref().unwrap_or(&args),
+            // A repair shows the failure it repairs as WHY.
+            request: if who.repairs.is_some() {
+                ""
+            } else {
+                who.request.as_deref().unwrap_or("")
+            },
+            reason: who.repairs.as_deref().unwrap_or(&risk.reasons[0]),
+            risk: risk.level,
+            risk_detail: if risk.reasons.len() > 1 {
+                &risk.reasons[risk.reasons.len() - 1]
+            } else {
+                ""
+            },
+            effect: call.effect,
+            undo: call.undo,
+            source: who.source.unwrap_or_default(),
+            agent: who.agent.as_deref(),
+            agent_ids: who.agent_ids.clone(),
+            goal: who.goal.clone(),
+        });
+        let decided = self.gate.ask(question, stop).await;
+        if !decided.approved {
+            return Err(No::Owner(format!("Action cancelled by user: {name} was not approved.")));
+        }
+        Ok(permit(
+            stands_for,
+            By::Answer {
+                question: decided.question,
+            },
+        ))
+    }
+
+    /// A question asked inside a running call ("Kill process: notepad.exe"). The
+    /// owner's yes to the call answers it once, when it is about the same thing;
+    /// anything else is asked like every question.
+    pub async fn ask_within(&self, call: &mut Running, question: Question, stop: &Stop) -> Decided {
+        if !stop.is_stopped() && call.answers(&question) {
+            tracing::info!(
+                "\"{}\" is part of the approved {} call: not asked again.",
+                question.action,
+                call.tool()
+            );
+            let part_of = match call.by() {
+                By::Answer { question } => Some(question.clone()),
+                By::Level | By::Rule => None,
+            };
+            return self.gate.covered(&question, part_of.as_deref());
+        }
+        self.gate.ask(question, stop).await
+    }
+}

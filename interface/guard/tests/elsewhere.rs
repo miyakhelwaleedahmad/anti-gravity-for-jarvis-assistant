@@ -1,0 +1,138 @@
+//! Requests from another device, held against remote.jsonl; and links on a real disk.
+
+use std::collections::{HashMap, HashSet};
+
+use jarvis_guard::remote::{Device, Request, SWITCHED_ON, Wants, decide, only_this_pc};
+use serde_json::{Value, json};
+
+fn device(v: &Value) -> Device {
+    Device {
+        fingerprint: v["keyFingerprint"].as_str().unwrap().into(),
+        revoked_at: v["revokedAt"].as_u64(),
+        highest_risk: u8::try_from(v["maxRisk"].as_u64().unwrap()).unwrap(),
+        tools: v["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_str().unwrap().into())
+            .collect(),
+    }
+}
+
+fn request(v: &Value) -> Request {
+    let text = |name: &str| v[name].as_str().map(str::to_owned);
+    Request {
+        encrypted: v["tls"] == json!(true),
+        device: text("deviceId"),
+        signed_by: text("signedBy"),
+        signature_holds: v["signatureValid"] == json!(true),
+        // No number is no time: far away.
+        sent_at: v["sentAt"].as_u64().unwrap_or(u64::MAX),
+        once: text("nonce").unwrap_or_default(),
+        wants: match v["kind"].as_str().unwrap() {
+            "tool" => Wants::Tool,
+            "approve" => Wants::Approve,
+            "admin" => Wants::Admin,
+            _ => Wants::Status,
+        },
+        tool: text("tool"),
+        risk: v["risk"].as_u64().map(|r| u8::try_from(r).unwrap()),
+    }
+}
+
+#[test]
+fn every_request_from_elsewhere_is_answered_as_before() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/recordings/remote.jsonl");
+    let mut cases = 0;
+    for line in std::fs::read_to_string(path).unwrap().lines() {
+        let case: Value = serde_json::from_str(line).unwrap();
+        cases += 1;
+        let (input, was) = (&case["in"], &case["out"]);
+        if let Some(host) = input["listenOn"].as_str() {
+            let now = only_this_pc(host, "Bridge").map_or_else(|e| e.to_string(), |()| "may listen".into());
+            assert_eq!(json!(now), *was);
+            continue;
+        }
+        let today = input.get("switchedOn").is_some();
+        let known = input.get("device").map_or_else(
+            || json!({"keyFingerprint": "f1", "maxRisk": 3, "tools": ["get_weather"]}),
+            Clone::clone,
+        );
+        let devices = HashMap::from([("phone".to_owned(), device(&known))]);
+        let seen = input["seen"].as_array().cloned().unwrap_or_default();
+        let mut used: HashSet<String> = seen.iter().map(|s| s.as_str().unwrap().into()).collect();
+        let now = decide(
+            &request(&input["request"]),
+            &devices,
+            &mut used,
+            100_000,
+            !today || SWITCHED_ON,
+        );
+        let (allowed, why) = match &now {
+            Ok(why) => (true, (*why).to_owned()),
+            Err(why) => (false, why.clone()),
+        };
+        assert_eq!(
+            (json!(allowed), json!(why)),
+            (was["allowed"].clone(), was["reason"].clone()),
+            "{input}"
+        );
+    }
+    assert_eq!(cases, 30);
+}
+
+/// A link inside an approved folder does not lead out of it.
+#[cfg(unix)]
+#[test]
+fn a_link_cannot_lead_out() {
+    use jarvis_base::paths::HERE;
+    use jarvis_guard::files::{Files, Folders, ThisDisk};
+
+    let root = std::env::temp_dir().join(format!("jarvis-links-{}", std::process::id()));
+    let folder = |name: &str| {
+        std::fs::create_dir_all(root.join(name)).unwrap();
+        root.join(name).to_str().unwrap().to_owned()
+    };
+    let folders = Folders {
+        style: HERE,
+        jarvis: folder("jarvis"),
+        temp: folder("temp"),
+        home: folder("home"),
+    };
+    let outside = folder("outside");
+    std::fs::write(root.join("outside/secret.txt"), "x").unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("jarvis/link")).unwrap();
+    std::fs::write(root.join("jarvis/a.txt"), "x").unwrap();
+    let files = Files {
+        folders: &folders,
+        disk: &ThisDisk,
+    };
+    assert!(files.check("a.txt").is_ok() && files.check("new/b.txt").is_ok());
+    for out in [
+        "link/secret.txt",
+        "link/new.txt",
+        "link",
+        "../outside/secret.txt",
+        "/etc/passwd",
+    ] {
+        assert!(files.check(out).is_err(), "{out}");
+        assert!(files.upload_problem(out).is_some(), "{out}");
+    }
+    assert_eq!(files.upload_problem("a.txt"), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// On Windows the disk answers with paths the rules can read.
+#[cfg(windows)]
+#[test]
+fn a_real_path_of_windows_can_be_read_by_the_rules() {
+    use jarvis_guard::files::{Disk, ThisDisk};
+
+    let file = std::env::temp_dir().join(format!("jarvis-real-{}.txt", std::process::id()));
+    std::fs::write(&file, "abc").unwrap();
+    let real = ThisDisk.real(file.to_str().unwrap()).unwrap();
+    assert!(real.as_bytes()[1] == b':' && !real.contains('?'), "{real}");
+    assert_eq!(ThisDisk.file_size(&real), Some(3));
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(ThisDisk.real(file.to_str().unwrap()), None);
+}
