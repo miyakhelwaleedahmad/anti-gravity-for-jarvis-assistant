@@ -16,7 +16,8 @@ const END: Duration = Duration::from_secs(90);
 const END_LOOK: Duration = Duration::from_secs(15);
 
 /// `jarvis-camera check` looks for a few seconds, says what it measured and
-/// ends. `look` is for JARVIS: one line of JSON with what is seen. `live` is for
+/// ends. `look` is for JARVIS: one line of JSON with what is seen; `see`
+/// adds the picture. `live` is for
 /// the JARVIS window and ends with it. `photo` keeps one picture. Without a word it does nothing, so the
 /// camera is never on by accident.
 fn main() -> ExitCode {
@@ -33,13 +34,14 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
-        Some("look") if std::env::args().count() == 2 => {
+        Some(word @ ("look" | "see")) if std::env::args().count() == 2 => {
+            let with_picture = word == "see";
             std::thread::spawn(|| {
                 std::thread::sleep(END_LOOK);
                 println!("{}", look::line(&look::problem("slow", "the camera took too long")));
                 std::process::exit(3);
             });
-            let answer = look::run();
+            let answer = look::run(with_picture);
             println!("{}", look::line(&answer));
             match answer {
                 Answer::Seen { .. } => ExitCode::SUCCESS,
@@ -66,6 +68,9 @@ fn main() -> ExitCode {
         _ => {
             println!("jarvis-camera check    turns the camera on for a few seconds and says what this PC can do");
             println!("jarvis-camera look     one look for JARVIS: a line of JSON with what is seen");
+            println!(
+                "jarvis-camera see      the same, and the picture itself for JARVIS, which asks before it goes online"
+            );
             println!("jarvis-camera photo    takes one photo and keeps it in your Pictures folder, under JARVIS");
             println!("jarvis-camera live     the live view, for the JARVIS window only");
             ExitCode::from(2)

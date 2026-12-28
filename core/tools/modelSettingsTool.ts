@@ -19,7 +19,7 @@
 
 import type { AgentTool } from '../toolRegistryV2.js';
 import type { Verification } from '../verifiers.js';
-import { ModelSelectionStore, modelSelection, ownerSource, specialistFor } from '../modelSelection.js';
+import { ModelSelectionStore, SPECIALISTS, modelSelection, ownerSource, specialistFor } from '../modelSelection.js';
 
 const ACTIONS = ['status', 'list', 'set', 'reset'] as const;
 type Action = typeof ACTIONS[number];
@@ -54,13 +54,13 @@ async function verifyChange(args: Record<string, unknown>, output: string): Prom
 export const modelSettingsTool: AgentTool = {
   name: 'model_settings',
   description:
-    'Shows which model each JARVIS specialist uses (conversation: Gemini, research: GPT, coding: Claude) and the ' +
+    'Shows which model each JARVIS specialist uses (conversation: Gemini, research: GPT, coding: Claude, camera and camera backup) and the ' +
     'approved models for one (action status or list). Changing a model is only for the owner\'s own command ' +
     '("model set …" in CMD); a set or reset asked for by a model is refused.',
   riskLevel: 'low',
   inputSchema: {
     action: { type: 'string', description: 'status | list | set | reset', required: true, enum: [...ACTIONS] },
-    specialist: { type: 'string', description: 'conversation | research | coding (list, set, reset)', required: false },
+    specialist: { type: 'string', description: 'conversation | research | coding | camera | camera_backup (list, set, reset)', required: false },
     model: { type: 'string', description: 'the model\'s name or id from the list (set)', required: false },
   },
   fallbacks: [],
@@ -95,7 +95,7 @@ export const modelSettingsTool: AgentTool = {
     }
     if (action === 'list') {
       const entry = specialistFor(specialist) ? modelSelection.status().find((s) => s.id === specialistFor(specialist)!.id) : undefined;
-      if (!entry) return JSON.stringify({ ok: false, changed: false, text: `There is no specialist called "${specialist}", sir. The specialists are conversation, research and coding.` });
+      if (!entry) return JSON.stringify({ ok: false, changed: false, text: `There is no specialist called "${specialist}", sir. The specialists are ${SPECIALISTS.map((s) => s.label.toLowerCase()).join(', ')}.` });
       return JSON.stringify({ ok: true, specialist: entry, choices: entry.choices });
     }
 

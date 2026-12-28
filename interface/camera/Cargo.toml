@@ -1,6 +1,6 @@
 [package]
 name = "jarvis-camera"
-version = "0.4.0"
+version = "0.5.0"
 edition.workspace = true
 rust-version.workspace = true
 description = "JARVIS's camera: runs only while it looks, and names what it sees on this PC"
@@ -13,6 +13,8 @@ serde_json.workspace = true
 tract-onnx = "=0.23.12"
 # Writes the photo of "take my picture".
 image = { version = "=0.25.10", default-features = false, features = ["jpeg"] }
+# The picture inside the line of JSON for JARVIS. The version already in Cargo.lock.
+base64 = "=0.23.1"
 
 [target.'cfg(windows)'.dependencies]
 # Windows' own way to a camera (src/capture.rs). The version eframe already brings.

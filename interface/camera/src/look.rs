@@ -3,6 +3,7 @@
 
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
 use serde::Serialize;
 
 use crate::capture::{Camera, NoPicture};
@@ -24,8 +25,17 @@ const STILL_THERE: f32 = 0.3;
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case", tag = "answer")]
 pub enum Answer {
-    Seen { dark: bool, things: Vec<Thing> },
-    Problem { kind: &'static str, why: String },
+    Seen {
+        dark: bool,
+        things: Vec<Thing>,
+        /// The latest picture, only for `see`.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        jpeg: Option<String>,
+    },
+    Problem {
+        kind: &'static str,
+        why: String,
+    },
 }
 
 pub fn problem(kind: &'static str, why: impl Into<String>) -> Answer {
@@ -36,7 +46,9 @@ pub fn line(answer: &Answer) -> String {
     serde_json::to_string(answer).unwrap_or_else(|_| r#"{"answer":"problem","kind":"failed","why":""}"#.into())
 }
 
-pub fn run() -> Answer {
+/// `with_picture`: JARVIS also gets the picture itself, in memory. It may go
+/// online only after the owner's yes to it (core/onlineEyes.ts).
+pub fn run(with_picture: bool) -> Answer {
     // The model gets ready while the camera does.
     let finder = std::thread::spawn(Finder::new);
     let pictures = match take() {
@@ -57,9 +69,16 @@ pub fn run() -> Answer {
         Ok(looks) => Answer::Seen {
             dark: pictures.iter().all(|p| p.brightness() < DARK),
             things: steady(&looks),
+            jpeg: pictures.last().filter(|_| with_picture).and_then(encoded),
         },
         Err(why) => problem("failed", why),
     }
+}
+
+fn encoded(picture: &Picture) -> Option<String> {
+    let mut bytes = Vec::new();
+    crate::photo::jpeg(picture, &mut bytes).ok()?;
+    Some(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
 /// The word JARVIS knows the reason by.
@@ -170,10 +189,12 @@ mod tests {
         let seen = Answer::Seen {
             dark: false,
             things: vec![at("cup", 0.5, 0.5)],
+            jpeg: None,
         };
         assert!(
             line(&seen).starts_with(r#"{"answer":"seen","dark":false,"things":[{"name":"cup","sure":0.5,"left":0.5"#)
         );
+        assert!(!line(&seen).contains("jpeg"), "a plain look gives no picture");
         let odd = line(&problem("failed", "a \"quote\"\nand a line"));
         assert_eq!(
             odd,
@@ -181,9 +202,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_picture_is_a_jpeg_in_text() {
+        let picture = Picture {
+            width: 16,
+            height: 16,
+            bgr: vec![200; 16 * 16 * 3],
+        };
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded(&picture).unwrap())
+            .unwrap();
+        let seen = image::load_from_memory(&bytes).unwrap();
+        assert_eq!((seen.width(), seen.height()), (16, 16));
+    }
+
     #[cfg(not(windows))]
     #[test]
     fn without_a_camera_it_says_so() {
-        assert!(matches!(run(), Answer::Problem { kind: "no_camera", .. }));
+        assert!(matches!(run(true), Answer::Problem { kind: "no_camera", .. }));
     }
 }

@@ -5,10 +5,13 @@
  * through the camera (camera eyes, steps 5.1, 5.2 and 5.4;
  * docs/implementation/JARVIS_CAMERA_PLAN.md).
  *
+ * "What am I holding?" may also go to an online model (step 5.1b, core/onlineEyes.ts):
+ * the one picture, and only after the owner's yes to it. After a no, or when no
+ * online model answers, the model on this PC answers as always.
+ *
  * The camera belongs to jarvis-camera.exe (interface/camera, Rust): it goes on
  * for about two seconds, and it is off when that program has ended. The things
- * are found on this PC; no picture is kept or sent, and none reaches JARVIS:
- * it gets the names, the places and how sure the model is.
+ * are found on this PC, and no picture is kept.
  *
  * Only the owner's own question turns it on: not an agent, not a goal, and not
  * a text JARVIS reads that says "use the camera".
@@ -19,9 +22,12 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { placesOf, switchedOn } from '../../system/ownProgram.js';
 import { runProcess } from '../../system/processRunner.js';
+import { approvalGate } from '../../security/approvalGate.js';
+import { buildApprovalRequest } from '../../security/approvalRequest.js';
 import { asksToLook, lookQuestion } from '../cameraWords.js';
+import { modelName, nameOnline, onlineEyes, type Named, type Trouble } from '../onlineEyes.js';
 import type { AgentTool } from '../toolRegistryV2.js';
-import { getAgentPath, getGoalContext, getRepairReason, getRequestText, getTraceId } from '../traceContext.js';
+import { getAgentPath, getGoalContext, getRepairReason, getRequestSource, getRequestText, getTraceId } from '../traceContext.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** The program ends by itself after 15 s; this is for one that does not. */
@@ -29,10 +35,11 @@ const LONGEST_MS = 18_000;
 /** From here on it is "I see", below "I think I see". */
 const SURE = 0.7;
 
+type CameraWord = 'look' | 'see' | 'photo';
 /** Finds and runs the camera program; tests put a stand-in here. */
 export const cameraProgram = {
   find: (): string | undefined => placesOf('jarvis-camera.exe').map((p) => path.join(REPO, p)).find((file) => fs.existsSync(file)),
-  run: (program: string, word: 'look' | 'photo', signal?: AbortSignal) => runProcess(program, [word], { cwd: REPO, timeoutMs: LONGEST_MS, ...(signal ? { signal } : {}) }),
+  run: (program: string, word: CameraWord, signal?: AbortSignal) => runProcess(program, [word], { cwd: REPO, timeoutMs: LONGEST_MS, ...(signal ? { signal } : {}) }),
   /** Whether Windows' own Camera app is open: it keeps the camera for itself. */
   appOpen: async (): Promise<boolean> => (await import('../../control/appController.js')).appController.isAppOpen('camera'),
 };
@@ -47,12 +54,13 @@ const REASONS: Record<string, string> = {
 const APP_HAS_IT = 'The Camera app is using the camera, sir. Say "close the camera", then ask me again.';
 const TOO_LONG = 'The camera took too long, sir, so I turned it off.';
 /** `broken`: the camera or its program failed. Otherwise the owner can put it right, and saying so is the answer. */
-interface Problem { problem: string; broken: boolean }
+interface Problem { problem: string; broken: boolean; old?: true }
 const broke = (problem = DID_NOT_WORK): Problem => ({ problem, broken: true });
 
 /** The box is in parts of the picture, from 0 to 1. */
 interface Thing { name: string; sure: number; left: number; top: number; right: number; bottom: number }
-type Look = { dark: boolean; things: Thing[] };
+/** `jpeg`: the picture itself, only for a question that may go online. Never logged, kept or put into the tool's answer. */
+type Look = { dark: boolean; things: Thing[]; jpeg?: string };
 
 function readLook(a: Record<string, unknown>): Look | undefined {
   if (a['answer'] !== 'seen' || !Array.isArray(a['things'])) return undefined;
@@ -61,7 +69,8 @@ function readLook(a: Record<string, unknown>): Look | undefined {
   }));
   const part = (v: number) => v >= 0 && v <= 1;
   if (things.some((t) => !/^[a-z][a-z ]{1,30}$/.test(t.name) || ![t.sure, t.left, t.top, t.right, t.bottom].every(part) || t.left > t.right || t.top > t.bottom)) return undefined;
-  return { dark: a['dark'] === true, things };
+  const jpeg = a['jpeg'];
+  return { dark: a['dark'] === true, things, ...(typeof jpeg === 'string' && /^[A-Za-z0-9+/]+=*$/.test(jpeg) ? { jpeg } : {}) };
 }
 
 /**
@@ -70,7 +79,7 @@ function readLook(a: Record<string, unknown>): Look | undefined {
  * turned on again for the same request: a failed step is tried three times.
  */
 let failedFor: { request: string; problem: Problem } | undefined;
-export async function askCamera<T extends object>(word: 'look' | 'photo', read: (answer: Record<string, unknown>) => T | Problem | undefined, signal?: AbortSignal): Promise<T | Problem> {
+export async function askCamera<T extends object>(word: CameraWord, read: (answer: Record<string, unknown>) => T | Problem | undefined, signal?: AbortSignal): Promise<T | Problem> {
   const request = getTraceId() ?? getRequestText() ?? '';
   if (failedFor?.request === request) return failedFor.problem;
   const got = await once(word, read, signal).catch(() => broke());
@@ -78,12 +87,12 @@ export async function askCamera<T extends object>(word: 'look' | 'photo', read: 
   return got;
 }
 
-async function once<T extends object>(word: 'look' | 'photo', read: (answer: Record<string, unknown>) => T | Problem | undefined, signal?: AbortSignal): Promise<T | Problem> {
+async function once<T extends object>(word: CameraWord, read: (answer: Record<string, unknown>) => T | Problem | undefined, signal?: AbortSignal): Promise<T | Problem> {
   const r = await cameraProgram.run(cameraProgram.find()!, word, signal);
   if (r.cancelled) return { problem: 'I stopped, sir. The camera is off.', broken: false };
   if (r.timedOut) return broke(TOO_LONG);
   // It explains itself when it does not know the word.
-  if (/^jarvis-camera check\b/.test(r.stdout.trim())) return { problem: 'My camera program is older than this, sir. It needs its update first.', broken: false };
+  if (/^jarvis-camera check\b/.test(r.stdout.trim())) return { problem: 'My camera program is older than this, sir. It needs its update first.', broken: false, old: true };
   try {
     const answer = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as Record<string, unknown>;
     const got = read(answer);
@@ -183,17 +192,64 @@ export function sayLook(look: { dark: boolean; things: Thing[] }, request: strin
 /** One look at a time: a second question while the camera is on gets the same look. */
 let looking: Promise<Look | Problem> | undefined;
 
+/** A camera program from before 0.5.0 gives no picture: then the look alone, as before. It says so without turning the camera on. */
+async function lookOnce(withPicture: boolean, signal?: AbortSignal): Promise<Look | Problem> {
+  if (withPicture) {
+    const seen = await askCamera('see', readLook, signal);
+    if (!('problem' in seen && seen.old)) return seen;
+  }
+  return askCamera('look', readLook, signal);
+}
+
+/** How long the owner has to say yes; no answer is a no. */
+const ANSWER_SECONDS = 25;
+
+/** The owner's yes to sending this one picture. JARVIS_LEVEL2_POLICY=trust does not answer it: a picture that is sent cannot be taken back. */
+async function ownerSends(models: string[]): Promise<boolean> {
+  const [first, ...others] = models.map(modelName);
+  return approvalGate.requestApproval(buildApprovalRequest({
+    tool: 'look_through_camera',
+    action: 'send',
+    title: 'Send this one picture',
+    target: `the internet, to ${first}${others.length ? ` or ${others.join(' or ')}` : ''}`,
+    request: getRequestText() ?? '',
+    effect: 'An online model names what you hold. Only this picture is sent. After a no I answer with the model on this PC.',
+    risk: 2,
+    reversible: 'no',
+    source: getRequestSource() ?? 'cli',
+  }), '', undefined, undefined, ANSWER_SECONDS);
+}
+
+const NOBODY: Record<Trouble, string> = {
+  no_credit: 'The online models have no credit left, sir, so I looked myself.',
+  no_key: 'OpenRouter did not accept my key, sir, so I looked myself.',
+  no_answer: 'The online models did not answer, sir, so I looked myself.',
+};
+
+function sayNamed(n: Named, here: string): string {
+  if (!n.name) return `${n.by} sees nothing held up to the camera, sir.${/looks like/.test(here) ? ` ${here}` : ''}`;
+  const detail = n.detail ? ` ${n.detail}${/[.!?…]$/.test(n.detail) ? '' : '.'}` : '';
+  return `${n.sure ? 'That is' : 'That may be'} ${n.name}, sir.${detail} ${n.by} told me.`;
+}
+
 export const cameraTool: AgentTool = {
   name: 'look_through_camera',
   description:
     'Looks once through the owner\'s camera and names the everyday things it sees, with their side ("what do you see?", "what am I holding?"), ' +
     'how many people are there and whether they are near or far ("am I near or far?"), or where one thing is ("where is my bottle?"). ' +
-    'It works on this PC; no picture is kept or sent. Not for a photo (take_photo), not for the screen (windows_overview, screenshot) and not for opening the Camera app (control_app).',
+    'It works on this PC and keeps no picture; for what is held, JARVIS itself may ask the owner to send the one picture to an online model. Not for a photo (take_photo), not for the screen (windows_overview, screenshot) and not for opening the Camera app (control_app).',
   riskLevel: 'low',
+  // Its question to the owner does not count against its time.
+  asksOwner: true,
+  // The camera, then two online models one after the other.
+  timeNeededMs: () => 50_000,
+  // Asked and sent once: a second try is the owner's to ask for.
+  retryPolicy: { maxRetries: 0 },
   inputSchema: {},
   fallbacks: [],
   meta: {
-    category: 'OBSERVATION', risk: 1, reversible: 'yes', external: 'none', effect: 'Turns the camera on for about two seconds and names what it sees.',
+    category: 'OBSERVATION', risk: 1, reversible: 'yes', external: 'query',
+    effect: 'Turns the camera on for about two seconds and names what it sees. One picture goes online only after your yes to it.',
     output: { format: 'json', description: 'success, looked, message, things (name, sure in percent, where; a person also distance, an estimate), or error' },
     requires: ['windows'],
   },
@@ -205,13 +261,18 @@ export const cameraTool: AgentTool = {
     const notNow = (message: string) => JSON.stringify({ success: true, looked: false, message });
     const reason = noCameraNow();
     if (reason) return notNow(reason);
-    looking ??= askCamera('look', readLook, signal).finally(() => { looking = undefined; });
+    const online = lookQuestion(getRequestText() ?? '')?.want === 'held' ? onlineEyes() : [];
+    looking ??= lookOnce(online.length > 0, signal).finally(() => { looking = undefined; });
     const seen = await looking;
     if ('problem' in seen) return seen.broken ? no(seen.problem) : notNow(seen.problem);
+    const here = sayLook(seen, getRequestText() ?? '');
+    const helped = online.length && seen.jpeg && !seen.dark && await ownerSends(online) ? await nameOnline(seen.jpeg, signal) : undefined;
+    const message = !helped ? here : 'trouble' in helped ? `${NOBODY[helped.trouble]} ${here}` : sayNamed(helped, here);
     return JSON.stringify({
       success: true,
       looked: true,
-      message: sayLook(seen, getRequestText() ?? ''),
+      message,
+      ...(helped && !('trouble' in helped) ? { online: { name: helped.name, detail: helped.detail, sure: helped.sure, by: helped.by } } : {}),
       things: seen.things.map((t) => ({ name: t.name, sure: Math.round(t.sure * 100), where: side(t), ...(t.name === 'person' ? { distance: distance(t) } : {}) })),
     });
   },
