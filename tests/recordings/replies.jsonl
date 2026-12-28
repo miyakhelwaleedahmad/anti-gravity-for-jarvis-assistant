@@ -309,6 +309,7 @@
 {"in":{"say":"   "},"out":{"spoken":"","withoutMarkup":"   ","withoutMarkdown":""}}
 {"in":{"say":"```js\ncode\n```"},"out":{"spoken":"code","withoutMarkup":"```js\ncode\n```","withoutMarkdown":"code"}}
 {"in":{"say":"Tabs: Cats - YouTube."},"out":{"spoken":"Tabs: Cats YouTube.","withoutMarkup":"Tabs: Cats - YouTube.","withoutMarkdown":"Tabs: Cats - YouTube."}}
+{"in":{"say":"GitHub.com, sir. LOCALHOST:3000/a."},"out":{"spoken":"GitHub.com, sir. localhost.","withoutMarkup":"GitHub.com, sir. LOCALHOST:3000/a.","withoutMarkdown":"GitHub.com, sir. LOCALHOST:3000/a."}}
 {"in":{"checkFailed":"VERIFICATION_FAILED: no window appeared"},"out":"I tried, sir, but I could not confirm it worked."}
 {"in":{"checkFailed":"write_file did not do it: the file is not there. Details: x"},"out":"I tried, sir, but I could not confirm it worked."}
 {"in":{"checkFailed":""},"out":"I tried, sir, but I could not confirm it worked."}
@@ -332,6 +333,7 @@
 {"in":{"sayable":7},"out":"7"}
 {"in":{"sayable":null},"out":""}
 {"in":{"sayable":"https://example.com/a/b?c=d"},"out":"https, example.com a b c d"}
+{"in":{"sayable":"the password: correct-horse-battery is wrong."},"out":"the password, a hidden value is wrong"}
 {"in":{"stopped":["failed","TIMEOUT"]},"out":"it failed, TIMEOUT"}
 {"in":{"stopped":["failed",null]},"out":"it did not finish"}
 {"in":{"stopped":["cancelled","x"]},"out":"it failed, x"}
@@ -344,17 +346,54 @@
 {"in":{"weather":"Lahore: 12 degrees, fog."},"out":null}
 {"in":{"weather":""},"out":null}
 {"in":{"weather":"{\"location\":\"Lahore\",\"temperature\":12}"},"out":null}
+{"in":{"weather":"Weather for Lahore, Pakistan:\nCondition: Light Rain\nTemperature: 12.5 °C (feels like 10 °C)"},"out":"In Lahore it is 12.5°C and light rain, feels like 10°C, sir."}
+{"in":{"weather":"Weather for Oslo:\nCondition: Unknown\nTemperature: -3 °C (feels like -3 °C)"},"out":"In Oslo it is -3°C, sir."}
+{"in":{"weather":"Weather for Rome:\nTemperature: 70 °F"},"out":"In Rome it is 70°F, sir."}
 {"in":{"memory":"[]"},"out":null}
 {"in":{"memory":""},"out":null}
 {"in":{"memory":"No relevant facts found."},"out":"I found nothing about that in my memory, sir."}
 {"in":{"memory":"[{\"fact\":\"User LIKES tea\",\"importance\":5}]"},"out":null}
 {"in":{"memory":"[{\"fact\":\"User LIVES_IN Lahore\"},{\"fact\":\"User HAS_BLOOD_GROUP B+\"}]"},"out":null}
+{"in":{"memory":"1. [importance: 5, id: a1, from you] User LIKES tea\n2. [importance: 5, id: a2, from you] User LIVES_IN Lahore (Update: User LIVES_IN Karachi)\n3. [importance: 1, id: a3, from research] Research (2026-12-01) \"tea\": Tea is old.\nReally."},"out":"In my memory, sir: you like tea; you live in Lahore, later: you live in Karachi. 1 more note is in the console."}
+{"in":{"memory":"1. [importance: 5, id: b1, before: from you until 2026-10-01] User WORKS_AT Acme\n2. [importance: 5, id: b2, from a talk] User HAS_CAT Mimi\n3. [importance: 5, id: b3, from a talk] something said\n4. [importance: 5, id: b4, from you] User LIKES tea\n5. [importance: 5, id: b5, from you] User OWNS a car\n6. [importance: 5, id: b6, from you] User PLAYS chess"},"out":"In my memory, sir: until 2026-10-01: you work at Acme; you have cat Mimi; you like tea; you own a car. 1 more fact and 1 more note are in the console."}
+{"in":{"memory":"1. [importance: 2, id: c1, from research] Research (2026-12-01) \"tea\": Tea is old and good. Is it?\n2. [importance: 2, id: c2, from research] Another note."},"out":"The closest I have is a note from research or my own work, sir, not checked: Tea is old and good. Is it? 1 more note is in the console."}
+{"in":{"memory":"1. [importance: 2, id: d1, from you] a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note "},"out":"In my memory, sir: a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a long note a… The rest is in the console."}
+{"in":{"memory":"1. [importance: 5, id: e1, from you] a list\n7. [importance: 5, id: e7, from you] inside it\n2. [importance: 5, id: e2, from research] Tea IS_A drink"},"out":"In my memory, sir: a list 7. [importance: 5, id: e7, from you] inside it. 1 more note is in the console."}
+{"in":{"memory":"Error: the memory is closed"},"out":null}
+{"in":{"memories":["1. [importance: 5, id: a1, from you] User LIKES tea\n2. [importance: 5, id: a2, from you] User LIVES_IN Lahore (Update: User LIVES_IN Karachi)\n3. [importance: 1, id: a3, from research] Research (2026-12-01) \"tea\": Tea is old.\nReally.","1. [importance: 5, id: b1, before: from you until 2026-10-01] User WORKS_AT Acme\n2. [importance: 5, id: b2, from a talk] User HAS_CAT Mimi\n3. [importance: 5, id: b3, from a talk] something said\n4. [importance: 5, id: b4, from you] User LIKES tea\n5. [importance: 5, id: b5, from you] User OWNS a car\n6. [importance: 5, id: b6, from you] User PLAYS chess"]},"out":"In my memory, sir: you like tea; you live in Lahore, later: you live in Karachi; until 2026-10-01: you work at Acme; you have cat Mimi. 2 more facts and 2 more notes are in the console."}
 {"in":{"relation":"User LIKES tea"},"out":"you like tea"}
 {"in":{"relation":"User LIVES_IN Lahore"},"out":"you live in Lahore"}
 {"in":{"relation":"User FAVOURITE_COLOUR green"},"out":"your favourite colour is green"}
 {"in":{"relation":"Ali IS_BROTHER_OF User"},"out":"Ali is brother of User"}
 {"in":{"relation":"User DISLIKES noise"},"out":"you dislike noise"}
 {"in":{"relation":"nothing special"},"out":null}
+{"in":{"relation":"User IS_A engineer"},"out":"you are an engineer"}
+{"in":{"relation":"User IS_A the boss"},"out":"you are the boss"}
+{"in":{"relation":"User IS_AN teacher"},"out":"you are a teacher"}
+{"in":{"relation":"User NEVER_EATS fish"},"out":"you never eat fish"}
+{"in":{"relation":"User NO_LONGER_LIKES tea"},"out":"you no longer like tea"}
+{"in":{"relation":"User NOT_LIKES tea"},"out":"you do not like tea"}
+{"in":{"relation":"User NOT fat"},"out":"you are not fat"}
+{"in":{"relation":"User IS_NOT_A child"},"out":"you are not a child"}
+{"in":{"relation":"User ALLERGIC_TO nuts"},"out":"you are allergic to nuts"}
+{"in":{"relation":"User STUDIES maths"},"out":"you study maths"}
+{"in":{"relation":"User TEACHES art"},"out":"you teach art"}
+{"in":{"relation":"User WAS_BORN_IN Lahore"},"out":"you were born in Lahore"}
+{"in":{"relation":"The owner HAS_CAT Mimi"},"out":"you have cat Mimi"}
+{"in":{"relation":"The PDF failed"},"out":null}
+{"in":{"relation":"Ali OWNS a car"},"out":"Ali owns a car"}
+{"in":{"relation":"User DOESNT_LIKE rain"},"out":"you do not like rain"}
+{"in":{"relation":"User"},"out":null}
+{"in":{"goOn":{"offer":"write a \"long\" text; now!"}},"out":"Your last request, write a long text, now, was not finished, sir: it was interrupted. Shall I try it again? Say yes or no."}
+{"in":{"goOn":{}},"out":"I have no unfinished request to continue, sir. What would you like to continue?"}
+{"in":{"goOn":{"last":{"description":"open chrome.","done":true},"onScreen":"Cats [1] - YouTube"}},"out":"Your last request, open chrome, is done, sir. On screen is Cats 1 - YouTube. What would you like to continue?"}
+{"in":{"goOn":{"onScreen":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},"out":"I have no unfinished request to continue, sir. On screen is xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…. What would you like to continue?"}
+{"in":{"repairFailed":{"error":"APPROVAL_DENIED"}},"out":"it was not approved"}
+{"in":{"repairFailed":{"error":"RATE_LIMITED"}},"out":"too many actions ran in the last minute"}
+{"in":{"repairFailed":{"error":"PERMISSION_DENIED: x"}},"out":"it needs full control mode; say \"enable full control mode\" and ask again"}
+{"in":{"repairFailed":{"error":"RISK_REFUSED","output":"Refused by safety policy: no"}},"out":"the safety policy refused it (no)"}
+{"in":{"repairFailed":{"error":"x","output":"it broke"}},"out":"that failed: it broke"}
+{"in":{"repairFailed":{"output":"said","verification":{"evidence":"nothing is there"}}},"out":"that failed: nothing is there"}
 {"in":{"command":"Exit code: 0\nOutput: main"},"out":"Done, sir. main"}
 {"in":{"command":"Exit code: 1\nOutput: error: no"},"out":"The command failed with exit code 1, sir. error: no"}
 {"in":{"command":"Exit code: null\nOutput: killed"},"out":"The command did not finish normally, sir. killed"}

@@ -82,3 +82,29 @@ anything, so it costs nothing.
 (`native-tls`, `schannel`), on the Linux development machine `rustls` with `ring`. The Windows program is 2.7 MB.
 
 **Not tested:** the owner's PC. To try: `jarvis-brain.exe models`.
+
+## Piece 3: plans and replies (`interface/core`)
+
+| Part | What it does | Takes over from (`core/`) |
+|---|---|---|
+| `plan` | steps from a model's answer, and which waits for which | `taskGraphEngine` (building) |
+| `plan/run` | three steps at once, one tool after the other, trying again, stopping | `taskGraphEngine` (running) |
+| `plan/check` | tools that do not exist, missing arguments, "play" that would only search, too many failures | `reflectionEngine`, `plannerIntelligence` |
+| `plan/judge` | what failed, what to do about it, what to say | `reflectionEngine`, a part of `selfJudgement` |
+| `plan/recover` | failures with a known repair, as steps for the guard | `stepRecovery` |
+| `say/spoken` | a reply as the voice reads it, also while it still arrives | `spokenText`, `spokenForm` in `orchestrator` |
+| `say/results` | tabs, apps, weather, commands and memories in words | `voiceSummaries`, `replyText` |
+
+### Checked
+
+- `plans.jsonl` 60 of 60 and `replies.jsonl` 432 of 432 the same, but for one mistake that is not copied: a model's hidden thinking
+  was spoken in part when its first letters arrived in two pieces.
+- 46 of these cases are new. In the old ones a model's advice about a failure had wrong field names, so no good advice was recorded.
+- 13 tests for what a recording does not show: waiting times, stopping, repairs, a tool's past, and actions that may have happened.
+- 33 rules broken on purpose. 19 were noticed at once; 14 got new cases and are noticed now.
+
+### Not in it yet
+
+- Replies of single tools (YouTube, trending videos, the PC's state) come with the tools (phase 6).
+- The number of a failure that the repair part recognises it by (`failureSignature`): phase 7.
+- What is remembered about a plan: phase 5.

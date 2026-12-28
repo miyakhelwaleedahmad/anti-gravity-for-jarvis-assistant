@@ -1849,11 +1849,15 @@ dependencies = [
 name = "jarvis-core"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "jarvis-base",
  "jarvis-guard",
+ "jarvis-models",
  "jiff",
  "serde",
  "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
