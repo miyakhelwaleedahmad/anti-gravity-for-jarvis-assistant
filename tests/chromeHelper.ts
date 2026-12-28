@@ -135,7 +135,11 @@ export async function startChromium(url = 'about:blank', extraArgs: string[] = [
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-chrome-'));
   const proc = spawn(binary, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--no-sandbox', '--disable-gpu', ...extraArgs, url,
+    '--no-first-run', '--no-default-browser-check', '--no-sandbox', '--disable-gpu',
+    // Every page of a test is on this PC, so no proxy is needed. Without this, Chrome may search the network for one
+    // before any page starts to load. That is the likely reason why the first new tab of a test failed twice on
+    // GitHub's Windows (2026-12-28: "the page had not started to load") while the later tabs loaded.
+    '--no-proxy-server', ...extraArgs, url,
   ], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...REAL_USER_ENV } });
   let stderr = '';
   proc.stderr?.on('data', (d: Buffer) => { stderr = (stderr + d.toString()).slice(-2000); });
