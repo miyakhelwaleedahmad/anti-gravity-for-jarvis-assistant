@@ -28,7 +28,7 @@ folders (the JARVIS folder, Desktop, …)". In between JARVIS said "I haven't do
 | Check | Result |
 |---|---|
 | `tests/ownDesktopTest.ts` (new) | 14 pass on Linux; the parts for `C:\Users\…` run on Windows only (GitHub's `windows` job) |
-| Full suite on Linux | SUITE |
+| Full suite on Linux | 377 passed, 0 failed; 3 blocked, 5 need Windows, Redis, a key or a virtualenv, 3 skipped |
 | The owner's PC | **not run yet** |
 
 ## Seen in the same log, not changed
