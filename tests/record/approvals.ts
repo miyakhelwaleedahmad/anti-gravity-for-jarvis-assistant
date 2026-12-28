@@ -85,7 +85,7 @@ export const covered = (): Recording => ({
       [call('control_system', { action: 'shell', target: long }), { target: `Run: ${'a'.repeat(800)}… [195 more characters not shown] …${'b'.repeat(200)}` }],
       [call('control_system', { action: 'shell', target: long }), { target: `Run: ${'a'.repeat(800)}… [195 more characters not shown] …${'c'.repeat(200)}` }],
     ];
-    const same: Array<[string, Record<string, unknown>]> = [['control_process', { target: 'notepad', action: 'kill' }], ['control_process', { target: 'Notepad', action: 'kill' }], ['control_process', { action: 'kill', target: 'notepad', force: undefined }], ['control_app', { action: 'kill', target: 'notepad' }]];
+    const same: Array<[string, Record<string, unknown>]> = [['control_process', { target: 'notepad', action: 'kill' }], ['control_process', { target: 'Notepad', action: 'kill' }], ['control_process', { action: 'kill', target: 'notepad', force: null }], ['control_app', { action: 'kill', target: 'notepad' }]];
     return [
       ...nested.map(([approved, request]) => ({ in: { approved, request }, out: coversNested(approved, request) })),
       ...same.map(([tool, args]) => ({ in: { approved: kill, again: { tool, args } }, out: isSameCall(kill, tool, args) })),
