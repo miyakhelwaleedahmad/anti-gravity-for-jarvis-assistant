@@ -123,6 +123,7 @@ pub enum Screen {
     Overview,
     Conversation,
     Voice,
+    Camera,
     Tasks,
     Agents,
     Tools,
@@ -139,10 +140,11 @@ pub enum Screen {
 }
 
 impl Screen {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Overview,
         Self::Conversation,
         Self::Voice,
+        Self::Camera,
         Self::Tasks,
         Self::Agents,
         Self::Tools,
@@ -163,6 +165,7 @@ impl Screen {
             Self::Overview => "Overview",
             Self::Conversation => "Conversation",
             Self::Voice => "Voice",
+            Self::Camera => "Camera",
             Self::Tasks => "Tasks",
             Self::Agents => "Agents",
             Self::Tools => "Tools and skills",
@@ -197,7 +200,7 @@ impl Screen {
             Self::Activity => "activity",
             Self::Notifications => "notifications",
             Self::Models => "models",
-            Self::Settings => return None,
+            Self::Camera | Self::Settings => return None,
         })
     }
 }
@@ -258,7 +261,7 @@ impl Page {
             Screen::Activity => Self::Activity(v(d)?),
             Screen::Notifications => Self::Notifications(v(d)?),
             Screen::Models => Self::Models(v(d)?),
-            Screen::Settings => Self::Unreadable("this screen needs nothing from JARVIS".into()),
+            Screen::Camera | Screen::Settings => Self::Unreadable("this screen needs nothing from JARVIS".into()),
         })
     }
 }

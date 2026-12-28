@@ -16,6 +16,7 @@
 
 import { randomUUID } from 'crypto';
 import type { ApprovalRequest } from '../security/approvalRequest.js';
+import { switchedOn } from './ownProgram.js';
 
 /** Raised when the meaning of a field changes; the window checks it. */
 export const FEED_VERSION = 1;
@@ -50,6 +51,8 @@ export interface LiveStatus {
   };
   outcome: null | { status: string; agoMs: number };
   alert: null | { severity: string; message: string; agoMs: number };
+  /** Whether the window may show the camera: JARVIS_CAMERA=off in .env keeps it off everywhere. */
+  camera: boolean;
 }
 
 export class InterfaceFeed {
@@ -136,6 +139,7 @@ export class InterfaceFeed {
       } : null,
       outcome: this.outcome ? { status: this.outcome.status, agoMs: now - this.outcome.at } : null,
       alert: this.alert ? { severity: this.alert.severity, message: this.alert.message, agoMs: now - this.alert.at } : null,
+      camera: switchedOn('JARVIS_CAMERA'),
     };
   }
 }

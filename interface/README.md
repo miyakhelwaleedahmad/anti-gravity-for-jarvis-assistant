@@ -1,7 +1,7 @@
 # The JARVIS window
 
 A native Windows program (Rust) that shows what JARVIS is doing: the energy
-core, 16 screens, and a small orb on the desktop. JARVIS itself stays in
+core, 17 screens, and a small orb on the desktop. JARVIS itself stays in
 charge. The window only shows what JARVIS reports and passes on what you type
 or click.
 

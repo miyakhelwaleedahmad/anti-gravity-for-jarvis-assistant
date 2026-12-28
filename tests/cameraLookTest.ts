@@ -128,7 +128,7 @@ ok('not more than was asked', await offlinePlan('look at me and send Ali a messa
   modelRouter.streamChat = async function* () { throw down(); } as never;
   const spoken: string[] = [];
   installFakeTts(orchestrator, nodeBridge, 5, spoken, true);
-  for (const [look, want] of [[seen([at('person', 0.5, 0.9)]), /^I see a person in the middle, sir\.$/], [problem('in_use'), /^Another program is using the camera, sir\. Close it and ask me again\.$/], [problem('failed'), /The camera did not work, sir\.$/]] as const) {
+  for (const [look, want] of [[seen([at('person', 0.5, 0.9)]), /^I see a person in the middle, sir\.$/], [problem('in_use'), /^Another program is using the camera, sir, or my own camera screen is on\. Close it and ask me again\.$/], [problem('failed'), /The camera did not work, sir\.$/]] as const) {
     spoken.length = 0; answer = look; started = 0;
     const log = console.log; const err = console.error; const warn = console.warn;
     console.log = console.error = console.warn = () => {};
