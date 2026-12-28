@@ -43,7 +43,7 @@ switched on from inside the very call the owner said yes to.
 | addresses and apps, labels | 365 and 213 | all |
 | paths | 1,038 | all |
 | every tool and action, by 4 askers, 3 settings, 3 session levels | 668 | all |
-| questions, answers, what a yes covers | 31, 73 and 22 | all |
+| questions, answers, what a yes covers | 31, 68 and 22 | all |
 | requests from another device | 30 | all |
 
 **Attacks (17 tests):** a yes too early, too late, for a question that is gone, for another file, action or tool; a second use; a page
