@@ -13,7 +13,8 @@ use crate::gate::{Decided, Front, Gate};
 use crate::permit::{By, Permit, Running};
 use crate::projects::{Projects, roots};
 use crate::question::{About, AgentIds, Goal, Question, Source, Undo};
-use crate::risk::{Args, Asker, Decision, Policy, Seen, assess, call_name, decide};
+use crate::rate::Rates;
+use crate::risk::{Args, Asker, Decision, Policy, Risk, Seen, assess, call_name, decide};
 use crate::session::Session;
 use crate::trust::without_asking;
 
@@ -43,6 +44,8 @@ pub struct Who {
     pub goal: Option<Goal>,
     /// The failure that is being repaired.
     pub repairs: Option<String>,
+    /// The same in every line that is written about one request.
+    pub trace: Option<String>,
 }
 
 impl Who {
@@ -59,6 +62,8 @@ pub enum No {
     Permission(String),
     /// Refused, whatever the owner says.
     Risk(String),
+    /// It ran too often in the last minute.
+    TooOften(String),
     /// The owner said no, or nothing.
     Owner(String),
 }
@@ -68,13 +73,14 @@ impl No {
         match self {
             Self::Permission(_) => "PERMISSION_DENIED",
             Self::Risk(_) => "RISK_REFUSED",
+            Self::TooOften(_) => "RATE_LIMITED",
             Self::Owner(_) => "APPROVAL_DENIED",
         }
     }
 
     pub fn what(&self) -> &str {
         match self {
-            Self::Permission(what) | Self::Risk(what) | Self::Owner(what) => what,
+            Self::Permission(what) | Self::Risk(what) | Self::TooOften(what) | Self::Owner(what) => what,
         }
     }
 }
@@ -87,6 +93,7 @@ pub struct Guard {
     audit: Arc<Audit>,
     settings: Settings,
     policy: Policy,
+    rates: Rates,
 }
 
 impl Guard {
@@ -100,32 +107,34 @@ impl Guard {
             disk,
             audit,
             policy: Policy::of(settings),
+            rates: Rates::new(settings),
             settings: settings.clone(),
         }
     }
 
-    /// Whether the call may run: at once, by the owner's rule, or after the
-    /// owner's yes. Without a permit from here no tool runs.
+    /// Whether the tool may be used at all at the level that is switched on. The
+    /// owner's yes can stand for full control mode, and for nothing above it.
     ///
     /// # Errors
     /// Why not.
-    pub async fn permit(&self, call: Call<'_>, who: &Who, seen: &dyn Seen, stop: &Stop) -> Result<Permit, No> {
-        let session = self.session.level();
-        let below = session < call.floor;
-        // The owner's yes can stand for full control mode, and for nothing above it.
-        if below && (self.policy == Policy::Session || call.floor > 2) {
-            self.audit.denied(
-                call.tool,
-                "HIGH_RISK",
-                &format!("Dispatch denied: requires permission level {}", call.floor),
-                call.tool,
-            );
-            return Err(No::Permission(format!(
-                "Tool \"{}\" requires permission level {}. Enable a full-control session first, sir.",
-                call.tool, call.floor
-            )));
+    pub fn level_fits(&self, tool: &str, floor: u8) -> Result<(), No> {
+        if self.session.level() >= floor || (self.policy != Policy::Session && floor <= 2) {
+            return Ok(());
         }
+        let why = format!("Dispatch denied: requires permission level {floor}");
+        self.audit.denied(tool, "HIGH_RISK", &why, tool);
+        Err(No::Permission(format!(
+            "Tool \"{tool}\" requires permission level {floor}. Enable a full-control session first, sir."
+        )))
+    }
 
+    /// The call really runs now: it counts for the limit of a minute.
+    pub fn runs(&self, call: &Running) {
+        self.rates.note(call.tool(), call.level());
+    }
+
+    /// The risk of a call, and whether the owner's rule covers it.
+    fn judge(&self, call: Call<'_>, who: &Who, seen: &dyn Seen) -> (Risk, bool) {
         let files = Files {
             folders: &self.folders,
             disk: &*self.disk,
@@ -142,6 +151,25 @@ impl Guard {
         };
         let risk = assess(call.tool, call.args, call.risk, &asker, &files, &projects, seen);
         let trusted = self.policy == Policy::Trust && without_asking(call.tool, call.args, &asker, &risk, &files);
+        (risk, trusted)
+    }
+
+    /// The risk of a call, for a tool that would take over from another one.
+    pub fn risk(&self, call: Call<'_>, who: &Who, seen: &dyn Seen) -> u8 {
+        self.judge(call, who, seen).0.level
+    }
+
+    /// Whether the call may run: at once, by the owner's rule, or after the
+    /// owner's yes. Without a permit from here no tool runs.
+    ///
+    /// # Errors
+    /// Why not.
+    pub async fn permit(&self, call: Call<'_>, who: &Who, seen: &dyn Seen, stop: &Stop) -> Result<Permit, No> {
+        self.level_fits(call.tool, call.floor)?;
+        let session = self.session.level();
+        let below = session < call.floor;
+
+        let (risk, trusted) = self.judge(call, who, seen);
         let decision = decide(&risk, session, self.policy, if below { call.floor } else { 0 }, trusted);
         let permit = |stands_for, by| {
             Permit::new(
@@ -160,6 +188,13 @@ impl Guard {
                 .denied(call.tool, &format!("LEVEL_{}", risk.level), why, call.tool);
         };
         let name = call_name(call.tool, risk.action.as_deref());
+        let too_often = || match self.rates.over(call.tool, risk.level) {
+            Some(why) => {
+                denied(&why);
+                Err(No::TooOften(why))
+            }
+            None => Ok(()),
+        };
         let stands_for = match decision {
             Decision::Refuse(why) => {
                 denied(&why);
@@ -169,15 +204,19 @@ impl Guard {
                 denied(&why);
                 return Err(No::Permission(why));
             }
-            Decision::Run => return Ok(permit(0, By::Level)),
+            Decision::Run => return too_often().map(|()| permit(0, By::Level)),
             Decision::RunByRule { stands_for } => {
+                too_often()?;
                 if risk.level < 2 && stands_for == 0 {
                     return Ok(permit(0, By::Level));
                 }
                 tracing::info!("{name}: done without asking (JARVIS_LEVEL2_POLICY=trust).");
                 return Ok(permit(stands_for, By::Rule));
             }
-            Decision::Ask { stands_for } => stands_for,
+            Decision::Ask { stands_for } => {
+                too_often()?;
+                stands_for
+            }
         };
 
         let args = Value::Object(call.args.clone()).to_string();

@@ -26,6 +26,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `plans.jsonl` | 60 | plans: which steps wait, how they run, how a failure is read and what is done about it | every system |
 | `replies.jsonl` | 432 | what may be said: a claim held against the steps, a reply spoken in pieces, results in words | every system |
 | `tools.jsonl` | 91 | every tool as a model sees it, what JARVIS knows about it, which arguments are refused | every system |
+| `registry.jsonl` | 28 | every way a call of a tool can go, with made-up tools: refused, asked about, tried again, given to another tool, too slow, checked, counted | every system |
 | `facts.jsonl` | 112 | facts: which one replaces which, how well one answers a question, preferences in a sentence | every system |
 | `memory.jsonl` | 14 | a life of facts: remembered, found, faded, forgotten; and the memory put before a model | every system |
 | `notes.jsonl` | 52 | notes in an Obsidian vault: where one goes, what the file holds, what is found again | every system |
@@ -41,7 +42,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 texts for the word rules that no sentence looks like.
 
 The Rust brain is held against these files by its own tests: `interface/base/tests/`, `interface/guard/tests/`,
-`interface/core/tests/` and `interface/models/tests/`.
+`interface/core/tests/`, `interface/models/tests/` and `interface/tools/tests/`.
 
 ## How to read them
 
