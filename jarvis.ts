@@ -40,7 +40,7 @@ import { evaluateEcho }    from './core/voiceEchoFilter.js';
 import { voiceWhileBusy }  from './core/deterministicRoutes.js';
 import { mergePendingVoiceContinuation, shouldUseContinuationContext, accumulateContinuationFragment } from './core/voiceContinuation.js';
 import { queuedCommandMaxAgeMs, DROPPED_COMMAND_NOTICE, followUpSeconds, visionEnabled } from './core/voiceSettings.js';
-import { answerListenSeconds, earlyApproval, HELD_WAKE_MS, wakeWordDuringApproval, wakeWordWhileAsking } from './core/voiceApprovalListen.js';
+import { answerListenSeconds, earlyApproval, HELD_WAKE_MS, justApproved, wakeWordDuringApproval, wakeWordWhileAsking } from './core/voiceApprovalListen.js';
 import { followUpRejection } from './core/followUpFilter.js';
 
 // Compat shim — unchanged API surface
@@ -522,7 +522,7 @@ async function startJarvis() {
         })) return;
 
         // Still asking: the words after "Jarvis" decide (stt_result below).
-        if (wakeWordWhileAsking(!!hasCommand, approvalGate.stillAsking(), (m) => console.log(m))) {
+        if (wakeWordWhileAsking(!!hasCommand, approvalGate.stillAsking() || justApproved(approvalGate.recentDecisions(1)), (m) => console.log(m))) {
           heldWakeAt = Date.now();
           return;
         }
@@ -659,7 +659,7 @@ async function startJarvis() {
       const heldWake = heldWakeAt > 0 && Date.now() - heldWakeAt < HELD_WAKE_MS;
       heldWakeAt = 0;
       if ((heldWake || approvalGate.stillAsking()) && earlyApproval(rawText)) {
-        console.log(`[JARVIS] "${rawText.slice(0, 60)}" heard before JARVIS had finished asking: it does not count yet. Say it again after the question.`);
+        console.log(`[JARVIS] "${rawText.slice(0, 60)}" is no answer now: JARVIS is still asking, or has the answer already.`);
         sttJsLog('STT_APPROVAL_TOO_EARLY', rawText, 'JARVIS had not finished asking');
         nodeBridge.sendToRole('wakeword', { type: 'command', payload: { action: 'resume' } });
         return;

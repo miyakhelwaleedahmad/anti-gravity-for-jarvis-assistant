@@ -19,6 +19,8 @@
  *      nothing; any other words interrupt as before
  *   5. "Jarvis" between the words of an answer
  *   6. jarvis.ts uses it (its handlers run only inside the app: the source)
+ *   7. "approve" said once more after the yes: it stops nothing (owner's PC,
+ *      2026-12-28: "approve Jarvis" two seconds later stopped the camera)
  */
 import * as fs from 'fs';
 import * as os from 'os';
@@ -134,6 +136,27 @@ console.log('\n--- 6. jarvis.ts ---');
   ok('6. its words: an early "approve" is left out, after the gate and before anything else',
     stt.indexOf('earlyApproval(') > stt.indexOf('offerVoiceAnswer(') && stt.indexOf('earlyApproval(') < stt.indexOf('normalizeVoiceInput('));
   ok('6. …and other words interrupt then, as the wake word did', /heldWakeAt[\s\S]{0,700}interruptForWakeWord\(true/.test(stt));
+  ok('7. jarvis.ts asks whether the yes was just given', /wakeWordWhileAsking\(!!hasCommand, approvalGate\.stillAsking\(\) \|\| justApproved\(approvalGate\.recentDecisions\(1\)\)/.test(wake));
+}
+
+console.log('\n--- 7. "approve" once more after the yes ---');
+{
+  const just = listen['justApproved'] as ((d: ReturnType<typeof approvalGate.recentDecisions>, now?: number) => boolean) | undefined;
+  /** The answer, as soon as JARVIS has finished asking. */
+  const answer = async (words: string) => { for (let i = 0; i < 60 && !approvalGate.offerVoiceAnswer(words); i++) await sleep(50); };
+  speaker(10, 100);
+  const asked = approvalGate.requestApproval(request(), '', '', '', 'voice', 2);
+  await answer('approved');
+  ok('7. approved', await asked === true);
+  const last = approvalGate.recentDecisions(1);
+  ok('7. the yes was just given', just?.(last) === true);
+  ok('7. "approve Jarvis" is still an answer to nothing', approvalGate.offerVoiceAnswer('approve') === false);
+  ok('7. ten seconds later a wake word interrupts as before', just?.(last, last[0]!.at + 10_001) === false);
+  ok('7. a clock set back does not count', just?.(last, last[0]!.at - 60_000) === false);
+  ok('7. nothing was asked: interrupts as before', just?.([]) === false);
+  const refused = approvalGate.requestApproval(request(), '', '', '', 'voice', 2);
+  await answer('cancel');
+  ok('7. after a no: interrupts as before', await refused === false && just?.(approvalGate.recentDecisions(1)) === false);
 }
 
 try { fs.rmSync(workspace, { recursive: true, force: true }); } catch { /* Windows: still in use */ }

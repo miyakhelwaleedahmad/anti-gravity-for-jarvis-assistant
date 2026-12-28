@@ -16,7 +16,7 @@
  * interrupting.
  */
 
-import { classifyVoiceAnswer } from '../security/approvalRequest.js';
+import { classifyVoiceAnswer, type ApprovalDecision } from '../security/approvalRequest.js';
 
 export interface AnswerWindow {
   /** Spoken answers count from here (JARVIS has finished asking). */
@@ -76,7 +76,22 @@ export function wakeWordWhileAsking(hasCommand: boolean, asking: boolean, log: (
   return true;
 }
 
-/** Only approval words. Said before JARVIS has finished asking they approve nothing, and stop nothing. */
+/** So long after a yes, "Jarvis" is probably that yes once more. */
+const ONCE_MORE_MS = 10_000;
+
+/**
+ * The owner has just said yes (`last`: approvalGate.recentDecisions(1)). Said
+ * once more with "Jarvis", the yes used to interrupt what it had started: the
+ * camera stopped after three seconds (owner's PC, 2026-12-28). The words are
+ * waited for, as while JARVIS asks: "approve" stops nothing, any others interrupt.
+ */
+export function justApproved(last: readonly ApprovalDecision[], now = Date.now()): boolean {
+  const d = last.at(-1);
+  const ago = d ? now - d.at : -1;
+  return !!d?.approved && ago >= 0 && ago <= ONCE_MORE_MS;
+}
+
+/** Only approval words. Said before JARVIS has finished asking, or once more after the yes, they approve nothing and stop nothing. */
 export function earlyApproval(text: string): boolean {
   return classifyVoiceAnswer(text) === 'approve';
 }
