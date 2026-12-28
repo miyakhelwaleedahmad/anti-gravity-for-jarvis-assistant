@@ -1,7 +1,8 @@
 /**
  * core/tools/cameraTool.ts
  * ─────────────────────────────────────────────────────────────────────────────
- * "What do you see?": one look through the camera (camera eyes, step 5.1;
+ * "What do you see?", "am I near or far?", "where is my bottle?": one look
+ * through the camera (camera eyes, steps 5.1, 5.2 and 5.4;
  * docs/implementation/JARVIS_CAMERA_PLAN.md).
  *
  * The camera belongs to jarvis-camera.exe (interface/camera, Rust): it goes on
@@ -18,7 +19,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { placesOf, switchedOn } from '../../system/ownProgram.js';
 import { runProcess } from '../../system/processRunner.js';
-import { asksToLook } from '../planningToolSelection.js';
+import { asksToLook, lookQuestion } from '../cameraWords.js';
 import type { AgentTool } from '../toolRegistryV2.js';
 import { getAgentPath, getGoalContext, getRepairReason, getRequestText, getTraceId } from '../traceContext.js';
 
@@ -44,7 +45,8 @@ const REASONS: Record<string, string> = {
 const TOO_LONG = 'The camera took too long, sir, so I turned it off.';
 const broke = (problem = DID_NOT_WORK): Look => ({ problem, broken: true });
 
-interface Thing { name: string; sure: number; middle: number }
+/** The box is in parts of the picture, from 0 to 1. */
+interface Thing { name: string; sure: number; left: number; top: number; right: number; bottom: number }
 /** `broken`: the camera or its program failed. Otherwise the owner can put it right, and saying so is the answer. */
 type Look = { dark: boolean; things: Thing[] } | { problem: string; broken: boolean };
 
@@ -56,8 +58,11 @@ function read(stdout: string): Look {
       return reason ? { problem: reason, broken: false } : broke(a.kind === 'slow' ? TOO_LONG : DID_NOT_WORK);
     }
     if (a.answer !== 'seen' || !Array.isArray(a.things)) return broke();
-    const things: Thing[] = a.things.map((t: Record<string, unknown>) => ({ name: String(t['name']), sure: Number(t['sure']), middle: (Number(t['left']) + Number(t['right'])) / 2 }));
-    if (things.some((t) => !/^[a-z][a-z ]{1,30}$/.test(t.name) || !(t.sure >= 0 && t.sure <= 1) || !(t.middle >= 0 && t.middle <= 1))) return broke();
+    const things: Thing[] = a.things.map((t: Record<string, unknown>) => ({
+      name: String(t['name']), sure: Number(t['sure']), left: Number(t['left']), top: Number(t['top']), right: Number(t['right']), bottom: Number(t['bottom']),
+    }));
+    const part = (v: number) => v >= 0 && v <= 1;
+    if (things.some((t) => !/^[a-z][a-z ]{1,30}$/.test(t.name) || ![t.sure, t.left, t.top, t.right, t.bottom].every(part) || t.left > t.right || t.top > t.bottom)) return broke();
     return { dark: a.dark === true, things };
   } catch {
     return broke();
@@ -68,7 +73,9 @@ const MANY: Record<string, string> = { person: 'people', knife: 'knives', mouse:
 const ALREADY_MANY = /^(?:scissors|skis)$/;
 const many = (name: string) => MANY[name] ?? (ALREADY_MANY.test(name) ? name : /(?:s|ch|sh|x)$/.test(name) ? `${name}es` : `${name}s`);
 const one = (name: string) => (ALREADY_MANY.test(name) ? name : `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`);
-const side = (t: Thing) => (t.middle < 1 / 3 ? 'on the left' : t.middle > 2 / 3 ? 'on the right' : 'in the middle');
+const middle = (t: Thing) => (t.left + t.right) / 2;
+const side = (t: Thing) => (middle(t) < 1 / 3 ? 'on the left' : middle(t) > 2 / 3 ? 'on the right' : 'in the middle');
+const wide = (t: Thing) => t.right - t.left;
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
 /** "a person in the middle and 2 cups"; the camera's left is said to be of the picture, not the owner's. */
@@ -83,9 +90,45 @@ function name(things: Thing[]): string {
 
 const ONLY_80 = 'On my own I know only 80 everyday things.';
 
+/**
+ * How far away a person is, by how wide they are in the picture: shoulders
+ * are about 45 cm, and a laptop camera sees about 60 degrees. So a third of
+ * the picture is about a metre, a seventh more than two and a half. One camera
+ * cannot measure it, and someone turned sideways looks further away.
+ */
+const distance = (t: Thing) => (wide(t) >= 0.35 ? 'close to the camera' : wide(t) >= 0.15 ? 'a few steps from the camera' : 'far from the camera');
+
+function sayPeople(things: Thing[]): string {
+  const people = things.filter((t) => t.name === 'person').sort((a, b) => wide(b) - wide(a));
+  const nearest = people[0];
+  if (!nearest) return 'I see nobody, sir.';
+  const see = people.every((t) => t.sure >= SURE) ? 'I see' : 'I think I see';
+  const where = `${side(nearest)} of the picture and ${distance(nearest)}`;
+  return `${people.length === 1 ? `${see} one person, sir, ${where}` : `${see} ${people.length} people, sir. The nearest is ${where}`}. The distance is an estimate.`;
+}
+
+/** Between two boxes, across or down, whichever is more; 0 when they touch. */
+const apart = (a: Thing, b: Thing) => Math.max(0, a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+/** Closer than this, one thing is said to be near the other. */
+const NEAR = 0.08;
+
+function sayWhere(things: Thing[], said: string, kinds: readonly string[]): string {
+  const found = things.filter((t) => kinds.includes(t.name));
+  const best = found[0];
+  if (!best) return `I do not see ${one(said)}, sir. I see only what is in front of the camera.`;
+  const see = best.sure >= SURE ? 'I see' : 'I think I see';
+  if (found.length > 1) return `${see} ${name(found)}, sir${/of the picture$/.test(name(found)) ? '' : `, the clearest ${side(best)} of the picture`}.`;
+  // A thing says more than a person, who is nearly always there.
+  const beside = things.filter((t) => t !== best && apart(t, best) < NEAR).sort((a, b) => Number(a.name === 'person') - Number(b.name === 'person') || apart(a, best) - apart(b, best))[0];
+  return `${see} ${one(best.name)} ${side(best)} of the picture, sir${beside ? `, near ${one(beside.name)}` : ''}.`;
+}
+
 export function sayLook(look: { dark: boolean; things: Thing[] }, request: string): string {
   if (look.dark) return 'The picture is nearly black, sir. Is something in front of the camera?';
-  const holding = /\bhold|\bhands?\b/i.test(request);
+  const question = lookQuestion(request);
+  if (question?.want === 'people') return sayPeople(look.things);
+  if (question?.want === 'thing') return sayWhere(look.things, question.said, question.kinds);
+  const holding = question?.want === 'held';
   const things = holding ? look.things.filter((t) => t.name !== 'person') : look.things;
   if (!things.length) return look.things.length ? `I see a person, sir, but nothing in the hand that I can name. ${ONLY_80}` : `I see nothing I can name, sir. ${ONLY_80}`;
   const sure = things.filter((t) => t.sure >= SURE);
@@ -111,14 +154,15 @@ async function look(program: string, signal?: AbortSignal): Promise<Look> {
 export const cameraTool: AgentTool = {
   name: 'look_through_camera',
   description:
-    'Looks once through the owner\'s camera and names the everyday things it sees, with their side ("what do you see?", "what am I holding?", "can you see me?"). ' +
+    'Looks once through the owner\'s camera and names the everyday things it sees, with their side ("what do you see?", "what am I holding?"), ' +
+    'how many people are there and whether they are near or far ("am I near or far?"), or where one thing is ("where is my bottle?"). ' +
     'It works on this PC; no picture is kept or sent. Not for the screen (windows_overview, screenshot) and not for opening the Camera app (control_app).',
   riskLevel: 'low',
   inputSchema: {},
   fallbacks: [],
   meta: {
     category: 'OBSERVATION', risk: 1, reversible: 'yes', external: 'none', effect: 'Turns the camera on for about two seconds and names what it sees.',
-    output: { format: 'json', description: 'success, looked, message, things (name, sure in percent, where), or error' },
+    output: { format: 'json', description: 'success, looked, message, things (name, sure in percent, where; a person also distance, an estimate), or error' },
     requires: ['windows'],
   },
 
@@ -142,7 +186,7 @@ export const cameraTool: AgentTool = {
       success: true,
       looked: true,
       message: sayLook(seen, request),
-      things: seen.things.map((t) => ({ name: t.name, sure: Math.round(t.sure * 100), where: side(t) })),
+      things: seen.things.map((t) => ({ name: t.name, sure: Math.round(t.sure * 100), where: side(t), ...(t.name === 'person' ? { distance: distance(t) } : {}) })),
     });
   },
 
