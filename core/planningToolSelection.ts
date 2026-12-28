@@ -15,6 +15,7 @@ import { toolRegistryV2 } from './toolRegistryV2.js';
 import { isEnableFullControlPhrase } from './fullControlPhrase.js';
 import { delegationFit, goalIntent } from './delegationRouting.js';
 import { normalizeVoiceInput } from './voiceInput.js';
+import { asksToLook } from './cameraWords.js';
 import { browserNamedIn, currentTaskBrowser, defaultBrowser } from './browserChoice.js';
 import { detectMemory, splitClauses } from '../memory/memoryIntelligence.js';
 import { requestedAction } from './actionHonesty.js';
@@ -76,25 +77,6 @@ const WINDOWS_QUESTION = /\b(gpu|graphics card|video card|display|displays|monit
  * which asks for approval (owner's PC, 2026-12-27; speech recognition heard "what you are saying at my screen").
  */
 export const SCREEN_QUESTION = /\b(?:what|which|whats|tell me)\b.*\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\b/;
-/** "What do you see", "what am I holding": one look through the camera (core/tools/cameraTool.ts). */
-const LOOK_WORDS = new RegExp([
-  'what (?:do|can) you see(?= *$| (?:now|right now|here|in front of (?:you|the camera)|around|through|with the camera|in (?:my|the) room))',
-  '^(?:can you |do you )?see (?:me|us)(?= *$| (?:now|right now|here))', // "can you" is taken off as politeness
-  'look at (?:me|us|this|my hands?)(?= *$| (?:now|and|with|through))',
-  '(?:look|see) (?:through|with|from) (?:the|my|your) (?:camera|webcam)',
-  'use (?:the|my|your) (?:camera|webcam)',
-  'in front of (?:the|my|your) (?:camera|webcam)',
-  'what (?:am i|im|i am) holding',
-  'what(?:s| is) (?:this )?in my hands?',
-].map((w) => `(?:${w})`).join('|'));
-const NOT_LOOK = /\b(?:dont|don ?t|do not|never|not|stop|screen|display|monitor|desktop|page|website|tabs?|window|code|file|folder|document)\b/;
-
-/** Whether the owner asks JARVIS to look through the camera. The camera goes on only for such words. */
-export function asksToLook(input: string): boolean {
-  const clean = normalizeVoiceInput(input).toLowerCase().replace(/[?!.,']+/g, ' ').replace(/\s+/g, ' ').trim();
-  return LOOK_WORDS.test(clean) && !NOT_LOOK.test(clean);
-}
-
 /** The whole sentence, nothing before or after: the camera and the notifications have words that offered other tools. */
 const POLITE = '(?:(?:hey |ok )?jarvis )?(?:please )?';
 const PANEL = '(?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))(?: please)?';

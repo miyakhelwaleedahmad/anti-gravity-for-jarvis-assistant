@@ -58,7 +58,8 @@ on one side fails a test.
 ## The camera
 
 `camera/` is a third program, `jarvis-camera.exe`. The camera is on only while
-it runs. JARVIS starts it for one look when the owner asks "what do you see?"
+it runs. JARVIS starts it for one look when the owner asks "what do you see?",
+"am I near or far?" or "where is my bottle?"
 (`jarvis-camera look`, `core/tools/cameraTool.ts`), from `interface\dist`.
 `jarvis-camera check` turns the camera on for a few seconds, says what this PC
 can do and what it sees, and turns it off. It keeps and sends no picture. The model that finds things is YOLOX-Nano
