@@ -16,8 +16,8 @@ use crate::parts;
 use crate::theme;
 use crate::views::{At, Overview};
 
-const ICE: Color32 = Color32::from_rgb(228, 249, 255);
-const LINE: Color32 = Color32::from_rgb(127, 221, 242);
+pub(crate) const ICE: Color32 = Color32::from_rgb(228, 249, 255);
+pub(crate) const LINE: Color32 = Color32::from_rgb(127, 221, 242);
 const DEEP: Color32 = Color32::from_rgb(44, 156, 192);
 const GLASS: Color32 = Color32::from_rgba_premultiplied(4, 20, 28, 88);
 /// Smaller than this, the page with plain cards is easier to read.
@@ -58,12 +58,12 @@ pub fn add_fonts(ctx: &egui::Context) {
     ctx.set_fonts(all);
 }
 
-fn faint(c: Color32, strength: f32) -> Color32 {
+pub(crate) fn faint(c: Color32, strength: f32) -> Color32 {
     c.gamma_multiply(strength.clamp(0.0, 1.0))
 }
 
 /// Light that adds to what is below it, as a glow does.
-fn glow(c: Color32, strength: f32) -> Color32 {
+pub(crate) fn glow(c: Color32, strength: f32) -> Color32 {
     let [r, g, b, _] = faint(c, strength).to_array();
     Color32::from_rgba_premultiplied(r, g, b, 0)
 }
@@ -81,13 +81,13 @@ fn arc(p: &Painter, c: Pos2, r: f32, from: f32, to: f32, width: f32, colour: Col
 }
 
 /// An arc with light around it.
-fn lit_arc(p: &Painter, c: Pos2, r: f32, from: f32, to: f32, width: f32, colour: Color32) {
+pub(crate) fn lit_arc(p: &Painter, c: Pos2, r: f32, from: f32, to: f32, width: f32, colour: Color32) {
     arc(p, c, r, from, to, width + 7.0, glow(colour, 0.10));
     arc(p, c, r, from, to, width + 3.0, glow(colour, 0.16));
     arc(p, c, r, from, to, width, colour);
 }
 
-fn dashes(p: &Painter, c: Pos2, r: f32, (count, filled): (u32, f32), turn: f32, line: Stroke) {
+pub(crate) fn dashes(p: &Painter, c: Pos2, r: f32, (count, filled): (u32, f32), turn: f32, line: Stroke) {
     let part = TAU / count as f32;
     for i in 0..count {
         let a = turn + part * i as f32;
@@ -154,6 +154,13 @@ pub fn panel(r: Rect, edge: Color32) -> Shape {
         Shape::closed_line(line, Stroke::new(1.2, edge)),
         Shape::rect_filled(bar, 0.0, faint(LINE, 0.5)),
     ])
+}
+
+/// Darkens what lies under a panel, so that its words can be read on a bright picture.
+pub(crate) fn shade(p: &Painter, r: Rect) {
+    let corner = (r.width() * 0.13).min(r.height() * 0.3).clamp(8.0, 38.0);
+    let dark = Color32::from_rgba_unmultiplied(3, 12, 19, 190);
+    p.add(Shape::convex_polygon(cut(r, corner), dark, Stroke::NONE));
 }
 
 /// The globe. Everything turns by whole turns, so it never jumps.
@@ -406,7 +413,7 @@ pub struct Row {
     pub colour: Color32,
 }
 
-fn row(name: &str, value: impl Into<String>) -> Row {
+pub(crate) fn row(name: &str, value: impl Into<String>) -> Row {
     Row {
         name: name.into(),
         value: value.into(),
@@ -512,16 +519,21 @@ pub fn panels(p: &Overview, now: At) -> [Vec<(&'static str, Vec<Row>)>; 2] {
 
 const ROW: f32 = 27.0;
 
-fn height(rows: usize) -> f32 {
+pub(crate) fn height(rows: usize) -> f32 {
     44.0 + ROW * rows as f32 + 10.0
 }
 
-fn draw_panel(ui: &mut Ui, r: Rect, name: &str, rows: &[Row]) {
+/// Where line `i` of a panel is.
+pub(crate) fn line(r: Rect, i: usize) -> Rect {
+    Rect::from_min_size(r.min + vec2(16.0, 40.0 + ROW * i as f32), vec2(r.width() - 32.0, ROW))
+}
+
+pub(crate) fn draw_panel(ui: &mut Ui, r: Rect, name: &str, rows: &[Row]) {
     ui.painter().add(panel(r, faint(ICE, 0.85)));
     ui.painter()
         .text(r.min + vec2(16.0, 24.0), Align2::LEFT_CENTER, name, title(12.0), ICE);
     for (i, line) in rows.iter().enumerate() {
-        let at = Rect::from_min_size(r.min + vec2(16.0, 40.0 + ROW * i as f32), vec2(r.width() - 32.0, ROW));
+        let at = self::line(r, i);
         let mut ui = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(at)

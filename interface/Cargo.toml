@@ -18,7 +18,7 @@ unsafe_code = "deny"
 
 [package]
 name = "jarvis-interface"
-version = "0.10.0"
+version = "0.11.0"
 edition.workspace = true
 rust-version.workspace = true
 description = "Native window for JARVIS: energy core, screens and desktop orb"
@@ -48,6 +48,11 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+# The two ends of the live view, tested together.
+jarvis-camera = { path = "camera" }
+image = { version = "=0.25.10", default-features = false, features = ["jpeg"] }
 
 [lints]
 workspace = true

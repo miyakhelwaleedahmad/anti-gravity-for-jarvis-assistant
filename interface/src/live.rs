@@ -25,6 +25,9 @@ pub struct Live {
     pub approval: Option<Approval>,
     pub outcome: Option<Outcome>,
     pub alert: Option<Alert>,
+    /// Whether JARVIS may use the camera. An older JARVIS does not say; then not.
+    #[serde(default)]
+    pub camera: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]

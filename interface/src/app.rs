@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Align, Color32, Layout, RichText, Sense, ViewportBuilder, ViewportCommand, ViewportId};
 use eframe::glow::HasContext as _;
 
+use crate::camera::{Around, Camera};
 use crate::companion::{self, Animated, Companion, Did, Given};
 use crate::desk::{Desk, Sent, Urgent};
 use crate::energy::CoreState;
@@ -42,6 +43,8 @@ pub struct JarvisApp {
     follower: Option<Follower>,
     desk: Option<Desk>,
     screen: Screen,
+    camera: Camera,
+    camera_allowed: bool,
     filter: String,
     draft: String,
     approval: Option<Approval>,
@@ -86,6 +89,8 @@ impl JarvisApp {
             follower: None,
             desk: None,
             screen: Screen::Overview,
+            camera: Camera::default(),
+            camera_allowed: false,
             filter: String::new(),
             draft: String::new(),
             approval: None,
@@ -152,6 +157,7 @@ impl JarvisApp {
                 short: false,
             },
         };
+        self.camera_allowed = news.live.as_ref().is_some_and(|(live, _)| live.camera);
         self.approval = news.live.and_then(|(live, _)| live.approval);
         self.link = news.link;
     }
@@ -339,7 +345,11 @@ impl JarvisApp {
         });
     }
 
-    fn open(&mut self, screen: Screen) {
+    pub fn open(&mut self, screen: Screen) {
+        // The camera is on only where it is seen to be on.
+        if screen != Screen::Camera {
+            self.camera.turn_off();
+        }
         self.screen = screen;
         self.filter.clear();
         if let Some(desk) = &self.desk {
@@ -347,8 +357,23 @@ impl JarvisApp {
         }
     }
 
+    fn camera_screen(&mut self, ui: &mut egui::Ui) {
+        let around = Around {
+            connected: self.link == Link::Connected,
+            allowed: self.camera_allowed,
+            folder: self.place().folder,
+            movement: self.movement(),
+            scene: self.core.core.scene(),
+            state: self.core.core.state(),
+        };
+        self.camera.show(ui, &around);
+    }
+
     /// The open screen's contents, or why there are none.
     fn page(&mut self, ui: &mut egui::Ui) {
+        if self.screen == Screen::Camera {
+            return self.camera_screen(ui);
+        }
         ui.label(RichText::new(self.screen.title()).font(film::title(18.0)));
         match self.desk.as_ref().and_then(Desk::done) {
             Some(Sent::Sending) => parts::status(ui, parts::Tone::Busy, "Sending"),
@@ -740,6 +765,8 @@ impl JarvisApp {
         if !minimized {
             return;
         }
+        self.camera
+            .turn_off_because("The window was minimized, so I turned the camera off.");
         if self.shown.short {
             ctx.request_repaint_after(REST_RATE); // a short look ends by itself
         }
@@ -786,6 +813,10 @@ impl JarvisApp {
             egui::CentralPanel::default()
                 .frame(area(theme::BACKGROUND))
                 .show(ui, |ui| self.overview(ui));
+        } else if self.screen == Screen::Camera && self.camera.is_on() {
+            egui::CentralPanel::default()
+                .frame(area(theme::BACKGROUND))
+                .show(ui, |ui| self.camera_screen(ui));
         } else {
             egui::Panel::right("companion")
                 .frame(area(theme::BACKGROUND))

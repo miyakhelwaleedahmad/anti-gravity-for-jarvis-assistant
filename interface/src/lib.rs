@@ -2,6 +2,7 @@
 //! this program only shows what JARVIS reports.
 
 pub mod app;
+pub mod camera;
 pub mod companion;
 pub mod desk;
 #[cfg(windows)]

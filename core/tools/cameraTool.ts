@@ -38,7 +38,7 @@ export const cameraProgram = {
 const DID_NOT_WORK = 'The camera did not work, sir.';
 /** What the owner can put right. */
 const REASONS: Record<string, string> = {
-  in_use: 'Another program is using the camera, sir. Close it and ask me again.',
+  in_use: 'Another program is using the camera, sir, or my own camera screen is on. Close it and ask me again.',
   no_camera: 'Windows finds no camera, sir.',
   not_allowed: 'Windows does not let programs use the camera, sir. Allow desktop apps in Settings, Privacy, Camera.',
 };
