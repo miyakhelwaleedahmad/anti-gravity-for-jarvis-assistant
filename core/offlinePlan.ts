@@ -8,14 +8,14 @@
  * without a model.
  *
  * Fixed words only. It chooses a tool that reads, the switch for speaking
- * first, one look through the camera, opening the Camera app or the notification page of Windows (the
- * registry decides whether to ask, as for every open), or saving one plain
+ * first, one look through the camera, opening the Camera app, opening or closing the notifications of Windows (the
+ * registry decides whether to ask, as for every app), or saving one plain
  * fact, which asks the owner as always. Everything
  * else still says that no model can be reached.
  */
 
 import { nowPicture } from './nowPicture.js';
-import { ABOUT_THE_OWNER, asksToLook, IMPROVE_WORDS, opensOneThing, QUIET_WORDS } from './planningToolSelection.js';
+import { ABOUT_THE_OWNER, asksToLook, IMPROVE_WORDS, oneAppAction, QUIET_WORDS } from './planningToolSelection.js';
 
 export type OfflinePlan = { tool: string; args: Record<string, unknown> } | { say: string };
 
@@ -32,8 +32,8 @@ export async function offlinePlan(input: string): Promise<OfflinePlan | undefine
   if (fact) return { tool: 'save_relation', args: { entity1: 'User', relation: fact[1]!.trim().toUpperCase().replace(/\s+/g, '_'), entity2: fact[2]!.trim() } };
   const home = PLAIN_HOME.exec(asked);
   if (home) return { tool: 'save_relation', args: { entity1: 'User', relation: 'LIVES_IN', entity2: home[1]!.trim() } };
-  const open = opensOneThing(asked);
-  if (open) return { tool: 'control_app', args: { action: 'open', target: open } };
+  const app = oneAppAction(asked);
+  if (app) return { tool: 'control_app', args: app };
   if (asksToLook(asked) && !/\b(?:and|then)\b/.test(clean)) return { tool: 'look_through_camera', args: {} };
   // "Do not", "write", "forget": a change needs the words understood, not only found.
   if (IMPROVE_WORDS.test(clean) && !/\bwrite\b/.test(clean)) return { tool: 'improvements', args: { action: 'list' } };

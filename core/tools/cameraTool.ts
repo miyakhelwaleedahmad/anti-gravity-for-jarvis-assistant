@@ -90,8 +90,11 @@ export function sayLook(look: { dark: boolean; things: Thing[] }, request: strin
   if (!things.length) return look.things.length ? `I see a person, sir, but nothing in the hand that I can name. ${ONLY_80}` : `I see nothing I can name, sir. ${ONLY_80}`;
   const sure = things.filter((t) => t.sure >= SURE);
   const unsure = things.filter((t) => t.sure < SURE);
+  // A perfume bottle was called a cell phone, surely enough (owner's PC, 2026-12-28): the model gives
+  // everything the nearest of its 80 names, so what is held is only said to look like it.
+  if (holding) return `It looks like ${name(things)}, sir, but I know only 80 everyday things, so it may be something else. Whether it is in your hand I cannot tell.`;
   const said = !sure.length ? `I think I see ${name(unsure)}, sir.` : `I see ${name(sure)}, sir${unsure.length ? `, and I think ${name(unsure)}` : ''}.`;
-  return holding ? `${said} Whether it is in your hand I cannot tell.` : said;
+  return said;
 }
 
 /** One look at a time: a second question while the camera is on gets the same look. */

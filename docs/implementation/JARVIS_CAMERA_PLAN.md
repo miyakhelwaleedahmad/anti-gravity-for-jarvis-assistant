@@ -57,7 +57,7 @@ exists.
 | Step | What | State |
 |---|---|---|
 | 0 | `jarvis-camera check`: which camera, how many pictures a second, how long finding things takes, what it sees. Decides the model and whether the live view can run on this PC | **done** (owner's PC, 2026-12-27; the numbers are below) |
-| 5.1a | JARVIS asks the program for one look: "what do you see?", "what am I holding?"; everything on the PC | built (`2026-12-27_camera-look`). The program's look passed with the real camera (owner's PC, 2026-12-27: a person, 64% and 88% sure); the question in JARVIS not tried yet |
+| 5.1a | JARVIS asks the program for one look: "what do you see?", "what am I holding?"; everything on the PC | built (`2026-12-27_camera-look`). The program's look passed with the real camera (owner's PC, 2026-12-27: a person, 64% and 88% sure); the question in JARVIS worked twice (owner's PC, 2026-12-28), but a perfume bottle was called a cell phone: it is not one of the 80 things |
 | 5.1b | The online helper, its backup, and changing them; first the comparison with the same test pictures | open; needs credit at OpenRouter |
 | 5.2 | Where the owner is: left, middle or right, near or far, how many people | open |
 | 5.3 | The live view in the window, in the film look | open; needs step 0 and the film look |

@@ -522,7 +522,20 @@ console.log('\n--- 5b. close check and retries ---');
     const { matchAppWindows, appWindowMatcher } = await import('../control/appMatch.js');
     const w = (name: string, windowTitle: string) => ({ name, pid: 1, windowTitle, hwnd: '0x1' });
     ok('"camera" is the Camera app, not a web page about cameras', matchAppWindows('camera', [w('chrome', 'camera shop - Google Chrome'), w('ApplicationFrameHost', 'Camera')]).windows.map((x) => x.windowTitle).join() === 'Camera' && !appWindowMatcher('camera').test('camera shop - Google Chrome'));
-    ok('"notifications" is the Settings window', appWindowMatcher('Notifications').test('Settings') && appWindowMatcher('notification settings').test('Settings') && !appWindowMatcher('notifications').test('notifications - Notepad'));
+    ok('"notification settings" is the Settings window, "notifications" is not', appWindowMatcher('notification settings').test('Settings') && !appWindowMatcher('notifications').test('Settings'));
+  }
+  {
+    // The panel is in no list of windows: the window in front tells. Never "failed", or a second try would close it again.
+    const front = (title: string) => { windowChecks.onWindows = () => true; windowChecks.inFront = async () => ({ title, processName: 'ShellExperienceHost', pid: 1 }); };
+    for (const [title, action, status] of [
+      ['Action center', 'open', 'verified'], ['Inbox - Google Chrome', 'open', 'unverifiable'], ['', 'open', 'unverifiable'],
+      ['Inbox - Google Chrome', 'close', 'verified'], ['Action center', 'close', 'unverifiable'], ['', 'close', 'unverifiable'],
+    ] as const) {
+      front(title);
+      const v = await verify({ action, target: 'notifications' }, '{"success":true}');
+      ok(`${action} the notifications, in front "${title}": ${status}`, v.status === status, `${v.status}: ${v.evidence}`);
+    }
+    Object.assign(windowChecks, realChecks);
   }
   // Without handles (an older reply), the rule of the close itself: a Chrome tab about notepad is not Notepad.
   const appMatch = await import('../control/appMatch.js').catch(() => null);
