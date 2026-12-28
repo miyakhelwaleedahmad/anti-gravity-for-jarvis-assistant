@@ -107,6 +107,13 @@ impl Settings {
         Ok(settings)
     }
 
+    /// The same settings with another value for one of them.
+    #[must_use]
+    pub fn with(mut self, name: &str, value: &str) -> Self {
+        self.values.insert(name.to_owned(), value.to_owned());
+        self
+    }
+
     /// The value exactly as it is set.
     pub fn raw(&self, name: &str) -> Option<&str> {
         self.values.get(name).map(String::as_str)

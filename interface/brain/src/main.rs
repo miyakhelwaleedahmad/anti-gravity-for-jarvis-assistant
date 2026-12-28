@@ -1,10 +1,11 @@
 //! JARVIS's brain in Rust (docs/implementation/JARVIS_RUST_BRAIN.md).
 //!
-//! Phase 2: it reads its settings, starts, waits and stops in order. It does
-//! nothing else yet, and the old brain stays the one that works.
+//! It reads its settings, starts, waits and stops in order. It does nothing
+//! else yet, and the old brain stays the one that works.
 //!
 //! ```text
 //! jarvis-brain check   what it finds on this PC, without starting
+//! jarvis-brain models  whether the addresses, keys and models are right; costs nothing
 //! jarvis-brain try     starts, waits a moment, stops
 //! jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so
 //! ```
@@ -15,11 +16,16 @@ mod place;
 
 use std::io::Write as _;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
 use engine::Engine;
 use jarvis_base::log::{self, Log};
 use jarvis_base::settings::{KNOWN, Settings};
+use jarvis_models::choices;
+use jarvis_models::providers::Providers;
+use jarvis_models::router::Router;
+use jarvis_models::wire::{Internet, Wire};
 
 /// As the old brain ends when it must not start (system/startupGuard.ts).
 const NOT_STARTED: u8 = 78;
@@ -35,8 +41,9 @@ macro_rules! say {
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let word = words.first().map(String::as_str);
-    if !matches!((word, words.len()), (None, 0) | (Some("check" | "try"), 1)) {
+    if !matches!((word, words.len()), (None, 0) | (Some("check" | "models" | "try"), 1)) {
         say!("jarvis-brain check   what it finds on this PC, without starting");
+        say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
         say!("jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so");
         return ExitCode::from(2);
@@ -63,6 +70,9 @@ fn main() -> ExitCode {
         check(&jarvis, &settings);
         return ExitCode::SUCCESS;
     }
+    if word == Some("models") {
+        return models(&settings, &place::data(&jarvis, &settings));
+    }
     if log::start(Log::new(std::io::stdout(), &settings)).is_err() {
         say!("[Brain] The log could not be started.");
         return ExitCode::FAILURE;
@@ -78,11 +88,45 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         (None, Engine::Shadow | Engine::Rust) => {
-            tracing::error!("The Rust brain cannot think yet: phase 2 of 10. Set JARVIS_BRAIN_ENGINE=legacy.");
+            tracing::error!(
+                "The Rust brain cannot think yet: phase 4 of 10 is being built. Set JARVIS_BRAIN_ENGINE=legacy."
+            );
             return ExitCode::from(NOT_STARTED);
         }
     };
     ExitCode::from(life::live(&place::data(&jarvis, &settings), &settings, limit))
+}
+
+/// The models of the owner's settings and choices, each with an answer.
+fn models(settings: &Settings, data: &std::path::Path) -> ExitCode {
+    let (settings, notes) = choices::chosen(settings.clone(), data);
+    for note in notes.iter().chain(&Providers::of(&settings).notes) {
+        say!("Note: {note}");
+    }
+    let wire: Arc<dyn Wire> = match Internet::new() {
+        Ok(internet) => Arc::new(internet),
+        Err(fault) => {
+            say!("The internet cannot be used: {fault}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+    let Ok(runtime) = runtime else {
+        say!("The check could not be started.");
+        return ExitCode::FAILURE;
+    };
+    let mut good = true;
+    for checked in runtime.block_on(Router::check(&settings, &wire)) {
+        let models = checked.models.join(", ");
+        match checked.result {
+            Ok(()) => say!("{}: OK ({models})", checked.title),
+            Err(fault) => {
+                good = false;
+                say!("{}: {fault} ({models})", checked.title);
+            }
+        }
+    }
+    if good { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 /// Names only. No value of a setting is ever shown.

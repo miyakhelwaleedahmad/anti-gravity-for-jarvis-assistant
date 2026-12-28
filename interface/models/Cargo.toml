@@ -1,0 +1,31 @@
+[package]
+name = "jarvis-models"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The language models JARVIS asks: which one, in which order, with which limits, and what it cost"
+publish = false
+
+[dependencies]
+jarvis-base = { path = "../base" }
+futures-util.workspace = true
+reqwest = { workspace = true, features = ["stream"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+# Windows' own encryption: smaller, no C compiler, and it knows the certificates of this PC.
+[target.'cfg(windows)'.dependencies]
+reqwest = { workspace = true, features = ["native-tls"] }
+
+# Development machine only.
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true
