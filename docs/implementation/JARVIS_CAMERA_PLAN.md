@@ -60,8 +60,8 @@ exists.
 | 5.1a | JARVIS asks the program for one look: "what do you see?", "what am I holding?"; everything on the PC | built (`2026-12-27_camera-look`). The program's look passed with the real camera (owner's PC, 2026-12-27: a person, 64% and 88% sure); the question in JARVIS worked twice (owner's PC, 2026-12-28), but a perfume bottle was called a cell phone: it is not one of the 80 things |
 | 5.1b | The online helper, its backup, and changing them; first the comparison with the same test pictures | open; needs credit at OpenRouter |
 | 5.2 | Where the owner is: left, middle or right, near or far, how many people | built (`2026-12-28_camera-where`), not tried on the owner's PC yet |
-| 5.3 | The live view in the window, in the film look | open; needs step 0 and the film look |
-| 5.4 | "Where is my bottle?" | built with 5.2, for one look; showing the place with a ring comes with the live view |
+| 5.3 | The live view in the window, in the film look | built (`2026-12-28_camera-live`), not tried on the owner's PC yet |
+| 5.4 | "Where is my bottle?" | built with 5.2, for one look; in the live view a ring shows the thing that is clicked |
 | 5.5 | The owner's face | open; its own approval |
 
 ## Measured on the owner's PC (step 0, 2026-12-27)

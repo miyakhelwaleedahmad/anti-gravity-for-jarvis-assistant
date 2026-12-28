@@ -61,6 +61,12 @@ on one side fails a test.
 it runs. JARVIS starts it for one look when the owner asks "what do you see?",
 "am I near or far?" or "where is my bottle?"
 (`jarvis-camera look`, `core/tools/cameraTool.ts`), from `interface\dist`.
+
+The Camera screen shows the live picture with a name on each thing
+(`jarvis-camera live`, `src/camera.rs`). Click a name in the list to put the
+ring on it. The camera goes off when you leave the screen, minimize or close
+the window, and after ten minutes.
+
 `jarvis-camera check` turns the camera on for a few seconds, says what this PC
 can do and what it sees, and turns it off. It keeps and sends no picture. The model that finds things is YOLOX-Nano
 (Megvii, Apache License 2.0, `camera/model/LICENSE`).
