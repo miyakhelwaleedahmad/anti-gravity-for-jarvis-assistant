@@ -226,20 +226,29 @@ function refuseExecutable(p: string): void {
   if (isExecutable(p)) throw new NotDone(`JARVIS does not create or change files that run when opened (${path.extname(p)}).`);
 }
 
+/** Where something new is, in the owner's words: "made" without a place sent the owner looking (2026-12-28). */
+function where(target: string): string {
+  const parent = path.dirname(path.resolve(target));
+  const inside = (folder: string) => parent === path.resolve(folder);
+  if (inside(path.join(os.homedir(), 'Desktop'))) return ' on your Desktop';
+  for (const name of ['Documents', 'Downloads']) if (inside(path.join(os.homedir(), name))) return ` in your ${name}`;
+  return inside(getWorkspaceRoot()) ? ' in the JARVIS folder' : ` in ${parent}`;
+}
+
 function create(pathArg: unknown, contentArg: unknown, folderArg: unknown): Omit<FileReport, 'success' | 'action'> {
   const target = need(pathArg);
   if (statOf(target)) throw new NotDone(`${pathArg} already exists.`);
   const folder = folderArg === true;
   if (folder) {
     fs.mkdirSync(target, { recursive: true });
-    return { path: target, did: `created the folder ${path.basename(target)}`, check: statOf(target)?.isDirectory() ? verified(`the folder ${path.basename(target)} is there`) : failed('the folder is not there') };
+    return { path: target, did: `created the folder ${path.basename(target)}${where(target)}`, check: statOf(target)?.isDirectory() ? verified(`the folder ${path.basename(target)} is${where(target)}`) : failed('the folder is not there') };
   }
   refuseExecutable(target);
   const content = typeof contentArg === 'string' ? contentArg : '';
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, content, { encoding: 'utf8', flag: 'wx' });
   const holds = fs.readFileSync(target, 'utf8') === content;
-  return { path: target, did: `created ${path.basename(target)}`, check: holds ? verified(`${path.basename(target)} holds the ${content.length} characters written`) : failed(`${path.basename(target)} holds different text`) };
+  return { path: target, did: `created ${path.basename(target)}${where(target)}`, check: holds ? verified(`${path.basename(target)} holds the ${content.length} characters written`) : failed(`${path.basename(target)} holds different text`) };
 }
 
 function modify(pathArg: unknown, findArg: unknown, replaceArg: unknown, allArg: unknown, contentArg: unknown): Omit<FileReport, 'success' | 'action'> {
@@ -386,6 +395,7 @@ export const filesTool: AgentTool = {
   name: 'files',
   description:
     'Use to work with files and folders in the approved folders (the JARVIS folder, Desktop, Documents, Downloads, temp). ' +
+    'A path on the owner\'s Desktop is "Desktop/name" (Documents and Downloads the same); a name alone is in the JARVIS folder. ' +
     'action: list (path, depth 1-3), search (path of a folder; name and/or text; max), compare (path, other: a line diff), ' +
     'create (path; content, or folder: true), modify (path; find and replace, all: true for every occurrence — or content ' +
     'for the whole text), rename (path, to: new name), move (path, to: folder or new path), delete (path: goes to the ' +

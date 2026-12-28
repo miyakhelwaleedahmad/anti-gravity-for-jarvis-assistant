@@ -10,6 +10,7 @@
  */
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { approvedFolders } from './protectedTargets.js';
 import { isSecretFile as isSecretFileName } from './secretFiles.js';
@@ -33,12 +34,25 @@ export function realApprovedFolders(): string[] {
 
 export { realPathOf };
 
+/**
+ * "Desktop\x", "~\Desktop\x" and "C:\Users\<a name no user here has>\Desktop\x"
+ * are the owner's own Desktop: a model does not know the owner's Windows
+ * folder and guesses (owner's PC, 2026-12-28). Checked afterwards like any path.
+ */
+const OWN_FOLDER = /^(?:~[\\/]|([a-z]:[\\/]users[\\/][^\\/]+)[\\/])?(desktop|documents|downloads)(?=[\\/]|$)/i;
+function ownFolder(text: string): string {
+  const m = OWN_FOLDER.exec(text);
+  if (!m || (m[1] && fs.existsSync(m[1]))) return text;
+  const name = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase();
+  return path.join(os.homedir(), name, text.slice(m[0].length));
+}
+
 /** `raw` resolved against the JARVIS folder, if it is inside an approved folder. */
 export function checkFilePath(raw: unknown): PathCheck {
   const text = typeof raw === 'string' ? raw.trim() : '';
   if (!text) return { ok: false, reason: 'No path was given.' };
   if (isProtectedSystemPath(text) || isForeignWindowsAbsolute(text)) return { ok: false, reason: OUTSIDE_APPROVED };
-  const resolved = path.resolve(getWorkspaceRoot(), text);
+  const resolved = path.resolve(getWorkspaceRoot(), ownFolder(text));
   const real = realPathOf(resolved);
   if (isProtectedSystemPath(resolved) || isProtectedSystemPath(real)) return { ok: false, reason: OUTSIDE_APPROVED };
   if (!realApprovedFolders().some((root) => isPathInside(root, real))) return { ok: false, reason: OUTSIDE_APPROVED };

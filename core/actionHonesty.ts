@@ -260,7 +260,7 @@ export function honestSummary(e: Evidence): string {
   for (const s of e.unconfirmed) parts.push(`The ${stepName(s)} step ran, but I couldn't confirm that it worked.`);
   for (const s of e.notRun) parts.push(`The ${stepName(s)} step did not run.`);
   for (const s of e.failed) parts.push(`The ${stepName(s)} step failed.`);
-  if (!parts.length && !e.read.length) return "I haven't done anything yet, sir.";
+  if (!parts.length && !e.read.length) return 'I did nothing new just now, sir.'; // "yet" was wrong when an earlier request had done it (owner's PC, 2026-12-28)
   if (!parts.length) return "I didn't change anything, sir. I only checked what is there.";
   return `Sir, ${parts[0]!.charAt(0).toLowerCase()}${parts[0]!.slice(1)}${parts.length > 1 ? ` ${parts.slice(1).join(' ')}` : ''}`;
 }
