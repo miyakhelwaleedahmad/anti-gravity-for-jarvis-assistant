@@ -33,8 +33,25 @@ export interface Recording {
 }
 export interface Case { in: unknown; out: unknown }
 
+/** The day the recordings were made. "What is the date" must have the same answer on every day. */
+const THAT_DAY = Date.UTC(2026, 11, 28, 12, 0, 0);
+
+/** From here on the clock of this program stands at that day, and runs on. */
+function onThatDay(): void {
+  const Real = globalThis.Date;
+  const clock = Real.now;
+  const back = clock() - THAT_DAY;
+  const now = () => clock() - back;
+  Real.now = now;
+  globalThis.Date = new Proxy(Real, {
+    construct: (target, args, self) => Reflect.construct(target, args.length ? args : [now()], self) as Date,
+    apply: (target) => new target(now()).toString(),
+  });
+}
+
 /** A workspace of its own, before anything of JARVIS is loaded. */
 export function ownWorkspace(): string {
+  onThatDay();
   const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-rec-')));
   for (const dir of ['memory', 'data', 'projects']) fs.mkdirSync(path.join(work, dir), { recursive: true });
   // Settings of the PC this runs on must not change an answer.
