@@ -1,0 +1,1438 @@
+{"in":[" (?:sir|please|jarvis)$",""],"out":[39,3046296269]}
+{"in":[" -(?:computername|cimsession|session|credential|asjob)","i"],"out":[2,4100302545]}
+{"in":[" ","g"],"out":[4290,3038643689]}
+{"in":[" \\(Update: ",""],"out":[0,2166136261]}
+{"in":[" at$",""],"out":[3,3246679358]}
+{"in":[" is$",""],"out":[9,4283042978]}
+{"in":[" jarvis$",""],"out":[10,1530717848]}
+{"in":[" not connected$",""],"out":[1,203891327]}
+{"in":[" please$",""],"out":[22,3632100464]}
+{"in":["!?\\[([^\\]]+)\\]\\([^)]+\\)","g"],"out":[0,2166136261]}
+{"in":["\"","g"],"out":[103,1408037337]}
+{"in":["\"[^\"\\n]{0,200}\"|'[^'\\n]{0,200}'|`[^`\\n]{0,200}`","g"],"out":[134,2615883924]}
+{"in":["\"[^\"]*\"|'[^']*'|\\S+","g"],"out":[5600,2964982641]}
+{"in":["\"did\":\"(learn|who|forget)\"",""],"out":[0,2166136261]}
+{"in":["\"looked\":true",""],"out":[1,2352037455]}
+{"in":["\"taken\":false",""],"out":[1,118929519]}
+{"in":["#.*",""],"out":[9,4004689834]}
+{"in":["%20","g"],"out":[3,736206409]}
+{"in":["%[A-Za-z0-9_]+:~",""],"out":[1,3040355572]}
+{"in":["%[A-Za-z_][\\w()]*(?:%|:~)",""],"out":[8,1143337067]}
+{"in":["'","g"],"out":[160,1873838573]}
+{"in":["'s(?=[\\s_]|$)","g"],"out":[55,483647470]}
+{"in":["(?: please| for me| now| right now)+[.!?]*$",""],"out":[75,2742512544]}
+{"in":["(?:@|-)\\d{8}$",""],"out":[2,136259323]}
+{"in":["(?:[A-Za-z]:\\\\|\\\\\\\\|\\/)(?:[^\\s'\"():,]+[\\\\/])+[^\\s'\"():,]*","g"],"out":[492,120035824]}
+{"in":["(?:[A-Za-z]:|\\\\\\\\[^\\\\\\s]+\\\\[^\\\\\\s]+)\\\\(?:[^\\\\/:*?\"<>|\\r\\n]+\\\\)*[^\\\\/:*?\"<>|\\r\\n\\s]+","g"],"out":[69,3703403111]}
+{"in":["(?:\\s+(?:today|tomorrow|now|right now|currently|please|sir))+$","i"],"out":[83,494239746]}
+{"in":["(?:^|,)hidepid=(?:1|2|invisible|noaccess|ptraceable)(?:,|$)",""],"out":[1,1024930843]}
+{"in":["(?:^|:)tts\\b|brain_to_tts",""],"out":[7,776521654]}
+{"in":["(?:^|:|_)stt\\b|stt_to_brain",""],"out":[5,2928307524]}
+{"in":["(?:^|;\\s*)jcc_session=([A-Za-z0-9_-]{20,})",""],"out":[0,2166136261]}
+{"in":["(?:^|[-_.:@/])latest$","i"],"out":[2,1117248951]}
+{"in":["(?:^|[-_.])latest$","i"],"out":[1,3347512943]}
+{"in":["(?:^|[\\\\/])chrome\\.exe$",""],"out":[4,2048956453]}
+{"in":["(?:^|\\n)\\s*\\d+$",""],"out":[2,1765684159]}
+{"in":["(?:f4|\\bw\\b|\\br\\b|\\bx\\b|delete|\\bdel\\b|\\besc\\b)","i"],"out":[163,3991225273]}
+{"in":["(?:how many (?:people|persons) (?:(?:do|can) you see(?: (?:here|there|in (?:the|my|this) room|in front of (?:you|the camera)|behind me|with me|around me))?|(?:are|is) (?:there )?(?:here|there|in (?:the|my|this) room|in front of (?:you|the camera)|behind me|with me|around me))(?= *$| (?:now|right now|here)\\b))|(?:(?:is|are) (?:there )?(?:anyone|anybody|someone|somebody)(?: else)? (?:here|there|in (?:the|my|this) room|in front of (?:you|the camera)|behind me|with me|around me)(?= *$| (?:now|right now|here)\\b))|(?:where am i(?: (?:sitting|standing|in the picture))?(?= *$| (?:now|right now|here)\\b))|(?:am i (?:too )?(?:near|close|far)(?: (?:or|and) (?:near|close|far))?(?: away)?(?: (?:to|from) (?:you|the camera|the pc|the computer))?(?= *$| (?:now|right now|here)\\b))|(?:how (?:near|close|far)(?: away)? am i(?: (?:to|from) (?:you|the camera|the pc|the computer))?(?= *$| (?:now|right now|here)\\b))",""],"out":[7,2804596025]}
+{"in":["(?:ing|ed|es|s)$",""],"out":[1247,4265035559]}
+{"in":["(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1?\\]):(\\d{2,5})","g"],"out":[16,1535748729]}
+{"in":["(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):(\\d{2,5})","i"],"out":[15,1926824826]}
+{"in":["(?:s|ch|sh|x)$",""],"out":[1010,3824105200]}
+{"in":["(?:what (?:do|can) you see(?= *$| (?:now|right now|here|in front of (?:you|the camera)|around|through|with the camera|in (?:my|the) room)))|(?:^(?:can you |do you )?see (?:me|us)(?= *$| (?:now|right now|here)))|(?:look at (?:me|us|this|my hands?)(?= *$| (?:now|and|with|through)))|(?:(?:look|see) (?:through|with|from) (?:the|my|your) (?:camera|webcam))|(?:use (?:the|my|your) (?:camera|webcam))|(?:in front of (?:the|my|your) (?:camera|webcam))|(?:what (?:am i|im|i am) holding)|(?:what(?: ?s| is) (?:this )?in my hands?)|(?:^(?:please )?(?:recogni[sz]e|identify) (?:this|it|what i am holding)(?: thing)?(?= *$| (?:now|please|for me)))|(?:^what(?: ?s| is) this thing(?= *$| (?:here|now|i am holding)))",""],"out":[23,1655183421]}
+{"in":["(?<!GPT)-",""],"out":[429,2281546606]}
+{"in":["(?<![\\w./\\\\@:-])(localhost|\\d{1,3}(?:\\.\\d{1,3}){3}|[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,})((?::\\d{1,5})?(?:[/?#][^\\s<>\"']*)?)","gi"],"out":[415,4197412616]}
+{"in":["(?<![\\w.~:/])\\/(?:[^/\\r\\n:\"'()]+\\/)+[^/\\s:\"'()]+","g"],"out":[75,2182553810]}
+{"in":["(?<![a-z0-9.])(?:all|every|other|others|this|that|these|those|current|active|new|last|browser|chrome|and|the|a|an|my|your|his|her|our|their|it|its|one|first|second|third|next|previous|prev|left|right|old|tab|tabs|www|http|https|com|org|net)(?![a-z0-9.])",""],"out":[2101,1771400911]}
+{"in":["(?<![a-z0-9])\\.|\\.(?![a-z0-9])","g"],"out":[718,2761819263]}
+{"in":["(?<!\\d):(?!\\/\\/)\\s*\\S|\\d:(?![\\d/])\\s*\\S",""],"out":[177,2281349777]}
+{"in":["(?<=[.!?\\n])\\s+",""],"out":[85,797316849]}
+{"in":["(?<=[.!?])\\s+",""],"out":[81,1084321140]}
+{"in":["(?<=[\\p{Extended_Pictographic}\\p{Emoji_Modifier}])\\u200D(?=\\p{Extended_Pictographic})","gu"],"out":[1,1292542950]}
+{"in":["(?<=\\.)\\s",""],"out":[70,3589290206]}
+{"in":["(?<=\\d)-v\\d+$",""],"out":[1,3183493285]}
+{"in":["(TOKEN|SECRET|PASSWORD|PASSWD|PASS$|API_?KEY|_KEY$|^KEY$|CREDENTIAL|PRIVATE|AUTH|COOKIE|SESSION)","i"],"out":[101,122068455]}
+{"in":["([+^%~{}()\\[\\]])","g"],"out":[231,1045891937]}
+{"in":["([0-9#*])\\uFE0F(?=\\u20E3)","g"],"out":[2,2115364671]}
+{"in":["([^s])s$",""],"out":[901,3686315614]}
+{"in":["(\\S+) does not exist\\.?|ENOENT[^']*'([^']+)'","i"],"out":[6,546407738]}
+{"in":["(\\d)\\.(?=\\d)","g"],"out":[105,600083547]}
+{"in":["(\\d+(?:\\.\\d+)?)\\s*%\\s*of\\s*","g"],"out":[6,1424600763]}
+{"in":["(\\d{4}-\\d{2}-\\d{2})",""],"out":[10,3354520328]}
+{"in":["(\\p{Extended_Pictographic})[\\uFE0E\\uFE0F]","gu"],"out":[3,3113780448]}
+{"in":["(\\w)_(?=\\w)","g"],"out":[185,1641909812]}
+{"in":["(^|[\\\\/])(\\.env(\\.[^\\\\/]*)?|id_[a-z0-9]+(\\.pub)?|credentials(\\.json)?|[^\\\\/]*\\.(pem|key|p12|pfx|kdbx|ppk|asc|gpg|keychain|keychain-db))$","i"],"out":[14,1984992481]}
+{"in":["(^|[\\\\/])\\.(ssh|aws|gnupg|azure|kube|docker)([\\\\/]|$)","i"],"out":[1,359847967]}
+{"in":["(^|[\\s;&|()'\"`\\\\/])format(\\.com|\\.exe)?(?=$|[\\s;&|()'\"`])",""],"out":[11,2558890243]}
+{"in":["(^|\\.)youtube\\.com$",""],"out":[4,1180359674]}
+{"in":["(^|\\/)(main|master)$",""],"out":[5,2071429275]}
+{"in":["(^|\\/)\\.env(\\.|$)",""],"out":[5,2051288159]}
+{"in":["(^|\\/)\\.git(\\/|$)",""],"out":[1,1024148997]}
+{"in":["(^|\\/)node_modules(\\/|$)",""],"out":[1,278300001]}
+{"in":["(^|\\/)package(-lock)?\\.json$",""],"out":[3,2643763793]}
+{"in":["(^|\\/)pnpm-lock\\.yaml$",""],"out":[2,1428246102]}
+{"in":["(^|\\/)requirements[^/]*\\.txt$",""],"out":[1,348637883]}
+{"in":["(^|\\/)test_[^/]+\\.py$",""],"out":[1,478778980]}
+{"in":["(^|\\/)yarn\\.lock$",""],"out":[1,1572768498]}
+{"in":["(ch|sh|ss|x)es$",""],"out":[6,3498820847]}
+{"in":["(ch|sh|x|o)es$",""],"out":[8,3947195951]}
+{"in":["(set|add)-mppreference",""],"out":[1,218566916]}
+{"in":["(traceback \\(most recent call last\\)|exception:|critical:|oserror|valueerror|runtimeerror)","i"],"out":[5,2025046910]}
+{"in":["(without error|0 errors|no errors|info:)","i"],"out":[4,2910226752]}
+{"in":[",(?=\\d{3}\\b)","g"],"out":[1,2226865981]}
+{"in":[",","g"],"out":[367,3143448985]}
+{"in":[",| and ",""],"out":[487,895195923]}
+{"in":["-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)","g"],"out":[0,2166136261]}
+{"in":["-?\\d+(?:\\.\\d+)?","g"],"out":[575,2080972553]}
+{"in":["-\\d{3}$",""],"out":[2,2134640936]}
+{"in":["-\\d{4}-\\d{2}-\\d{2}$",""],"out":[0,2166136261]}
+{"in":["-\\s+","g"],"out":[35,3547429919]}
+{"in":[".*",""],"out":[5603,2134640930]}
+{"in":["0x[0-9a-f]+","gi"],"out":[9,2407731656]}
+{"in":[":(\\d+)$",""],"out":[11,1596770465]}
+{"in":[":","g"],"out":[324,3014153075]}
+{"in":[":[^:]*$",""],"out":[324,511317886]}
+{"in":[":\\d+$",""],"out":[11,2293697806]}
+{"in":[":\\s*\"",""],"out":[4,2542425848]}
+{"in":[";|\\band then\\b|\\bafter that\\b|\\bthen\\b|\\bfirst\\b[\\s\\S]*\\bthen\\b|(?:^|\\s)\\d+[.)]\\s",""],"out":[137,1618440478]}
+{"in":["<","g"],"out":[31,1828122654]}
+{"in":["<\\/?[a-z_ ]*$","i"],"out":[0,2166136261]}
+{"in":["<\\/untrusted[_ ]context\\s*>","gi"],"out":[0,2166136261]}
+{"in":["<think>[\\s\\S]*","g"],"out":[1,996943007]}
+{"in":["<think>[\\s\\S]*?(?:<\\/think>|$)","g"],"out":[1,2472217151]}
+{"in":["<think>[\\s\\S]*?<\\/think>","g"],"out":[1,2472217151]}
+{"in":["<title[^>]*>([\\s\\S]*?)<\\/title>","i"],"out":[1,988017320]}
+{"in":["<untrusted[_ ]context\\b[\\s\\S]*$","i"],"out":[0,2166136261]}
+{"in":["<untrusted[_ ]context\\b[^>]*>[\\s\\S]*?<\\/untrusted[_ ]context\\s*>","gi"],"out":[0,2166136261]}
+{"in":["=== Results: (\\d+) passed, (\\d+) failed ===","g"],"out":[2,517242427]}
+{"in":[">","g"],"out":[32,477845770]}
+{"in":[">\\s*['\"\"]?c:\\\\program files\\\\","i"],"out":[0,2166136261]}
+{"in":[">\\s*['\"\"]?c:\\\\system32\\\\","i"],"out":[0,2166136261]}
+{"in":[">\\s*['\"\"]?c:\\\\windows\\\\","i"],"out":[0,2166136261]}
+{"in":["ABORTED","i"],"out":[4,391075438]}
+{"in":["ANTHROPIC_API_KEY",""],"out":[1,1094674969]}
+{"in":["Cannot find context with specified id|No frame (?:for|with) given id found","i"],"out":[1,893502235]}
+{"in":["Condition:\\s*([^\\n]+)",""],"out":[1,1459526500]}
+{"in":["Ctrl\\+W",""],"out":[1,2895721847]}
+{"in":["ECONNREFUSED","i"],"out":[2,3636493943]}
+{"in":["ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|fetch failed|getaddrinfo|socket hang up|certificate","i"],"out":[15,1546486518]}
+{"in":["ECONNREFUSED|remote debugging|debugging port|CdpUnavailable|not reachable|connect","i"],"out":[16,1984260885]}
+{"in":["ECONNRESET","i"],"out":[2,1850508843]}
+{"in":["ENOENT","i"],"out":[8,3280464605]}
+{"in":["ENOTFOUND","i"],"out":[3,2284470702]}
+{"in":["ERROR|CRITICAL|Traceback|Exception\\b|Error\\b|\\b[Ff]ailed\\b",""],"out":[57,3326971354]}
+{"in":["ERR_CONNECTION_REFUSED|ECONNREFUSED|connection refused","i"],"out":[4,3007498535]}
+{"in":["File not found","i"],"out":[2,3777568369]}
+{"in":["GPL|AGPL",""],"out":[4,1885668435]}
+{"in":["Ingested 0 chunk",""],"out":[1,2255162987]}
+{"in":["Invalid argument","i"],"out":[1,3821648991]}
+{"in":["JARVIS's own Chrome is not running",""],"out":[2,2711133126]}
+{"in":["JARVIS_OBSCURA_PATH must point|Obscura was not found at|JARVIS_OBSCURA_PATH is a folder",""],"out":[3,2269515659]}
+{"in":["JSON","i"],"out":[75,2353557152]}
+{"in":["LEVEL_([0-4])",""],"out":[0,2166136261]}
+{"in":["LGPL",""],"out":[1,1567009599]}
+{"in":["LLM_ABORTED|aborted","i"],"out":[5,3267847520]}
+{"in":["LLM_TIMEOUT after (\\d+)ms",""],"out":[3,309772761]}
+{"in":["LLM_TIMEOUT|timed? ?out|did not answer","i"],"out":[24,3679297279]}
+{"in":["MIT|APACHE|BSD|ISC|MPL|UNLICENSE|0BSD|ZLIB",""],"out":[11,3904574386]}
+{"in":["Missing required","i"],"out":[2,600918526]}
+{"in":["No open application matches",""],"out":[3,2000183196]}
+{"in":["No open tab matches \"([^\"]+)\"","i"],"out":[1,1112299718]}
+{"in":["PERMISSION_DENIED|permission level \\d","i"],"out":[7,3257048970]}
+{"in":["PERMISSION_DENIED|permission level \\d|^permission denied\\.?$|full[- ]control session","i"],"out":[10,338463743]}
+{"in":["Permission denied","i"],"out":[3,1752757138]}
+{"in":["Please retry in [\\dhm.]+s",""],"out":[2,3351843481]}
+{"in":["Port (\\d{2,5}) is already in use","i"],"out":[0,2166136261]}
+{"in":["Quota exceeded for metric:[^*]*?(?=\\* |$)",""],"out":[1,979974618]}
+{"in":["REASONING",""],"out":[1,1623058943]}
+{"in":["TIMEOUT","i"],"out":[7,121831010]}
+{"in":["Temperature:\\s*(-?[\\d.]+)\\s*(°[CF])(?:\\s*\\(feels like (-?[\\d.]+)\\s*°[CF]\\))?",""],"out":[1,2072973761]}
+{"in":["Test\\.ts$",""],"out":[14,2955196402]}
+{"in":["Traceback \\(most recent call last\\)",""],"out":[0,2166136261]}
+{"in":["Unknown tool","i"],"out":[1,4064749891]}
+{"in":["Weather for ([^,:\\n]+)",""],"out":[1,4084366848]}
+{"in":["[ \\t]+","g"],"out":[4290,2444869960]}
+{"in":["[\"\"]","g"],"out":[103,4133392594]}
+{"in":["[\"\\n]","g"],"out":[129,233440370]}
+{"in":["[&|;<>`$]|\\|\\||&&",""],"out":[229,791720075]}
+{"in":["[&|^%><;]",""],"out":[232,1033199250]}
+{"in":["[&|^<>%\"\\u0000-\\u001f]",""],"out":[237,1923247146]}
+{"in":["['\"]\\s*\\+\\s*['\"]",""],"out":[1,606780344]}
+{"in":["['']","g"],"out":[160,851422328]}
+{"in":["['’]s\\b","g"],"out":[55,483647470]}
+{"in":["[*_`#~]","g"],"out":[230,3031623762]}
+{"in":["[*`~]","g"],"out":[38,4275210553]}
+{"in":["[,;.!?\\n]|\\b(?:and|but|because|so)\\b",""],"out":[1932,175065949]}
+{"in":["[,;:!?]+","g"],"out":[786,3485799578]}
+{"in":["[,;\\s]*(?:and )?(?:please )?(?:do (?:it|this|that) )?(?:in the background|while i(?:'m| am)? (?:work|working|busy|away)|and let me know when (?:it'?s|you'?re|you are|it is) (?:done|finished|ready)|and report back|without (?:disturbing|interrupting|bothering) me)[.!]*$","i"],"out":[9,3110005649]}
+{"in":["[,;\\s]+",""],"out":[4300,934123930]}
+{"in":["[,\\s]+$",""],"out":[22,3741149690]}
+{"in":["[-+*/%^()]|sqrt|pow|log|ln|exp",""],"out":[1387,744097695]}
+{"in":["[-:.TZ]","g"],"out":[2068,2460979800]}
+{"in":["[. ]$",""],"out":[386,164846571]}
+{"in":["[. ]+$",""],"out":[386,1897988939]}
+{"in":["[.!?:;,]$",""],"out":[478,919572210]}
+{"in":["[.!?\\n]\\s",""],"out":[85,3427733502]}
+{"in":["[.!?](\\s|$)","g"],"out":[486,3552750158]}
+{"in":["[.!?]+$",""],"out":[455,191583775]}
+{"in":["[.!?]+(?=\\s|$)","g"],"out":[486,3887522469]}
+{"in":["[.!?]+\\s*$",""],"out":[455,191583775]}
+{"in":["[.!?…]$",""],"out":[456,1500461341]}
+{"in":["[.!?…]+[\"'”’)\\]*]*(?=\\s|$)","g"],"out":[490,672438195]}
+{"in":["[.!]+$",""],"out":[391,2316822372]}
+{"in":["[.!]?$",""],"out":[5603,2387584265]}
+{"in":["[.*+?^${}()|[\\]\\\\]","g"],"out":[1821,461367067]}
+{"in":["[.,!?;:)\\]]+$",""],"out":[590,3292155471]}
+{"in":["[.;,:!?\\n]|\\b(?:but|and|so)\\b",""],"out":[2015,3705753739]}
+{"in":["[.;,:!\\n]|\\b(?:but|and|so)\\b",""],"out":[1965,4046862541]}
+{"in":["[.\\n]",""],"out":[1527,1745790286]}
+{"in":["[.\\s]+$",""],"out":[398,438973309]}
+{"in":["[/.]","g"],"out":[1770,2728465044]}
+{"in":["[/?#]",""],"out":[933,2486127791]}
+{"in":["[:#\\[\\]{}\"'\\n]|^\\s|\\s$",""],"out":[583,587737434]}
+{"in":["[:*?\"<>|\\u0000-\\u001f]",""],"out":[560,4156848659]}
+{"in":["[:.]","g"],"out":[1638,826396476]}
+{"in":["[:_]","g"],"out":[501,985514424]}
+{"in":["[;:()[\\]{}]","g"],"out":[528,1122578016]}
+{"in":["[;\\n]+",""],"out":[135,307181816]}
+{"in":["[<>\"]","g"],"out":[134,3982743909]}
+{"in":["[<>]","g"],"out":[33,2167986112]}
+{"in":["[?!.,'’]+","g"],"out":[1822,153699950]}
+{"in":["[?!.,]+","g"],"out":[1733,4058646843]}
+{"in":["[?!.]+\\s*$",""],"out":[455,191583775]}
+{"in":["[?#].*$",""],"out":[104,2537603377]}
+{"in":["[?.!,;:]+","g"],"out":[1892,3614010662]}
+{"in":["[?.!,\\s]+$",""],"out":[477,302331898]}
+{"in":["[A-Za-z0-9_\\-.]",""],"out":[5580,2097069588]}
+{"in":["[[\\]|\\r\\n]","g"],"out":[80,2087522176]}
+{"in":["[[{]",""],"out":[28,4253452080]}
+{"in":["[\\\\/:*?\"<>|#^[\\]\\u0000-\\u001f]","g"],"out":[1246,2909030905]}
+{"in":["[\\\\/]+",""],"out":[950,2800295169]}
+{"in":["[\\\\/]+","g"],"out":[950,407450261]}
+{"in":["[\\\\/]",""],"out":[950,1355331745]}
+{"in":["[\\\\/]\\*(\\.\\*)?$",""],"out":[1,2927150029]}
+{"in":["[\\^!]",""],"out":[24,101750931]}
+{"in":["[\\^`\"']","g"],"out":[275,1040509728]}
+{"in":["[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Default_Ignorable_Code_Point}\\u2800]","u"],"out":[45,418837846]}
+{"in":["[\\p{L}\\p{N}]","u"],"out":[5594,1094711711]}
+{"in":["[\\s\"'`;&|()<>]+",""],"out":[4340,2155122310]}
+{"in":["[\\s,;]+",""],"out":[4300,3632714268]}
+{"in":["[\\s,]+please[.!?]*$","i"],"out":[21,3729255712]}
+{"in":["[\\s.,;:—–-]+$",""],"out":[424,4222537749]}
+{"in":["[\\s.]+$",""],"out":[398,438973309]}
+{"in":["[\\s._-]","g"],"out":[5258,129901664]}
+{"in":["[\\s\\p{Extended_Pictographic}\\uFE0F]+$","u"],"out":[22,1126728229]}
+{"in":["[\\s_-]+","g"],"out":[4523,2657897254]}
+{"in":["[\\s_.,;:!?\"“”()[\\]]+","g"],"out":[5259,732348428]}
+{"in":["[\\u0000-\\u0008\\u000a-\\u001f\\u007f\\u0085\\u2028\\u2029]",""],"out":[29,4211333384]}
+{"in":["[\\u0000-\\u001f;|&<>`$]",""],"out":[242,859552689]}
+{"in":["[\\u0000-\\u001f\\u007f;]",""],"out":[136,3402485402]}
+{"in":["[\\u0000-\\u001f\\u007f]+","g"],"out":[27,3473275933]}
+{"in":["[\\u0000-\\u001f\\u007f]",""],"out":[27,1379627309]}
+{"in":["[\\u180B-\\u180D\\u180F]",""],"out":[0,2166136261]}
+{"in":["[\\u2018\\u2019]","g"],"out":[1,1322710308]}
+{"in":["[\\x00-\\x1f<>:\"/\\\\|?*]","g"],"out":[1234,1983300572]}
+{"in":["[^.!?]+[.!?]+","g"],"out":[1588,2362635707]}
+{"in":["[^A-Z0-9]+","g"],"out":[5595,2332119140]}
+{"in":["[^A-Z_]","g"],"out":[5598,2051676412]}
+{"in":["[^\\p{L}\\p{N}\\s-]","gu"],"out":[2494,2268227430]}
+{"in":["[^\\p{L}\\p{N}\\s.,'&-]","gu"],"out":[1573,1862612127]}
+{"in":["[^\\p{L}\\p{N}]+","gu"],"out":[5455,1394011690]}
+{"in":["[^\\w.:-]","g"],"out":[5090,655655802]}
+{"in":["[^a-z'\\s]","g"],"out":[3545,3177165862]}
+{"in":["[^a-z0-9+#.\\- ]+","g"],"out":[3118,204604314]}
+{"in":["[^a-z0-9:/._\\- ]+","g"],"out":[2688,2984736833]}
+{"in":["[^a-z0-9\\s'+#.-]","g"],"out":[3068,2908106667]}
+{"in":["[^a-z0-9\\s-]","g"],"out":[3425,39889332]}
+{"in":["[^a-z0-9\\s.-]","g"],"out":[3113,4015246773]}
+{"in":["[^a-z0-9\\s.]","g"],"out":[3252,1843965866]}
+{"in":["[^a-z0-9\\s]","g"],"out":[3511,3167572932]}
+{"in":["[^a-z0-9]+",""],"out":[5466,32683739]}
+{"in":["[^a-z0-9]+","g"],"out":[5466,1269433838]}
+{"in":["[^a-z0-9]","gi"],"out":[5455,1948982133]}
+{"in":["[^a-z0-9_.:-]","gi"],"out":[5090,4198492632]}
+{"in":["[^aeiou]y$",""],"out":[153,1923953851]}
+{"in":["[^e]e$",""],"out":[765,2262754645]}
+{"in":["[^s]s$",""],"out":[901,3012472115]}
+{"in":["[_.]","g"],"out":[1616,2895522680]}
+{"in":["[`*_#<>{}[\\]|\\\\]","g"],"out":[384,2796488355]}
+{"in":["[a-z][a-z0-9-]{3,}","g"],"out":[5264,1625114411]}
+{"in":["[a-z]{2,}",""],"out":[5507,2555225630]}
+{"in":["[dDmMcCfut]",""],"out":[5297,1492908974]}
+{"in":["[‘’]","g"],"out":[2,1798396889]}
+{"in":["[’`]","g"],"out":[16,2467826211]}
+{"in":["[’‘]","g"],"out":[2,4075268929]}
+{"in":["[“”\"]","g"],"out":[103,2710681533]}
+{"in":["[…!?]$",""],"out":[77,846116327]}
+{"in":["\\(checked: (.*)\\)$",""],"out":[0,2166136261]}
+{"in":["\\(checked: ",""],"out":[0,2166136261]}
+{"in":["\\(port (\\d+) no longer answers\\)\\.?\\s*$",""],"out":[1,530142342]}
+{"in":["\\(tab ([A-Za-z0-9]+)\\)\\.?\\s*$",""],"out":[0,2166136261]}
+{"in":["\\(windows ([^)]*)\\)\\.?\\s*$",""],"out":[3,581493798]}
+{"in":["\\)$",""],"out":[105,1849888880]}
+{"in":["\\*\\*Summary:\\*\\* (.*)",""],"out":[1,120974071]}
+{"in":["\\+(\\d+) -(\\d+)",""],"out":[1,2172776755]}
+{"in":["\\+","g"],"out":[30,2584947522]}
+{"in":["\\.$",""],"out":[380,121373467]}
+{"in":["\\.(?:bat|cmd|com|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|msi|msp|scr|pif|lnk|url|reg|inf|cpl|jar|py|pyw|appref-ms|application|gadget|scf|settingcontent-ms)$","i"],"out":[329,833385211]}
+{"in":["\\.(?:mjs|cjs|js|ts|ps1|bat|cmd|exe|py|sh)\\b|%[A-Za-z_][\\w()]*%","i"],"out":[499,1947346380]}
+{"in":["\\.(bat|cmd|ps1|vbs|js|exe)$","i"],"out":[311,2720115741]}
+{"in":["\\.(env|ts|js|json|py)$|package\\.json$|tsconfig","i"],"out":[461,3545069273]}
+{"in":["\\.(exe|dll|bat|cmd|ps1|psm1|vbs|vbe|jse|wsf|wsh|msi|msp|scr|com|lnk|reg|hta|cpl)$","i"],"out":[89,3773697457]}
+{"in":["\\.(test|spec)\\.[jt]s$",""],"out":[0,2166136261]}
+{"in":["\\.(ts|js|json|py)$","i"],"out":[454,2133419360]}
+{"in":["\\.(ts|tsx|js|jsx|mjs|cjs|json|py|yml|yaml|toml|ini|cfg|config)$|(^|[\\\\/])(package\\.json|tsconfig[^\\\\/]*)$","i"],"out":[466,3662911226]}
+{"in":["\\.+$",""],"out":[379,1579543285]}
+{"in":["\\.+\\s*$",""],"out":[379,1579543285]}
+{"in":["\\.[^.]*$",""],"out":[1513,2517414141]}
+{"in":["\\.[jt]s$",""],"out":[381,2547812378]}
+{"in":["\\.exe$",""],"out":[38,2229275700]}
+{"in":["\\.exe$","i"],"out":[38,2229275700]}
+{"in":["\\.git$",""],"out":[2,4119802743]}
+{"in":["\\.invoke(?:command|script)?\\s*\\(|&\\s*\\(\\s*['\"(]","i"],"out":[1,3827728546]}
+{"in":["\\.md$",""],"out":[80,2894713071]}
+{"in":["\\.md$","i"],"out":[80,2894713071]}
+{"in":["\\.msc$",""],"out":[3,850541270]}
+{"in":["\\.skip\\s*\\(|\\bxit\\s*\\(|\\bit\\.only\\b|\\b(?:test|describe)\\.skip\\b|@pytest\\.mark\\.skip|\\bSKIP\\b|process\\.exit\\(\\s*0\\s*\\)",""],"out":[5,1882715208]}
+{"in":["\\.ts$",""],"out":[124,1475665426]}
+{"in":["\\/$",""],"out":[51,2090218083]}
+{"in":["\\/+$",""],"out":[50,30633576]}
+{"in":["\\/v1(beta)?$",""],"out":[9,2838057090]}
+{"in":["\\/{2,}","g"],"out":[148,1076964988]}
+{"in":["\\?[\"')\\]]*$",""],"out":[65,1881743612]}
+{"in":["\\?[\"')\\]]*\\s*$",""],"out":[65,1881743612]}
+{"in":["\\?\\s*$",""],"out":[64,2760128352]}
+{"in":["\\?|\\b(?:tell me|let me know|fill in|give me|say)\\b","i"],"out":[221,3269214429]}
+{"in":["\\D","g"],"out":[5600,768538896]}
+{"in":["\\[([^\\]]+)\\]\\([^)]+\\)","g"],"out":[0,2166136261]}
+{"in":["\\[REDACTED:[^\\]]*\\]","g"],"out":[2,1183817721]}
+{"in":["\\[[\\s\\S]*\\]",""],"out":[20,659906565]}
+{"in":["\\[char\\]\\s*\\d|\\[char\\[\\]\\]","i"],"out":[2,1375413417]}
+{"in":["\\\\","g"],"out":[119,674521474]}
+{"in":["\\b((?:lives?|living|resides?|moved|stays?)(?: now)? (?:in|at|to)|is (?:named|called)|name is|has name|(?:was |is )?born (?:on|in)|birthday is|has birthday(?: on)?|date of birth is|age is|has age|is aged|(?:studies|studying|study) at|favou?rite [a-z ]{2,30} is|has favou?rite [a-z]{2,20})\\b",""],"out":[57,3178094493]}
+{"in":["\\b((?:password|passwd|passphrase|passcode)\\s+(?:is|was)\\s+)[\"']?[^\\s\"',;]{4,}[\"']?","gi"],"out":[2,3687105230]}
+{"in":["\\b(401|403|unauthori[sz]ed|forbidden|api.?key|rate.?limit|429|50[0234]|overloaded|econnrefused|enotfound|eai_again|econnreset|fetch failed|socket hang up|network|dns|provider|quota|service unavailable)\\b","i"],"out":[72,3065086954]}
+{"in":["\\b(?:(?:take|capture|snap) (?:(?:a|an|one|my|our|the|another) )?(?:picture|photo|photograph|pic|selfie)(?: of (?:me|mine|myself|us))?|click (?:(?:a|my|our) )?(?:picture|photo|photograph|pic|selfie) of (?:me|mine|myself|us)|click a (?:picture|photo|photograph|pic|selfie))(?= *$| (?:now|right now|please|again|and|then|with (?:the|my|your) (?:camera|webcam))\\b)",""],"out":[19,4050620196]}
+{"in":["\\b(?:10|ten)\\s+(?:mi|me|ma)\\s+(?:(a|an|the|some)\\s+)?((?:[a-z]+\\s+){0,2}?)(stor(?:y|ies)|jokes?|poems?|riddles?|tales?|limericks?|rhymes?|songs?)\\b","g"],"out":[4,4080072021]}
+{"in":["\\b(?:AIza|AQ\\.|sk-(?:proj-|ant-)?|gsk_|gh[posur]_|github_pat_|xox[abprs]-|AKIA|ASIA|eyJ)[A-Za-z0-9_.-]{4,}(?=…|\\.\\.\\.|$)","gm"],"out":[1,2371911323]}
+{"in":["\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b","g"],"out":[0,2166136261]}
+{"in":["\\b(?:and|then)\\b","i"],"out":[189,3975104646]}
+{"in":["\\b(?:be quiet|(?:do not|don'?t|never) (?:you )?(?:speak|talk)|quiet mode(?: on)?$|turn off speak)",""],"out":[8,172869245]}
+{"in":["\\b(?:before|earlier|previous(?:ly)?|former(?:ly)?|used to|in the past|history|was|were|changed?|until)\\b","i"],"out":[119,2319924806]}
+{"in":["\\b(?:can'?t|can not)\\b","g"],"out":[11,3356215689]}
+{"in":["\\b(?:cannot|can not|can't|cant)\\s+sleep\\b|\\b(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\\s+)*(?:tired|exhausted|sleepy|worn out)\\b|\\bbedtime\\b|\\bbefore (?:i go to )?(?:bed|sleep)\\b|\\bgoing to (?:bed|sleep)\\b|\\bhelp me (?:fall asleep|sleep)\\b",""],"out":[14,385075521]}
+{"in":["\\b(?:can|could|would|should|may|might)\\b",""],"out":[106,443743607]}
+{"in":["\\b(?:chang\\w*|new|modif\\w*|updat\\w*|diff)\\b",""],"out":[79,314222824]}
+{"in":["\\b(?:clear-disk|initialize-disk|format-volume|remove-partition)\\b","i"],"out":[8,2952361766]}
+{"in":["\\b(?:click|press|type|write|enter|hit|scroll|drag|select|choose|tick|check|copy|paste|save|undo|redo|key|shortcut|mouse|keyboard|fill)\\b","i"],"out":[232,2610649399]}
+{"in":["\\b(?:code|coding|programming|programmers?|developers?|software|python|javascript|typescript|node\\.?js|rust|golang|java|react|cli|command[- ]line|git|docker|linux|devtools|machine learning|deep learning|computer vision|face recognition|speech recognition|text[- ]to[- ]speech|speech[- ]to[- ]text|tts|stt|llms?|jarvis)\\b|(?:^|[\\s(])(?:c\\+\\+|c#)(?=$|[\\s,.?!)])",""],"out":[218,4095467015]}
+{"in":["\\b(?:commit|save|switch|branch|change)\\b","i"],"out":[48,3157721442]}
+{"in":["\\b(?:create|make|new|write|save|edit|change|update|add|copy|move|rename|put|restore|folder|file|note)\\b","i"],"out":[243,144393118]}
+{"in":["\\b(?:creative|all|everything)\\b",""],"out":[34,3600457936]}
+{"in":["\\b(?:do not|don ?t|never|did you) forget\\b",""],"out":[2,242725658]}
+{"in":["\\b(?:do not|don'?t)\\b","g"],"out":[38,2893395883]}
+{"in":["\\b(?:dont|don ?t|do not|never|not|stop|screen|display|monitor|desktop|page|website|tabs?|window|code|file|folder|document)\\b",""],"out":[548,249052412]}
+{"in":["\\b(?:everything|all systems?) (?:is |are )?(?:fine|working|operational|healthy|ok)\\b","i"],"out":[3,746421395]}
+{"in":["\\b(?:for|to) (?:my |the |our )?(?:kids|children|son|daughter|child|toddler|little ones?|baby)\\b",""],"out":[2,312792642]}
+{"in":["\\b(?:full|long|longer|complete|whole|entire|detailed|big)\\s+(?:[\\w'-]+\\s+){0,2}?(?:stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\\b|\\b(?:full|long|longer|complete|whole|entire|detailed|big)\\s+one\\b|\\b(?:keep|make)\\s+(?:it|this|that)\\s+(?:(?:really|very|quite|nice and)\\s+)?(?:full|long|longer|complete|whole|entire|detailed|big)\\b",""],"out":[6,3960968657]}
+{"in":["\\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{30,}|\\bgithub_pat_[A-Za-z0-9_]{30,}","g"],"out":[0,2166136261]}
+{"in":["\\b(?:github|gitlab|repos?|repositor(?:y|ies)|open[- ]source|sdks?|npm|pypi|apis?|source code|librar(?:y|ies)|frameworks?)\\b",""],"out":[145,1372770334]}
+{"in":["\\b(?:has|have) been (?:(?:closed|opened|launched|started|killed|quit|exited|ended|deleted|removed|renamed|moved|copied|created|typed|clicked|pressed|played|paused|resumed|minimized|minimised|maximized|maximised|restored|restarted|installed|uninstalled|sent|saved|downloaded|uploaded|refreshed|reloaded|muted|unmuted|submitted|ran|executed|run|finished|done|completed))\\b",""],"out":[3,954156169]}
+{"in":["\\b(?:how long|since when) (?:have|am|was) i\\b",""],"out":[0,2166136261]}
+{"in":["\\b(?:how|why|when|who|should|did|would|if|after|before|later|tomorrow|remind|remember|learn|can i|could i|may i)\\b",""],"out":[325,2370944244]}
+{"in":["\\b(?:https?:\\/\\/|www\\.)[^\\s<>\"']+","gi"],"out":[144,2088215154]}
+{"in":["\\b(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\\s+)*(?:angry|annoyed|frustrated|mad|irritated|furious)\\b",""],"out":[0,2166136261]}
+{"in":["\\b(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\\s+)*(?:happy|great|excited|cheerful|in a good mood)\\b|\\b(?:had|having) (?:a )?(?:great|good|wonderful) day\\b",""],"out":[0,2166136261]}
+{"in":["\\b(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\\s+)*(?:sad|down|low|upset|lonely|blue|heartbroken|depressed|unhappy|miserable|hurt)\\b|\\b(?:i had|i've had|i have had|had)\\s+(?:a\\s+|such a\\s+)?(?:(?:really|very|pretty|so)\\s+)?(?:bad|rough|hard|terrible|awful|tough|horrible)\\s+day\\b|\\bcheer me up\\b",""],"out":[4,1983356282]}
+{"in":["\\b(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\\s+)*(?:stressed|anxious|worried|nervous|overwhelmed|tense|under pressure)\\b",""],"out":[0,2166136261]}
+{"in":["\\b(?:i am|i'm|im|i feel|i'm feeling|i am feeling|feeling|i was|i've been|i have been)\\s+(?:(?:so|really|very|a bit|kind of|pretty|quite|too|a little|super)\\s+)*bored\\b",""],"out":[0,2166136261]}
+{"in":["\\b(?:i'm|i am|im|while i'm|while i am|while)\\s+(?:driving|in the car|on the road)\\b|\\bon my (?:commute|drive)\\b",""],"out":[2,3526265027]}
+{"in":["\\b(?:iex|invoke-expression)\\b","i"],"out":[5,2966732528]}
+{"in":["\\b(?:improve yourself|(?:you|jarvis) (?:should |could |must |need to )?improve|improvements|(?:we (?:should|could|can|must|need to)|(?:should|could|can|must) we) improve(?=\\W*$)|what (?:keeps|is always) (?:failing|breaking|going wrong)|what fails (?:often|most|again)|(?:did|does|has) the (?:last )?(?:repair|fix) (?:help|helped|work|worked)|write (?:that|the|this) proposal)\\b",""],"out":[14,474036423]}
+{"in":["\\b(?:i|we)\\b(?:'ve|'m|'ll| have| had| am| will| just| now| already| successfully|\\s)*\\b(?:(?:closed|opened|launched|started|killed|quit|exited|ended|deleted|removed|renamed|moved|copied|created|typed|clicked|pressed|played|paused|resumed|minimized|minimised|maximized|maximised|restored|restarted|installed|uninstalled|sent|saved|downloaded|uploaded|refreshed|reloaded|muted|unmuted|submitted|ran|executed|run|finished|done|completed)|closing|opening|launching|starting|killing|quitting|exiting|ending|deleting|removing|renaming|moving|copying|creating|typing|clicking|pressing|playing|pausing|resuming|minimizing|minimising|maximizing|maximising|restoring|restarting|installing|uninstalling|sending|saving|downloading|uploading|refreshing|reloading|muting|unmuting|submitting|running|executing|close|open|launch|start|kill|quit|exit|end|delete|remove|rename|move|copy|create|type|click|press|play|pause|resume|minimize|minimise|maximize|maximise|restore|restart|install|uninstall|send|save|download|upload|refresh|reload|mute|unmute|submit|run|execute)\\b",""],"out":[2,2191197587]}
+{"in":["\\b(?:jarvis(?:'s)?|your)\\s+(?:own\\s+)?chrome\\b",""],"out":[12,2763614284]}
+{"in":["\\b(?:jokes?|puns?|riddles?)\\b",""],"out":[11,918811249]}
+{"in":["\\b(?:kind of|sort of|maybe|perhaps|probably|i think|i guess|sometimes)\\s+|,?\\s*(?:i am )?not (?:really )?sure\\b","g"],"out":[5,1862154020]}
+{"in":["\\b(?:my|everyday|normal|regular|personal)\\s+(?:own\\s+|everyday\\s+|normal\\s+|regular\\s+)?chrome\\b",""],"out":[9,410118443]}
+{"in":["\\b(?:my|the|this) (?:project|code|repo|repository)\\b",""],"out":[28,2828091175]}
+{"in":["\\b(?:no worries|no problem|not to worry)\\b","g"],"out":[3,3962530219]}
+{"in":["\\b(?:not|never|no longer|n't|dont|do not)\\s+(?:\\w+\\s+){0,2}$",""],"out":[0,2166136261]}
+{"in":["\\b(?:not|never|used to|no longer|want|wants|would|will|before|formerly)\\b",""],"out":[251,3173186745]}
+{"in":["\\b(?:not|no|never|nor|cannot|without|dislikes?|disliked|hates?|hated)\\b|n['’]t\\b","gi"],"out":[408,1822388489]}
+{"in":["\\b(?:not|no|nothing|never|none|cannot|unable)\\b|n't\\b",""],"out":[394,2587131258]}
+{"in":["\\b(?:obscure (?:of|a)|of secure|obscurer)(?= browser\\b)","g"],"out":[3,1351027438]}
+{"in":["\\b(?:open|go to|show)\\b.*\\bsearch\\b|\\bsearch \\w+ for \\w+|\\bsearch .+ on \\w+",""],"out":[18,1653965390]}
+{"in":["\\b(?:play|watch|listen to|put on)\\b","i"],"out":[40,1968041388]}
+{"in":["\\b(?:poems?|poetry|verses?|haikus?|limericks?|rhymes?)\\b",""],"out":[19,3591656193]}
+{"in":["\\b(?:powershell|pwsh)(?:\\.exe)?\\b[^\\n]*\\s-e(?:c|nc|ncodedcommand)?\\s+[A-Za-z0-9+/]{16,}={0,2}(?=\\s|$)","i"],"out":[2,750249169]}
+{"in":["\\b(?:program|app|window) in front\\b",""],"out":[1,2275614063]}
+{"in":["\\b(?:quiet mode|be quiet|(?:do not|don ?t|never|may|can|could|you) (?:you )?(?:speak|talk) (?:first|unless|without|by yourself|on your own)|speak(?:ing)? first)\\b",""],"out":[8,3102280661]}
+{"in":["\\b(?:rd|rmdir|del|erase)\\b[^\\n]*\\s\\/s\\b|\\b(?:remove-item|ri|rm|rmdir|del)\\b[^\\n]*\\s-r(?:ecurse)?\\b|\\brm\\s+-[a-z]*r","i"],"out":[24,646629638]}
+{"in":["\\b(?:remember|memory)\\b","i"],"out":[159,2546334431]}
+{"in":["\\b(?:save|send|email|copy|paste|print)\\s+(?:it|this|that|them)\\b|\\b(?:to|in|into|from|on)\\s+(?:a |an |the |my )?(?:files?|folders?|documents?|desktop|clipboard|notepad)\\b|\\b[\\w-]+\\.(?:txt|md|docx?|pdf)\\b|\\bsearch (?:for|the|online|on|google)\\b|\\blook ?up\\b|\\b(?:on|from) (?:the )?(?:web|internet|google|you ?tube)\\b|\\bonline\\b",""],"out":[273,110000107]}
+{"in":["\\b(?:set|new|remove|rename|clear)-item(?:property)?\\b[^\\n]*(?:\\b(?:hklm|hkcr|hku):|registry::)","i"],"out":[1,2317247016]}
+{"in":["\\b(?:short|shorter|quick|little|tiny|brief|small|mini)\\s+(?:[\\w'-]+\\s+){0,2}?(?:stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\\b|\\b(?:short|shorter|quick|little|tiny|brief|small|mini)\\s+one\\b|\\b(?:keep|make)\\s+(?:it|this|that)\\s+(?:(?:really|very|quite|nice and)\\s+)?(?:short|shorter|quick|little|tiny|brief|small|mini)\\b",""],"out":[8,1852921577]}
+{"in":["\\b(?:show|display|see)\\b|\\bon (?:my |the )?screen\\b|\\bopen\\b.*\\bsearch\\b",""],"out":[75,3823637520]}
+{"in":["\\b(?:show|list|tell)(?: me)? (?:my |the )?(?:recent |latest )?(?:code )?changes\\b",""],"out":[2,1561251301]}
+{"in":["\\b(?:stop|end|close|shut)\\b","i"],"out":[187,4271781066]}
+{"in":["\\b(?:stor(?:y|ies)|tales?|fables?)\\b",""],"out":[111,992202021]}
+{"in":["\\b(?:the risky thing|thing from the shelf|flaky pages?|frozen notepad process|(?:printing press|telescope) project|ghost\\.txt|call mum into todo\\.txt|language task set|set the printer task|quarterly report|old report draft|delete the draft file)\\b","i"],"out":[32,3771512512]}
+{"in":["\\b(?:this|which|what) (?:app|program|window)\\b",""],"out":[7,1387456916]}
+{"in":["\\b(?:tools?|toolkits?|packages?|projects?|plugins?)\\b",""],"out":[145,36273493]}
+{"in":["\\b(?:tts|req|call|goal|task|graph|node|ep|trace)[-_][0-9a-z_-]+","gi"],"out":[3,1355430809]}
+{"in":["\\b(?:vssadmin|wbadmin)\\b[^\\n]*\\bdelete\\b|\\bshadowcopy\\b[^\\n]*\\bdelete\\b","i"],"out":[4,737094944]}
+{"in":["\\b(?:what|which|what's|tell me)\\b.*\\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\\b",""],"out":[6,435528628]}
+{"in":["\\b(?:what|which|whats|tell me)\\b.*\\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\\b",""],"out":[6,435528628]}
+{"in":["\\b(?:yourself|your (?:health|errors?|issues|problems|status|repairs?)|self ?check|self ?test|(?:are|were) you (?:stuck|broken|ok|okay))\\b",""],"out":[29,179376723]}
+{"in":["\\b(BUDGET|budget (?:is )?(?:used|exceeded|exhausted)|BudgetExceeded)","i"],"out":[13,1651415961]}
+{"in":["\\b(Bearer\\s+)[A-Za-z0-9._~+/=-]{10,}","gi"],"out":[1,516352618]}
+{"in":["\\b(INTERRUPTED|shutting down|restart(?:ed)?|paused by)\\b","i"],"out":[22,2078340813]}
+{"in":["\\b(NOT_A_SPECIALIST|SPAWN_REJECTED|unknown tool|not registered|invalid argument|not supported|cannot do that|no such specialist)\\b","i"],"out":[9,1809216363]}
+{"in":["\\b(PERMISSION_DENIED|RISK_REFUSED|NOT_ALLOWED|permission level|full control|refused by safety policy|outside (?:its|the) scope)\\b","i"],"out":[33,1115870056]}
+{"in":["\\b(RATE_LIMITED|rate[- ]limit|429|503|502|504|overloaded|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|socket hang up|network|timed? ?out|TIMED_OUT|STALLED|ROOT_LIMIT|temporarily unavailable|service unavailable)\\b","i"],"out":[73,1265635554]}
+{"in":["\\b([A-Za-z0-9_-]{0,40}?(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|auth[_-]?token)(?:[_-][A-Za-z0-9]{1,20}){0,3}\"\\s*:\\s*)-?\\d{4,}(?:\\.\\d+)?(?=\\s*[,}\\]\\r\\n]|$)","gi"],"out":[1,3548735814]}
+{"in":["\\b([A-Za-z0-9_-]{0,40}?(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|auth[_-]?token)(?:[_-][A-Za-z0-9]{1,20}){0,3}[\"']?\\s*[:=]\\s*)\"(?:[^\"\\\\\\n]|\\\\.){4,}\"","gi"],"out":[2,3713884291]}
+{"in":["\\b([A-Za-z0-9_-]{0,40}?(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|auth[_-]?token)(?:[_-][A-Za-z0-9]{1,20}){0,3}[\"']?\\s*[:=]\\s*)'[^'\\n]{4,}'","gi"],"out":[0,2166136261]}
+{"in":["\\b([A-Za-z0-9_-]{0,40}?(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|auth[_-]?token)(?:[_-][A-Za-z0-9]{1,20}){0,3}[\"']?\\s*[:=]\\s*)(?!(?:true|false|null)\\b)[^\\s\"',;{}]{4,}","gi"],"out":[2,2615435441]}
+{"in":["\\b([a-z][a-z0-9+.-]{0,30}:\\/\\/)[^\\s/:@]+:[^\\s/@]+(?=@)","gi"],"out":[2,2138904323]}
+{"in":["\\b(\\d{1,2}|(?:twenty|thirty|forty)(?:[\\s-]*(?:one|two|three|four|five|six|seven|eight|nine))?|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|one|two|three|four|five|six|seven|eight|nine)\\s+(?:short\\s+|long\\s+)?(?:sentences?|lines?)\\b",""],"out":[12,3859384202]}
+{"in":["\\b(agents?|sub ?agents|workers?)\\b",""],"out":[84,3186710289]}
+{"in":["\\b(analy[sz]e|analysis|trend|statistic\\w*|growth|average|spread)\\b","i"],"out":[21,2065951062]}
+{"in":["\\b(api|private|access|secret|recovery|seed|backup)[\\s_-]+(keys?|codes?|phrase)\\b","i"],"out":[10,2529084170]}
+{"in":["\\b(app|apps|application|window|windows|open|focused|active)\\b",""],"out":[290,2096517282]}
+{"in":["\\b(average|mean|median|sum|total|statistics|stats|standard deviation|std ?dev|min(?:imum)?|max(?:imum)?)\\b","i"],"out":[21,389820073]}
+{"in":["\\b(browser|chrome)\\b","i"],"out":[181,3469627335]}
+{"in":["\\b(browser|tab|tabs|page|website|site|chrome|url)\\b",""],"out":[290,1504441231]}
+{"in":["\\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button)\\b",""],"out":[309,2080180541]}
+{"in":["\\b(browser|tab|tabs|web ?page|page|website|site|chrome|link|links|form|button|field|box|url|address)\\b",""],"out":[317,4245441431]}
+{"in":["\\b(cancel|abort|stop action)\\b",""],"out":[15,2555998711]}
+{"in":["\\b(click|press|tap|tick|check|uncheck)\\b",""],"out":[85,1385242218]}
+{"in":["\\b(click|press|tap|type|fill|enter|select|choose|tick|check|uncheck|focus)\\b",""],"out":[114,517200615]}
+{"in":["\\b(clipboard|copied|paste)\\b",""],"out":[5,126180351]}
+{"in":["\\b(close|kill|exit|quit)\\b","i"],"out":[172,2945698197]}
+{"in":["\\b(close|kill|stop|terminate|exit|minimi[sz]e|maximi[sz]e)\\b","i"],"out":[218,883461208]}
+{"in":["\\b(code|explain|debug|typescript|javascript|python|error|stack trace)\\b",""],"out":[86,3680710420]}
+{"in":["\\b(code|function|file|refactor|bug|compile|typescript|source)\\b","i"],"out":[101,3648627851]}
+{"in":["\\b(command|terminal|shell|npm|pnpm|npx|git|test|build|tsc)\\b",""],"out":[222,2662460998]}
+{"in":["\\b(conflict|contradict|disagree|insufficient evidence|low confidence|no sources?|not verified|verification found)\\b","i"],"out":[10,1522414117]}
+{"in":["\\b(cpu|memory|ram|disk|storage|slow|performance|battery|uptime|system)\\b",""],"out":[125,1306197290]}
+{"in":["\\b(cpu|processor|memory|ram|disk|storage|free space|uptime|ip address|network address)\\b",""],"out":[72,3411456972]}
+{"in":["\\b(crash|exited with code|exit code|killed|sigkill|sigterm|disconnected|websocket|epipe|timed? ?out|timeout|stalled|not ready|hung)\\b","i"],"out":[48,254889693]}
+{"in":["\\b(delete|remove|erase|deactivate|close (?:my |your )?account|unsubscribe|cancel (?:my |your )?(?:subscription|order|plan|account))\\b","i"],"out":[60,2021343584]}
+{"in":["\\b(delet|remov|uninstall|install|format|eras|overwrit|replac|permanent|cannot be undone|can't be undone|recycle bin|discard)","i"],"out":[110,1791374715]}
+{"in":["\\b(diagnos\\w*|not working|crash\\w*|broken|fails?|failing|error|slow|hang\\w*|frozen|why)\\b","i"],"out":[152,3298096314]}
+{"in":["\\b(dialog|window|notepad|calculator|explorer|settings|app|application|program|desktop|popup|pop up|message box|installer)\\b",""],"out":[181,153809625]}
+{"in":["\\b(enotfound|eai_again|econnreset|econnrefused|etimedout|getaddrinfo|fetch failed|socket hang up|network|dns|timed? ?out|timeout|service unavailable)\\b","i"],"out":[45,2796499433]}
+{"in":["\\b(enotfound|eai_again|econnreset|econnrefused|getaddrinfo|socket hang up|dns)\\b","i"],"out":[12,2229040362]}
+{"in":["\\b(error|err|exception|failed|✗)\\b",""],"out":[75,401015422]}
+{"in":["\\b(files?|folders?|directory|rename|move|delete|trash|restore|compare)\\b",""],"out":[133,1866924365]}
+{"in":["\\b(file|folder|read|write|save|edit|create)\\b",""],"out":[172,4015976450]}
+{"in":["\\b(find|search for|recommend|compare|best|alternatives?)\\b",""],"out":[82,1789283230]}
+{"in":["\\b(find|search|best|compare|recommend|alternatives?|which)\\b","i"],"out":[182,696359956]}
+{"in":["\\b(find|search|projects?|repos?|repositor(?:y|ies)|librar(?:y|ies))\\b",""],"out":[131,2046438610]}
+{"in":["\\b(for me|please|can you|could you|would you|if you can|thank you|thanks)\\b","g"],"out":[123,1524934443]}
+{"in":["\\b(full control|admin|permission|level 2|session)\\b",""],"out":[39,1525081241]}
+{"in":["\\b(git ?hub|pull request|\\bpr\\b|issues?|ci\\b|commit|branch|push)\\b","i"],"out":[95,3433965571]}
+{"in":["\\b(git ?hub|repositor(?:y|ies)|repos|librar(?:y|ies)|frameworks?|sdks?|open[- ]source|npm|packages?)\\b","i"],"out":[135,2325141899]}
+{"in":["\\b(git ?hub|repositor(?:y|ies)|repos|librar(?:y|ies)|projects?|packages?|frameworks?)\\b","i"],"out":[146,2760841254]}
+{"in":["\\b(github|repositor(?:y|ies)|repos|open[- ]source|librar(?:y|ies)|frameworks?|sdks?)\\b",""],"out":[88,1174866096]}
+{"in":["\\b(git|commit|commits|branch|branches|push|repo|repository)\\b",""],"out":[60,3739396184]}
+{"in":["\\b(git|commit|commits|branch|uncommitted|repository|repo|diff)\\b",""],"out":[57,793119865]}
+{"in":["\\b(go back|go forward|back|forward|reload|refresh|navigate|go to|open)\\b",""],"out":[207,4080201232]}
+{"in":["\\b(goals?|long[- ]term|keep (?:doing|working on|checking|monitoring|improving|an eye on)|from now on|every (?:day|morning|evening|night|week|weekday|hour|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\\d+ (?:minutes?|hours?|days?))|each (?:day|morning|evening|week)|daily|weekly|hourly|on weekdays|remind me)\\b",""],"out":[61,3798562839]}
+{"in":["\\b(goal|goals|deadline|deadlines|due|scheduled|todo)\\b",""],"out":[46,2574566500]}
+{"in":["\\b(google|bing|wikipedia|amazon|reddit|stack ?overflow|duckduckgo)\\b",""],"out":[51,3296232922]}
+{"in":["\\b(google|web|internet|online|research)\\b","i"],"out":[165,616932838]}
+{"in":["\\b(gpu|graphics card|video card|display|displays|monitor|monitors|screen resolution|resolution|sound device|audio device|speakers?|microphones?|mic|webcam|camera|cameras|installed|programs|services?|listening|which program|what program)\\b",""],"out":[126,1043476342]}
+{"in":["\\b(in the background|while i (?:work|am working)|without (?:disturbing|interrupting) me)\\b",""],"out":[11,645527113]}
+{"in":["\\b(in the background|while i work|for me)\\b","gi"],"out":[37,1590003304]}
+{"in":["\\b(in the background|while i(?:'m| am)? (?:work|working|busy|away|do (?:my|other) (?:work|things))|let me know when (?:it'?s|you'?re|you are|it is) (?:done|finished|ready)|report back|without (?:disturbing|interrupting|bothering) me|don'?t (?:disturb|interrupt) me|quietly)\\b",""],"out":[12,944157118]}
+{"in":["\\b(keyboard|type|press|key|hotkey|shortcut)\\b",""],"out":[77,3573686736]}
+{"in":["\\b(kill|process|task|pid|stop app|terminate)\\b",""],"out":[66,847714104]}
+{"in":["\\b(latest|recent(?:ly)?|current(?:ly)?|today|this week|news|headlines?|trending|popular right now|developments?|what'?s new|announcements?|breaking)\\b","i"],"out":[106,264832173]}
+{"in":["\\b(memory|remember|recall|forget|relation|preference)\\b",""],"out":[138,963357608]}
+{"in":["\\b(mouse|click|right click|double click|scroll|drag|cursor)\\b",""],"out":[24,1105993822]}
+{"in":["\\b(new tab|switch|close)\\b",""],"out":[128,3870918654]}
+{"in":["\\b(news|latest|headlines|trending|this week|today'?s|developments)\\b",""],"out":[50,649817005]}
+{"in":["\\b(no module named|module not found|cannot find module|enoent|not installed|command not found|is not recognized|no (?:audio|output) device|microphone|no default (?:input|output)|requires windows|needs windows|\\.venv|pwsh)\\b","i"],"out":[23,4026692638]}
+{"in":["\\b(no module named|module not found|cannot find module|not installed|command not found|is not recognized)\\b","i"],"out":[6,3499552842]}
+{"in":["\\b(not working|isnt working|doesnt work|wont load|not loading|broken|crash(?:ed|es|ing)?|(?:is|went|keeps going) down|error page|blank page|failing)\\b",""],"out":[41,2372327506]}
+{"in":["\\b(ok|assert\\w*|expect|check)\\s*\\(|\\bassert\\b",""],"out":[3,917393725]}
+{"in":["\\b(on youtube|in chrome|in the browser|on my screen|in (?:a )?new tab|on the desktop)\\b",""],"out":[26,4061858341]}
+{"in":["\\b(open|launch|start|run|app|application|desktop|whatsapp|youtube|chrome|calculator|vscode|code|notepad|spotify|browser|gmail|github)\\b","i"],"out":[734,1905044535]}
+{"in":["\\b(open|launch|start|run|close|delete|search|find|read|write|set|get|create|exec|build)\\b","i"],"out":[773,3458177696]}
+{"in":["\\b(pay|pay now|payment|buy|buy now|purchase|place (?:your |my )?order|complete (?:your |my )?(?:order|purchase)|checkout|check out|donate|transfer|send money|confirm (?:and )?pay(?:ment)?)\\b","i"],"out":[22,3751357549]}
+{"in":["\\b(permission|denied|not approved|did not approve|approval|refused by|risk_refused|not_allowed|full control|policy)\\b","i"],"out":[63,3112371263]}
+{"in":["\\b(plan|figure out|fix|debug|investigate|diagnose|research|analy[sz]e|install|update|download|send|schedule|remind)\\b","i"],"out":[120,2202045832]}
+{"in":["\\b(please|jarvis|research|find(?: out)?|look up|search(?: for)?|tell me|give me|summari[sz]e(?: (?:your|the) findings)?|report back|what is|what are|what's)\\b","gi"],"out":[548,622625680]}
+{"in":["\\b(port|ports|localhost|backend|frontend|dev server|server running|servers running)\\b",""],"out":[45,3642129661]}
+{"in":["\\b(read|summari[sz]e|title|links?|what does it say)\\b",""],"out":[82,3625172729]}
+{"in":["\\b(remember|recall|memory|notes|documents?)\\b","i"],"out":[215,890646255]}
+{"in":["\\b(research|investigate|analy[sz]e|analysis|compare|comparison|evaluate|assess|review|audit|summari[sz]e|study|find out|look into|dig into|deep dive|report on|gather|survey|benchmark|pros and cons|trade-?offs|recommend(?:ation)?s?|latest (?:news|developments|updates))\\b|\\b(?:write|prepare|make|give me) (?:a|an|me a) (?:report|summary|comparison|overview|analysis|brief(?:ing)?)\\b",""],"out":[121,3261577234]}
+{"in":["\\b(research|investigate|compare|comparison|best|recommend|alternatives?|find (?:me )?(?:the )?(?:best|good|top))\\b","i"],"out":[126,2796714759]}
+{"in":["\\b(research|investigate|compare|comparison|in the background|delegate|specialist)\\b",""],"out":[76,197215161]}
+{"in":["\\b(running|server|servers|port|ports|backend|frontend|localhost|git|branch|commit|repo|repository|project)\\b",""],"out":[179,546174058]}
+{"in":["\\b(run|execute|check|list|show me|test|find|search)\\b","i"],"out":[377,3954789695]}
+{"in":["\\b(screenshot|screen shot)\\b",""],"out":[9,4107132783]}
+{"in":["\\b(screenshot|screen shot|capture (?:the |my )?screen|picture of (?:the |my )?screen)\\b",""],"out":[10,1398974282]}
+{"in":["\\b(screenshot|screen|volume|mute|service|network|disk|powershell|settings|system control)\\b",""],"out":[87,2174390754]}
+{"in":["\\b(search|find|play|watch|video|videos|results|look)\\b",""],"out":[134,671582803]}
+{"in":["\\b(search|lookup|find|internet|online|research)\\b","i"],"out":[153,2299086362]}
+{"in":["\\b(search|results?|find)\\b",""],"out":[81,1250894900]}
+{"in":["\\b(select|choose|pick)\\b",""],"out":[4,3500422]}
+{"in":["\\b(send|submit|post|publish|share|reply|comment|tweet|upload|save|confirm|apply|sign ?up|register|log ?in|sign ?in|follow|like|subscribe|accept|book|reserve|vote|invite)\\b","i"],"out":[163,1856872864]}
+{"in":["\\b(show|display|give|tell)( me)? (the |your )?task (tree|graph)\\b|^task (tree|graph)$",""],"out":[3,3146651263]}
+{"in":["\\b(sqrt|abs|round|floor|ceil|min|max|pow|exp|ln|log2?|sin|cos|tan|pi|e)\\b","g"],"out":[56,3656293419]}
+{"in":["\\b(stop-service|spsv)\\b[^;|&]*\\bwindefend\\b",""],"out":[1,3712469661]}
+{"in":["\\b(system|status|pc|computer|windows|chrome|browser|app|running|open apps|active window)\\b",""],"out":[281,806220352]}
+{"in":["\\b(tab|browser|url|open url|close tab|refresh)\\b",""],"out":[148,4233019575]}
+{"in":["\\b(tab|tabs|page|website|browser|chrome|url)\\b","i"],"out":[343,3409133020]}
+{"in":["\\b(tell|write|make|compose|create|sing|recite|give|read)\\b(?:\\s+[\\w']+){0,4}?\\s+(stor(?:y|ies)|poems?|jokes?|riddles?|songs?|limericks?|haikus?|tales?|fables?|rhymes?)\\b",""],"out":[67,3710697765]}
+{"in":["\\b(tests?|build|lint|typecheck|type check|dev server|(?:start|stop|restart) (?:the |my )?(?:[a-z]+ )?server|npm|pnpm|script|scripts)\\b",""],"out":[224,2102442110]}
+{"in":["\\b(test|tests|lint|type ?check|build fails?|qa)\\b","i"],"out":[174,4130553557]}
+{"in":["\\b(trending|popular)\\b",""],"out":[5,2289964286]}
+{"in":["\\b(trending|popular|top)\\b",""],"out":[6,604660581]}
+{"in":["\\b(typeerror|referenceerror|syntaxerror|rangeerror|cannot read propert(?:y|ies)|is not a function|is not defined|undefined is not|attributeerror|keyerror|indexerror|nameerror|assertion|unexpected token)\\b","i"],"out":[19,1423577169]}
+{"in":["\\b(type|fill|enter|write|search for)\\b",""],"out":[75,2524839324]}
+{"in":["\\b(upload|attach)\\b",""],"out":[2,2374285855]}
+{"in":["\\b(verify|validate|double[- ]check|fact[- ]check|security review|audit)\\b","i"],"out":[11,2949502544]}
+{"in":["\\b(warn|warning|⚠)",""],"out":[3,1991258690]}
+{"in":["\\b(weather|forecast|temperature|rain|humidity)\\b",""],"out":[42,2531609206]}
+{"in":["\\b(what|which) (tools|capabilities)\\b|\\bwhat can you do\\b|\\byour (tools|capabilities|abilities)\\b|\\blist (your |all )?(tools|capabilities)\\b",""],"out":[9,1186378597]}
+{"in":["\\b(where|when) (do|did|was|were|am|have) i (live|lived|born|work|worked|study|studied|from|move|moved)\\b|\\bhow old am i\\b|\\bwho (is|was|are) my \\w|\\bwhat(s| is| was| are| were) my (old |new |previous |last )?(name|birthday|age|address|home|job|hobby|hobbies|favou?rite|wife|husband|brother|sister|father|mother|son|daughter|friend|blood|phone|car|university|school|college)\\b|\\bdid i (say|tell)\\b|\\bwhat do i (like|love|hate|prefer|eat)\\b",""],"out":[14,2260449952]}
+{"in":["\\b(window|minimize|maximize|resize|move window|close window)\\b",""],"out":[55,666359446]}
+{"in":["\\b(window|windows|app|apps|desktop|pc|computer|cpu|memory usage|process)\\b","i"],"out":[251,1508986357]}
+{"in":["\\b(you ?tube|videos?)\\b",""],"out":[90,1160327701]}
+{"in":["\\b0x[0-9a-f]+\\b","gi"],"out":[9,2407731656]}
+{"in":["\\b402\\b|quota|credit|\\b429\\b|rate.?limit",""],"out":[20,3576244859]}
+{"in":["\\bAIza[0-9A-Za-z_-]{30,}","g"],"out":[0,2166136261]}
+{"in":["\\bAQ\\.[0-9A-Za-z_-]{20,}","g"],"out":[0,2166136261]}
+{"in":["\\bDEPENDENCY_FAILED\\b|depends on .* ended","i"],"out":[2,3528835219]}
+{"in":["\\b[0-9a-f]{16,}\\b","gi"],"out":[6,1395989896]}
+{"in":["\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b","gi"],"out":[0,2166136261]}
+{"in":["\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:com|org|net|io|dev|edu|gov|co|info|ai)\\b|\\bwikipedia\\b|\\bwebsites?\\b",""],"out":[138,1804745376]}
+{"in":["\\b[a-z]","g"],"out":[5276,1465025507]}
+{"in":["\\b\\d+\\b","g"],"out":[432,3336764574]}
+{"in":["\\ba\\b","g"],"out":[413,2963544771]}
+{"in":["\\ball (?:errors?|issues?|problems?|bugs?) (?:are |have been |were )?(?:fixed|resolved|gone|repaired)","i"],"out":[1,2464070027]}
+{"in":["\\bam i (?:away|busy|here|at the pc|in full screen|still)\\b",""],"out":[1,2861456985]}
+{"in":["\\band\\b",""],"out":[168,1865343000]}
+{"in":["\\bany changes in (?:my|the|this) (?:project|code|repo|repository)\\b",""],"out":[1,3462111773]}
+{"in":["\\basap\\b","g"],"out":[1,1556727535]}
+{"in":["\\bbcdedit\\b","i"],"out":[2,4213666786]}
+{"in":["\\bcan't\\b|\\bcannot\\b","g"],"out":[22,3522672295]}
+{"in":["\\bchoco\\b","i"],"out":[1,1856779519]}
+{"in":["\\bcipher\\b[^\\n]*\\s\\/w\\b","i"],"out":[1,3024197670]}
+{"in":["\\bcurl\\b[\\s\\S]*\\|","i"],"out":[1,2492004510]}
+{"in":["\\bdebug\\b",""],"out":[1,2894631889]}
+{"in":["\\bdefault\\b.*\\bbrowser\\b|\\bbrowser\\b.*\\bdefault\\b",""],"out":[8,278521297]}
+{"in":["\\bdel\\b|\\bdelete\\b","i"],"out":[57,1090928204]}
+{"in":["\\bdivided by\\b","g"],"out":[1,2017297731]}
+{"in":["\\bdoesn'?t\\b","g"],"out":[3,2637431615]}
+{"in":["\\bdownload\\b",""],"out":[5,4143865177]}
+{"in":["\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}","g"],"out":[0,2166136261]}
+{"in":["\\bfatal\\b",""],"out":[1,992497299]}
+{"in":["\\bfor me\\b","g"],"out":[25,2317563763]}
+{"in":["\\bfor\\b$","g"],"out":[2,1791696291]}
+{"in":["\\bforget\\b",""],"out":[16,1553855718]}
+{"in":["\\bfrombase64string\\b","i"],"out":[1,3289546783]}
+{"in":["\\bfully (?:healthy|repaired|fixed)\\b","i"],"out":[2,1305850124]}
+{"in":["\\bgit hub\\b","g"],"out":[3,1351164631]}
+{"in":["\\bgit-hub\\b","g"],"out":[1,4149259775]}
+{"in":["\\bgithub\\b",""],"out":[50,2238541863]}
+{"in":["\\bgsk_[A-Za-z0-9]{20,}","g"],"out":[0,2166136261]}
+{"in":["\\bhold|\\bhands?\\b|\\b(?:recogni[sz]e|identify)\\b|\\bthis thing\\b|\\blook at this\\b",""],"out":[22,2376709566]}
+{"in":["\\bhttps?:\\/\\/\\S+|\\bwww\\.\\S+","gi"],"out":[145,1482365007]}
+{"in":["\\bi'm\\b","g"],"out":[1,4239891741]}
+{"in":["\\bimmediately\\b","g"],"out":[2,1189940062]}
+{"in":["\\binvoke-expression\\b|\\biex\\b","i"],"out":[5,3293703616]}
+{"in":["\\biss-[0-9a-f]{6,}\\b","g"],"out":[7,406551768]}
+{"in":["\\bjarvis\\.[cm]?[jt]s\\b","i"],"out":[6,813621590]}
+{"in":["\\bjarvis\\b","g"],"out":[64,1720875159]}
+{"in":["\\bjarvis\\b|\\bintegrat|\\bfits?\\b|\\barchitecture\\b|for giving|for adding|use in|my assistant",""],"out":[79,1714200696]}
+{"in":["\\bminus\\b","g"],"out":[2,10151615]}
+{"in":["\\bnet\\s+(?:user|localgroup)\\b[^\\n]*\\s\\/(?:add|delete)\\b|\\b(?:new|remove)-localuser\\b|\\badd-localgroupmember\\b","i"],"out":[4,1089889557]}
+{"in":["\\bno (?:errors?|problems?) (?:at all|anywhere)\\b","i"],"out":[0,2166136261]}
+{"in":["\\bnow\\b","g"],"out":[46,4172482717]}
+{"in":["\\bobscura\\b",""],"out":[26,4077670619]}
+{"in":["\\bpip\\b.*not found","i"],"out":[1,1255356487]}
+{"in":["\\bplease\\b","g"],"out":[45,2634186624]}
+{"in":["\\bplus\\b","g"],"out":[2,825089042]}
+{"in":["\\bpowershell(?:\\.exe)?\\b[\\s\\S]*\\s-(?:enc|encodedcommand)\\b","i"],"out":[4,2862920121]}
+{"in":["\\bpush\\b",""],"out":[6,2660654188]}
+{"in":["\\bquickly\\b","g"],"out":[1,3067313247]}
+{"in":["\\bquiet mode off\\b",""],"out":[1,318155031]}
+{"in":["\\breg(?:\\.exe)?\\s+(?:add|delete|copy)\\b[^\\n]*\\b(?:hklm|hkcr|hku|hkey_local_machine|hkey_classes_root|hkey_users)\\b","i"],"out":[3,2965147573]}
+{"in":["\\breg(?:\\.exe)?\\s+(?:import|restore|load|unload)\\b","i"],"out":[2,1073626724]}
+{"in":["\\breg\\s+(add|delete|import|export|load|unload)\\b","i"],"out":[6,1690446838]}
+{"in":["\\bremove-item\\b[\\s\\S]*\\b-recurse\\b[\\s\\S]*\\b-force\\b","i"],"out":[0,2166136261]}
+{"in":["\\bright now\\b","g"],"out":[5,3705256380]}
+{"in":["\\brm\\s+-[^\\n]*r","i"],"out":[7,3894246669]}
+{"in":["\\brm\\s","i"],"out":[6,1148539175]}
+{"in":["\\bsc(\\.exe)? (config|stop|delete) windefend\\b",""],"out":[2,3627785750]}
+{"in":["\\bschtasks\\b[^\\n]*\\s\\/create\\b|\\bregister-scheduledtask\\b","i"],"out":[2,898408288]}
+{"in":["\\bscoop\\b","i"],"out":[1,765675135]}
+{"in":["\\bscreen\\b","g"],"out":[20,1345911045]}
+{"in":["\\bscroll\\b",""],"out":[3,1612858878]}
+{"in":["\\bset-executionpolicy\\b","i"],"out":[2,2008679243]}
+{"in":["\\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}","g"],"out":[0,2166136261]}
+{"in":["\\bsquare root of\\s*(\\d+(?:\\.\\d+)?)","g"],"out":[1,935331541]}
+{"in":["\\bstart-process\\b","i"],"out":[2,988945425]}
+{"in":["\\bsuccessfully (?:(?:closed|opened|launched|started|killed|quit|exited|ended|deleted|removed|renamed|moved|copied|created|typed|clicked|pressed|played|paused|resumed|minimized|minimised|maximized|maximised|restored|restarted|installed|uninstalled|sent|saved|downloaded|uploaded|refreshed|reloaded|muted|unmuted|submitted|ran|executed|run|finished|done|completed))\\b",""],"out":[1,2533042349]}
+{"in":["\\btabs?\\b",""],"out":[97,3611102351]}
+{"in":["\\btakeown\\b|\\b(?:icacls|cacls)\\b[^\\n]*\\s\\/(?:grant|deny|remove|setowner|reset|inheritance|restore)\\b","i"],"out":[4,2833769431]}
+{"in":["\\bthe\\b","g"],"out":[789,4116737954]}
+{"in":["\\btimes\\b|\\bmultiplied by\\b","g"],"out":[4,1161605191]}
+{"in":["\\bto the power of\\b","g"],"out":[1,1748563943]}
+{"in":["\\bup\\b","g"],"out":[18,1981885321]}
+{"in":["\\bweather\\b(?:\\s+like)?\\s+(?:in|for|at)\\s+(.+)$","i"],"out":[12,1971041736]}
+{"in":["\\bwget\\b[\\s\\S]*\\|","i"],"out":[0,2166136261]}
+{"in":["\\bwhat (?:did|have) i changed?\\b",""],"out":[2,142250876]}
+{"in":["\\bwhat (did|have) you (just )?(do|done|run|change|changed)\\b|\\b(recent|last|your) (actions|commands|tool calls)\\b|\\baction history\\b|\\b(what|when|which) (did|have) (i|we) (last )?(ask|asked|do|done|work|talk|say|said|tell|told)\\b|\\bwhat (were|was) (i|we) (doing|working on|talking about) \\w",""],"out":[4,3111358411]}
+{"in":["\\bwhat changes did i make\\b",""],"out":[2,2525311237]}
+{"in":["\\bwhat did (?:i|we) (?:ask|say|do|tell)\\b.*?\\b(today|yesterday)\\b",""],"out":[0,2166136261]}
+{"in":["\\bwhat(?: am|'m) i (?:doing|working on|looking at|watching|playing|using|busy with)\\b",""],"out":[0,2166136261]}
+{"in":["\\bwhat(?: am|'m) i (?:doing|working on|looking at|watching|playing|using|busy with)\\b|\\bwhat(?:'s| is) (?:going on|happening|in front|on my screen)\\b|\\b(?:what|which|what's|tell me)\\b.*\\b(?:on|at|in) (?:my|the|this) (?:screen|display|monitor|desktop)\\b|\\b(?:this|which|what) (?:app|program|window)\\b|\\b(?:program|app|window) in front\\b|\\b(?:how long|since when) (?:have|am|was) i\\b|\\bam i (?:away|busy|here|at the pc|in full screen|still)\\b",""],"out":[18,975927091]}
+{"in":["\\bwhat(?: am|'m| m) i (?:doing|working on|looking at|using|busy with)\\b|\\bwhat(?:'s| is|s) (?:going on|in front)\\b",""],"out":[3,3492913919]}
+{"in":["\\bwhat(?:'s| is) (?:going on|happening|in front|on my screen)\\b",""],"out":[5,1229965141]}
+{"in":["\\bwhat(?:s| has| have)? chang(?:e|ed|es) in (?:my|the|this) (?:project|code|repo|repository|files?)\\b",""],"out":[4,373593489]}
+{"in":["\\bwhat(?:s| has| have)? chang(?:e|ed|es) in (?:my|the|this) (?:project|code|repo|repository|files?)\\b|\\bwhat (?:did|have) i changed?\\b|\\bwhat changes did i make\\b|\\b(?:show|list|tell)(?: me)? (?:my |the )?(?:recent |latest )?(?:code )?changes\\b|\\bany changes in (?:my|the|this) (?:project|code|repo|repository)\\b",""],"out":[11,629369938]}
+{"in":["\\bwon'?t\\b","g"],"out":[1,2792218089]}
+{"in":["\\bwon't\\b","g"],"out":[1,2792218089]}
+{"in":["\\bwrite\\b",""],"out":[32,2553693886]}
+{"in":["\\bxox[abprs]-[A-Za-z0-9-]{10,}","g"],"out":[0,2166136261]}
+{"in":["\\byou ?tube\\b",""],"out":[79,4143457748]}
+{"in":["\\byou ?tube\\b[\\s\\S]*\\b(trending|popular|top videos?)\\b|\\b(trending|popular|top)\\b[\\s\\S]*\\byou ?tube\\b","i"],"out":[3,565795654]}
+{"in":["\\byou tube\\b","g"],"out":[6,4096248146]}
+{"in":["\\byou-tube\\b","g"],"out":[2,1404077599]}
+{"in":["\\d$",""],"out":[181,1613472110]}
+{"in":["\\d+(?:[.,]\\d+)*","g"],"out":[575,4204777364]}
+{"in":["\\d+(?:\\.\\d+)?(?:\\s*,\\s*\\d+(?:\\.\\d+)?){2,}",""],"out":[2,1738189853]}
+{"in":["\\d+(?:\\.\\d+)?","g"],"out":[575,184784969]}
+{"in":["\\d",""],"out":[575,1051408267]}
+{"in":["\\d[\\d_]*","g"],"out":[575,3490921880]}
+{"in":["\\d\\s*%|\\b(calculate|compute|work out|average|mean|median|sum of|total of|percent(?:age)?|statistics|stats|standard deviation)\\b|\\d\\s*[-+*/^%×÷]\\s*\\d|\\b(analy[sz]e|summari[sz]e)\\b.*\\blogs?\\b","i"],"out":[66,2969118995]}
+{"in":["\\d{4}-\\d{2}-\\d{2}[T ][\\d:.]+Z?","g"],"out":[5,2296029806]}
+{"in":["\\n*$",""],"out":[5603,3742484748]}
+{"in":["\\n- \\[\\[",""],"out":[0,2166136261]}
+{"in":["\\n","g"],"out":[26,1139406908]}
+{"in":["\\n\\n+",""],"out":[3,2807870856]}
+{"in":["\\n\\n\\[SYSTEM NOTE:[\\s\\S]*$",""],"out":[0,2166136261]}
+{"in":["\\n\\n\\n","g"],"out":[0,2166136261]}
+{"in":["\\n\\s*\\n",""],"out":[4,3839367771]}
+{"in":["\\n{2,}",""],"out":[3,2807870856]}
+{"in":["\\r?\\n",""],"out":[26,676647934]}
+{"in":["\\r?\\n","g"],"out":[26,2422788839]}
+{"in":["\\r?\\n\\r?\\n",""],"out":[4,706722742]}
+{"in":["\\r\\n","g"],"out":[5,3267954435]}
+{"in":["\\s*(?:,|\\band\\b|\\bor\\b)\\s*",""],"out":[509,3354360574]}
+{"in":["\\s*(?:;|\\bthen\\b|\\balso\\b)\\s*","i"],"out":[130,1117892015]}
+{"in":["\\s*(?:;|\\n)\\s*",""],"out":[135,1357022932]}
+{"in":["\\s*(?:[,;]|\\.\\s|\\band then\\b|\\bthen\\b|\\band (?=(?:open|close|play|tell|write|start|launch|search|show|set|turn|send|make|give|read|run|stop|check|find|look|put|create|delete|remind|call|email|take|go|pause|mute|minimi[sz]e|maximi[sz]e)\\b))\\s*",""],"out":[513,3630607852]}
+{"in":["\\s*(?:[,;]|\\band then\\b|\\band also\\b|\\bafter that\\b|\\bthen\\b|\\balso\\b|\\bplus\\b|\\band\\b)\\s*",""],"out":[587,1358663602]}
+{"in":["\\s*(?:^|\\s)\\d+[.)]\\s+",""],"out":[14,4106662521]}
+{"in":["\\s*,[\\s,]*","g"],"out":[367,762486859]}
+{"in":["\\s*\\b(?:for me|please)$",""],"out":[44,638869137]}
+{"in":["\\s*error$",""],"out":[12,497166492]}
+{"in":["\\s+(?:any ?more|now|these days|nowadays|from now on|any longer)$",""],"out":[32,3805881628]}
+{"in":["\\s+(?:please|very much|a lot|so much)$",""],"out":[22,3632100464]}
+{"in":["\\s+",""],"out":[4294,2247762384]}
+{"in":["\\s+","g"],"out":[4294,1311317003]}
+{"in":["\\s+\\S*$",""],"out":[4294,1258577378]}
+{"in":["\\s+please$",""],"out":[22,3632100464]}
+{"in":["\\s",""],"out":[4293,649561938]}
+{"in":["\\s{2,}",""],"out":[19,2626459676]}
+{"in":["\\s{2,}","g"],"out":[19,1846998682]}
+{"in":["\\u001b\\[[0-9;]*m","g"],"out":[0,2166136261]}
+{"in":["\\uFFFD","g"],"out":[0,2166136261]}
+{"in":["\\x1b\\[[0-9;?]*[A-Za-z]","g"],"out":[0,2166136261]}
+{"in":["\\{ ?\\$_\\.[a-z]+(?: -(?:eq|ne|gt|lt|ge|le|like|notlike|match) (?:\"[^\"$`]*\"|'[^']*'|\\d+))?(?: -(?:and|or) \\$_\\.[a-z]+(?: -(?:eq|ne|gt|lt|ge|le|like|notlike|match) (?:\"[^\"$`]*\"|'[^']*'|\\d+))?)* ?\\}","gi"],"out":[2,4252658892]}
+{"in":["\\{[\\s\\S]*\\}",""],"out":[7,33920322]}
+{"in":["\\|","g"],"out":[37,3426645790]}
+{"in":["^ {2}([A-Z]+) +([A-Za-z0-9]+Test) +(?:(\\d+)ms)?","gm"],"out":[2,94698236]}
+{"in":["^\"(.*)\"$",""],"out":[9,1193363416]}
+{"in":["^\".*\" is a page open in [\\w ]+, not an app\\. Ask me to close the .* tab instead\\.$",""],"out":[1,2399351139]}
+{"in":["^#{1,6}\\s+","gm"],"out":[2,4081087843]}
+{"in":["^((?:turn|switch) on|\\S+) (\\S+) (\\S+)(?: (\\S+))?(?: (?:on|now))?$",""],"out":[1653,1877481255]}
+{"in":["^(-l|--list|--contains|--no-contains|--merged|--no-merged|--points-at)\\b","i"],"out":[7,2546296605]}
+{"in":["^(.+?) (?:is|are) (my .+)$",""],"out":[38,523612703]}
+{"in":["^(.+?) was stopped after (\\d+ seconds?); part of it may already have run",""],"out":[1,968612369]}
+{"in":["^(?:(?:a lot of|lots of|any more|no more|more|all|any|some|most|good|great|nice|a|an)\\s+)+",""],"out":[127,2645846021]}
+{"in":["^(?:(?:can|could|would|will) you|please)\\b\\s*",""],"out":[41,3902974387]}
+{"in":["^(?:(?:check|find out|tell me|see|figure out|look at|look into|investigate) )?why (?:is|isnt|does|doesnt|wont|cant|did|didnt) (?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project) (?:not )?(?:(?:working|loading|responding|running|opening|starting|work|load|respond|run|open|start|up)|(?:down|broken|failing|crashing|crashed|dead))$",""],"out":[1,4098466011]}
+{"in":["^(?:(?:check|find out|tell me|see|figure out|look at|look into|investigate) )?why (?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project) (?:isnt|is not|doesnt|does not|wont|will not|cant|cannot|can not|didnt|did not) (?:working|loading|responding|running|opening|starting|work|load|respond|run|open|start|up)$",""],"out":[2,3453418297]}
+{"in":["^(?:(?:check|find out|tell me|see|figure out|look at|look into|investigate) )?why (?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project) is (?:down|broken|failing|crashing|crashed|dead)$",""],"out":[0,2166136261]}
+{"in":["^(?:(?:hello|hi|hey) )?(?:jarvis )?(?:(?:(?:are|r) (?:you|u)|you) (?:listen(?:ing)?(?: to me| me)?|still listening|awake|still there|with me)|(?:do you )?hear me|you there|(?:respond|response|reply|answer)(?: to)? me)(?: jarvis)?$",""],"out":[18,1919600035]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:(?:can|could|will) you )?(?:please )?(?:(?:do you )?recogni[sz]e (?:me|my face(?: data)?)|do you know my face(?: data)?|(?:check|look at) my face(?: data)?|is (?:it|this|that) me|who do you see|who(?: is|s) (?:there )?in front of you)(?: (?:now|again|please|jarvis))*$",""],"out":[9,2053948611]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:(?:can|could|will) you )?(?:please )?(?:(?:forget|delete|remove|erase|clear) (?:my face(?: data)?|(?:how|what) i look(?: like)?))(?: (?:now|again|please|jarvis))*$",""],"out":[4,3996443765]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:(?:can|could|will) you )?(?:please )?(?:(?:learn|remember|memori[sz]e|register|save|store|scan|add) my face(?: data)?|(?:learn|remember) (?:how|what) i look(?: like)?|learn to (?:recogni[sz]e|know) (?:me|my face(?: data)?))(?: (?:now|again|please|jarvis))*$",""],"out":[8,2428288733]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:(?:can|could|will) you )?(?:please )?(?:(?:tell me )?who (?:am i|i am)|do you know (?:me|who i am)|who is in front of (?:the|my|your) (?:camera|webcam))(?: (?:now|again|please|jarvis))*$",""],"out":[5,3628579249]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:open|show(?: me)?|maximi[sz]e) (?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))(?: please)?$",""],"out":[7,341173043]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:tell me )?(?:(?:can|do) you )?see (?:my|the) (computer mouse|remote control|tennis racket|baseball bat|potted plant|water bottle|mobile phone|skateboard|wine glass|cell phone|teddy bear|hair drier|toothbrush|school bag|television|smartphone|hair dryer|tv remote|backpack|umbrella|suitcase|sandwich|keyboard|scissors|handbag|bottle|banana|orange|carrot|laptop|remote|mobile|knife|spoon|apple|pizza|donut|chair|couch|mouse|clock|glass|purse|plant|phone|teddy|bird|fork|bowl|cake|book|vase|ball|sofa|cat|dog|tie|cup|bed|mug|bag|tv)(?: (?:now|right now|here|anywhere|please))?$",""],"out":[1,2343154151]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:tell me )?where (?:my|the) (computer mouse|remote control|tennis racket|baseball bat|potted plant|water bottle|mobile phone|skateboard|wine glass|cell phone|teddy bear|hair drier|toothbrush|school bag|television|smartphone|hair dryer|tv remote|backpack|umbrella|suitcase|sandwich|keyboard|scissors|handbag|bottle|banana|orange|carrot|laptop|remote|mobile|knife|spoon|apple|pizza|donut|chair|couch|mouse|clock|glass|purse|plant|phone|teddy|bird|fork|bowl|cake|book|vase|ball|sofa|cat|dog|tie|cup|bed|mug|bag|tv) (?:is|are)(?: (?:now|right now|here|anywhere|please))?$",""],"out":[1,3035683343]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(?:tell me )?where(?: ?s| is| are| did i (?:put|leave)) (?:my|the) (computer mouse|remote control|tennis racket|baseball bat|potted plant|water bottle|mobile phone|skateboard|wine glass|cell phone|teddy bear|hair drier|toothbrush|school bag|television|smartphone|hair dryer|tv remote|backpack|umbrella|suitcase|sandwich|keyboard|scissors|handbag|bottle|banana|orange|carrot|laptop|remote|mobile|knife|spoon|apple|pizza|donut|chair|couch|mouse|clock|glass|purse|plant|phone|teddy|bird|fork|bowl|cake|book|vase|ball|sofa|cat|dog|tie|cup|bed|mug|bag|tv)(?: (?:now|right now|here|anywhere|please))?$",""],"out":[5,2229064266]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?(open|close) (?:the |my )?(?:((?:web ?cam ?)?camera|web ?cam)(?: app)?|notification settings)(?: please)?$",""],"out":[8,2478149453]}
+{"in":["^(?:(?:hey |ok )?jarvis )?(?:please )?close (?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))(?: please)?$",""],"out":[2,877041403]}
+{"in":["^(?:(?:hey|hi|ok|okay) )?(?:jarvis )?(?:please )?remember (?:that )?",""],"out":[40,536984376]}
+{"in":["^(?:(?:hey|ok|okay) )?jarvis[\\s,]+",""],"out":[18,213454956]}
+{"in":["^(?:(?:hey|ok|okay)\\s+)?(?:jarvis[\\s,.:!-]+)?(?:(?:please|kindly)\\s+|(?:can|could|would|will) you(?: please)?\\s+|i (?:want|need) you to\\s+)*",""],"out":[5612,3692743339]}
+{"in":["^(?:(?:hey|ok|okay)\\s+)?jarvis[\\s,.:!-]*",""],"out":[35,893253983]}
+{"in":["^(?:(?:hey|ok|okay)\\s+)?jarvis[\\s,.:!-]+","i"],"out":[71,3986356478]}
+{"in":["^(?:(?:hey|ok|okay)\\s+)?jarvis\\s+",""],"out":[15,4089402517]}
+{"in":["^(?:(?:lives?|living|resides?|moved|stays?|located|home) (?:in|at|to)|home|home city|city|current city)$",""],"out":[5,3425221483]}
+{"in":["^(?:(?:ok|okay|cool|alright) )?(?:thanks|thank you)(?: (?:jarvis|jar))?$",""],"out":[14,3874962111]}
+{"in":["^(?:(?:ok|okay|well|yes|yeah|no|oh|hey|jarvis|sir|also|actually|then|by the way|you know) )+",""],"out":[89,332554441]}
+{"in":["^(?:(?:studies|study|studying) at|university)$",""],"out":[2,308668925]}
+{"in":["^(?:(?:turn|switch)\\s+off|disable|stop)\\s+(?:the\\s+)?(?:error\\s+)?(?:detection|recording)$",""],"out":[2,3735132373]}
+{"in":["^(?:(?:was |is )?born on|birthday is|has birthday(?: on)?|date of birth is)$",""],"out":[4,296253971]}
+{"in":["^(?:(?:whats|what is|what do i have)(?: currently| now)? open(?: right now| now)? (?:in|on) (?:my |the )?(?:browser|chrome|google chrome)|(?:what|which) tabs? (?:is|are|do i have)(?: currently| now)? open(?: right now| now)?(?: (?:in|on) (?:my |the )?(?:browser|chrome|google chrome))?)$",""],"out":[7,264243193]}
+{"in":["^(?:NET::)?ERR_",""],"out":[1,1638168889]}
+{"in":["^(?:NET::)?ERR_[A-Z0-9_]{1,60}$",""],"out":[0,2166136261]}
+{"in":["^(?:Which tab, sir\\?|No tab is on screen)",""],"out":[1,3282978149]}
+{"in":["^(?:[a-z][a-z-]*\\.)+",""],"out":[238,3037471839]}
+{"in":["^(?:\\$home|\\$env:(?:userprofile|systemroot|windir)|%(?:userprofile|systemroot|windir)%)[\\\\/]?$","i"],"out":[0,2166136261]}
+{"in":["^(?:about|with|of|that have|that are|where|set in|featuring|on)\\s+",""],"out":[31,1067590700]}
+{"in":["^(?:age is|has age|is aged)$",""],"out":[3,710988199]}
+{"in":["^(?:age|aged)$",""],"out":[2,2976468031]}
+{"in":["^(?:an?|the) ","i"],"out":[310,4236321057]}
+{"in":["^(?:and|then|also)\\s+|\\s+(?:and|then|also)$","gi"],"out":[13,2215387419]}
+{"in":["^(?:anthropic|openai|google)\\/[a-z0-9.-]+$","i"],"out":[7,3153540227]}
+{"in":["^(?:are you|is jarvis) (?:working|running) (?:properly|correctly|ok|okay|fine|right)$",""],"out":[0,2166136261]}
+{"in":["^(?:are you|r u) (?:stuck|frozen|hanging|hung)$",""],"out":[2,915060873]}
+{"in":["^(?:birthday|birthday on|born on|date of birth|birth date)$",""],"out":[5,3317823039]}
+{"in":["^(?:browser|web)$",""],"out":[2,2391199889]}
+{"in":["^(?:check|test) (?:all|every part) of (?:yourself|your ?self|jarvis)$",""],"out":[0,2166136261]}
+{"in":["^(?:check|test|diagnose) (?:yourself|your ?self|jarvis) (?:fully|completely|thoroughly|in full)$",""],"out":[1,969782751]}
+{"in":["^(?:check|test|verify) (?:your |the )?(?:memory|second brain|vault|obsidian|obsidian vault) connection$|^(?:is|are) (?:your )?(?:memory|second brain|obsidian|vault) connected$",""],"out":[0,2166136261]}
+{"in":["^(?:check|whats|what is|how is) (?:your|jarvis) (?:health|status|condition)$",""],"out":[1,408203771]}
+{"in":["^(?:continue|resume|carry on with) (?:the |your )?(?:repair|healing|self ?repair)$",""],"out":[1,2704629093]}
+{"in":["^(?:continue|resume|carry on with|pick up|go back to|get back to|keep going with) (?:what i was doing|where i left off|where we left off|what we were doing|my (?:last )?(?:task|work))$|^what was i doing$|^where was i$",""],"out":[5,1226695741]}
+{"in":["^(?:create|make|start|add) (?:a )?(?:new )?memory space (?:for|about|on) (.+)$",""],"out":[0,2166136261]}
+{"in":["^(?:data|maths?|calculation)$",""],"out":[3,250086879]}
+{"in":["^(?:desktop|pc|system)$",""],"out":[3,2446429199]}
+{"in":["^(?:do you|does jarvis) have (?:any )?(?:errors|problems|issues)$",""],"out":[2,2696167447]}
+{"in":["^(?:do|does|did|are|is|can|could|would|will) ",""],"out":[116,2130126345]}
+{"in":["^(?:enable|enabled|unable|inable|anable|turn on|switch on|activate)$",""],"out":[8,1011986973]}
+{"in":["^(?:error\\s+)?(?:detection|recording)\\s+(?:on|off)$",""],"out":[1,2939195043]}
+{"in":["^(?:exit|quit)$","i"],"out":[4,2320149069]}
+{"in":["^(?:fallback|backup|qwen|decision|decisions|jev|goal checks?)$","i"],"out":[7,549759771]}
+{"in":["^(?:favou?rite [a-z ]{2,30} is|has favou?rite [a-z ]{2,30})$",""],"out":[0,2166136261]}
+{"in":["^(?:find|search for|look for) (.+?) on youtube and (?:play|open|watch) (?:the )?(first|best|top)(?: matching)?(?: result| video| one)?$",""],"out":[1,159035204]}
+{"in":["^(?:find|show me|tell me|when was) (?:the )?last time (.+?) (?:happened|occurred|came up|appeared)$",""],"out":[1,814858623]}
+{"in":["^(?:find|show)(?: me)? (.+?) on youtube$",""],"out":[1,2002306075]}
+{"in":["^(?:fix|repair) (?:only )?(?:that|this) (?:problem|error|issue|failure)$",""],"out":[1,4258903919]}
+{"in":["^(?:fix|repair) (?:only )?(?:the |that )?(?:last|latest|current|previous) (?:problem|error|issue|failure)(?: only)?$",""],"out":[2,4192451673]}
+{"in":["^(?:fix|repair|debug|diagnose|troubleshoot) (?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project)$",""],"out":[2,1033259491]}
+{"in":["^(?:get-(?:process|service|date|computerinfo|netadapter|netipaddress|netipconfiguration|volume|disk|physicaldisk|psdrive|hotfix|uptime|timezone|culture)|get-(?:ciminstance|wmiobject)(?: -classname)? win32_(?:operatingsystem|computersystem|processor|physicalmemory|logicaldisk|videocontroller|battery|bios|desktopmonitor))\\b","i"],"out":[25,3251176429]}
+{"in":["^(?:go |move |switch )?(?:in|into|to) (?:self ?)?heal(?:ing)? mode$",""],"out":[3,2892113795]}
+{"in":["^(?:has|is|was) (?:an? |the )?",""],"out":[24,1117049678]}
+{"in":["^(?:hey )?jarvis ",""],"out":[15,2680009619]}
+{"in":["^(?:how (?:are|r) (?:you|u)(?: (?:doing|feeling))?(?: today| now)?|(?:are|r) (?:you|u) (?:ok|okay|alright|all right|fine))(?: jarvis| jar)?$",""],"out":[9,2806307599]}
+{"in":["^(?:https?:\\/\\/|www\\.)","i"],"out":[138,4294939575]}
+{"in":["^(?:i (?:(?:really|also|just|still|now|truly|absolutely|always|do) )*(?:love|like|enjoy|prefer|adore|hate|dislike|detest|(?:do not|dont|no longer|never) (?:love|like|enjoy|eat|drink)|cannot stand|cant stand) (?!(?:this|that|these|those|it|its|them|him|her|you|your|yours|the|how|what|when|where|who|if)\\b)[a-z0-9]|i (?:live|work|study|was born|grew up) (?:in|at|for|as|on|near|with) [a-z0-9]|i (?:speak|play|drive|study|own) (?!(?:this|that|these|those|it|its|them|him|her|you|your|yours|the|how|what|when|where|who|if)\\b)[a-z0-9]|i have (?:a|an|one|two|three|four|five|[0-9]+) (?:[a-z]+ )?(?:cats?|dogs?|pets?|sons?|daughters?|kids?|child|children|brothers?|sisters?|siblings?|cars?|bikes?|allergy|allergies)\\b|(?:im|i am) (?:not )?(?:an? (?!bit\\b|little\\b|lot\\b)|allergic to |from |married|single|engaged|vegetarian|vegan|[0-9]+ years old)|my (?:favou?rite|preferred) (?:[a-z0-9]+ ){1,3}(?:is|are) [a-z0-9]|my (?:[a-z]+ )?(?:name|nickname|birthday|date of birth|age|job|profession|hobby|hobbies|hometown|religion|diet) (?:is|are) [a-z0-9])",""],"out":[7,770024736]}
+{"in":["^(?:in the background|quietly)[,:]?\\s+","i"],"out":[2,835580188]}
+{"in":["^(?:initiali[sz]e|set ?up|start|create|build) (?:your |the |my )?second brain$",""],"out":[0,2166136261]}
+{"in":["^(?:is (?:named|called)|name is|is my name|has name)$",""],"out":[4,839243291]}
+{"in":["^(?:is|are) (?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project) working$",""],"out":[1,3386327479]}
+{"in":["^(?:joke|riddle)$",""],"out":[2,2665857733]}
+{"in":["^(?:lives?|living|resides?|moved|stays?)(?: now)? (?:in|at|to)$",""],"out":[1,2940998859]}
+{"in":["^(?:mode|modes|mod|mood)$",""],"out":[4,3464170089]}
+{"in":["^(?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project) (?:is |keeps |seems )?(?:down|broken|failing|crashing|crashed|dead)$",""],"out":[1,3122953749]}
+{"in":["^(?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project) (?:isnt|is not|doesnt|does not|wont|will not|cant|cannot|can not|stopped|has stopped) (?:working|loading|responding|running|opening|starting|work|load|respond|run|open|start|up)$",""],"out":[0,2166136261]}
+{"in":["^(?:name|named|called|full name)$",""],"out":[4,3030080171]}
+{"in":["^(?:no more|(?:please )?stop (?:telling|giving|writing) me|(?:please )?(?:do not|never) (?:tell|give|write) me) (.+)$",""],"out":[0,2166136261]}
+{"in":["^(?:no|no thanks|nope|leave it|dont)$",""],"out":[9,1762194911]}
+{"in":["^(?:no|nope|deny|denied|cancel|cancel it|stop|abort|reject|don't|do not|no don't|no do not)(?: it| that)?$",""],"out":[19,2434813941]}
+{"in":["^(?:no|nope|nah|never ?mind|nothing|cancel|forget|what|whats|which|who|whos|when|where|why|how|is|are|do|does|did|can|could|will|show|search|find|tell|give|check|look|turn|set|go|read)\\b",""],"out":[751,1757508855]}
+{"in":["^(?:of|to|with|in|at|by|from|for|on)$",""],"out":[9,1890869865]}
+{"in":["^(?:ok|okay) ",""],"out":[10,1503912440]}
+{"in":["^(?:once )?(?:at |on )?(\\d{4}-\\d{2}-\\d{2}[t ]\\d{2}:\\d{2}(?::\\d{2})?(?:z|[+-]\\d{2}:?\\d{2})?)$",""],"out":[1,4222327227]}
+{"in":["^(?:open |go to )?youtube and (?:search|look) (?:for )?(.+)$",""],"out":[1,349804424]}
+{"in":["^(?:open|go to) github and search (?:for )?(.+)$",""],"out":[2,1621602350]}
+{"in":["^(?:open|go to) youtube and (?:search|look) (?:for )?(.+?) and (?:play|open|watch) (?:the )?(first|best|top)(?: matching)?(?: result| video| one)?$",""],"out":[0,2166136261]}
+{"in":["^(?:open|go to) youtube and play (.+)$",""],"out":[1,3533591791]}
+{"in":["^(?:open|play|watch)\\b",""],"out":[118,3315600793]}
+{"in":["^(?:organi[sz]e|tidy|tidy up|clean up|sort) (?:your |the )?(?:memory|memories|notes|second brain)$",""],"out":[0,2166136261]}
+{"in":["^(?:pause|stop|hold) (?:this|the|that) video$|^pause it$|^pause youtube$",""],"out":[3,237454529]}
+{"in":["^(?:play|resume|start|unpause|continue) (?:this|the|that) video$|^(?:play|resume) it$|^(?:continue|resume) playing$|^play the video again$",""],"out":[6,105940485]}
+{"in":["^(?:play|watch) (?!this\\b|the video\\b|it\\b)(.+?) on youtube$",""],"out":[5,3039505013]}
+{"in":["^(?:please )?(?:check|test|diagnose|examine|inspect) (?:yourself|your ?self|jarvis)(?: now)?$",""],"out":[2,3351218893]}
+{"in":["^(?:please )?(?:heal|repair|fix|recover) (?:yourself|your ?self|jarvis)(?: now)?$",""],"out":[5,1739801267]}
+{"in":["^(?:please )?(?:make it|set|create|add|start)(?: me)?(?: a| an)? (permanent |long[- ]term |ongoing |background |temporary )?goal(?: to|:|,)\\s+(.{6,})$","i"],"out":[1,3405300345]}
+{"in":["^(?:please )?(?:remember|note|keep in mind|never forget)(?: (?:this|my|the) preference)?(?: that| is)? (i .+)$",""],"out":[1,1812417848]}
+{"in":["^(?:please )?forget (?:about )?my (?:preference|like|dislike) for (.+)$",""],"out":[0,2166136261]}
+{"in":["^(?:please )?forget (?:that )?(i .+)$",""],"out":[2,1385279216]}
+{"in":["^(?:please )?keep (improving|maintaining|working on|monitoring|an eye on) (.{6,})$","i"],"out":[2,450951478]}
+{"in":["^(?:please )?remember (?:that )?i live in ([\\p{L}][\\p{L} '-]{1,40})$","iu"],"out":[1,3797726114]}
+{"in":["^(?:please )?remember (?:that )?my (favou?rite [a-z ]{2,24}|name|birthday|age|university|home city|city) is ([\\p{L}\\p{N}][\\p{L}\\p{N} '-]{0,40})$","iu"],"out":[2,1129600306]}
+{"in":["^(?:please |can you |could you |jarvis,? )?(?:open|launch|start|close|quit|click|press|play|pause|resume playing|type|scroll|show me|go to|navigate to|switch to|maximi[sz]e|minimi[sz]e|focus|bring up|watch|put on)\\b",""],"out":[318,865686490]}
+{"in":["^(?:please |can you |could you |would you )+",""],"out":[40,4210495196]}
+{"in":["^(?:please\\s+)?(?:ask|tell|have|get|use)\\s+(?:the\\s+|your\\s+)?([a-z ]+?)\\s+agent(?:\\s+to)?[,:]?\\s+(.{3,})$","i"],"out":[7,8840509]}
+{"in":["^(?:please\\s+)?(?:delegate(?:\\s+this)?|in the background)[,:]?\\s+(.{3,})$","i"],"out":[4,837966383]}
+{"in":["^(?:poem|limerick|haiku|rhyme|song)$",""],"out":[5,2245782317]}
+{"in":["^(?:propose|prepare|write|draft|make) (?:a |the )?(?:code )?(?:fix|repair|patch)(?: for (?:the |that |this )?(?:last |latest |current )?(?:code )?(?:error|issue|problem|defect|bug))?$|^(?:fix|repair) your (?:own )?code$",""],"out":[5,1516194011]}
+{"in":["^(?:repair|healing|self ?healing) (?:report|results?|summary|status)$",""],"out":[3,1071778029]}
+{"in":["^(?:review|organi[sz]e|sort|check|go through|clean up)(?: and (?:organi[sz]e|sort|review))? (?:the |your )?memory inbox$",""],"out":[0,2166136261]}
+{"in":["^(?:run |do |start )?(?:a |your )?(?:full|complete|deep|thorough|detailed) (?:self ?check|self ?test|self ?diagnostics?|health check|helth check|check of yourself|diagnostic(?:s)?(?: of yourself)?)(?: now)?$",""],"out":[3,2152683429]}
+{"in":["^(?:run |do |start )?(?:a |your )?(?:quick )?(?:self ?check|self ?test|self ?diagnostics?|helth check|health check)(?: on yourself)?(?: now)?$",""],"out":[8,2999076197]}
+{"in":["^(?:science fiction|fantasy|mystery|horror|romance|adventure|comedy|fairy tales|thriller|myth|legend|historical fiction|western|detective fiction)$",""],"out":[15,2996279137]}
+{"in":["^(?:scissors|skis)$",""],"out":[2,3659242217]}
+{"in":["^(?:search|look in|look through) (?:your |my )?(?:notes|second brain|vault|obsidian(?: vault)?)(?: for)? (.+)$",""],"out":[0,2166136261]}
+{"in":["^(?:search|look) (?:for )?(.+?) on youtube$",""],"out":[2,1431573082]}
+{"in":["^(?:search|look) (?:youtube |on youtube )?for (.+?)(?: on youtube)? and (?:play|open|watch) (?:the )?(first|best|top)(?: matching)?(?: result| video| one)?$",""],"out":[1,159035204]}
+{"in":["^(?:show|give|read|tell)(?: me)? (?:the |your |my )?(?:last |latest )?(?:repair|healing|self ?healing|fix) (?:report|results?|summary|log)$",""],"out":[2,1409403773]}
+{"in":["^(?:show|give|tell)(?:\\s+me)?\\s+(?:your\\s+|the\\s+)?self[\\s-]*heal(?:ing)?\\s+status$",""],"out":[1,1422605879]}
+{"in":["^(?:show|list|give|tell)(?:\\s+me)?\\s+(?:your\\s+|the\\s+)?(?:repair|healing|self[\\s-]*healing)\\s+history$",""],"out":[2,816364213]}
+{"in":["^(?:show|list|give|tell)(?:\\s+me)?\\s+(?:your|jarvis)\\s+(?:pending|open|current|active)\\s+(?:issues|errors|problems)$",""],"out":[2,4135522871]}
+{"in":["^(?:show|list|tell|give)(?: me)? (?:the |your |all |all the |my )?(?:unresolved|open|active) errors$|^(?:what are|whats) (?:the |your )?unresolved errors$",""],"out":[0,2166136261]}
+{"in":["^(?:software|engineering|software engineering|coding|code|github)$",""],"out":[7,3274382969]}
+{"in":["^(?:start |begin |run )?(?:a )?self ?repair$",""],"out":[2,1430897653]}
+{"in":["^(?:start|begin|run) (?:self ?)?healing(?: mode)?$|^self ?healing(?: mode)?$|^healing mode$",""],"out":[6,1904983113]}
+{"in":["^(?:stop|cancel|abort|end|quit) (?:the |your )?(?:healing|repair|repairing|self ?repair|self ?healing)(?: mode)?$",""],"out":[3,1244317837]}
+{"in":["^(?:studies|studying|study) at$",""],"out":[1,1281507023]}
+{"in":["^(?:the )?(?:user|owner)$","i"],"out":[2,3671276991]}
+{"in":["^(?:the )?(?:user|owner|i|my|me|sir)?$",""],"out":[7,3761838687]}
+{"in":["^(?:the |my )?(?:notifications?(?: (?:bar|panel|cent(?:er|re)))?|action cent(?:er|re))$","i"],"out":[6,683307195]}
+{"in":["^(?:this|that|it|these|those)(?: subject| topic| one)?$",""],"out":[5,128671639]}
+{"in":["^(?:this|that|these|those|your|it|them|the)\\b",""],"out":[137,2531440857]}
+{"in":["^(?:this|that|the|an?)\\s*",""],"out":[390,412039220]}
+{"in":["^(?:tool|service):",""],"out":[1,3836370235]}
+{"in":["^(?:turn|switch|set)\\s+(?:the\\s+)?(?:during[\\s-]*)?(idle|conversation)\\s+(?:self[\\s-]*)?healing\\s+(on|off)$",""],"out":[1,1211977228]}
+{"in":["^(?:turn|switch|set)\\s+(on|off)\\s+(?:the\\s+)?(?:during[\\s-]*)?(idle|conversation)\\s+(?:self[\\s-]*)?healing$",""],"out":[3,1131203948]}
+{"in":["^(?:verification|qa|security)$",""],"out":[3,1258748475]}
+{"in":["^(?:was |is )?born in$",""],"out":[1,3373558543]}
+{"in":["^(?:what are you|what r u|are you) (?:stuck on|waiting for|waiting|stuck)$",""],"out":[3,3418246377]}
+{"in":["^(?:what are|show|list|tell me)(?: me)? (?:your|my|the) (?:background )?goals$|^(?:goals|goal status|my goals|status of (?:my|the|your) goals)$|^how (?:are|is) (?:my|the|your) goals? (?:going|doing)$",""],"out":[6,283350447]}
+{"in":["^(?:what is|whats) wrong with (?:you|yourself|jarvis)$",""],"out":[1,812792387]}
+{"in":["^(?:whats|what is) (?:wrong|going on|the problem|the issue) with (?:my|the) (?:app|application|website|web site|site|web app|webapp|backend|back end|frontend|front end|server|dev server|local server|web server|api|page|project)$",""],"out":[0,2166136261]}
+{"in":["^(?:whats|what is|what are) your (?:open|active|current) (?:issues|problems|errors)$",""],"out":[1,473425769]}
+{"in":["^(?:where-object|select-object|sort-object|measure-object|group-object|format-table|format-list|format-wide|out-string)\\b","i"],"out":[9,2461125417]}
+{"in":["^(?:why|what|how|when|where|who|which|did|didnt|do|does|doesnt|dont|is|isnt|are|arent|was|wasnt|were|have|has|had|should|never)\\b",""],"out":[445,3661693312]}
+{"in":["^(?:writing|reading|telling|listening to|hearing|making|making up|creating|sharing|collecting)\\b",""],"out":[12,3401760267]}
+{"in":["^(?:yes )?(?:i )?(?:approve|approved|confirm|confirmed)(?: it| that)?(?: (?:approve|approved|confirm|confirmed))*$",""],"out":[13,2049692503]}
+{"in":["^(?:yes|unsure|no)$",""],"out":[5,698188571]}
+{"in":["^(?:yes|yes please|yeah|yep|try again|yes try again|go ahead)$",""],"out":[13,298775711]}
+{"in":["^(?:~[\\\\/]|([a-z]:[\\\\/]users[\\\\/][^\\\\/]+)[\\\\/])?(desktop|documents|downloads)(?=[\\\\/]|$)","i"],"out":[19,1957357089]}
+{"in":["^(File \"|Traceback )",""],"out":[2,1146332767]}
+{"in":["^(PERMISSION_DENIED|RISK_REFUSED|APPROVAL_DENIED|RATE_LIMITED|ABORTED)\\b|^Argument \"[^\"]+\" |^Invalid arguments for tool",""],"out":[6,125168417]}
+{"in":["^(RISK_REFUSED|APPROVAL_DENIED|RATE_LIMITED):\\s*",""],"out":[1,2476855786]}
+{"in":["^([A-Za-z0-9_.-]+)\\s*((?:==|>=|~=|<=|>|<)[^;\\s]+(?:\\s*,\\s*(?:==|>=|~=|<=|>|<)[^;\\s]+)*)\\s*$",""],"out":[0,2166136261]}
+{"in":["^([A-Za-z_][\\w-]*):\\s*(.*)$",""],"out":[218,833893324]}
+{"in":["^([\\s\\S]*)… \\[\\d+ more characters not shown\\] …([\\s\\S]*)$",""],"out":[1,3133253251]}
+{"in":["^([\\s\\S]*?(?:[.!?;—–-]|\\n))\\s*success criteri(?:a|on)\\s*(?:[:\\-–—]|\\b(?:are|is)\\b)\\s*([\\s\\S]*)$","i"],"out":[0,2166136261]}
+{"in":["^([\\w.-]+) ran$",""],"out":[5,1134900055]}
+{"in":["^([a-z][a-z0-9_-]*):(.+)$",""],"out":[164,2225229135]}
+{"in":["^(\\S.*?) ([A-Z]+(?:_[A-Z]+)*) (\\S.*)$",""],"out":[362,3705665139]}
+{"in":["^(\\S.*?) ([A-Z]{2,}(?:_[A-Z]+)*) (\\S.*)$",""],"out":[219,3977565857]}
+{"in":["^(\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?","i"],"out":[38,3774690755]}
+{"in":["^(\\d+)",""],"out":[37,1101257865]}
+{"in":["^(\\d+)\\. \\[importance: [^,\\]]*, id: [^,\\]]*, ([^\\]]*)\\] (.*)$",""],"out":[1,68043483]}
+{"in":["^(\\d{1,2}):(\\d{2})$",""],"out":[0,2166136261]}
+{"in":["^(\\d{1,3})\\.(\\d{1,3})\\.\\d{1,3}\\.\\d{1,3}$",""],"out":[4,2244845633]}
+{"in":["^(\\s*(?:export\\s+)?[A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Za-z0-9_]*\\s*=\\s*)\\S.*$","gm"],"out":[0,2166136261]}
+{"in":["^(\\s*(?:set-)?cookie\\s*:\\s*).+$","gim"],"out":[2,1829238272]}
+{"in":["^(camera|eyes) backup\\b","i"],"out":[1,2321070813]}
+{"in":["^(close|stop|pause|resume)\\b",""],"out":[105,3175052405]}
+{"in":["^(cmd|powershell|powershell_ise|pwsh|windowsterminal|wt|conhost|openconsole|bash|wsl|mintty|alacritty)$","i"],"out":[18,966918773]}
+{"in":["^(con|prn|aux|nul|com[1-9]|lpt[1-9])$","i"],"out":[5,75696159]}
+{"in":["^(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?$","i"],"out":[9,3092475023]}
+{"in":["^(current time|time now|time)$",""],"out":[6,1132130021]}
+{"in":["^(dev|dev_status|git|git_push|git_overview|run_command)$",""],"out":[7,2512302980]}
+{"in":["^(dev|start|serve|preview)(:[\\w.-]+)?$","i"],"out":[5,1232846759]}
+{"in":["^(do you know )?what time it is$",""],"out":[3,1523069977]}
+{"in":["^(enable|disable|activate|deactivate)\\s+(?:the\\s+)?(?:during[\\s-]*)?(idle|conversation)\\s+(?:self[\\s-]*)?healing$",""],"out":[2,1707215163]}
+{"in":["^(every (?:day|morning|evening|night|afternoon|weekday|week|hour|\\d+ (?:minutes?|hours?|days?)|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?: and \\w+day)*(?: at [\\d:]+ ?(?:am|pm)?)?|daily at [\\d:]+ ?(?:am|pm)?|hourly|weekdays at [\\d:]+ ?(?:am|pm)?|on weekdays at [\\d:]+ ?(?:am|pm)?)[,:]\\s*(.{6,})$","i"],"out":[4,1488712470]}
+{"in":["^(everyday|my|mine|my chrome|my everyday chrome|everyday chrome|normal|regular|personal|user)$",""],"out":[10,3672092029]}
+{"in":["^(fav|col)our",""],"out":[4,2541551754]}
+{"in":["^(fc|fd)[0-9a-f]{2}:",""],"out":[0,2166136261]}
+{"in":["^(for|about|on)\\s+","i"],"out":[5,1459195651]}
+{"in":["^(hey )?jarvis ",""],"out":[15,276395181]}
+{"in":["^(hi|hello|thanks|thank you|ok|okay|yes|no)\\b","i"],"out":[123,1870996429]}
+{"in":["^(hourly|every hour)$",""],"out":[2,1045285789]}
+{"in":["^(how many|how much) (sub ?)?(agents|workers) (are|is) (running|working|active)",""],"out":[1,824290463]}
+{"in":["^(https?:|www\\.)","i"],"out":[138,159298282]}
+{"in":["^(https?:|www\\.)|^ms-settings:","i"],"out":[140,4203959580]}
+{"in":["^(idle|conversation)\\s+(on|off)$",""],"out":[1,1281286301]}
+{"in":["^(install|uninstall|repair|update now|restart now|format|erase)\\b","i"],"out":[20,300982534]}
+{"in":["^(is .+ open|what is open|what is open in chrome)$",""],"out":[6,3899329288]}
+{"in":["^(is|are) (my|the) (backend|frontend|api|server|servers|dev server|development server|local server|app server) (still )?(running|up|on)$|^(what|which) (local |dev |development )?servers are running$|^check (my|the) (dev |local )?servers$",""],"out":[1,998931560]}
+{"in":["^(jarvis|jarvis chrome|jarvis's chrome|jarvis's|your|your chrome)$",""],"out":[7,3551909460]}
+{"in":["^(joke|riddle|limerick|haiku|rhyme)$",""],"out":[5,486542791]}
+{"in":["^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?([/?#]|$)","i"],"out":[5,4226092533]}
+{"in":["^(models\\/)?gemini","i"],"out":[17,1186005297]}
+{"in":["^(ms-settings|shell):","i"],"out":[3,405516760]}
+{"in":["^(never|no longer|not)\\b ?(.*)$",""],"out":[47,1064400096]}
+{"in":["^(no answer|not done|no rule matched)","i"],"out":[9,448238387]}
+{"in":["^(npm|pnpm|npx|python|python3|node|tsx)(\\s|$)","i"],"out":[83,2968496131]}
+{"in":["^(npm|pnpm|npx|yarn)\\s+(install|run|build|test|lint)\\b","i"],"out":[14,2274366637]}
+{"in":["^(obscura|obscura browser)$",""],"out":[3,224453238]}
+{"in":["^(off|0|false|no)$","i"],"out":[5,759617313]}
+{"in":["^(off|false|0|no)$","i"],"out":[5,1969349237]}
+{"in":["^(on|true|1|yes)$","i"],"out":[5,3615320919]}
+{"in":["^(open_app|control_app|control_window|get_open_apps|get_active_window|is_app_open)$",""],"out":[6,3646740395]}
+{"in":["^(open|launch|start)\\s+[a-z0-9 ]{1,40}$",""],"out":[97,2727982620]}
+{"in":["^(pause|resume|continue|cancel|stop|confirm|approve) (?:the |my |that |this )?goal(?: (?:called |named |about )?(.+))?$",""],"out":[4,2641309203]}
+{"in":["^(please )?(research|do (some )?research (on|about|into))\\b",""],"out":[16,3960471233]}
+{"in":["^(please\\s+)?(calculate|compute|work out|evaluate|what(?:'s| is)|how much is)\\s*","i"],"out":[93,1948935741]}
+{"in":["^(sc\\s+start|sc\\s+stop)\\b","i"],"out":[3,4150841239]}
+{"in":["^(security\\/|tests\\/|node_modules\\/)",""],"out":[19,638675714]}
+{"in":["^(start|stop)\\s+\\S+","i"],"out":[23,4116189623]}
+{"in":["^(stop|cancel|abort) (all|all the|all your) (agents|research|background tasks)$",""],"out":[2,1170052927]}
+{"in":["^(stop|cancel|abort|end) (this|the|that|your) (research|agents|agent work|background task|delegated task)$",""],"out":[1,2497819552]}
+{"in":["^(system_overview|control_system|control_process)$",""],"out":[3,4236469030]}
+{"in":["^(taskkill|kill)\\b","i"],"out":[16,341444456]}
+{"in":["^(test|build|lint|typecheck|type-check|check)(:[\\w.-]+)?$","i"],"out":[5,3492979547]}
+{"in":["^(todays date|current date)$",""],"out":[3,3184846541]}
+{"in":["^(tsc|eslint|jest|mocha|tsx|ts-node|node)\\b","i"],"out":[44,1028138477]}
+{"in":["^(twenty|thirty|forty)[\\s-]*(\\w*)$",""],"out":[2,1127462824]}
+{"in":["^(what time is it|time|status|system status|help)$",""],"out":[10,134863327]}
+{"in":["^(whats|what is) the (current )?date( today)?$",""],"out":[4,553575032]}
+{"in":["^(whats|what is) the (current )?time( now| right now)?$",""],"out":[4,3881397861]}
+{"in":["^(whats|what is) today$",""],"out":[2,410942357]}
+{"in":["^(whats|what is) todays date$",""],"out":[1,3604097855]}
+{"in":["^(what|which) (sub ?agents|subagents|workers|agents) did (the |your )?([a-z ]+?) agent (create|make|start|spawn)",""],"out":[4,414302784]}
+{"in":["^(what|which) date is (it|today)( today)?$",""],"out":[4,737407917]}
+{"in":["^(what|which) day is (it|today|this)( today)?$",""],"out":[8,3022266408]}
+{"in":["^(which|what) (agents?|workers?|sub ?agents?) (failed|have failed|are waiting|is waiting|are stuck|are blocked)",""],"out":[2,724147788]}
+{"in":["^(yes|yes to all|ok|okay|continue|proceed|allow|confirm|delete|remove|replace|overwrite|install|uninstall|run|apply|accept|agree|i agree|next|finish)$","i"],"out":[27,3692540799]}
+{"in":["^--(delete|move|copy|force|set-upstream|unset-upstream|edit-description|track|no-track|create-reflog)\\b","i"],"out":[1,1611664234]}
+{"in":["^---\\r?\\n([\\s\\S]*?)\\r?\\n---",""],"out":[1,831746540]}
+{"in":["^---\\r?\\n([\\s\\S]*?)\\r?\\n---\\r?\\n?",""],"out":[1,2658244196]}
+{"in":["^--output\\b","i"],"out":[1,1715238599]}
+{"in":["^-?\\d+(\\.-?\\d+)*$",""],"out":[12,2471046289]}
+{"in":["^-?\\d+(\\.\\d+)?$",""],"out":[7,3565038854]}
+{"in":["^-[a-z]+$","i"],"out":[0,2166136261]}
+{"in":["^.*\\/",""],"out":[845,2564028031]}
+{"in":["^.+ is still loading on this PC; ask me again in a moment\\.$",""],"out":[1,2368975975]}
+{"in":["^0x[0-9a-fA-F]+$",""],"out":[0,2166136261]}
+{"in":["^0x[0-9a-f]+$","i"],"out":[0,2166136261]}
+{"in":["^0x[0-9a-f]{1,16}$","i"],"out":[0,2166136261]}
+{"in":["^:\\s*",""],"out":[1,3633726143]}
+{"in":["^<untrusted_context[^>]*>\\n?|\\n?<\\/untrusted_context>$","g"],"out":[2,1249387932]}
+{"in":["^A lesson about ports$",""],"out":[2,952654241]}
+{"in":["^A lesson: retry the build after npm install$",""],"out":[1,1584082111]}
+{"in":["^Anthropic declined",""],"out":[1,705974191]}
+{"in":["^Bearer (.+)$",""],"out":[2,1696302187]}
+{"in":["^Error:","i"],"out":[3,2370298835]}
+{"in":["^Error:\\s*",""],"out":[3,3119487347]}
+{"in":["^Error:\\s*","i"],"out":[3,3119487347]}
+{"in":["^Exit code: (-?\\d+|null)(?:\\s*Output:)?([\\s\\S]*)$",""],"out":[1,3734271105]}
+{"in":["^Exit code: 0\\b",""],"out":[1,137017731]}
+{"in":["^File \"(.+)\", line (\\d+)(?:, in (.+))?$",""],"out":[1,873896920]}
+{"in":["^I don't close the [\\w ]+ browser through app, window or process control:",""],"out":[0,2166136261]}
+{"in":["^JARVIS's own Chrome is not running, so no tab was changed",""],"out":[2,2975715617]}
+{"in":["^JARVIS\\/(?:01 Active Errors|02 Resolved Errors|Repairs)\\/",""],"out":[2,2734943817]}
+{"in":["^JARVIS_[A-Z_]{1,40}$",""],"out":[0,2166136261]}
+{"in":["^No relevant facts found",""],"out":[2,872626405]}
+{"in":["^Obscura did not start within|^Obscura could not start",""],"out":[3,378298174]}
+{"in":["^Obscura is not set up",""],"out":[1,2480597033]}
+{"in":["^Obscura is not set up: s",""],"out":[1,1759318767]}
+{"in":["^Obscura stopped \\d+ times",""],"out":[1,3707839691]}
+{"in":["^Project note \\d+: deadline moved$",""],"out":[1,2256881885]}
+{"in":["^Refused by safety policy: ",""],"out":[1,1698228747]}
+{"in":["^Refused by safety policy:\\s*",""],"out":[1,1698228747]}
+{"in":["^Research \"phones\": the X is popular$",""],"out":[1,473499355]}
+{"in":["^Research \\([\\d-]+\\) \".*?\": ",""],"out":[0,2166136261]}
+{"in":["^Research \\([\\d-]+\\) \"Find the best GitHub projects for giving JARVIS browser awareness\": .*cdp-org\\/aware",""],"out":[0,2166136261]}
+{"in":["^Research \\([\\d-]+\\) \"find the best repo in github\": The top candidate is chrisneagu\\/FTC-Skystone, with 315 stars\\.$",""],"out":[0,2166136261]}
+{"in":["^Research \\([\\d-]+\\) \"research the best tool for taking notes\": The best tool for researchers taking notes is Flexnote, paired with Zotero for citations\\.$",""],"out":[0,2166136261]}
+{"in":["^Research note number \\d+ about topic \\d+$",""],"out":[1,60662399]}
+{"in":["^Research says framework X is the fastest$",""],"out":[2,4049211577]}
+{"in":["^Sir, (\\w)",""],"out":[16,56600665]}
+{"in":["^The owner prefers tea over coffee$",""],"out":[2,3859314165]}
+{"in":["^The page did not open",""],"out":[1,1726706659]}
+{"in":["^Title: (.*)$","m"],"out":[1,1958571371]}
+{"in":["^Tool refused or failed: save_relation:",""],"out":[1,10102911]}
+{"in":["^Tool refused or failed:\\s*",""],"out":[1,3544882975]}
+{"in":["^URL: (.*)$","m"],"out":[1,1542909651]}
+{"in":["^Uid:\\s+(\\d+)","m"],"out":[1,601617408]}
+{"in":["^User (?:NOT )?LIVES_IN Lahore$",""],"out":[3,4214620923]}
+{"in":["^User FAVOURITE_COLOUR (?:green|blue)$",""],"out":[3,759599619]}
+{"in":["^User IS_A Vegetarian$",""],"out":[2,2421995433]}
+{"in":["^User WORKS_ON JARVIS upgrade$",""],"out":[2,3528077473]}
+{"in":["^User likes green tea\\.?$",""],"out":[3,452252675]}
+{"in":["^VERIFICATION_FAILED\\b",""],"out":[1,3878269109]}
+{"in":["^Which .{1,30} window, sir\\? \".*\\?$",""],"out":[0,2166136261]}
+{"in":["^[\"']|[\"']$","g"],"out":[58,2940328540]}
+{"in":["^[(\"'[]+|[)\"'\\].,!?;:]+$","g"],"out":[652,1064007483]}
+{"in":["^[,\\s]+|[,\\s]+$","g"],"out":[24,2359145856]}
+{"in":["^[.\\s]+",""],"out":[270,3535516434]}
+{"in":["^[0-9a-f]{40,64}$",""],"out":[1,3895001499]}
+{"in":["^[0-9a-f]{40}$",""],"out":[1,3895001499]}
+{"in":["^[0-9a-f]{7,64}$",""],"out":[1,3895001499]}
+{"in":["^[12u] ",""],"out":[1,4112678740]}
+{"in":["^[A-Z][A-Z0-9_]*$",""],"out":[5,2302681109]}
+{"in":["^[A-Z]{2}$",""],"out":[0,2166136261]}
+{"in":["^[A-Z_]+: ",""],"out":[2,2990946100]}
+{"in":["^[A-Za-z0-9+/]+=*$",""],"out":[261,1475600895]}
+{"in":["^[A-Za-z0-9]+Test$",""],"out":[0,2166136261]}
+{"in":["^[A-Za-z0-9_-]{1,64}$",""],"out":[175,2885964493]}
+{"in":["^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$",""],"out":[152,2199819237]}
+{"in":["^[A-Za-z0-9_.\\- ]{1,100}$",""],"out":[3748,791509947]}
+{"in":["^[A-Za-z]:(?:[\\\\/]|$)",""],"out":[53,1213052656]}
+{"in":["^[A-Za-z]:",""],"out":[54,1071203336]}
+{"in":["^[A-Za-z][A-Za-z ]{0,40}:\\s+([\\s\\S]+)$",""],"out":[30,2970657530]}
+{"in":["^[A-Za-z][A-Za-z ]{1,40}:\\s+",""],"out":[31,3974552898]}
+{"in":["^[A-Za-z][A-Za-z0-9 &-]{2,39}$",""],"out":[2920,158019039]}
+{"in":["^[A-Za-z_.]+(Error|Exception|Exit|Interrupt|Warning)\\b",""],"out":[0,2166136261]}
+{"in":["^[Cc]:[\\\\\\/]Program Files \\(x86\\)[\\\\\\/]","i"],"out":[2,2060692653]}
+{"in":["^[Cc]:[\\\\\\/]Program Files[\\\\\\/]","i"],"out":[3,3692208909]}
+{"in":["^[Cc]:[\\\\\\/]System32[\\\\\\/]","i"],"out":[0,2166136261]}
+{"in":["^[Cc]:[\\\\\\/]Users[\\\\\\/][^\\\\\\/]+[\\\\\\/]AppData[\\\\\\/]","i"],"out":[4,2553899064]}
+{"in":["^[Cc]:[\\\\\\/]Windows[\\\\\\/]","i"],"out":[13,3729901998]}
+{"in":["^[\\[{]",""],"out":[9,3407816462]}
+{"in":["^[\\\\/]{2}[^\\\\/]",""],"out":[5,354872102]}
+{"in":["^[\\d\\s.+\\-*/%^(),a-z×÷]+$",""],"out":[2843,986238961]}
+{"in":["^[\\p{L}'-]+$","u"],"out":[173,143800207]}
+{"in":["^[\\p{L}\\p{N} ._+-]{1,40}$","u"],"out":[3555,105717345]}
+{"in":["^[\\p{L}\\p{N}](?:[\\p{L}\\p{N} ._+()'-]*[\\p{L}\\p{N}+)])?$","u"],"out":[3732,2157710617]}
+{"in":["^[\\s,]+|[\\s,]+$","g"],"out":[24,2359145856]}
+{"in":["^[\\w.-]+\\/[\\w.-]+$",""],"out":[152,2199819237]}
+{"in":["^[\\w:.-]{1,60}$",""],"out":[508,143472369]}
+{"in":["^[^\\s/:]+\\.[^\\s/:]+([/?#:]|$)",""],"out":[363,1617225816]}
+{"in":["^[^\\u0000-\\u001f]{0,4096}$",""],"out":[5576,108068097]}
+{"in":["^[a-z0-9 _,.|*:'\"-]+$","i"],"out":[4201,2633979781]}
+{"in":["^[a-z0-9.-]+\\.[a-z0-9-]+:\\d+([/?#]|$)","i"],"out":[1,2388003543]}
+{"in":["^[a-z0-9][a-z0-9-]{2,60}$",""],"out":[149,4281680875]}
+{"in":["^[a-zA-Z]:[\\\\/]",""],"out":[52,4181374072]}
+{"in":["^[a-z]+",""],"out":[3507,2839140086]}
+{"in":["^[a-z]:[\\\\/]?$","i"],"out":[2,4127344879]}
+{"in":["^[a-z]:[\\\\/]users(?:[\\\\/][^\\\\/]+)?[\\\\/]?$","i"],"out":[2,2791071077]}
+{"in":["^[a-z]:\\/program files \\(x86\\)(?:\\/|$)",""],"out":[0,2166136261]}
+{"in":["^[a-z]:\\/program files(?:\\/|$)",""],"out":[2,3968107582]}
+{"in":["^[a-z]:\\/programdata(?:\\/|$)",""],"out":[1,2912957957]}
+{"in":["^[a-z]:\\/system32(?:\\/|$)",""],"out":[1,1881762927]}
+{"in":["^[a-z]:\\/users\\/[^/]+\\/appdata(?:\\/|$)",""],"out":[0,2166136261]}
+{"in":["^[a-z]:\\/windows(?:\\/|$)",""],"out":[2,2281409841]}
+{"in":["^[a-z][a-z ]{1,30}$",""],"out":[1791,3863976557]}
+{"in":["^[a-z][a-z0-9+.-]*:","i"],"out":[224,2828820459]}
+{"in":["^[a-z][a-z0-9]*","i"],"out":[5093,1842407742]}
+{"in":["^[a-z][a-z_]{2,20}$",""],"out":[127,985004947]}
+{"in":["^[aeiou]",""],"out":[611,2971202869]}
+{"in":["^[aeiou]","i"],"out":[1099,572995340]}
+{"in":["^[ck]",""],"out":[324,345696277]}
+{"in":["^\\.+",""],"out":[262,1848434260]}
+{"in":["^\\.github\\/",""],"out":[2,773131202]}
+{"in":["^\\/(?:etc|sys|proc|boot)(?:\\/|$)",""],"out":[5,1790171028]}
+{"in":["^\\/",""],"out":[105,3520696716]}
+{"in":["^\\/a2a\\/agents\\/([A-Za-z0-9_.-]+)$",""],"out":[0,2166136261]}
+{"in":["^\\/a2a\\/agents\\/([A-Za-z0-9_.-]+)\\/\\.well-known\\/agent-card\\.json$",""],"out":[0,2166136261]}
+{"in":["^\\[.*\\]$",""],"out":[6,621614569]}
+{"in":["^\\[Config\\] ",""],"out":[1,1908743231]}
+{"in":["^\\[VectorMemory\\] (?:DEBUG|INFO|WARNING)\\b|^(?:DEBUG|INFO|WARNING):\\s",""],"out":[1,81508647]}
+{"in":["^\\[|\\]$","g"],"out":[11,35595491]}
+{"in":["^\\\\\\\\",""],"out":[6,3463058968]}
+{"in":["^\\\\\\\\[^\\\\/]+",""],"out":[5,3029622004]}
+{"in":["^\\\\b\\(\\?:|\\)\\\\b$","g"],"out":[0,2166136261]}
+{"in":["^\\d+$",""],"out":[3,923777533]}
+{"in":["^\\d+\\.\\s*",""],"out":[20,853803427]}
+{"in":["^\\d",""],"out":[37,84777261]}
+{"in":["^\\d{1,19}$",""],"out":[1,2566950169]}
+{"in":["^\\d{1,3}$",""],"out":[1,2566950169]}
+{"in":["^\\d{4}-\\d\\d-\\d\\d$",""],"out":[0,2166136261]}
+{"in":["^\\n+",""],"out":[1,4091674891]}
+{"in":["^\\p{L}$","u"],"out":[5,3875962357]}
+{"in":["^\\p{M}$","u"],"out":[1,1009246587]}
+{"in":["^\\p{Script=Arabic}$","u"],"out":[1,4238396111]}
+{"in":["^\\p{Script=Bengali}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Devanagari}$","u"],"out":[1,601114849]}
+{"in":["^\\p{Script=Gujarati}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Gurmukhi}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Kannada}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Malayalam}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Mongolian}$","u"],"out":[1,2066992769]}
+{"in":["^\\p{Script=Oriya}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Sinhala}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Syriac}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Tamil}$","u"],"out":[0,2166136261]}
+{"in":["^\\p{Script=Telugu}$","u"],"out":[0,2166136261]}
+{"in":["^\\s*(?:#{1,6}|>|[-*+•]|\\d{1,3}[.)])\\s+",""],"out":[7,786103620]}
+{"in":["^\\s*(?:#{1,6}|>|[-*+•]|\\d{1,3}[.)]?)$",""],"out":[2,1338904551]}
+{"in":["^\\s*(?:#{1,6}|>|[-*+•]|\\d{1,3}[.)]?)?$",""],"out":[7,843891381]}
+{"in":["^\\s*(?:(?:first|then|next|finally|also|and)\\b\\s*,?\\s*)?(?:please\\s+)?(?:keep|store|save|add|record|put)\\b[^.?!]*\\b(?:in|to|into)\\s+(?:long-term\\s+)?memory\\b","i"],"out":[4,284377609]}
+{"in":["^\\s*(?:(?:first|then|next|finally|also|and)\\b\\s*,?\\s*)?(?:please\\s+)?(?:remember\\b(?!\\s+to\\b)|(?:don'?t|do not) forget\\b(?!\\s+to\\b)|note\\b|memori[sz]e\\b|make a note\\b|make sure to remember\\b|log that\\b|write down\\b|learn that\\b|persist\\b|keep track of\\b|(?:record|store|save|add)\\s+(?:that\\b|(?:the\\s+)?(?:user|owner)'?s?\\b|(?:my|our|this|these|it|facts?)\\b|(?:the|a|an)\\s+[^:.?!]*:\\s*\\S))","i"],"out":[87,2840943045]}
+{"in":["^\\s*(?:(?:first|then|next|finally|also|and)\\b\\s*,?\\s*)?(?:please\\s+)?(?:remember|note|recall)\\s+(?:what|which|whether|how|if|when|where|who|why)\\b","i"],"out":[9,1735834677]}
+{"in":["^\\s*(?:(?:first|then|next|finally|also|and)\\b\\s*,?\\s*)?(?:please\\s+)?(?:update|set|change)\\s+(?:the\\s+)?(?:(?:user|owner)'?s?\\s+|my\\s+)?(?:profile|preferences?|(?:long-term\\s+)?memory)\\b","i"],"out":[1,2522322546]}
+{"in":["^\\s*(?:\\[[\\w-]+\\]\\s*)*(?:Queued|Speaking):","i"],"out":[1,1033843871]}
+{"in":["^\\s*(?:npm|pnpm|yarn|ELIFECYCLE)\\b|^\\s*>\\s|^\\s+at\\s","i"],"out":[34,2818052071]}
+{"in":["^\\s*(?:please\\s+)?(?:remember|note|keep in mind|save|don't forget)\\s+(?:that\\s+)?(.+?)[.!]?\\s*$","i"],"out":[73,4012850421]}
+{"in":["^\\s*(?:please\\s+)?(?:research(?:\\s+(?:on|about|into))?|do\\s+(?:some\\s+)?research\\s+(?:on|about|into))\\s+","i"],"out":[27,80114753]}
+{"in":["^\\s*(?:sir\\s+)?(?:done|all set|task completed|completed)\\b",""],"out":[8,2799805279]}
+{"in":["^\\s*(Error|No news results)","i"],"out":[7,751482603]}
+{"in":["^\\s*(Error|No results)","i"],"out":[7,2158439038]}
+{"in":["^\\s*(\\d+),(\\d+),(\\d*)(?:,(.*?))?\\s*$",""],"out":[0,2166136261]}
+{"in":["^\\s*(\\d+),(\\w+)\\s*$",""],"out":[0,2166136261]}
+{"in":["^\\s*(del|erase|rd|rmdir|format|shutdown)\\b","i"],"out":[36,2749443722]}
+{"in":["^\\s*(please\\s+)?(verify|validate|double[- ]check|fact[- ]check)\\b","i"],"out":[6,502666485]}
+{"in":["^\\s*Error",""],"out":[5,824611366]}
+{"in":["^\\s*Error","i"],"out":[6,1994589137]}
+{"in":["^\\s*Error:\\s*",""],"out":[3,3475762683]}
+{"in":["^\\s*NOW,(\\d+)\\s*$",""],"out":[1,3326249878]}
+{"in":["^\\s*[-*+]\\s+","gm"],"out":[2,247938846]}
+{"in":["^\\s*[[{]",""],"out":[9,253178978]}
+{"in":["^\\s*\\d+\\.\\s*(\\[[^\\]]*\\]\\s*)?",""],"out":[20,3493166352]}
+{"in":["^```(?:json)?\\s*([\\s\\S]*?)\\s*```$","i"],"out":[1,1793958401]}
+{"in":["^```(?:json)?\\s*","i"],"out":[1,3933848751]}
+{"in":["^```(?:json)?\\s*|\\s*```\\s*$","g"],"out":[2,856250049]}
+{"in":["^about:blank$|youtube","i"],"out":[81,1679309668]}
+{"in":["^action cent(?:er|re)$","i"],"out":[3,2838085985]}
+{"in":["^anthropic\\/[a-z0-9.-]+$","i"],"out":[3,3113575683]}
+{"in":["^at (?:async )?(.*?) \\((.+):(\\d+):(\\d+)\\)$",""],"out":[0,2166136261]}
+{"in":["^at (?:async )?(.+):(\\d+):(\\d+)$",""],"out":[1,1618928643]}
+{"in":["^before: .* until (\\d{4}-\\d\\d-\\d\\d)$",""],"out":[1,573350957]}
+{"in":["^born in$",""],"out":[1,1956597851]}
+{"in":["^browser_",""],"out":[1,535301383]}
+{"in":["^browser_|^control_browser$|^get_browser_tabs$|^is_tab_open$",""],"out":[4,1891427719]}
+{"in":["^c:\\\\$","i"],"out":[1,1286443477]}
+{"in":["^calculator$","i"],"out":[2,3527253817]}
+{"in":["^camera$","i"],"out":[2,2149063233]}
+{"in":["^camera$|^windowscamera$","i"],"out":[3,2131833655]}
+{"in":["^cat\\b","i"],"out":[3,1386291352]}
+{"in":["^cat\\s+\\S+","i"],"out":[3,1519640577]}
+{"in":["^chrisneagu\\/FTC-Skystone: NOTICE This repository contains the public FTC SDK for the SKYSTONE season\\.$",""],"out":[1,1757578855]}
+{"in":["^claude","i"],"out":[7,1738628042]}
+{"in":["^close (?:jarvis|jar)$",""],"out":[3,3290928353]}
+{"in":["^close (?:the )?((?=[a-z0-9.]{2,64} )[a-z0-9]+(?:\\.[a-z0-9]+)*(?: (?=[a-z0-9.]{2,64} )[a-z0-9]+(?:\\.[a-z0-9]+)*){0,2}) tab$",""],"out":[33,636949907]}
+{"in":["^close(?:\\s+(.+))?$",""],"out":[85,806614495]}
+{"in":["^data\\/",""],"out":[13,2036579472]}
+{"in":["^df\\b","i"],"out":[1,216293375]}
+{"in":["^diff --git a\\/(.+?) b\\/",""],"out":[2,3922050904]}
+{"in":["^dir\\b","i"],"out":[4,2485041460]}
+{"in":["^du\\b","i"],"out":[1,3353626819]}
+{"in":["^echo\\b","i"],"out":[7,4082036117]}
+{"in":["^error$",""],"out":[1,1902454351]}
+{"in":["^eslint\\b","i"],"out":[1,1597244655]}
+{"in":["^every (?:day|weekday)$",""],"out":[2,1709680709]}
+{"in":["^every (\\d+) ?(minutes?|mins?|hours?|hrs?|days?)$",""],"out":[3,4086629486]}
+{"in":["^every (monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?: and \\w+day)*$",""],"out":[1,1282606407]}
+{"in":["^every (morning|evening|night|afternoon)(?: at (.+))?$",""],"out":[4,3532988569]}
+{"in":["^f[uoa]{1,2}l{1,3}$",""],"out":[0,2166136261]}
+{"in":["^favorite [a-z ]{2,30}$",""],"out":[0,2166136261]}
+{"in":["^gemini-[a-z0-9.-]+$","i"],"out":[5,3552560907]}
+{"in":["^git\\s+(commit|push|pull|checkout|merge|rebase|reset --soft|stash)\\b","i"],"out":[3,919588863]}
+{"in":["^git\\s+(status|diff|log)\\b","i"],"out":[17,1702336420]}
+{"in":["^git\\s+(status|diff|log|show|branch)\\b","i"],"out":[21,4164237977]}
+{"in":["^git\\s+(status|diff|log|show|branch|remote|fetch|stash list)\\b","i"],"out":[21,4164237977]}
+{"in":["^give me the time$",""],"out":[2,623346305]}
+{"in":["^goal (?:control|create)\\b","i"],"out":[1,2518963231]}
+{"in":["^goal \\S","i"],"out":[13,2131198030]}
+{"in":["^gpt-","i"],"out":[3,1318144346]}
+{"in":["^has |favou?rite| is$","g"],"out":[38,4042417234]}
+{"in":["^how much (work )?(remains|is left|is remaining)|^how much of the (research|task|work) is (left|done)",""],"out":[2,2581590797]}
+{"in":["^https:\\/\\/openrouter\\.ai(?:\\/|$)","i"],"out":[2,1530344889]}
+{"in":["^https?:$",""],"out":[1,595945015]}
+{"in":["^https?:\\/\\/(?:www\\.)?github\\.com\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+?)(?:\\.git)?(?:[/?#].*)?$",""],"out":[15,892353612]}
+{"in":["^https?:\\/\\/",""],"out":[134,2190004636]}
+{"in":["^https?:\\/\\/","i"],"out":[134,2190004636]}
+{"in":["^https?:\\/\\/github\\.com\\/",""],"out":[20,4033374023]}
+{"in":["^i (?:like|love|enjoy) and (?:dislike|hate|do not like)\\b|^i (?:dislike|hate) and (?:like|love|enjoy)\\b",""],"out":[0,2166136261]}
+{"in":["^i (?:now|actually) ",""],"out":[0,2166136261]}
+{"in":["^i (?:really |also |still |actually |now |truly |do )*(no longer enjoy|am not a fan of|am a big fan of|no longer like|no longer love|no longer want|cannot stand|do not enjoy|do not like|do not love|do not want|am not into|am tired of|am a fan of|am sick of|am fond of|dislike|am into|detest|loathe|prefer|enjoy|adore|fancy|hate|like|love) (.+)$",""],"out":[1,3196379984]}
+{"in":["^i (?:would|will|want|wanna|need|feel like|could)\\b",""],"out":[1,4167790159]}
+{"in":["^i ",""],"out":[7,2525060154]}
+{"in":["^i \\w+ and (?:do not )?\\w+ ",""],"out":[0,2166136261]}
+{"in":["^i'?d\\b",""],"out":[1,238772223]}
+{"in":["^i'?m\\b",""],"out":[1,4239891741]}
+{"in":["^id like\\b",""],"out":[1,1654116839]}
+{"in":["^ifconfig\\b","i"],"out":[1,2852279331]}
+{"in":["^in (\\d+) ?(minutes?|mins?|hours?|hrs?|days?)$",""],"out":[3,1246598059]}
+{"in":["^ipconfig\\b","i"],"out":[2,4018018701]}
+{"in":["^iss-",""],"out":[4,2495365524]}
+{"in":["^iss-[0-9a-f]{12}$",""],"out":[0,2166136261]}
+{"in":["^iss-[0-9a-f]{12}\\.md$",""],"out":[3,2713787265]}
+{"in":["^iss-[A-Za-z0-9-]{1,60}$",""],"out":[0,2166136261]}
+{"in":["^issues?\\s+(\\S+)$",""],"out":[1,2620739453]}
+{"in":["^jarvis-camera check\\b",""],"out":[2,1275839096]}
+{"in":["^javascript:","i"],"out":[4,3178319748]}
+{"in":["^jest\\b","i"],"out":[1,2496779663]}
+{"in":["^ls\\b","i"],"out":[2,4257061105]}
+{"in":["^memory$",""],"out":[2,3631601873]}
+{"in":["^mocha\\b","i"],"out":[1,1362447367]}
+{"in":["^model (status|list|set|reset|help)(?: (.*))?$","i"],"out":[18,1302172703]}
+{"in":["^model_usage-\\d+(-\\d+)?\\.jsonl$",""],"out":[2,272416082]}
+{"in":["^models?$","i"],"out":[1,648170863]}
+{"in":["^models\\/",""],"out":[6,2165433738]}
+{"in":["^n.*:(\\d+)$",""],"out":[1,1213170424]}
+{"in":["^netstat\\b","i"],"out":[1,3907524953]}
+{"in":["^no longer",""],"out":[1,4209406271]}
+{"in":["^no relevant facts","i"],"out":[2,3586264561]}
+{"in":["^not independent: ",""],"out":[1,3341570269]}
+{"in":["^npm:",""],"out":[1,2202913287]}
+{"in":["^npm\\s+(list|ls|outdated|audit|help|version)\\b","i"],"out":[1,755284855]}
+{"in":["^nslookup\\s+\\S+","i"],"out":[1,2140978889]}
+{"in":["^occurrences-\\d+\\.jsonl$",""],"out":[1,3048644095]}
+{"in":["^openai\\/[a-z0-9.-]+$","i"],"out":[2,2110802537]}
+{"in":["^ping\\b","i"],"out":[5,3732504165]}
+{"in":["^ping\\s+\\S+","i"],"out":[4,3261597122]}
+{"in":["^pip\\s+(install|uninstall)\\b","i"],"out":[1,311515872]}
+{"in":["^play (?!the video$|this$|it$|music$)(.+?) (?:song|songs|music|track|video)$",""],"out":[5,837297551]}
+{"in":["^play (?:a |the |some )?(?:song|songs|music|track|video)s? (?:of|by|from|called|named) (.+)$",""],"out":[1,3535911265]}
+{"in":["^play (?:the )?(?:song|track) (?!again$)(.+)$",""],"out":[2,1445175203]}
+{"in":["^please\\s+",""],"out":[12,3473747685]}
+{"in":["^pnpm\\s+(list|ls|outdated|audit|help)\\b","i"],"out":[1,175308677]}
+{"in":["^ps\\s*(aux)?\\b","i"],"out":[2,2768803412]}
+{"in":["^python[3]?\\s+","i"],"out":[11,3961644392]}
+{"in":["^ref:\\s*(.+)$",""],"out":[1,1835784609]}
+{"in":["^remember (?:this|my|that|the) preference (?:that |is )?(.+)$",""],"out":[0,2166136261]}
+{"in":["^research(?: and intelligence)?$",""],"out":[1,2686171849]}
+{"in":["^run-[\\w-]+\\.json$",""],"out":[1,500136021]}
+{"in":["^search (?:on )?youtube for (.+)$",""],"out":[6,132419140]}
+{"in":["^security\\/",""],"out":[6,2782807807]}
+{"in":["^self[\\s-]*heal(?:\\s+(.*))?$",""],"out":[14,3097643142]}
+{"in":["^settings$","i"],"out":[2,2338708889]}
+{"in":["^sig-",""],"out":[1,1062700219]}
+{"in":["^socket:\\[(\\d+)\\]$",""],"out":[1,1480133250]}
+{"in":["^stackoverflowcom$",""],"out":[1,1938877507]}
+{"in":["^status$","i"],"out":[2,2818555393]}
+{"in":["^stor",""],"out":[3,3132938340]}
+{"in":["^systeminfo\\b","i"],"out":[1,3514054243]}
+{"in":["^taskkill\\s+\\/im\\s+node","i"],"out":[1,2173947535]}
+{"in":["^taskkill\\s+\\/im\\s+tsc","i"],"out":[1,3515782691]}
+{"in":["^tasklist\\b","i"],"out":[2,2395174080]}
+{"in":["^tell me (the )?(current )?time( now)?$",""],"out":[2,2847268106]}
+{"in":["^tell me (the |todays )?date( today)?$",""],"out":[1,3801844158]}
+{"in":["^tell me what day it is$",""],"out":[2,1797816865]}
+{"in":["^tell me what time (it is|is it|is)( now)?$",""],"out":[3,1902614417]}
+{"in":["^tests[\\\\/][A-Za-z0-9_.-]+\\.ts$",""],"out":[9,222101787]}
+{"in":["^tests\\/",""],"out":[12,3401394853]}
+{"in":["^tool:",""],"out":[1,3059660799]}
+{"in":["^tools: ",""],"out":[1,1351014621]}
+{"in":["^top\\b","i"],"out":[1,2458445653]}
+{"in":["^tsc\\b","i"],"out":[2,2066886001]}
+{"in":["^tts-\\d+-\\d+\\.wav$",""],"out":[1,2338116853]}
+{"in":["^type\\b","i"],"out":[12,483971996]}
+{"in":["^type\\s+\\S+","i"],"out":[11,2643682174]}
+{"in":["^u\\d{1,9}$",""],"out":[0,2166136261]}
+{"in":["^verification_failed",""],"out":[1,3713115061]}
+{"in":["^web results:?$","i"],"out":[1,1469508343]}
+{"in":["^what (?:did you|have you) (?:fix|fixed|repair|repaired)(?: (?:last|recently|today))?$",""],"out":[1,318061571]}
+{"in":["^what (?:have you|did you) learn(?:ed|t)? from (?:your )?(?:previous |past |earlier |recent |the )?(?:failures|mistakes|errors)$",""],"out":[0,2166136261]}
+{"in":["^what (?:is|was) blocking (?:the )?(?:repair|healing)$",""],"out":[0,2166136261]}
+{"in":["^what (are|is) (your|the) (agents?|sub ?agents|workers) (doing|up to|working on)|^(agent|agents) status$|^status of (the |your )?agents$",""],"out":[2,54687567]}
+{"in":["^what (has|have|did) (each|the|your) (worker|workers|agent|agents|sub ?agents?) (discovered|found|find|discover)",""],"out":[2,3201366812]}
+{"in":["^what is taking (?:you )?so long$|^whats taking (?:you )?so long$",""],"out":[2,1892436565]}
+{"in":["^what time is (it|this)( now| right now)?$",""],"out":[4,499110536]}
+{"in":["^whoami\\b","i"],"out":[1,3085131555]}
+{"in":["^why (?:are you|you are|r u|u r|are u|you r|is jarvis|jarvis is) (?:not |no longer )(?:responding|answering|listening|replying|hearing me)(?: to (?:me|my voice|my commands?|what i say))?(?: anymore| now)?$",""],"out":[5,4171686421]}
+{"in":["^why (?:are|r) (?:you|u) (?:stuck|frozen|hanging|hung|so slow|taking so long|not responding|not answering|waiting)$",""],"out":[3,2502058263]}
+{"in":["^why (?:cant|cannot|can not|couldnt|could not|didnt|did not|wont) (?:you|u) (?:fix|repair|heal) (?:it|that|this|yourself)$",""],"out":[0,2166136261]}
+{"in":["^why (?:dont|don't|do not|didnt|didn't|did not|wont|won't) (?:you|u) (?:respond|answer|listen|reply|hear me)(?: to (?:me|my voice|my commands?|what i say))?(?: anymore| now)?$",""],"out":[2,2116922279]}
+{"in":["^why (?:is it|is this) taking so long$",""],"out":[1,839398271]}
+{"in":["^why (?:is|was) (?:the )?(?:repair|healing) (?:blocked|stuck|failing|not working)$",""],"out":[1,2507404695]}
+{"in":["^wmic\\s+process\\s+list","i"],"out":[1,351463865]}
+{"in":["^www\\.",""],"out":[4,590976712]}
+{"in":["^www\\.","i"],"out":[4,590976712]}
+{"in":["^www\\.[^\\s]+$",""],"out":[4,2008068839]}
+{"in":["^yes(?: yes)*$",""],"out":[2,192434491]}
+{"in":["^you ?tube$","i"],"out":[3,3773211993]}
+{"in":["^your",""],"out":[2,3013628330]}
+{"in":["^your[_-]","i"],"out":[0,2166136261]}
+{"in":["^youtube search (?:for )?(.+)$",""],"out":[1,1824562371]}
+{"in":["^~[\\\\/]?$",""],"out":[0,2166136261]}
+{"in":["^﻿",""],"out":[1,1178150269]}
+{"in":["_","g"],"out":[190,822503387]}
+{"in":["_here$","i"],"out":[1,214342805]}
+{"in":["`","g"],"out":[15,721408529]}
+{"in":["```(?:json)?\\s*([\\s\\S]*?)```",""],"out":[2,2634284253]}
+{"in":["```[\\s\\S]*?```","g"],"out":[2,3100839981]}
+{"in":["```[\\w-]*|\\*\\*|__|[*`~]","g"],"out":[41,531534379]}
+{"in":["```\\s*$",""],"out":[1,587197083]}
+{"in":["add-localGroupmember","i"],"out":[1,2820351935]}
+{"in":["allowlist|policy","i"],"out":[13,430672899]}
+{"in":["allowlist|policy|no open application|no process found|window matching .* not found|no active window","i"],"out":[19,164824982]}
+{"in":["api.?key|\\b401\\b|\\b403\\b|unauthori[sz]ed|invalid key|missing key",""],"out":[11,2694526020]}
+{"in":["api[ _-]?key","i"],"out":[8,1820609171]}
+{"in":["approval|review",""],"out":[32,978247605]}
+{"in":["attrib\\s+.*[-+][rhs]","i"],"out":[0,2166136261]}
+{"in":["attributeerror","i"],"out":[1,3405977247]}
+{"in":["blocked by safety","i"],"out":[1,798825949]}
+{"in":["brain_to_llm",""],"out":[1,151930395]}
+{"in":["browser|tab|web|page|youtube|obscura|chrome","i"],"out":[496,2743928055]}
+{"in":["but the check found that (.*)$",""],"out":[1,4020755291]}
+{"in":["cacls","i"],"out":[4,2119526627]}
+{"in":["calculator","i"],"out":[14,993514303]}
+{"in":["cancelled by user","i"],"out":[2,2189078227]}
+{"in":["cancelled by user|not approved|was denied|safety policy|^Execution Blocked:|^Access Denied: Path","i"],"out":[10,4205647500]}
+{"in":["cannot find module","i"],"out":[1,2650541855]}
+{"in":["cdp|devtools|chrome|puppeteer|playwright",""],"out":[111,1297197126]}
+{"in":["changed",""],"out":[18,2681713706]}
+{"in":["clear-disk",""],"out":[1,591157695]}
+{"in":["clientconnection","i"],"out":[1,1851760655]}
+{"in":["cmd\\s*\\/c","i"],"out":[4,4157439296]}
+{"in":["colour","g"],"out":[22,1902848906]}
+{"in":["command prompt|^cmd$","i"],"out":[8,2203349989]}
+{"in":["command prompt|cmd\\.exe","i"],"out":[11,2926476325]}
+{"in":["comsvcs.*minidump","i"],"out":[1,3897307335]}
+{"in":["connection closed","i"],"out":[1,262068303]}
+{"in":["connection reset","i"],"out":[2,1941177568]}
+{"in":["copy\\s+.*c:\\\\windows\\\\","i"],"out":[0,2166136261]}
+{"in":["could not be read|is not open, so nothing was closed|No running window found|safety policy|blocked|ABORTED|TIMEOUT|was stopped|User did not confirm|cancelled by user|denied|not approved|Permission Level \\d required|through app, window or process control|is a page open in|still running after Stop-Process|Could not terminate|could not confirm it ended|could not start it again|was not closed: |JARVIS's Chrome is (?:not|still) open|Chrome was not found|its debugging port|JARVIS_CHROME_AUTOSTART is off|JARVIS_CDP_PORT is set|^Which tab, sir\\?|^Which .{1,30} window, sir\\?|^Your everyday Chrome is the browser for this|^No tab is on screen|JARVIS's own Chrome is not running, so no tab was changed|does not know whether the tab .{1,30}; it was not tried again","i"],"out":[63,3200278980]}
+{"in":["curl\\b","i"],"out":[2,493709882]}
+{"in":["dd\\s+if=","i"],"out":[1,1714856679]}
+{"in":["del\\s+\\/s\\s+\\/f\\s+.*c:\\\\windows","i"],"out":[0,2166136261]}
+{"in":["depends on",""],"out":[2,2637851008]}
+{"in":["devtools|cdp|puppeteer|playwright",""],"out":[34,1531780985]}
+{"in":["did not answer within",""],"out":[1,907099769]}
+{"in":["did not start within",""],"out":[2,3504116785]}
+{"in":["disable-netfirewallrule",""],"out":[1,4029235247]}
+{"in":["disable-netfirewallrule","i"],"out":[1,4029235247]}
+{"in":["diskpart","i"],"out":[2,2116491297]}
+{"in":["document|file|notes|pdf","i"],"out":[144,2932470125]}
+{"in":["does not have any commits|bad default revision","i"],"out":[2,4101297153]}
+{"in":["does not offer the model","i"],"out":[1,3525867167]}
+{"in":["downloadstring","i"],"out":[1,3809407635]}
+{"in":["econnrefused","i"],"out":[2,1311491703]}
+{"in":["enable-netfirewallrule","i"],"out":[1,1124353563]}
+{"in":["enoent|not installed|is not recognized|cannot find the (?:file|path)",""],"out":[4,3439839821]}
+{"in":["enotfound|econnrefused|econnreset|fetch failed|network|dns",""],"out":[15,1779646053]}
+{"in":["epipe","i"],"out":[1,4173933809]}
+{"in":["error|exception|fatal","i"],"out":[50,2547872052]}
+{"in":["error|exception|fatal|cannot|failed|refused|denied|EADDRINUSE|ECONN|ENOENT|panic","i"],"out":[153,2408676662]}
+{"in":["every|daily|weekday|hourly|monday|tuesday|wednesday|thursday|friday|saturday|sunday","i"],"out":[91,1358214852]}
+{"in":["exited with code [^0]",""],"out":[2,3778867759]}
+{"in":["exited with code [^0]","i"],"out":[2,3778867759]}
+{"in":["expects type","i"],"out":[2,1774990769]}
+{"in":["extension",""],"out":[1,1373359021]}
+{"in":["failed:","i"],"out":[1,433513069]}
+{"in":["failure rate|not registered|missing required","i"],"out":[5,593322822]}
+{"in":["fail|error|crash|broken","i"],"out":[152,1873744000]}
+{"in":["favourite","g"],"out":[21,2561197365]}
+{"in":["fetch failed","i"],"out":[2,928470281]}
+{"in":["find|search|project|repositor","i"],"out":[201,1879326351]}
+{"in":["force","i"],"out":[9,855950296]}
+{"in":["format-volume",""],"out":[1,3843732991]}
+{"in":["format\\s+[a-z]:","i"],"out":[7,2611290568]}
+{"in":["git\\s+(commit|push|merge|rebase|reset|clean)","i"],"out":[3,919588863]}
+{"in":["gitdir:\\s*(.+)",""],"out":[1,1361971703]}
+{"in":["github\\.com\\/([\\w.-]+\\/[\\w.-]+)",""],"out":[20,3061302897]}
+{"in":["github\\.com|docs\\.|developer\\.",""],"out":[39,3599017445]}
+{"in":["git|branch|commit|change|diff","i"],"out":[139,321641096]}
+{"in":["https?:\\/\\/\\S+","g"],"out":[138,3019466930]}
+{"in":["https?:\\/\\/\\S+","gi"],"out":[138,3019466930]}
+{"in":["icacls","i"],"out":[4,3559990338]}
+{"in":["ies$",""],"out":[33,3378166092]}
+{"in":["iex\\s*[(\\[]","i"],"out":[2,730927522]}
+{"in":["importerror","i"],"out":[1,2917660025]}
+{"in":["in JARVIS's Chrome \\(port (\\d+), tab ([A-Za-z0-9]+)\\)\\.?\\s*$",""],"out":[0,2166136261]}
+{"in":["initialize-disk",""],"out":[1,4004731359]}
+{"in":["interrupt","i"],"out":[7,3774140656]}
+{"in":["interrupt|abort","i"],"out":[14,2848247989]}
+{"in":["invoke-expression","i"],"out":[2,2630121639]}
+{"in":["invoke-webrequest","i"],"out":[1,2923257527]}
+{"in":["is not anthropic, groq or gemini|is not one of|ANTHROPIC_API_KEY is empty",""],"out":[3,2436222015]}
+{"in":["is not available|not used: Obscura's|is not an Obscura tool JARVIS uses|has no action",""],"out":[4,2404701401]}
+{"in":["is not open",""],"out":[1,583647573]}
+{"in":["kill\\s+\\-","i"],"out":[1,1320717623]}
+{"in":["local or private network address|ended on a local network address",""],"out":[2,2154005377]}
+{"in":["looks like",""],"out":[1,1291213687]}
+{"in":["lost contact with its Chrome after .+?, so it does not know whether that happened; (.+?)\\. It was not tried again",""],"out":[1,1000659687]}
+{"in":["lsadump","i"],"out":[1,699994395]}
+{"in":["microphone|\\bmic\\b|line in|input|array|headset mic","i"],"out":[16,2783539545]}
+{"in":["mimikatz","i"],"out":[1,2540392255]}
+{"in":["missing required argument|expects type|must be one of|unknown tool|not registered","i"],"out":[8,4242913233]}
+{"in":["modulenotfounderror","i"],"out":[1,572597277]}
+{"in":["mostPopular",""],"out":[1,1709997055]}
+{"in":["move\\s+.*c:\\\\windows\\\\","i"],"out":[0,2166136261]}
+{"in":["must be one of","i"],"out":[1,50627367]}
+{"in":["n't\\b","g"],"out":[38,2216714407]}
+{"in":["name ['\"]([\\\\w_]+)['\"]","i"],"out":[0,2166136261]}
+{"in":["nameerror.*is not defined","i"],"out":[1,1131030367]}
+{"in":["navigation exceeded \\d+\\s*ms deadline","i"],"out":[1,3063548687]}
+{"in":["net\\s+localgroup\\s+administrators","i"],"out":[1,1666762461]}
+{"in":["net\\s+user\\s+.+\\s+\\/add","i"],"out":[3,2391184911]}
+{"in":["netsh(\\.exe)? advfirewall set",""],"out":[2,2236602498]}
+{"in":["netsh\\s+advfirewall\\s+set\\s+allprofiles\\s+state\\s+off","i"],"out":[2,2649398721]}
+{"in":["netsh\\s+portproxy","i"],"out":[1,966253721]}
+{"in":["network address",""],"out":[1,4156585687]}
+{"in":["network","i"],"out":[9,2528633525]}
+{"in":["new-itemproperty.*hklm","i"],"out":[1,1394907789]}
+{"in":["new-netfirewallrule","i"],"out":[1,2701944499]}
+{"in":["no choices|empty content|max_tokens budget|Unexpected token|JSON","i"],"out":[79,4083272424]}
+{"in":["no module named ['\"]([\\\\w_]+)['\"]","i"],"out":[0,2166136261]}
+{"in":["no module named","i"],"out":[1,441204847]}
+{"in":["no open application","i"],"out":[3,1961487430]}
+{"in":["not a clear space name|not a usable name|already exists|overlaps|limit of|new spaces today",""],"out":[8,3093121847]}
+{"in":["not approved|APPROVAL_DENIED|did not approve|cancelled by user","i"],"out":[8,2296852956]}
+{"in":["not found","i"],"out":[9,114426215]}
+{"in":["not registered","i"],"out":[2,308092409]}
+{"in":["npm\\s+(install|uninstall|update|publish|run\\s+build)","i"],"out":[2,3925541953]}
+{"in":["of the picture$",""],"out":[1,3234437243]}
+{"in":["on the (?:left|right)",""],"out":[10,2129020339]}
+{"in":["parse","i"],"out":[4,2048821396]}
+{"in":["permanent|long|ongoing","i"],"out":[39,3792933249]}
+{"in":["permission|denied|not approved|did not approve|cancel|refused|blocked|rate.?limit|not found|no such|does not exist|invalid|validation|required|unknown tool|not allowed|policy|needs full control|interrupted|superseded|aborted",""],"out":[106,3321391984]}
+{"in":["pip\\s+(install|uninstall)","i"],"out":[1,311515872]}
+{"in":["pixels; at most [\\d,]+ fit in one message",""],"out":[0,2166136261]}
+{"in":["pnpm\\s+(install|remove|update|publish|run\\s+build)","i"],"out":[1,3264090088]}
+{"in":["powershell.*-enc\\b","i"],"out":[4,1922025944]}
+{"in":["powershell.*-encodedcommand","i"],"out":[2,625538076]}
+{"in":["powershell","i"],"out":[22,270842501]}
+{"in":["preference\\b\\s*(?:that\\s+|is\\s+)?[:,-]?\\s*(.+)$","i"],"out":[5,2996123066]}
+{"in":["procdump\\s+.*lsass","i"],"out":[1,1306325235]}
+{"in":["project|build|server|script|code","i"],"out":[176,1511221566]}
+{"in":["protected file","i"],"out":[2,3008261270]}
+{"in":["rate-limited|circuit broken|\\b429\\b","i"],"out":[10,1787399279]}
+{"in":["rate.?limit","i"],"out":[8,2368956061]}
+{"in":["rd\\s+\\/s","i"],"out":[5,957795787]}
+{"in":["rd\\s+\\/s\\s+\\/q\\s+c:\\\\windows","i"],"out":[0,2166136261]}
+{"in":["read|text|content|says|article","i"],"out":[173,812378040]}
+{"in":["refused|blocked by safety|RISK_REFUSED|PERMISSION_DENIED","i"],"out":[15,3062497797]}
+{"in":["refused|failed|budget|timed out|stopped early","i"],"out":[90,134135511]}
+{"in":["reg\\s+delete\\s+hklm\\\\software\\\\microsoft\\\\windows\\s+nt","i"],"out":[0,2166136261]}
+{"in":["reg\\s+delete\\s+hklm\\\\system","i"],"out":[1,4290985445]}
+{"in":["region (\\w{2})",""],"out":[0,2166136261]}
+{"in":["remove-item","i"],"out":[14,2537638349]}
+{"in":["remove-item\\s+.*-recurse.*c:\\\\windows","i"],"out":[1,1052259661]}
+{"in":["restart-computer",""],"out":[2,810352681]}
+{"in":["restart-computer","i"],"out":[3,3911965969]}
+{"in":["restart-service","i"],"out":[1,1250629861]}
+{"in":["restart","i"],"out":[16,1588436102]}
+{"in":["retry in (?:(\\d+)h)?(?:(\\d+)m(?!s))?(?:([\\d.]+)s)?","i"],"out":[4,903005674]}
+{"in":["rmdir","i"],"out":[2,2619366050]}
+{"in":["rules were used","i"],"out":[1,1405663241]}
+{"in":["s$",""],"out":[920,3725757031]}
+{"in":["sc\\s+(start|stop|config|delete)","i"],"out":[3,1952139682]}
+{"in":["sc\\s+config\\s+windefend\\s+start=\\s*disabled","i"],"out":[2,2051156821]}
+{"in":["schtasks\\s+\\/create","i"],"out":[2,3800874136]}
+{"in":["sekurlsa","i"],"out":[1,4139708239]}
+{"in":["set-acl","i"],"out":[1,3329729457]}
+{"in":["set-itemproperty.*hklm","i"],"out":[2,444663116]}
+{"in":["set-mppreference\\s+.*-disablerealtimemonitoring\\s+\\$true","i"],"out":[1,680304321]}
+{"in":["shutdown",""],"out":[12,2470631936]}
+{"in":["shutdown","i"],"out":[13,4276373910]}
+{"in":["speaker|headphone|headset|output|hdmi|display audio|digital audio|s\\/pdif|earphone","i"],"out":[20,3122878494]}
+{"in":["start-service","i"],"out":[1,3477785583]}
+{"in":["start\\s+cmd","i"],"out":[1,136737327]}
+{"in":["stop-computer",""],"out":[3,2640669120]}
+{"in":["stop-computer","i"],"out":[4,1686311622]}
+{"in":["stop-process","i"],"out":[4,2608433098]}
+{"in":["stop-service","i"],"out":[2,2277136787]}
+{"in":["stopped waiting for it after (\\d+ seconds?)",""],"out":[1,509822753]}
+{"in":["stream_options|include_usage","i"],"out":[2,2153825433]}
+{"in":["syntaxerror","i"],"out":[1,772241273]}
+{"in":["system|cpu|memory|ram|disk|pc|computer","i"],"out":[244,1069633359]}
+{"in":["system|cpu|memory|ram|disk|slow","i"],"out":[238,3694927416]}
+{"in":["tab|browser|chrome|page|site","i"],"out":[383,2300793618]}
+{"in":["takeown","i"],"out":[2,1717134659]}
+{"in":["taskkill","i"],"out":[5,3543081807]}
+{"in":["test|build|check|script|lint","i"],"out":[319,3682268475]}
+{"in":["the check found that (.*?)\\.?$",""],"out":[1,4133228595]}
+{"in":["threw an error","i"],"out":[1,1067140979]}
+{"in":["time.?out|_ms\\b|Ms\\b|deadline|wait","i"],"out":[64,114210805]}
+{"in":["timed? ?out|etimedout|did not answer",""],"out":[21,2627227009]}
+{"in":["took longer than|Execution was terminated","i"],"out":[3,1985100863]}
+{"in":["traceback \\(most recent call last\\)","i"],"out":[0,2166136261]}
+{"in":["traceback \\(most recent call last\\)|error:|exception:|critical:|failed to|oserror|valueerror|attributeerror|importerror|runtimeerror","i"],"out":[19,1312504009]}
+{"in":["unknown \\w+ action",""],"out":[0,2166136261]}
+{"in":["visual studio code|^code$","i"],"out":[5,185862182]}
+{"in":["wakeword|wake_to_stt",""],"out":[4,3251265837]}
+{"in":["webclient.*download","i"],"out":[1,1742266183]}
+{"in":["websocket","i"],"out":[4,1742723979]}
+{"in":["wget\\b","i"],"out":[1,1645358119]}
+{"in":["window (0x[0-9a-f]+)","i"],"out":[4,3754822666]}
+{"in":["window|app|open|running|program","i"],"out":[511,2154639548]}
+{"in":["xcopy\\s+.*c:\\\\windows\\\\","i"],"out":[0,2166136261]}
+{"in":["youtube","i"],"out":[79,3569499300]}
+{"in":["youtube\\.com|youtu\\.be",""],"out":[15,629825589]}
+{"in":["~\\d",""],"out":[3,4117034497]}
+{"in":["’","g"],"out":[2,2777757334]}

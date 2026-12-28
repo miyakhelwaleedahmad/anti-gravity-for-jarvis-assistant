@@ -8,6 +8,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 
 | File | Answers | What it holds | Compared on |
 |---|---|---|---|
+| `patterns.jsonl` | 1,438 | every word rule (regular expression) of JARVIS, and what it finds in every text the tests know, as a sum | every system |
+| `settings.jsonl` | 86 | how the lines of an `.env` file, numbers and switches are read | every system |
 | `words.jsonl` | 3,962 | every sentence the tests know: cleaned, fixed command, tools offered, 25 other rules about words | every system |
 | `commands.jsonl` | 520 | commands: class, hidden meaning, allowed, asked, refused | Windows |
 | `addresses.jsonl` | 365 | web addresses and names of apps, by who asks | Windows |
@@ -34,7 +36,10 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
 
-`phrases.json` and `inputs.json` are the inputs, collected from the tests that existed on 2026-12-28.
+`phrases.json` and `inputs.json` are the inputs, collected from the tests that existed on 2026-12-28; `texts.json` has the
+texts for the word rules that no sentence looks like.
+
+The Rust brain is held against these files by its own tests: `interface/base/tests/`.
 
 ## How to read them
 

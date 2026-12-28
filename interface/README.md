@@ -140,7 +140,13 @@ cargo test
 cargo build --release
 ```
 
-The programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
+The Rust brain is built in its own way, because it saves its work when a part of
+it breaks: `cargo build --profile brain -p jarvis-brain`, then it is
+`interface/dist/brain/jarvis-brain.exe`. It does nothing yet
+(`docs/implementation/JARVIS_RUST_BRAIN.md`). `jarvis-brain check` shows what it
+finds on this PC, `jarvis-brain try` starts and stops it.
+
+The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.
 `cargo run --release --example orb_picture -- <folder>` writes the small orb's

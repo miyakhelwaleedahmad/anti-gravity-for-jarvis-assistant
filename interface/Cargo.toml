@@ -1,7 +1,7 @@
 [workspace]
-members = ["camera", "link", "mind"]
-# So that plain "cargo test", "clippy" and "build" take all four.
-default-members = [".", "camera", "link", "mind"]
+members = ["base", "brain", "camera", "link", "mind"]
+# So that plain "cargo test", "clippy" and "build" take all of them.
+default-members = [".", "base", "brain", "camera", "link", "mind"]
 
 [workspace.package]
 edition = "2024"
@@ -12,6 +12,11 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 # Plain HTTP to 127.0.0.1 only, so no TLS and no extras.
 ureq = { version = "=3.6.0", default-features = false }
+# The Rust brain (docs/implementation/JARVIS_RUST_BRAIN.md), approved by the owner on 2026-12-28.
+tokio = { version = "=1.55.1", features = ["rt", "macros", "time", "sync"] }
+tokio-util = "=0.7.20"
+tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "=0.3.24", default-features = false, features = ["registry", "std"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -62,3 +67,12 @@ opt-level = 3
 lto = "thin"
 strip = true
 panic = "abort"
+
+# The word rules run millions of times in their test.
+[profile.dev.package.jarvis-base]
+opt-level = 2
+
+# The brain saves its work when a part of it breaks. The others just end.
+[profile.brain]
+inherits = "release"
+panic = "unwind"
