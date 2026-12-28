@@ -98,8 +98,11 @@ async function once<T extends object>(word: CameraWord, read: (answer: Record<st
   try {
     const answer = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as Record<string, unknown>;
     const got = read(answer);
-    if (got) return got;
+    if (got && !('problem' in got)) return got;
     if (answer['answer'] !== 'problem') return broke();
+    // The program's own words, for finding out why; what JARVIS says is chosen below.
+    console.log(`[Camera] ${word}: ${String(answer['kind'])}: ${String(answer['why']).slice(0, 200)}`);
+    if (got) return got;
     if (answer['kind'] === 'in_use' && (await cameraProgram.appOpen().catch(() => false))) return { problem: APP_HAS_IT, broken: false };
     const reason = REASONS[String(answer['kind'])];
     return reason ? { problem: reason, broken: false } : broke(answer['kind'] === 'slow' ? TOO_LONG : DID_NOT_WORK);
