@@ -69,7 +69,10 @@ impl fmt::Display for Pattern {
             (self.flags.unicode, 'u'),
         ];
         write!(f, "/{}/", self.rule)?;
-        flags.iter().filter(|(set, _)| *set).try_for_each(|(_, flag)| write!(f, "{flag}"))
+        flags
+            .iter()
+            .filter(|(set, _)| *set)
+            .try_for_each(|(_, flag)| write!(f, "{flag}"))
     }
 }
 
