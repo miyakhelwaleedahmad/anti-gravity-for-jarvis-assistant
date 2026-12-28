@@ -7,7 +7,8 @@ and the prompt: whoever works on this reads the whole file first.
 **State: phase 0 is done (report: `ai_workflows/runs/2026-12-28_rust-brain-phase-0/`).
 Phase 1 is built (`tests/recordings/`, `pnpm run measure`); its numbers from the owner's
 PC are open. Phases 2 and 3 are built: `interface/base`,
-`interface/brain` and `interface/guard`. A few camera checks
+`interface/brain` and `interface/guard`. Phase 4 is under way in `interface/core`
+(`ai_workflows/runs/2026-12-28_rust-brain-phase-4/`). A few camera checks
 on the owner's PC go on beside it. When everything is finished and confirmed, this file is
 deleted (section 14).**
 

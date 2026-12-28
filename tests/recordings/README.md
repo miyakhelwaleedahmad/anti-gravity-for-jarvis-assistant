@@ -11,6 +11,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `patterns.jsonl` | 1,438 | every word rule (regular expression) of JARVIS, and what it finds in every text the tests know, as a sum | every system |
 | `settings.jsonl` | 86 | how the lines of an `.env` file, numbers and switches are read | every system |
 | `words.jsonl` | 3,962 | every sentence the tests know: cleaned, fixed command, tools offered, 25 other rules about words | every system |
+| `moments.jsonl` | 374 | sentences whose meaning depends on the moment: an open offer, the last reply, the browser in use, the mood, the time zone | every system |
 | `commands.jsonl` | 520 | commands: class, hidden meaning, allowed, asked, refused | Windows |
 | `addresses.jsonl` | 365 | web addresses and names of apps, by who asks | Windows |
 | `labels.jsonl` | 213 | what the words on a button make of a click | every system |
@@ -39,7 +40,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 `phrases.json` and `inputs.json` are the inputs, collected from the tests that existed on 2026-12-28; `texts.json` has the
 texts for the word rules that no sentence looks like.
 
-The Rust brain is held against these files by its own tests: `interface/base/tests/`.
+The Rust brain is held against these files by its own tests: `interface/base/tests/`, `interface/guard/tests/` and `interface/core/tests/`.
 
 ## How to read them
 
@@ -92,6 +93,7 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - A fact from the web that says the opposite of the owner's own word is kept beside it, more than once.
 - "JARVIS is online" is written a few milliseconds before the port is open.
 - `streamDirectChat` in `core/orchestrator.ts` is never reached: a fixed command answers every greeting before it.
+- A goal for "2027-02-30" is planned for 2 March, without a word about it.
 
 ## Not in here yet
 

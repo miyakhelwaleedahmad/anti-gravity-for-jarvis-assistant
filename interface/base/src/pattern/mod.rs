@@ -288,3 +288,51 @@ macro_rules! pattern {
             ::std::sync::LazyLock::new(|| $crate::pattern::Pattern::fixed(&$rule, $flags));
     };
 }
+
+/// Several rules under one name: `rules!(NAME, [(r"^a$", ""), (r"^b$", "i")]);`
+#[macro_export]
+macro_rules! rules {
+    ($(#[$note:meta])* $view:vis $name:ident, [$(($rule:expr $(, $flags:expr)?)),* $(,)?]) => {
+        $(#[$note])*
+        $view static $name: ::std::sync::LazyLock<Vec<$crate::pattern::Pattern>> =
+            ::std::sync::LazyLock::new(|| vec![$($crate::pattern::Pattern::fixed(&$rule, concat!($($flags)?))),*]);
+    };
+}
+
+/// Whether one of the rules has a hit.
+pub fn any(rules: &[Pattern], text: &str) -> bool {
+    rules.iter().any(|rule| rule.hits(text))
+}
+
+/// `/rule/.test(text)` for a rule that is used in one place only.
+#[macro_export]
+macro_rules! hits {
+    ($rule:literal, $flags:literal, $text:expr) => {{
+        $crate::pattern!(RULE, $rule, $flags);
+        RULE.hits($text)
+    }};
+    ($rule:literal, $text:expr) => {
+        $crate::hits!($rule, "", $text)
+    };
+}
+
+/// `/rule/.exec(text)` for a rule that is used in one place only.
+#[macro_export]
+macro_rules! found {
+    ($rule:literal, $flags:literal, $text:expr) => {{
+        $crate::pattern!(RULE, $rule, $flags);
+        RULE.find($text)
+    }};
+    ($rule:literal, $text:expr) => {
+        $crate::found!($rule, "", $text)
+    };
+}
+
+/// `text.replace(/rule/flags, with)` for a rule that is used in one place only.
+#[macro_export]
+macro_rules! replaced {
+    ($text:expr, $rule:literal, $flags:literal, $with:expr) => {{
+        $crate::pattern!(RULE, $rule, $flags);
+        RULE.replace($text, $with)
+    }};
+}

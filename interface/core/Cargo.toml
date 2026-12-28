@@ -1,0 +1,17 @@
+[package]
+name = "jarvis-core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "How JARVIS thinks: what a sentence means, plans, steps, the honest answer"
+publish = false
+
+[dependencies]
+jarvis-base = { path = "../base" }
+jarvis-guard = { path = "../guard" }
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+
+[lints]
+workspace = true
