@@ -64,6 +64,25 @@ impl Did {
         self
     }
 
+    /// Something on a page that is already known.
+    pub fn seen(did: String, good: bool, evidence: &str, (url, title): (&str, &str)) -> Self {
+        Self {
+            page: Some((clean_url(url, 300), clean(title, 120))),
+            ..Self::new("", did, (good, evidence.into()))
+        }
+    }
+
+    /// The same page, after more was done there.
+    #[must_use]
+    pub fn now(self, did: String, good: bool, evidence: &str) -> Self {
+        Self {
+            did,
+            good,
+            evidence: evidence.into(),
+            ..self
+        }
+    }
+
     pub fn report(&self, action: &str) -> Report {
         let mut report = Report::good(action)
             .with("target", self.target.as_str())

@@ -38,6 +38,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `thinking.jsonl` | 244 | calculations and small analyses, the tasks of a day, the tools that remember, find and forget, comparing two texts | every system |
 | `looking.jsonl` | 125 | what the PC has and shows, project scripts, commands, why an application does not work | not on Windows (its commands ran in a Unix shell) |
 | `browsing.jsonl` | 101 | JARVIS in a real Chrome on fixed pages: reading, clicking, typing, choosing, tabs, files (`tests/brainBrowserTest.ts`) | where there is a Chrome |
+| `watching.jsonl` | 18 | YouTube in JARVIS's own Chrome, with a stand-in that has real videos of silence | where there is a Chrome |
+| `searching.jsonl` | 247 | a search on the owner's screen, Obscura (a stand-in), the everyday Chrome, the default browser | not on Windows (its stand-ins ran on a Unix system) |
 | `git.jsonl` | 27 | git in a small repository of its own | where there is git |
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
@@ -126,6 +128,8 @@ A recording says what the brain does, not what it should do. The Rust brain copi
   minutes, the most a tool may have, and ends it with all it started.
 - After Enter in a form that puts its fields into the address, the address with a typed password goes to the model
   (`control/browserAgent.ts`). The Rust brain writes `[hidden]` there.
+- "Pause the video" on a page without one says "paused", and that it was checked. A search for "python" on YouTube reads the older tab of
+  "python tutorial" (`control/youtubeControl.ts`). The Rust brain does neither.
 - Words of three letters are not searched in the notes: "tea" finds nothing.
 
 ## Not in here yet

@@ -36,7 +36,8 @@ const other = scripts.map(([name]) => name).filter((name) => {
 say(other.length || scripts.length < 19 ? `  ❌ page scripts that are not the same in Rust: ${other.join(', ')} (${scripts.length} seen)` : `  ✅ the ${scripts.length} page scripts are the same in Rust`);
 
 const { browsing } = await import('./record/browsing.js');
-const code = await compare('The browser tools in a real Chrome, as recorded', [browsing(work)], say);
+const { watching } = await import('./record/watching.js');
+const code = await compare('The browser tools in a real Chrome, as recorded', [browsing(work), watching()], say);
 process.chdir(path.dirname(FOLDER));
 try { fs.rmSync(work, { recursive: true, force: true }); } catch { /* Windows: still in use */ }
 process.exit(other.length || scripts.length < 19 ? 1 : code);

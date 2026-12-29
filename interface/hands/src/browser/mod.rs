@@ -5,11 +5,14 @@
 pub mod act;
 pub mod choice;
 pub mod chrome;
+pub mod everyday;
 pub mod line;
 pub mod page;
 pub mod refs;
+pub mod search;
 pub mod tabs;
 pub mod tools;
+pub mod youtube;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -32,6 +35,11 @@ pub struct Browser {
     /// Two closes at once could each see another tab, and Chrome would end with the last one.
     closing: tokio::sync::Mutex<()>,
     to_load: Duration,
+    /// How long YouTube has to show results, and a video to begin.
+    pub to_fill: Duration,
+    pub to_begin: Duration,
+    /// YouTube's address. Only the tests have another one.
+    youtube: String,
     pictures: PathBuf,
     downloads: PathBuf,
 }
@@ -45,6 +53,7 @@ impl Browser {
         } else {
             15_000.0
         };
+        let youtube = settings.text("JARVIS_YOUTUBE_URL").unwrap_or("https://www.youtube.com");
         let named = settings.text("JARVIS_DOWNLOAD_DIR").map(PathBuf::from);
         Self {
             chrome: Chrome::new(settings, home),
@@ -53,6 +62,9 @@ impl Browser {
             turns: Mutex::default(),
             closing: tokio::sync::Mutex::default(),
             to_load: Duration::from_millis(to_load as u64),
+            to_fill: Duration::from_secs(8),
+            to_begin: Duration::from_secs(10),
+            youtube: youtube.trim_end_matches('/').to_owned(),
             pictures: data.join("screenshots"),
             downloads: named
                 .filter(|dir| dir.is_absolute())
