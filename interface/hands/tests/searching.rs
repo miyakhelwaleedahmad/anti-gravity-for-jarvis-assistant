@@ -163,7 +163,9 @@ fn tidy(desk: &Desk, value: &Value) -> Value {
             let work = desk.work.to_str().unwrap();
             let text = text.replace(work, "<work>").replace(&work.replace('\\', "/"), "<work>");
             let text = Pattern::fixed(r"obscura-[\dTZ-]+\.png", "g").replace(&text, "obscura-<when>.png");
-            let text = Pattern::fixed(r"(<work>\S*)\\+(?=\w)", "g").replace(&text, "$1/");
+            // The folders of Windows as those of the recording, one sign after the other.
+            let folder = Pattern::fixed(r"(<work>(?:/[\w.<>-]+)*)\\+(?=\w)", "g");
+            let text = (0..5).fold(text, |text, _| folder.replace(&text, "$1/"));
             // Data in a line of a text: its fields in one order.
             let lines = text.split('\n').map(|line| {
                 let at = line.find('{').unwrap_or(line.len());
