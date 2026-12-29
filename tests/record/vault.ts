@@ -93,12 +93,12 @@ export const vault = (work: string): Recording => ({
   async cases() {
     const { SecondBrain } = await import('../../memory/secondBrain.js') as any;
     const { MemoryIntelligence, preferenceContext } = await import('../../memory/memoryIntelligence.js') as any;
-    const place = (s: string): string => (process.platform === 'win32' ? s.replace(new RegExp(work.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '<work>').replace(/<work>[\\/](\w+)/g, '<work>/$1') : s.split(work).join('<work>'));
+    const place = (s: string): string => (process.platform === 'win32' ? s.replace(new RegExp(work.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '<work>').replace(/<work>(?:[\\/][\w.-]+)+/g, (m) => m.replace(/\\/g, '/')) : s.split(work).join('<work>'));
     const named = (v: any): any => (typeof v === 'string' ? place(v) : Array.isArray(v) ? v.map(named) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, named(x)])) : v);
     const folder = path.join(work, 'vault');
     const data = path.join(work, 'brain');
     const texts = (dir: string): Record<string, string> => Object.assign({}, ...(fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []).map((e) => (e.isDirectory() ? texts(path.join(dir, e.name)) : { [path.join(dir, e.name)]: fs.readFileSync(path.join(dir, e.name), 'utf8') })));
-    const files = () => Object.fromEntries(Object.entries({ ...texts(folder), ...texts(data) }).map(([file, text]) => {
+    const files = () => Object.fromEntries(Object.entries({ ...texts(folder), ...texts(data) }).sort(([a], [b]) => (a.replace(/\\/g, '/') < b.replace(/\\/g, '/') ? -1 : 1)).map(([file, text]) => {
       const name = path.relative(work, file).split(path.sep).join('/');
       if (name.endsWith('.jsonl')) return [name, text.split('\n').filter(Boolean).map((l) => { const { at: _at, ...rest } = JSON.parse(l); return named(rest); })];
       return [name, name.endsWith('.json') ? named(JSON.parse(text)) : text];
