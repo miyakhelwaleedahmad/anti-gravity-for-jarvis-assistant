@@ -97,7 +97,9 @@ export const browsing = (work: string): Recording => ({
       for (const [place, name] of [[work, '<work>'], [base, '<site>'], [base.slice(7), '<site>']] as const) text = text.split(JSON.stringify(place).slice(1, -1)).join(name).split(slash(place)).join(name);
       text = text.replace(/<work>[\\/]+(\w+)[\\/]+/g, '<work>/$1/').replace(/\b[0-9A-F]{32}\b/g, '<tab>').replace(/"ref": "e\d+"/g, '"ref": "<ref>"').replace(/"windowId": \d+/g, '"windowId": 1').replace(/"browser": "[^"]*"/g, '"browser": "<browser>"')
         .replace(/browser-[\dTZ-]+\.png/g, 'browser-<when>.png').replace(/\d+ KB image/g, 'n KB image').replace(/\d+ pixels from the top \(it was \d+\)/g, 'n pixels from the top (it was n)').replace(/"durationMs": \d+/g, '"durationMs": 0').replace(/\(\d+ updates?\)/g, '(n updates)')
-        .replace(/"protocol": "[^"]*"/g, '"protocol": "1.3"').replace(/within [\d.]+ seconds \([^)]*\)/g, 'within n seconds');
+        .replace(/"protocol": "[^"]*"/g, '"protocol": "1.3"').replace(/within [\d.]+ seconds \([^)]*\)/g, 'within n seconds')
+        // A page that could not load: Chrome shows the title before it for a moment, then the address.
+        .replace(/"target": "127\.0\.0\.1(:1)?"/g, '"target": "Long"');
       try { return JSON.parse(text); } catch { return text; }
     };
     const run = (tool: string, args: Record<string, unknown> = {}) => answer(() => toolRegistryV2.get(tool).execute(args));
@@ -111,6 +113,8 @@ export const browsing = (work: string): Recording => ({
     try {
       for (const step of STEPS) {
         let out: unknown;
+        // Chrome's list names a new page by its address until it has read the title.
+        for (let i = 0; i < 10 && (await listPages(chrome.port)).some((p: any) => p.title.startsWith(base.slice(7))); i++) await new Promise((r) => setTimeout(r, 50));
         if ('tool' in step) {
           const args = put(step.args);
           if (args.ref && typeof args.ref === 'object') args.ref = seenRef(args.ref);

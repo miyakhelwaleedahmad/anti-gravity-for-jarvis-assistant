@@ -222,7 +222,13 @@ async fn a_page_is_read_as_before() {
         let got = serde_json::to_value(ports::page(port).await).unwrap();
         assert_eq!(got, was, "{input}");
         server.await.unwrap();
-        // Nobody is there any more.
+        // Nobody is there any more. A program that another test starts just now can hold the port for a moment.
+        for _ in 0..100 {
+            if !ports::is_open(port).await {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
         let gone = ports::look(&[port]).await.remove(0);
         assert!(!gone.open && gone.http.is_none());
     }

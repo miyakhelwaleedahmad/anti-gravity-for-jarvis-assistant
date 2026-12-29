@@ -206,6 +206,8 @@ fn plain(desk: &Desk, site: &str, said: &str) -> Value {
         ),
         (r#""durationMs": \d+"#, r#""durationMs": 0"#),
         (r"\(\d+ updates?\)", "(n updates)"),
+        // A page that could not load: Chrome shows the title before it for a moment, then the address.
+        (r#""target": "127\.0\.0\.1(:1)?""#, r#""target": "Long""#),
     ] {
         text = jarvis_base::pattern::Pattern::fixed(rule, "g").replace(&text, with);
     }
@@ -497,10 +499,8 @@ async fn a_page_that_sends_jarvis_home_is_left() {
         .await;
     assert!(said.contains("(the site sent it on to another address)"), "{said}");
     // A server that is not there.
-    let gone = format!("http://gone.example:{}/", {
-        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        door.local_addr().unwrap().port()
-    });
+    let door = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let gone = format!("http://gone.example:{}/", closes(door).await);
     let said = place
         .does("browser_navigate", &json!({"action": "go", "url": gone}))
         .await;
@@ -516,6 +516,16 @@ async fn a_page_that_sends_jarvis_home_is_left() {
     );
     let chrome = place.browser.chrome.running().await.unwrap().unwrap();
     assert!(place.browser.chrome.close(&chrome).await.unwrap());
+}
+
+/// The port of a server that ends. A program that another test starts just now can hold it for a moment.
+async fn closes(door: tokio::net::TcpListener) -> u16 {
+    let port = door.local_addr().unwrap().port();
+    drop(door);
+    while jarvis_hands::ports::is_open(port).await {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    port
 }
 
 /// Settings with this one changed, and a Chrome that is not there.
@@ -573,7 +583,7 @@ async fn why_there_is_no_chrome_is_told() {
     let busy = chrome_with(&desk, "JARVIS_CDP_PORT", &port);
     let said = busy.chrome.ensure().await.unwrap_err().to_string();
     assert_eq!(said, "Chrome did not answer within 2 s (it may be busy).");
-    drop(door);
+    closes(door).await;
     let said = busy.chrome.ensure().await.unwrap_err().to_string();
     assert!(
         said.starts_with(&format!("Nothing answers on Chrome's debugging port {port}.")),
