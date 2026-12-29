@@ -45,6 +45,7 @@ const { agents, goals } = await import('./record/work.js');
 const { pursued } = await import('./record/pursued.js');
 const { health } = await import('./record/health.js');
 const { now } = await import('./record/now.js');
+const { door } = await import('./record/door.js');
 const { doing, git, notesOfAgents } = await import('./record/doing.js');
 const { registry } = await import('./record/registry.js');
 const { requests } = await import('./record/requests.js');
@@ -55,7 +56,7 @@ const recordings: Recording[] = [
   asks.questions(), asks.answers(), asks.covered(), asks.secrets(), asks.remote(),
   models(work), tools(work), registry(work), plans(work), replies(work),
   // Before the requests: those put a script in the place of every tool.
-  doing(work), git(work), notesOfAgents(work), thinking(work), looking(work), searching(work), steering(work), eyes(work), rest(work), delegated(work), pursued(work), health(work), now(work),
+  doing(work), git(work), notesOfAgents(work), thinking(work), looking(work), searching(work), steering(work), eyes(work), rest(work), delegated(work), pursued(work), health(work), now(work), door(),
   requests(work),
   facts(), memory(work), notes(work), vault(work), agents(work), goals(),
 ];

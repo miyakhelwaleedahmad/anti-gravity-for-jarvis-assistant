@@ -1,0 +1,26 @@
+[package]
+name = "jarvis-door"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Where the window and the self-aware layer ask JARVIS, on this PC only"
+publish = false
+
+[dependencies]
+axum.workspace = true
+jarvis-base = { path = "../base" }
+jarvis-core = { path = "../core" }
+jarvis-health = { path = "../health" }
+jarvis-mind = { path = "../mind" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["net"] }
+tracing.workspace = true
+
+[dev-dependencies]
+jarvis-interface = { path = ".." }
+tokio = { workspace = true, features = ["io-util", "test-util"] }
+
+[lints]
+workspace = true
