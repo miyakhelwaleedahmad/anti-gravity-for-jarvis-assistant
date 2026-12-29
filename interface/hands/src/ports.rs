@@ -30,6 +30,7 @@ const OWN_MEMORY: u16 = 8000;
 
 const TO_OPEN: Duration = Duration::from_millis(300);
 const TO_ANSWER: Duration = Duration::from_secs(1);
+const TO_CONNECT: Duration = Duration::from_millis(700);
 const MOST_BODY: usize = 64 * 1024;
 const MOST_PORTS: usize = 30;
 
@@ -59,10 +60,11 @@ pub async fn is_open(port: u16) -> bool {
     )
 }
 
-struct Answered {
-    status: u16,
+/// What a server on this PC answered.
+pub struct Answered {
+    pub status: u16,
     head: String,
-    body: String,
+    pub body: String,
 }
 
 impl Answered {
@@ -126,31 +128,52 @@ fn answer(bytes: &[u8]) -> Option<(Answered, bool)> {
     Some((answered, is_all))
 }
 
-/// Asks this PC for a page. `None`: nobody answers, or not as a page is answered.
-async fn ask(port: u16, path: &str) -> Option<Answered> {
+/// Why nothing came back from this PC.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Quiet {
+    /// Nobody takes the question, or it is no answer of a web server.
+    Refused(String),
+    /// Somebody took it, and did not answer in time.
+    Late,
+}
+
+/// Asks a server on this PC, and nobody else.
+///
+/// # Errors
+/// Nothing came back.
+pub async fn ask(port: u16, method: &str, path: &str, limit: Duration, most: usize) -> Result<Answered, Quiet> {
+    let refused = |e: std::io::Error| Quiet::Refused(e.to_string());
     let work = async {
-        let mut line = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+        // A program on this PC that is there takes the line at once, however busy it is.
+        // For one that is not, Windows tries for two seconds.
+        let line = timeout(TO_CONNECT, TcpStream::connect(("127.0.0.1", port))).await;
+        let nobody = |_| Quiet::Refused("nobody took the line".into());
+        let mut line = line.map_err(nobody)?.map_err(refused)?;
         let question = format!(
-            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: JARVIS-devProbe\r\nAccept: */*\r\n\
-             Connection: close\r\n\r\n"
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: JARVIS-devProbe\r\nAccept: */*\r\n\
+             Content-Length: 0\r\nConnection: close\r\n\r\n"
         );
-        line.write_all(question.as_bytes()).await.ok()?;
+        line.write_all(question.as_bytes()).await.map_err(refused)?;
         let mut bytes = Vec::new();
-        let mut piece = [0; 4096];
+        let mut piece = vec![0; 16 * 1024];
         loop {
-            let n = line.read(&mut piece).await.unwrap_or(0);
+            // A line that is cut after the answer is only its end.
+            let n = match line.read(&mut piece).await {
+                Err(e) if bytes.is_empty() => return Err(refused(e)),
+                read => read.unwrap_or(0),
+            };
             bytes.extend_from_slice(&piece[..n]);
             if let Some((answered, is_all)) = answer(&bytes)
-                && (is_all || n == 0 || bytes.len() > MOST_BODY)
+                && (is_all || n == 0 || bytes.len() > most)
             {
-                return Some(answered);
+                return Ok(answered);
             }
-            if n == 0 || bytes.len() > 2 * MOST_BODY {
-                return None;
+            if n == 0 || bytes.len() > 2 * most {
+                return Err(Quiet::Refused("it did not answer as a web server does".into()));
             }
         }
     };
-    timeout(TO_ANSWER, work).await.ok()?
+    timeout(limit, work).await.unwrap_or(Err(Quiet::Late))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -165,7 +188,7 @@ pub struct Page {
 }
 
 pub async fn page(port: u16) -> Option<Page> {
-    let answered = ask(port, "/").await?;
+    let answered = ask(port, "GET", "/", TO_ANSWER, MOST_BODY).await.ok()?;
     let short = |name, most| answered.head(name).map(|value| first(&redact(value), most).to_owned());
     let title = found!(r"<title[^>]*>([\s\S]*?)<\/title>", "i", &answered.body);
     let title = title.map(|hit| redact(replaced!(hit.text(1), r"\s+", "g", " ").trim()));
@@ -180,7 +203,7 @@ pub async fn page(port: u16) -> Option<Page> {
 }
 
 async fn is_own_memory(port: u16) -> bool {
-    let Some(answered) = ask(port, "/liveness").await else {
+    let Ok(answered) = ask(port, "GET", "/liveness", TO_ANSWER, MOST_BODY).await else {
         return false;
     };
     let body: Value = serde_json::from_str(&answered.body).unwrap_or_default();

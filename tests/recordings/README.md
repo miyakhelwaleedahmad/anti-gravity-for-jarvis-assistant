@@ -37,6 +37,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `doing.jsonl` | 179 | tools at work: files, the web with a stand-in server, what the hands are told, settings | every system |
 | `thinking.jsonl` | 244 | calculations and small analyses, the tasks of a day, the tools that remember, find and forget, comparing two texts | every system |
 | `looking.jsonl` | 125 | what the PC has and shows, project scripts, commands, why an application does not work | not on Windows (its commands ran in a Unix shell) |
+| `browsing.jsonl` | 101 | JARVIS in a real Chrome on fixed pages: reading, clicking, typing, choosing, tabs, files (`tests/brainBrowserTest.ts`) | where there is a Chrome |
 | `git.jsonl` | 27 | git in a small repository of its own | where there is git |
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
@@ -123,6 +124,8 @@ A recording says what the brain does, not what it should do. The Rust brain copi
   commit". The Rust brain keeps it.
 - A project script gets 20 seconds, although its own setting says ten minutes, and it is not ended then. The Rust brain gives it five
   minutes, the most a tool may have, and ends it with all it started.
+- After Enter in a form that puts its fields into the address, the address with a typed password goes to the model
+  (`control/browserAgent.ts`). The Rust brain writes `[hidden]` there.
 - Words of three letters are not searched in the notes: "tea" finds nothing.
 
 ## Not in here yet
@@ -131,5 +134,5 @@ The timing of an approval (two channels, waiting, the clock) is checked by `appr
 `nestedApprovalTest`. Which branch `git_push` goes to is only recorded for a project without a branch.
 
 What only Windows itself can answer is not a recording: the window list, buttons in other programs, the clipboard, screenshots
-(`control/uiAutomation.ts`, `control/desktopControl.ts`, `control/helper.ts`), and Chrome's pages. Their tests with stand-ins stay
+(`control/uiAutomation.ts`, `control/desktopControl.ts`, `control/helper.ts`). Their tests with stand-ins stay
 (`windowsToolsTest`, `browserContractsB2Test` and others); the Rust parts are tried on the owner's PC.

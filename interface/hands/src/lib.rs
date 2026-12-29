@@ -2,6 +2,7 @@
 //! (`tools.json`); here is what it does. A tool gets its `Work` from the
 //! registry, which makes it only from the guard's permit.
 
+pub mod browser;
 pub mod command;
 pub mod data;
 pub mod dev;

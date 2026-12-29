@@ -18,6 +18,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 
+/** The network as it is, for a recording that needs a server on this PC. */
+export const realFetch = globalThis.fetch;
+
 export const FOLDER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'recordings');
 
 export interface Recording {
