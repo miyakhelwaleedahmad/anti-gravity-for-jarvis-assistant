@@ -114,10 +114,18 @@ export function pushTargetSync(repo: string): string {
 
 // ── Reading ──────────────────────────────────────────────────────────────────
 
+type Changes = { branch?: string; upstream?: string; ahead?: number; behind?: number; files: Array<{ path: string; state: string }> };
+
 async function status(repo: string): Promise<Record<string, unknown>> {
+  const report = await changes(repo, false);
+  return { ...report, files: report.files.slice(0, 100) };
+}
+
+/** `every`: with each file in a folder that is new, and not only the folder's name. */
+async function changes(repo: string, every: boolean): Promise<Changes> {
   // -z: paths unquoted, records separated by NUL; a rename is followed by its old path.
-  const records = (await gitOk(repo, ['status', '--porcelain=v2', '-z', '--branch', '--untracked-files=normal'])).split('\0');
-  const report: { branch?: string; upstream?: string; ahead?: number; behind?: number; files: Array<{ path: string; state: string }> } = { files: [] };
+  const records = (await gitOk(repo, ['status', '--porcelain=v2', '-z', '--branch', every ? '--untracked-files=all' : '--untracked-files=normal'])).split('\0');
+  const report: Changes = { files: [] };
   for (let i = 0; i < records.length; i++) {
     const record = records[i]!;
     const fields = record.split(' ');
@@ -131,7 +139,6 @@ async function status(repo: string): Promise<Record<string, unknown>> {
     else if (record.startsWith('u ')) report.files.push({ path: fields.slice(10).join(' '), state: 'conflict' });
     else if (record.startsWith('? ')) report.files.push({ path: record.slice(2), state: 'untracked' });
   }
-  report.files = report.files.slice(0, 100);
   return report;
 }
 
@@ -169,25 +176,35 @@ async function log(repo: string, countArg: unknown): Promise<Record<string, unkn
 
 // ── Changes ──────────────────────────────────────────────────────────────────
 
+/** Git's own name for a tree without files. */
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
 /** Files a commit would take, and whether any of them, or their changes, hold a key. */
 async function commitProblems(repo: string, paths: string[] | undefined): Promise<string | undefined> {
-  const files = (await status(repo)).files as Array<{ path: string; state: string }>;
+  const files = (await changes(repo, true)).files;
   const chosen = paths ? files.filter((f) => paths.some((p) => p === '.' || f.path === p || f.path.startsWith(`${p.replace(/\/$/, '')}/`))) : files;
   if (!chosen.length) return 'There is nothing to commit.';
   const secretNamed = chosen.filter((f) => isSecretFile(f.path));
   if (secretNamed.length) return `JARVIS does not commit key or credential files (${secretNamed.map((f) => f.path).slice(0, 3).join(', ')}); add them to .gitignore.`;
-  for (const f of chosen.slice(0, 200)) {
+  const holds = (file: string) => `JARVIS does not commit ${file}: it holds what looks like a key or password.`;
+  for (const f of chosen.filter((c) => c.state === 'untracked')) {
     let text = '';
-    if (f.state === 'untracked') {
-      try {
-        const full = path.join(repo, f.path);
-        if (fs.statSync(full).isFile() && fs.statSync(full).size <= 1024 * 1024) text = fs.readFileSync(full, 'utf8');
-      } catch { /* unreadable: skipped */ }
-    } else {
-      text = (await git(repo, ['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', f.path])).stdout;
-    }
-    if (text && hasSecret(text)) return `JARVIS does not commit ${f.path}: it holds what looks like a key or password.`;
+    try {
+      const full = path.join(repo, f.path);
+      const about = fs.statSync(full);
+      if (about.isFile() && about.size <= 1024 * 1024) text = fs.readFileSync(full, 'utf8');
+    } catch { /* unreadable: it cannot be committed either */ }
+    if (hasSecret(text)) return holds(f.path);
   }
+  const known = chosen.filter((c) => c.state !== 'untracked');
+  if (!known.length) return undefined;
+  // Before the first commit there is nothing to compare with but git's empty tree.
+  const base = (await git(repo, ['rev-parse', '--verify', '--quiet', 'HEAD'])).code === 0 ? 'HEAD' : EMPTY_TREE;
+  const change = (only: string[]) => git(repo, ['diff', '--no-ext-diff', '--no-textconv', base, '--', ...only]);
+  // All of them at once; one by one to say which it is, or when together they are too large.
+  const all = await change([]);
+  if (all.code === 0 && !hasSecret(all.stdout)) return undefined;
+  for (const f of known) if (hasSecret((await change([f.path])).stdout)) return holds(f.path);
   return undefined;
 }
 

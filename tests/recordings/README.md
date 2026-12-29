@@ -132,8 +132,6 @@ A recording says what the brain does, not what it should do. The Rust brain copi
   256 KB at a place where JARVIS writes is taken for a missing one and written over. A damaged line among the notes that wait for the
   vault holds back all of them. The Rust brain copies none of the three.
 - Three facts of the form "User LIVES_IN …" make a memory space with the name "User", because the word comes up three times.
-- `git commit` looks for keys in the first hundred changes only, and not into a folder that is new or into the first commit: a `.env` in
-  a new folder is committed. `explain_code` gives a private key (`id_rsa`) to the model. The Rust brain copies neither.
 - `run_command` cuts away the first space of an answer: `git status --short` then says "M file" for " M file", which means "ready to
   commit". The Rust brain keeps it.
 - A project script gets 20 seconds, although its own setting says ten minutes, and it is not ended then. The Rust brain gives it five

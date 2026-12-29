@@ -25,6 +25,7 @@ const { toolRegistryV2 } = await import('../core/toolRegistryV2.js');
 const { registerAllTools } = await import('../core/tools/index.js');
 const { fileController } = await import('../control/fileController.js');
 const { parseFile } = await import('../rag/parse.js');
+const { execute: explainCode } = await import('../skills/coding/skill.js');
 const { uploadPathProblem } = await import('../security/browserPolicy.js');
 
 let passed = 0;
@@ -70,6 +71,16 @@ const parsed = parseFile(tokenFile);
 ok('document indexing skips it', !parsed.ok && !(parsed.text ?? '').includes(VALUE), parsed.reason);
 
 ok('browser upload refuses it', /does not upload keys/.test(uploadPathProblem(tokenFile) ?? ''), uploadPathProblem(tokenFile));
+
+const keyFile = path.join(workspace, 'id_rsa');
+fs.writeFileSync(keyFile, `${VALUE}\n`);
+for (const secret of [keyFile, tokenFile]) {
+  const explained = await explainCode({ file_path: secret });
+  ok(`explain_code refuses ${path.basename(secret)}`, /does not read, index or send files that hold keys/.test(explained) && !explained.includes(VALUE), explained.slice(0, 90));
+}
+const code = path.join(workspace, 'tokenizer.py');
+fs.writeFileSync(code, 'print(1)\n');
+ok('explain_code still reads code', (await explainCode({ file_path: code })).includes('print(1)'));
 
 const env = path.join(workspace, '.env');
 fs.writeFileSync(env, `SOME_SETTING=${VALUE}\n`);
