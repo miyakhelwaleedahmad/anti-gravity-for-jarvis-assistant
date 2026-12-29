@@ -156,8 +156,6 @@ impl Programs {
             with.push(("JARVIS_BRIDGE_TOKEN".into(), token.to_owned()));
         }
         let minutes = settings.whole("JARVIS_SELFHEAL_RESTART_WINDOW_MIN", 30, 1, 1_440);
-        let how = Arc::new(Mutex::new(which.iter().map(|one| (one.name, How::Waits)).collect()));
-        let mut tasks = Vec::new();
         let is_there = |which: &Which| {
             let is = jarvis.join(which.file).is_file();
             if !is {
@@ -165,9 +163,11 @@ impl Programs {
             }
             is
         };
+        let which: Vec<Which> = which.into_iter().filter(is_there).collect();
+        let how = Arc::new(Mutex::new(which.iter().map(|one| (one.name, How::Waits)).collect()));
+        let mut tasks = Vec::new();
         let all = which
             .into_iter()
-            .filter(is_there)
             .map(|which| {
                 let (ask, asked) = mpsc::unbounded_channel();
                 let keeper = Keeper {

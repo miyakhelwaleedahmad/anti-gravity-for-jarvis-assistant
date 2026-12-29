@@ -345,7 +345,7 @@ impl Mouth {
     // ── What the speaking program reports ────────────────────────────────────
 
     /// It is there. What waited for it is said now.
-    pub(crate) fn came(&self) {
+    pub fn came(&self) {
         let waiting = {
             let mut state = self.lock();
             state.outcome = None;
@@ -358,7 +358,7 @@ impl Mouth {
         }
     }
 
-    pub(crate) fn left(&self) {
+    pub fn left(&self) {
         let mut state = self.lock();
         if !state.is_open {
             return;
@@ -374,7 +374,7 @@ impl Mouth {
         self.close();
     }
 
-    pub(crate) fn told(&self, kind: &str, what: &Value) {
+    pub fn told(&self, kind: &str, what: &Value) {
         match kind {
             "speaking_start" => {
                 let mut state = self.lock();
