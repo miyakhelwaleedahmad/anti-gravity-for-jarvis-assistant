@@ -521,6 +521,8 @@ async fn the_programs_are_kept_running() {
             .contains("is not started by JARVIS")
     );
 
+    // What it only says is no mistake, whatever the words are.
+    tokio::time::sleep(Duration::from_millis(700)).await;
     // The one that breaks says why, once for its words and once for its end.
     until(|| notes.broke.lock().unwrap().len() >= 2).await;
     {

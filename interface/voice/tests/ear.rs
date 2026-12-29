@@ -266,7 +266,16 @@ async fn it_never_stays_deaf() {
     assert_eq!(stt.next().await["type"], "listen_start");
     drop(stt);
     assert_eq!(room.order().await, "resume");
-    assert_eq!(room.faults().len(), 2);
+    assert!(
+        room.faults()[1].contains("went away while it listened"),
+        "{:?}",
+        room.faults()
+    );
+    // When it goes while nobody speaks to it, nothing was lost.
+    drop(room.comes(Role::Hearing).await);
+    until(|| !room.line.is_here(Role::Hearing)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(room.wake.all().is_empty() && room.faults().len() == 2);
 }
 
 /// Both listened, and one sentence was answered twice (the owner's PC, 2026-12-05).
