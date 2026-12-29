@@ -1966,6 +1966,7 @@ dependencies = [
  "jarvis-mind",
  "jarvis-models",
  "jarvis-pc",
+ "jarvis-repair",
  "jarvis-tools",
  "jarvis-voice",
  "jiff",

@@ -57,7 +57,9 @@ impl Propose {
         })
     }
 
-    fn begin(self: &Arc<Self>, wanted: &str) -> String {
+    /// Begins with this problem, or the one that is worth most (`wanted` empty).
+    /// What the owner is told at once.
+    pub fn begin(self: &Arc<Self>, wanted: &str) -> String {
         if !self.is_typed() {
             return no(
                 "A code repair needs your approval typed at the console, sir; a spoken approval is not accepted for it.",

@@ -39,7 +39,7 @@ const COMPARED = [
 ];
 const KNOWN = { status: 'KNOWN', file: 'core/replyText.ts', line: 5, frames: [], commit: 'abc' };
 const ISSUES: Array<Record<string, unknown> | null> = [
-  null, {}, { status: 'RESOLVED' }, { status: 'DUPLICATE' }, { status: 'BLOCKED' }, { status: 'VERIFYING' }, { category: 'provider' }, { category: 'permission' }, { sourceLocation: { status: 'UNKNOWN', reason: 'the text has no way', frames: [], commit: '' } }, { sourceLocation: { status: 'EXTERNAL', frames: [], commit: '' } }, { sourceLocation: { ...KNOWN, line: undefined } },
+  null, {}, { status: 'RESOLVED' }, { status: 'DUPLICATE' }, { status: 'BLOCKED' }, { status: 'VERIFYING' }, { category: 'external' }, { category: 'permission' }, { sourceLocation: { status: 'UNKNOWN', reason: 'the text has no way', frames: [], commit: '' } }, { sourceLocation: { status: 'EXTERNAL', frames: [], commit: '' } }, { sourceLocation: { ...KNOWN, line: undefined } },
   ...['security/x.ts', 'tests/aTest.ts', 'node_modules/a.js', 'jarvis.ts', 'data/x.ts', 'voice/stt.py', 'voice/helpers.py'].map((file) => ({ sourceLocation: { ...KNOWN, file } })),
 ];
 

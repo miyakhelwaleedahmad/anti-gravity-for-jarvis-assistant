@@ -119,7 +119,7 @@ impl Place {
         let data = self.root.join(name);
         let now: jarvis_health::Time = Arc::new(|| 1_798_459_200_000);
         let problems = Problems::open(data.join("repairs"), &self.jarvis, Arc::new(Nowhere), now);
-        let said = "thread 'main' panicked at sum/src/lib.rs:3:5:\nattempt to subtract with overflow";
+        let said = "the tool broke while it ran: panicked at sum/src/lib.rs:3:5: attempt to subtract with overflow";
         let failure = Failure {
             part: "tool:calculator".into(),
             message: said.into(),
@@ -439,4 +439,115 @@ async fn the_owner_works_on_meanwhile_and_jarvis_ends() {
     let report = mender.propose(&id, &stop).await;
     assert_eq!(report.status, End::Failed, "{}", tries(&report));
     assert!(place.branches() == 0 && !mender.beside.join(&report.repair_id).exists());
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_typed_yes_begins_it() {
+    use jarvis_guard::Guard;
+    use jarvis_guard::files::{Folders, ThisDisk};
+    use jarvis_guard::gate::{Decider, Front};
+    use jarvis_guard::question::{About, Question, Source};
+    use jarvis_health::improve::Improvements;
+    use jarvis_repair::hand::Propose;
+    use std::time::Duration;
+
+    struct Silent;
+    impl Front for Silent {
+        fn show(&self, _: &str) {}
+        fn say(&self, _: &str) {}
+    }
+    let root = std::env::temp_dir().join(format!("jarvis-propose-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let folders = Folders {
+        style: jarvis_base::paths::HERE,
+        jarvis: root.to_string_lossy().into_owned(),
+        temp: root.to_string_lossy().into_owned(),
+        home: root.to_string_lossy().into_owned(),
+    };
+    // Whatever the owner allows the voice.
+    let settings = Settings::of([("JARVIS_VOICE_APPROVAL_MAX_RISK", "3")]);
+    let guard = Arc::new(Guard::new(
+        folders,
+        Arc::new(ThisDisk),
+        Arc::new(Silent),
+        &root,
+        &settings,
+    ));
+    guard.gate.has_console(true);
+    let now: jarvis_health::Time = Arc::new(|| 1_798_459_200_000);
+    let problems = Problems::open(root.join("repairs"), &root, Arc::new(Nowhere), now);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let tells = told.clone();
+    let experts = Played::new(vec![json!({})], true);
+    let propose = Arc::new(Propose {
+        mender: Arc::new(Mender::new(&root, &root, &settings, problems.clone(), experts)),
+        guard: guard.clone(),
+        problems: problems.clone(),
+        improve: Arc::new(Improvements::open(&root, problems.clone(), |_| false)),
+        tell: Box::new(move |text| tells.lock().unwrap().push(text.to_owned())),
+        ends: Stop::new(),
+        work: Mutex::default(),
+    });
+    let begin = |wanted: &str| serde_json::from_str::<Value>(&propose.begin(wanted)).unwrap();
+    let typed = "needs your approval typed at the console";
+    let is_no = |told: &Value, why: &str| told["started"] == false && told["spoken"].as_str().unwrap().contains(why);
+    let ask = async |tool: &str, by_voice: bool, answer: &str| {
+        let question = Question::new(About {
+            tool: Some(tool),
+            target: "iss-1",
+            risk: 3,
+            source: if by_voice { Source::Voice } else { Source::Cli },
+            ..About::default()
+        });
+        let (gate, stop) = (guard.clone(), Stop::new());
+        let asked = tokio::spawn(async move { gate.gate.ask(question, &stop).await });
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        if by_voice {
+            // It said its question, and hears the answer.
+            guard.gate.speaks(true);
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            guard.gate.speaks(false);
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            assert!(guard.gate.heard(answer, false));
+        } else {
+            assert!(guard.gate.typed(answer));
+        }
+        asked.await.unwrap()
+    };
+    assert!(is_no(&begin(""), typed), "nobody was asked");
+    let spoken = ask("propose_code_repair", true, "approve").await;
+    assert!(
+        spoken.approved && spoken.by == Decider::Voice,
+        "the gate itself took it: {spoken:?}"
+    );
+    assert!(is_no(&begin(""), typed));
+    assert!(!ask("propose_code_repair", false, "no").await.approved);
+    assert!(is_no(&begin(""), typed), "a typed no");
+    assert!(ask("files", false, "yes").await.approved);
+    assert!(is_no(&begin(""), typed), "a yes to something else");
+
+    assert!(ask("propose_code_repair", false, "yes").await.approved);
+    assert!(is_no(&begin(""), "no open issue is a code defect at a known line"));
+    assert!(is_no(&begin("iss-9"), "there is no such issue"));
+    // With a mistake to repair. There is no git here, and the owner hears that.
+    let failure = Failure {
+        part: "tool:weather".into(),
+        message: "the tool broke while it ran: panicked at hands/src/weather.rs:3:5: no".into(),
+        ..Failure::default()
+    };
+    let id = problems.note(&failure).issue.issue_id;
+    let started = begin("");
+    assert!(
+        started["started"] == true && started["issueId"] == id.as_str(),
+        "{started}"
+    );
+    assert!(is_no(&begin(""), "already running"));
+    propose.finish().await;
+    let told = told.lock().unwrap().join("|");
+    assert!(
+        told.starts_with("I could not propose a working repair, sir: the copy for the repair"),
+        "{told}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }

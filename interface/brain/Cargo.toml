@@ -21,6 +21,7 @@ jarvis-memory = { path = "../memory" }
 jarvis-mind = { path = "../mind" }
 jarvis-models = { path = "../models" }
 jarvis-pc = { path = "../pc" }
+jarvis-repair = { path = "../repair" }
 jarvis-tools = { path = "../tools" }
 jarvis-voice = { path = "../voice" }
 jiff.workspace = true

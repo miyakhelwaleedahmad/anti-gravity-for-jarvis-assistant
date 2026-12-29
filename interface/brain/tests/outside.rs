@@ -484,9 +484,6 @@ async fn as_today_from_outside() {
         for side in [&mut now, &mut was] {
             side["wakeword"] = comes_to(&side["wakeword"]);
         }
-        // The tool that repairs JARVIS's own code is not there yet.
-        let said = was["said"].to_string().replace("I have 91 tools", "I have 90 tools");
-        was["said"] = serde_json::from_str(&said).unwrap();
         if now != was {
             bad.push(format!("## {}\n   was {was}\n   now {now}", one["in"]["about"]));
         }

@@ -44,7 +44,7 @@ use jarvis_health::ledger::{Did, Ledger, Part as Line};
 use jarvis_health::mirror::Notes as Mirror;
 use jarvis_health::now::World;
 use jarvis_health::own::Own;
-use jarvis_health::problems::Problems;
+use jarvis_health::problems::{Failure, Problems, Severity};
 use jarvis_memory::diary::Diary;
 use jarvis_memory::index::Service;
 use jarvis_memory::keeper::Keeper;
@@ -55,6 +55,8 @@ use jarvis_models::jev::Jev;
 use jarvis_models::router::Router;
 use jarvis_models::selection::Selection;
 use jarvis_models::wire::{Internet, Wire};
+use jarvis_repair::hand::Propose;
+use jarvis_repair::mend::{Mender, why_not};
 use jarvis_voice::ear::{self, Ear};
 use jarvis_voice::line::Line as Voices;
 use jarvis_voice::mouth::Mouth;
@@ -230,8 +232,9 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         me: Arc::new(of()),
     });
     let mind = data.join("mind");
-    // Repairs of JARVIS's own code are not there yet, so none is offered.
-    let improve = Arc::new(Improvements::open(&mind, problems.clone(), |_| false));
+    let improve = Arc::new(Improvements::open(&mind, problems.clone(), |issue| {
+        why_not(Some(issue)).is_none()
+    }));
     let first = Arc::new(FirstWords::open(&mind, now.clone(), zone));
 
     let models: Arc<dyn Models> = router.clone();
@@ -259,6 +262,19 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         crew: crew.clone(),
         home: Arc::new(of()),
     };
+    let owner = of();
+    let propose = Arc::new(Propose {
+        mender: Arc::new(Mender::new(jarvis, data, &settings, problems.clone(), router.clone())),
+        guard: guard.clone(),
+        problems: problems.clone(),
+        improve: improve.clone(),
+        tell: Box::new(move |text| {
+            print(text);
+            owner.0.aloud.say(text);
+        }),
+        ends: stop.clone(),
+        work: Mutex::default(),
+    });
     let more: Vec<(&'static str, Arc<dyn jarvis_tools::Tool>)> = vec![
         ("delegate_task", Arc::new(hand_over)),
         ("agent_status", Arc::new(AskAgents(crew.clone()))),
@@ -270,6 +286,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         ("speak_first", Arc::new(SpeakFirst(first.clone()))),
         ("improvements", Arc::new(Improve(improve.clone()))),
         ("self_repair", Arc::new(SelfRepair(checks.clone()))),
+        ("propose_code_repair", propose.clone()),
     ];
     let (say, stops) = (Arc::downgrade(&mouth), (Arc::downgrade(&crew), own_health.clone()));
     let hands = Hands::new(Around {
@@ -347,6 +364,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         book,
         runner,
         improve,
+        propose,
         first,
         world: World::new(
             now.clone(),
@@ -501,7 +519,9 @@ fn steps(
         })
     };
     let obscura = house.clone();
+    let repair = house.clone();
     let finish = house.clone();
+    let broke = house.clone();
     vec![
         of("the request", |rest| {
             rest.requests.interrupt("JARVIS is ending");
@@ -516,6 +536,12 @@ fn steps(
             }
             Ok(())
         }),
+        Step::new("the repair of the code", async move {
+            if let Some(rest) = repair.rest() {
+                rest.propose.finish().await;
+            }
+            Ok(())
+        }),
         wait("the voice programs", voices),
         wait("the door for the window", door.into_iter().collect()),
         Step::new("the tools", async move {
@@ -526,6 +552,15 @@ fn steps(
             Ok(())
         }),
         Step::new("the memory, the goals and the problems", async move {
+            // What ended JARVIS is one of its problems, and the first to repair.
+            if let Some(why) = jarvis_base::broken::last() {
+                broke.problems.note(&Failure {
+                    part: "jarvis".into(),
+                    message: why,
+                    severity: Some(Severity::High),
+                    ..Failure::default()
+                });
+            }
             last.stop("the end");
             for task in keeps {
                 let _ = task.await;

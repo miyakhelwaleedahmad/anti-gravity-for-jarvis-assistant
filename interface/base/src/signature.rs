@@ -37,7 +37,10 @@ impl Kind {
     /// `code`: a word for machines, when there is one (`APPROVAL_DENIED`).
     pub fn of(message: &str, code: &str) -> Self {
         let text = format!("{code} {message}");
-        if hits!(
+        // Rust's own word for a mistake in the code, whatever it speaks of.
+        if hits!(r"\bpanicked at \S.*\.rs:\d+:\d+", &text) {
+            Self::Code
+        } else if hits!(
             r"\b(permission|denied|not approved|did not approve|approval|refused by|risk_refused|not_allowed|full control|policy)\b",
             "i",
             &text
@@ -165,6 +168,12 @@ mod tests {
             ("No module named torch", "", "environment"),
             ("x is not a function", "", "code_defect"),
             ("it timed out", "", "runtime"),
+            (
+                "the tool broke while it ran: panicked at hands/src/web.rs:1:2: it timed out",
+                "",
+                "code_defect",
+            ),
+            ("they panicked at noon, access denied", "", "permission"),
             ("odd", "", "unknown"),
         ] {
             assert_eq!(Kind::of(message, code).name(), kind);

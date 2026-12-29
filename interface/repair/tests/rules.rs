@@ -99,7 +99,7 @@ fn as_today() {
         seen[kind] += 1;
         assert_eq!(found, out, "{input}");
     }
-    assert_eq!(seen, [74, 13, 28, 17, 7, 3, 6, 18]);
+    assert_eq!(seen, [73, 13, 28, 17, 7, 3, 6, 18]);
 }
 
 /// The list of the owner and this one are the same.

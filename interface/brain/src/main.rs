@@ -130,7 +130,9 @@ fn main() -> ExitCode {
             return ExitCode::from(NOT_STARTED);
         }
         (None, Engine::Rust) => {
-            tracing::warn!("The Rust brain works now. It is new: it cannot repair JARVIS's own code yet.");
+            tracing::warn!(
+                "The Rust brain works now. It is new, and the old one is still there (JARVIS_BRAIN_ENGINE=legacy)."
+            );
             life::For::Jarvis(&jarvis)
         }
     };

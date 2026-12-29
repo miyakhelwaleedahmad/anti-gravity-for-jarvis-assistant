@@ -153,7 +153,7 @@
 {"in":{"issue":{"status":"DUPLICATE"}},"out":"the issue is duplicate, not open"}
 {"in":{"issue":{"status":"BLOCKED"}},"out":null}
 {"in":{"issue":{"status":"VERIFYING"}},"out":null}
-{"in":{"issue":{"category":"provider"}},"out":"the issue is a provider failure, not a code defect; code repair is only for faults in JARVIS's own code"}
+{"in":{"issue":{"category":"external"}},"out":"the issue is a external failure, not a code defect; code repair is only for faults in JARVIS's own code"}
 {"in":{"issue":{"category":"permission"}},"out":"the issue is a permission failure, not a code defect; code repair is only for faults in JARVIS's own code"}
 {"in":{"issue":{"sourceLocation":{"status":"UNKNOWN","reason":"the text has no way","frames":[],"commit":""}}},"out":"the failing line is not known (UNKNOWN: the text has no way), and a repair is not guessed"}
 {"in":{"issue":{"sourceLocation":{"status":"EXTERNAL","frames":[],"commit":""}}},"out":"the failing line is not known (EXTERNAL: no stack trace), and a repair is not guessed"}

@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use jarvis_base::broken;
 use jarvis_base::ending::stop_all;
 use jarvis_base::only;
 use jarvis_base::settings::Settings;
@@ -48,8 +49,12 @@ pub fn live(data: &Path, settings: &Settings, what: For<'_>) -> u8 {
     }
     let stop = END.get_or_init(Stop::new).clone();
     std::panic::set_hook(Box::new(|broken| {
+        let Some(why) = broken::happened(broken) else {
+            // The call of a tool failed, and says so itself.
+            return;
+        };
         BROKEN.store(true, Ordering::SeqCst);
-        tracing::error!("Something broke: {broken}. JARVIS saves and ends.");
+        tracing::error!("Something broke: {why}. JARVIS saves and ends.");
         if let Some(end) = END.get() {
             end.stop("something broke");
         }

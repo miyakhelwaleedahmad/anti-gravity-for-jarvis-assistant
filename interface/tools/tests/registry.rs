@@ -571,16 +571,26 @@ async fn a_limit_holds_for_its_level_alone() {
 
 #[tokio::test(start_paused = true)]
 async fn a_tool_that_breaks_breaks_nothing_else() {
+    // As the program does it. The other tests still see their own mistakes.
+    let usual = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |broken| {
+        let _ = jarvis_base::broken::happened(broken);
+        usual(broken);
+    }));
     let scene = json!({
         "tools": [{"name": "look", "risk": 0}, {"name": "press", "risk": 1, "level": "medium"}],
         "does": {"look": [{"breaks": true}, "well"], "press": [{"breaks": true}, "well"]},
     });
     let pc = Pc::new("breaks", &scene, "ask");
     assert_eq!(outputs(&pc, "look", 1).await, ["well"]); // tried again: it only reads
-    assert_eq!(
-        outputs(&pc, "press", 2).await,
-        ["Error: the tool broke while it ran", "well"]
+    let told = outputs(&pc, "press", 2).await;
+    let where_it_broke = "Error: the tool broke while it ran: panicked at tools";
+    // Under Windows the compiler writes the path with its own sign.
+    assert!(
+        told[0].starts_with(where_it_broke) && told[0].contains("registry.rs:"),
+        "{told:?}"
     );
+    assert_eq!(told[1], "well");
 }
 
 /// The owner thinks for 3 s, and the tool has 2.

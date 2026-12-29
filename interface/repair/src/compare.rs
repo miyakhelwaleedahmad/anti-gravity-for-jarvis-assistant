@@ -192,86 +192,84 @@ async fn both(two: &Two<'_>, before: &str, after: &str, shells: &Shells, stop: &
     if !all.touched.is_empty() {
         return Ok(all);
     }
-    let folders = [
-        two.lay_out("before", before, stop).await?,
-        two.lay_out("after", after, stop).await?,
-    ];
-    if all.tests > 0 {
-        let names = fixed(two.jarvis)?;
-        typescript(two.jarvis, &folders, &names, shells, stop, &mut all).await?;
+    let names = if all.tests > 0 { fixed(two.jarvis)? } else { Vec::new() };
+    let mut seen = Vec::new();
+    // One after the other: two at once would slow each other down on a slow PC.
+    for (name, commit) in [("before", before), ("after", after)] {
+        // Laid out only now: cargo tells by the time of a file whether it has to
+        // be built again, so the second must be younger than what the first built.
+        let folder = two.lay_out(name, commit, stop).await?;
+        let mut found = BTreeMap::new();
+        if !names.is_empty() {
+            let own = typescript(two.jarvis, &folder, &names, shells, stop).await?;
+            if name == "before" && !own.values().any(|passed| *passed) {
+                return Err("no test passes on the version before, so nothing can be compared".into());
+            }
+            found.extend(own);
+        }
+        if has_rust {
+            let own = rust(&folder, shells, stop).await?;
+            if name == "before" {
+                if !own.values().any(|passed| *passed) {
+                    return Err("no Rust test passes on the version before, so nothing can be compared".into());
+                }
+                all.tests += own.len();
+            }
+            found.extend(own);
+        }
+        seen.push(found);
     }
-    if has_rust {
-        rust(&folders, shells, stop, &mut all).await?;
+    let [was, is] = &seen[..] else {
+        return Err("only one version ran".into());
+    };
+    // A new test of the new version is no fixed one.
+    let fixed = names.iter().chain(was.keys().filter(|name| !names.contains(name)));
+    for name in fixed {
+        let passed = |seen: &BTreeMap<String, bool>| seen.get(name) == Some(&true);
+        match (passed(was), passed(is)) {
+            (true, false) => all.worse.push(name.clone()),
+            (false, true) => all.better.push(name.clone()),
+            _ => {}
+        }
     }
     Ok(all)
 }
 
+/// Which of the fixed tests pass in this version.
 async fn typescript(
     jarvis: &Path,
-    folders: &[PathBuf; 2],
+    folder: &Path,
     names: &[String],
     shells: &Shells,
     stop: &Stop,
-    all: &mut Comparison,
-) -> Result<(), String> {
-    let mut seen = Vec::new();
-    // One after the other: two at once would slow each other down on a slow PC.
-    for folder in folders {
-        link_packages(jarvis, folder, stop).await?;
-        // An older version may not have a test yet.
-        let there = names
-            .iter()
-            .filter(|name| folder.join("tests").join(format!("{name}.ts")).is_file());
-        let there: Vec<&str> = there.map(String::as_str).collect();
-        let mut found = BTreeMap::new();
-        if !there.is_empty() {
-            let check = Check {
-                label: "fixed tests".into(),
-                line: format!("npx tsx tests/runAll.ts --ci --only={}", there.join(",")),
-                folder: "",
-            };
-            let ran = shells.run(folder, &[check], stop).await?;
-            found = outcomes(&ran[0].output);
-        }
-        if seen.is_empty() && !found.values().any(|(how, _)| how == "PASS") {
-            return Err("no test passes on the version before, so nothing can be compared".into());
-        }
-        seen.push(found);
+) -> Result<BTreeMap<String, bool>, String> {
+    link_packages(jarvis, folder, stop).await?;
+    // An older version may not have a test yet.
+    let there = names
+        .iter()
+        .filter(|name| folder.join("tests").join(format!("{name}.ts")).is_file());
+    let there: Vec<&str> = there.map(String::as_str).collect();
+    if there.is_empty() {
+        return Ok(BTreeMap::new());
     }
-    for name in names {
-        let passed = |at: usize| seen[at].get(name).is_some_and(|(how, _)| how == "PASS");
-        match (passed(0), passed(1)) {
-            (true, false) => all.worse.push(name.clone()),
-            (false, true) => all.better.push(name.clone()),
-            _ => {}
-        }
-    }
-    Ok(())
+    let check = Check {
+        label: "fixed tests".into(),
+        line: format!("npx tsx tests/runAll.ts --ci --only={}", there.join(",")),
+        folder: "",
+    };
+    let ran = shells.run(folder, &[check], stop).await?;
+    let all = outcomes(&ran[0].output).into_iter();
+    Ok(all.map(|(name, (how, _))| (name, how == "PASS")).collect())
 }
 
-async fn rust(folders: &[PathBuf; 2], shells: &Shells, stop: &Stop, all: &mut Comparison) -> Result<(), String> {
-    let mut seen = Vec::new();
-    for folder in folders {
-        // The window needs a screen for some of its tests, and is no part of the brain.
-        let check = Check {
-            label: "all Rust tests".into(),
-            line: "cargo test --locked --no-fail-fast --workspace --exclude jarvis-interface".into(),
-            folder: "interface",
-        };
-        let ran = shells.run(folder, &[check], stop).await?;
-        let found = of_cargo(&ran[0].output);
-        if seen.is_empty() && !found.values().any(|passed| *passed) {
-            return Err("no Rust test passes on the version before, so nothing can be compared".into());
-        }
-        seen.push(found);
-    }
-    all.tests += seen[0].len();
-    for (name, passed) in &seen[0] {
-        match (*passed, seen[1].get(name) == Some(&true)) {
-            (true, false) => all.worse.push(name.clone()),
-            (false, true) => all.better.push(name.clone()),
-            _ => {}
-        }
-    }
-    Ok(())
+/// Which of all the Rust tests pass in this version.
+async fn rust(folder: &Path, shells: &Shells, stop: &Stop) -> Result<BTreeMap<String, bool>, String> {
+    // The window needs a screen for some of its tests, and is no part of the brain.
+    let check = Check {
+        label: "all Rust tests".into(),
+        line: "cargo test --locked --no-fail-fast --workspace --exclude jarvis-interface".into(),
+        folder: "interface",
+    };
+    let ran = shells.run(folder, &[check], stop).await?;
+    Ok(of_cargo(&ran[0].output))
 }

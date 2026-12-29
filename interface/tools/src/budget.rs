@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use jarvis_base::broken;
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_core::plan::run::OUTCOME_UNKNOWN;
@@ -221,12 +222,13 @@ fn usual(level: Level) -> (Duration, usize) {
     }
 }
 
-/// A tool that breaks is a failure of this call, and of nothing else.
+/// A tool that breaks is a failure of this call, and of nothing else. Where it
+/// broke is told, so that it can be repaired.
 pub(crate) async fn apart(tool: Arc<dyn Tool>, work: Work) -> Result<String, String> {
-    match tokio::spawn(tool.run(work)).await {
+    match broken::apart(tool.run(work)).await {
         Ok(result) => result,
-        Err(broken) if broken.is_panic() => Err("the tool broke while it ran".into()),
-        Err(_) => Err("stopped".into()),
+        Err(why) if why == "stopped" => Err(why),
+        Err(why) => Err(format!("the tool broke while it ran: {why}")),
     }
 }
 
