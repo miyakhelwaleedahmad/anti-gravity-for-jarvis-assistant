@@ -70,7 +70,7 @@ impl Place {
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             std::fs::write(file, text).unwrap();
         };
-        write(".gitignore", "node_modules\ntarget\n");
+        write(".gitignore", "node_modules/\ntarget\n");
         write(".gitattributes", "* -text\n");
         write("node_modules/precious/index.js", "do not lose me");
         write(
@@ -280,6 +280,11 @@ async fn a_good_fix_waits_on_a_branch() {
     let three = commit("", NEW);
     let told = compare(&place.jarvis, &two, &three, &mender.shells, &stop).await.told();
     assert_eq!(told, format!("Do not merge it: it changes the fixed test set ({NEW})."));
+    let told = compare(&place.jarvis, &two, "HEAD", &mender.shells, &stop).await.told();
+    assert!(
+        told.contains("there is no commit HEAD"),
+        "only an exact version: {told}"
+    );
     let told = compare(&place.jarvis, &two, "0123456789", &mender.shells, &stop)
         .await
         .told();
