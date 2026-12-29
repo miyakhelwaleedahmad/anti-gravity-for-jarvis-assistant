@@ -14,7 +14,7 @@ use jarvis_guard::question::{AgentIds, Goal, Source};
 use jarvis_hands::files::FilesTool;
 use jarvis_hands::github::{GithubRepo, GithubSearch};
 use jarvis_hands::remember::{SaveRelation, SearchMemory};
-use jarvis_hands::texts::{ExplainCode, ReadFile, WriteFile};
+use jarvis_hands::texts::{ExplainCode, WriteFile};
 use jarvis_hands::weather::Weather;
 use jarvis_hands::web::{Trending, WebSearch};
 use jarvis_memory::store::New;
@@ -240,7 +240,7 @@ async fn a_link_leads_nowhere() {
         .collect();
     assert_eq!(kinds, ["link", "link"]);
 
-    let read: Arc<dyn Tool> = Arc::new(ReadFile);
+    let read: Arc<dyn Tool> = Arc::new(jarvis_hands::texts::ReadFile);
     let got = desk.run("read_file", &read, &json!({"filePath": "box/one.txt"})).await;
     assert!(!got.to_string().contains("a needle"), "{got}");
     let write: Arc<dyn Tool> = Arc::new(WriteFile);
