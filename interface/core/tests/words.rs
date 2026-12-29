@@ -159,3 +159,34 @@ fn every_sentence_is_understood_as_before() {
         wrong.iter().take(60).cloned().collect::<Vec<_>>().join("\n")
     );
 }
+
+/// The owner's PC, 2026-12-29: only "minimise the" was heard, and Chrome went down.
+#[test]
+fn a_command_without_its_thing_is_asked_about() {
+    let me = Then {
+        can_do: String::new(),
+        who: String::new(),
+        tools: String::new(),
+    };
+    let routed = |text: &str| route::route(&input::normal(text), false, &clock(), &me);
+    for (heard, said) in [
+        ("minimise The", "Minimise what, sir? I only heard \"minimise the\"."),
+        ("delete my", "Delete what, sir? I only heard \"delete my\"."),
+        ("Switch to the", "Switch to what, sir? I only heard \"switch to the\"."),
+    ] {
+        let found = routed(heard).unwrap();
+        assert_eq!((found.kind, found.reply.as_str()), ("simple_reply", said));
+        assert!(found.target.is_none(), "nothing is done");
+    }
+    for whole in ["minimise the notepad", "delete the file", "what is the", "play the"] {
+        assert!(routed(whole).is_none(), "{whole}");
+    }
+    for close in ["close notepad", "close the notepad", "let's close the Notepad"] {
+        let found = routed(close).unwrap();
+        assert_eq!(
+            (found.kind, found.target.as_deref()),
+            ("close_app", Some("notepad")),
+            "{close}"
+        );
+    }
+}

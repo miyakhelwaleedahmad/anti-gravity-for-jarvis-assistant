@@ -83,6 +83,14 @@ const CLOSE_CURRENT_TAB_PHRASES: &[&str] = &[
     "close tab", "close this tab", "close the tab", "close current tab", "close the current tab", "close my tab",
     "close active tab", "close the active tab",
 ];
+pattern!(
+    /// The owner's PC, 2026-12-29: "minimise the …" was heard without its end, and
+    /// a model took the window in front, which was Chrome. A command that stops
+    /// before its thing is asked about.
+    WITHOUT_ITS_THING, r"^(open|start|run|close|quit|exit|end|kill|stop|restart|minimi[sz]e|maximi[sz]e|restore|hide|show|move|resize|focus|delete|remove|rename|copy|switch to) (?:the|a|an|my|your)$");
+pattern!(
+    /// "close the notepad" and "let's close the notepad" were not known, and no model answered.
+    CLOSE_NOTEPAD, r"^(?:lets )?close (?:the |my )?notepad$");
 /// "What's running?": open apps and local servers.
 #[rustfmt::skip]
 const RUNNING_PHRASES: &[&str] = &[
@@ -495,8 +503,14 @@ fn opened_or_closed(lower: &str, t: &str) -> Option<Route> {
             "Closed JARVIS's Chrome, sir. Your own Chrome was not touched.",
         ));
     }
+    if let Some(hit) = WITHOUT_ITS_THING.find(t) {
+        let verb = hit.text(1);
+        let (begin, rest) = verb.split_at(1);
+        let ask = format!("{}{rest} what, sir? I only heard \"{t}\".", begin.to_uppercase());
+        return Some(Route::says("simple_reply", ask));
+    }
     match t {
-        "close notepad" => Some(Route::says("close_app", "Closing Notepad, sir.").at("notepad")),
+        _ if CLOSE_NOTEPAD.hits(t) => Some(Route::says("close_app", "Closing Notepad, sir.").at("notepad")),
         "close current window" => Some(Route::says("close_current_window", "Closing current window, sir.")),
         _ => None,
     }

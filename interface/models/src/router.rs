@@ -5,7 +5,7 @@
 //! and checking code) is answered by that model or by nobody. A key or a
 //! password in a question is replaced before anyone gets it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -388,6 +388,12 @@ impl Router {
         {
             tried.gave_up(provider);
         }
+        if let Err(fault) = &result
+            && name != self.first
+            && matches!(fault.status, Some(401..=403))
+        {
+            self.breaker(name, Breaker::refused_us);
+        }
         // The owner's own limit is no failure of the provider.
         match &result {
             Err(fault) if fault.rule == Some(Rule::TimeLimit) => drop(sent),
@@ -570,26 +576,34 @@ impl Router {
             .map(|(name, provider)| (name.as_str(), provider))
             .filter(|(name, provider)| match way.only {
                 Some(only) => *name == only,
-                None => *name == self.first || provider.is_ready(),
+                None => *name == self.first || (provider.is_ready() && !self.breaker(name, |b| b.is_no_use())),
             })
             .collect();
         let since = Instant::now();
         let mut last = None;
         let mut asked = 0;
-        for (place, &(name, provider)) in order.iter().enumerate() {
-            let is_last = place + 1 == order.len();
+        // Each once. One that was slow just now goes to the end, and is asked there
+        // when nobody else could answer.
+        let mut turn: VecDeque<(&str, &Asked, bool)> =
+            order.iter().map(|&(name, asked)| (name, asked, false)).collect();
+        while let Some((name, provider, was_left)) = turn.pop_front() {
+            let is_last = turn.is_empty();
             let mut own = request.clone();
             own.model = self.providers.model_for(name, request.model.as_deref());
             if !tried.may(provider, own.model.as_deref()) {
                 continue;
             }
             // It did not answer in time just now, and a backup follows: nobody waits again.
-            if !is_last && let Some(left) = self.breaker(name, |b| b.slow_for()) {
+            if !is_last
+                && !was_left
+                && let Some(left) = self.breaker(name, |b| b.slow_for())
+            {
                 tracing::info!("{name} did not answer recently; skipped for {} s more", left.as_secs());
                 last = Some(ModelFault::of(
                     Why::Timeout,
                     format!("{name} skipped: it timed out recently"),
                 ));
+                turn.push_back((name, provider, true));
                 continue;
             }
             if let Some(setting) = way.waits_as
@@ -611,7 +625,7 @@ impl Router {
                     let failed = way
                         .lost
                         .map(|lost| self.of_route(lost.route).0)
-                        .or((place > 0).then_some(order[0].0));
+                        .or((name != order[0].0).then_some(order[0].0));
                     if let Some(failed) = failed {
                         tracing::warn!("{failed} failed; answered by {name}");
                         self.status.backup_answered(failed, name);
