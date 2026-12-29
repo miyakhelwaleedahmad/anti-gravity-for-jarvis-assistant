@@ -99,3 +99,44 @@ Two mistakes of mine came up there and are gone: a server's output broke the wat
 - `get_system_state`, `get_pc_state` and `get_jarvis_service_status` tell of the browser and of JARVIS's own parts too. They come when
   those are there.
 - **Not tested:** the owner's PC. Wine does not say which program holds a port; GitHub's Windows does.
+
+## Piece 3a: JARVIS's own Chrome (`interface/hands/src/browser`)
+
+| Part | Does | Takes over from |
+|---|---|---|
+| `chrome` | finds, starts and closes JARVIS's own Chrome, and knows it from every other browser | `control/jarvisChrome`, `perception/chromeProfile` |
+| `line`, `page` | speaks to Chrome (the DevTools protocol), only on this PC, with fixed scripts | `perception/cdpClient`, `perception/cdpScripts` |
+| `tabs`, `refs` | what is open, which tab is meant, what a page says, names for its elements | `perception/browserState`, `tabResolver`, `browserRefs` |
+| `act` | go, click, type, choose, scroll, tabs, pictures, files; each looks before and after | `control/browserAgent` |
+| `choice` | which browser a request is for | `core/browserChoice` |
+| `tools` | `browser_state`, `browser_read_page`, `browser_page_structure`, `get_browser_tabs`, `is_tab_open`, `browser_navigate`, `browser_tab`, `browser_click`, `browser_type`, `browser_select`, `browser_scroll`, `browser_screenshot`, `browser_download`, `browser_upload`, `control_browser` | `core/tools/browserTools`, `browserActionTools`, skills |
+
+The scripts that run in a page are the same words as before. `tests/brainBrowserTest.ts` compares them, so that a change on one side
+is noticed.
+
+### Checked
+
+- `browsing.jsonl` is new: 100 steps in a real Chrome on fixed pages, made with today's tools. The Rust tools do the same steps and
+  answer the same, but for the differences below. They need 6 seconds, today's tools 17 (most of both is waiting for Chrome).
+- Tests for what the recording does not show: JARVIS uses only its own Chrome and says so; two requests at once start one Chrome; the
+  last tab; a sensitive tab and the whole Chrome only after a yes; a web page that sends JARVIS on to a router at home; no Chrome, a
+  Chrome that ends at once, one that does not answer; another browser on the port of JARVIS's Chrome; a line that leads away from
+  this PC.
+- The whole test program 54 times, six at a time on a busy PC: no failure.
+- Breaking the rules on purpose is under way while this is written; what it finds comes with piece 3b.
+
+One weakness came up there and is gone: Chrome answers before its first tab is on the screen, and JARVIS then asked "Which tab, sir?"
+instead of opening the page. On a slow PC that would have happened often.
+
+### Different on purpose
+
+- **What was typed into a password, code or card field is not told to a model when a form puts it into the address.** The old brain
+  gave `?pw=…` to the model after Enter in such a form.
+- The choice of the browser counts for reading too. The old brain read JARVIS's own Chrome when the owner's everyday Chrome was meant,
+  and could answer "no" to "is YouTube open?" from the wrong browser.
+- `control_browser` with "close" and no name does nothing. An empty name matched the tab on the screen.
+
+### Not in it yet
+
+- YouTube, a search on a site, pages in the everyday Chrome, Obscura and the setting for the default browser (piece 3b).
+- **Not tested:** the owner's PC and real web pages.

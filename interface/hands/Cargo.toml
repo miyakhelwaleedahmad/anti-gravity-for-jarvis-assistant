@@ -7,6 +7,8 @@ description = "What JARVIS can do: the tools behind the registry"
 publish = false
 
 [dependencies]
+# A picture of a page comes as text. The version already in Cargo.lock.
+base64 = "=0.23.1"
 jarvis-base = { path = "../base" }
 jarvis-core = { path = "../core" }
 jarvis-guard = { path = "../guard" }
@@ -19,6 +21,7 @@ jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process"] }
+tokio-tungstenite.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
