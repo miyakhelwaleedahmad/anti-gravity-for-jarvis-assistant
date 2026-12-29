@@ -239,3 +239,48 @@ async fn too_slow_and_stopped() {
     assert!(off.may_take().is_zero());
     assert_eq!(off.told(), "Gemini voice off");
 }
+
+/// A server that says the key again, and one that is asked and stopped many times.
+#[tokio::test(start_paused = true)]
+async fn the_key_stays_here_and_a_stop_is_no_fault() {
+    struct Echo;
+    impl Wire for Echo {
+        fn send(&self, _: Ask) -> Later<'_, Result<Answer, WireFault>> {
+            let told = r#"{"error": {"message": "the key k-1-long is wrong"}}"#;
+            Box::pin(async move {
+                Ok(Answer {
+                    status: 401,
+                    wait: None,
+                    try_again: None,
+                    head: Vec::new(),
+                    body: once(async move { Ok(told.as_bytes().to_vec()) }).boxed(),
+                })
+            })
+        }
+    }
+    let env = json!({"JARVIS_TTS_GEMINI": "on", "JARVIS_TTS_API_KEY": "k-1-long", "JARVIS_TTS_ZDR": "off"});
+    let settings = settings(&env);
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("voice-key-{}", std::process::id()));
+    let usage = Arc::new(Usage::new(&folder, &settings));
+    let voice = Online::new(&settings, Arc::new(Echo), usage);
+    assert!(voice.make("Hello.", &Stop::new()).await.is_none());
+    assert!(voice.told().contains("the key [key] is wrong"), "{}", voice.told());
+
+    let script = Arc::new(Script::default());
+    let voice = online(&script, &env);
+    *script.slow.lock().unwrap() = Duration::from_secs(60);
+    for _ in 0..12 {
+        let stop = Stop::new();
+        let (made, ()) = tokio::join!(voice.make("Hello.", &stop), async {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            stop.stop("the owner spoke");
+        });
+        assert!(made.is_none());
+    }
+    *script.slow.lock().unwrap() = Duration::ZERO;
+    script.answers.lock().unwrap().push_back(json!("wav"));
+    let made = voice.make("Hello.", &Stop::new()).await;
+    assert_eq!(made.expect("the first one still speaks").engine, "gemini-lite");
+    // The owner lets the server keep what it hears, so nothing is asked about that.
+    assert!(script.asked.lock().unwrap()[0]["body"]["provider"].is_null());
+}

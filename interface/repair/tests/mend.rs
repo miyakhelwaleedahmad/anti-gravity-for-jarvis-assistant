@@ -551,3 +551,130 @@ async fn only_a_typed_yes_begins_it() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The same for the TypeScript part, with JARVIS's own compiler and test runner
+/// when its packages are installed here.
+#[tokio::test]
+async fn a_fix_in_typescript() {
+    let packages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules");
+    if !packages.join("tsx").exists() {
+        eprintln!("not tried: the packages of JARVIS are not installed here");
+        return;
+    }
+    let Some(place) = Place::new("typescript") else { return };
+    let write = |file: &str, text: &str| {
+        let file = place.jarvis.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    let test = |good: &str| {
+        format!(
+            "import {{ add }} from '../src/add.js';\nconst good = {good};\n\
+             console.log(`=== Results: ${{good ? 1 : 0}} passed, ${{good ? 0 : 1}} failed ===`);\n\
+             process.exit(good ? 0 : 1);\n"
+        )
+    };
+    write("package.json", "{ \"name\": \"fixture\", \"type\": \"module\" }\n");
+    write(
+        "tsconfig.json",
+        r#"{"compilerOptions": {"strict": true, "module": "NodeNext", "moduleResolution": "NodeNext", "target": "ES2022", "noEmit": true, "types": ["node"]}, "include": ["src", "tests"]}"#,
+    );
+    write(
+        "src/add.ts",
+        "export function add(a: number, b: number): number {\n  return a - b;\n}\n",
+    );
+    write("tests/oldTest.ts", &test("add(2, 0) === 2"));
+    write("tests/fixed-set.json", r#"{"tests": ["oldTest"]}"#);
+    // What tests/runAll.ts of JARVIS prints.
+    write(
+        "tests/runAll.ts",
+        "import { spawnSync } from 'node:child_process';\n\
+         const names = process.argv.find((a) => a.startsWith('--only='))!.slice(7).split(',');\n\
+         let bad = 0;\n\
+         for (const n of names) {\n\
+           const ran = spawnSync(process.execPath, ['--import', 'tsx', `tests/${n}.ts`], { encoding: 'utf8' });\n\
+           if (ran.status) bad++;\n\
+           console.log(`  ${ran.status ? 'FAIL' : 'PASS'}    ${n.padEnd(20)} 5ms`, ran.stdout);\n\
+         }\n\
+         process.exit(bad ? 1 : 0);\n",
+    );
+    // The door leads to JARVIS's own packages.
+    std::fs::remove_dir_all(place.jarvis.join("node_modules")).unwrap();
+    let packages = packages.canonicalize().unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&packages, place.jarvis.join("node_modules")).unwrap();
+    #[cfg(windows)]
+    {
+        let to = place.jarvis.join("node_modules");
+        let from = packages.to_string_lossy();
+        let from = from.trim_start_matches(r"\\?\");
+        let mut link = Command::new("cmd");
+        link.args(["/d", "/c", "mklink", "/J"]).arg(&to).arg(from);
+        assert!(link.status().unwrap().success());
+    }
+    place.git(&["add", "-A"]);
+    place.git(&[
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-q",
+        "-m",
+        "typescript",
+    ]);
+    let before = place.git(&["rev-parse", "HEAD"]);
+
+    let good = |sign: &str| {
+        json!({
+            "files": [
+                {"path": "src/add.ts", "edits": [{"old": "a - b", "new": format!("a {sign} b")}]},
+                {"path": "tests/newTest.ts", "content": test("add(2, 3) === 5")},
+            ],
+            "testName": "newTest", "explanation": "the sign",
+        })
+    };
+    // First one that the compiler refuses, and then the good one.
+    let experts = Played::new(vec![good("+ c +"), good("+")], true);
+    let (mender, _) = place.mender("data", experts);
+    let said = format!(
+        "TypeError: the sum is wrong\n    at add ({}:2:3)",
+        place.jarvis.join("src").join("add.ts").display()
+    );
+    let failure = Failure {
+        part: "tool:calculator".into(),
+        message: said,
+        ..Failure::default()
+    };
+    let id = mender.problems.note(&failure).issue.issue_id;
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert_eq!(report.status, End::Proposed, "{}", tries(&report));
+    assert!(report.attempts[0].result.contains("type check"), "{}", tries(&report));
+    let labels: Vec<&str> = report.attempts[1]
+        .checks
+        .iter()
+        .map(|check| check.label.as_str())
+        .collect();
+    assert_eq!(labels, ["type check", "tests: newTest, oldTest"]);
+    let files = place.git(&["diff", "--name-only", &before, report.commit.as_ref().unwrap()]);
+    assert_eq!(
+        files, "src/add.ts\ntests/newTest.ts",
+        "without the door to the packages"
+    );
+    let told = compare(
+        &place.jarvis,
+        &before,
+        &report.commit.unwrap(),
+        &mender.shells,
+        &Stop::new(),
+    )
+    .await;
+    assert_eq!(
+        told.told(),
+        "Compared with the version before: none of the 1 fixed tests is worse."
+    );
+    assert!(
+        packages.join("tsx/package.json").is_file(),
+        "nothing behind the door is touched"
+    );
+}

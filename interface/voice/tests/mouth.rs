@@ -166,6 +166,12 @@ async fn small_things_that_were_wrong_once() {
     room.mouth.told("speaking_end", &all);
     assert!(!room.mouth.is_open());
 
+    // It was said to its end, so the same words are a new answer, however soon.
+    room.mouth.say("Now, sir.");
+    assert_eq!(tts.next().await["payload"]["id"], "tts-4");
+    room.mouth
+        .told("speaking_end", &json!({"ids": ["tts-4"], "outcome": "played"}));
+
     // The program speaks by itself: JARVIS is heard, and does not listen.
     room.mouth.told("speaking_start", &json!({}));
     assert!(room.mouth.is_open() && room.mouth.is_heard());
@@ -209,7 +215,7 @@ async fn small_things_that_were_wrong_once() {
     later(1_500).await;
     let last = room.mouth.last().unwrap();
     assert_eq!((last.text.as_str(), last.ago.as_millis()), ("The third.", 1_500));
-    assert_eq!(room.ledger.history(Part::BrainToTts).len(), 1);
+    assert_eq!(room.ledger.history(Part::BrainToTts).len(), 2);
     assert!(room.line.is_here(Role::Speaking));
 }
 

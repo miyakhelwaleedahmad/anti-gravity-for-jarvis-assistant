@@ -419,11 +419,15 @@ async fn the_programs_are_kept_running() {
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(folder.join("voice")).unwrap();
     // It tells what it knows and that it began, and waits.
-    let good = "import os, sys, time\n\
+    let good = "import os, subprocess, sys, time\n\
+        print('error: these are only words', flush=True)\n\
+        kid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n\
+        open('kids.txt', 'a').write(f'{kid.pid} ')\n\
         print(os.environ.get('JARVIS_BRIDGE_TOKEN'), os.environ.get('GROQ_API_KEY'), os.environ.get('JARVIS_TTS_RATE'), flush=True)\n\
         open('began.txt', 'a').write('x')\n\
         open('knows.txt', 'w').write(' '.join(sorted(os.environ)))\n\
         time.sleep(60)\n";
+    std::fs::write(folder.join("voice/end.py"), "open('ended.txt', 'a').write('x')\n").unwrap();
     let bad = "import sys\n\
         print('[TTS] Queued: Error: failed to open', file=sys.stderr)\n\
         raise ValueError('no microphone')\n";
@@ -438,8 +442,13 @@ async fn the_programs_are_kept_running() {
         which("TTS", "voice/tts.py", 0),
         which("STT", "voice/stt.py", 50),
         which("Vision", "voice/none.py", 0),
+        which("End", "voice/end.py", 0),
     ];
-    let settings = settings(&[("GROQ_API_KEY", "a-secret"), ("JARVIS_TTS_RATE", "+5%")]);
+    let settings = settings(&[
+        ("GROQ_API_KEY", "a-secret"),
+        ("JARVIS_TTS_API_KEY", "a-secret"),
+        ("JARVIS_TTS_RATE", "+5%"),
+    ]);
     let (notes, stop) = (Arc::new(Notes::default()), Stop::new());
     let reports: Arc<dyn Reports> = notes.clone();
     let (programs, tasks) = Programs::start(all, &folder, &settings, &reports, &stop);
@@ -459,11 +468,38 @@ async fn the_programs_are_kept_running() {
         knows.contains("JARVIS_BRIDGE_TOKEN") && knows.contains("JARVIS_TTS_RATE"),
         "{knows}"
     );
-    assert!(!knows.contains("GROQ_API_KEY"), "{knows}");
+    assert!(!knows.contains("API_KEY"), "{knows}");
+    assert!(
+        std::env::var_os("CARGO_PKG_NAME").is_some() && !knows.contains("CARGO_PKG_NAME"),
+        "nor what JARVIS itself was started with: {knows}"
+    );
+
+    // One that is ready ends, and that is no break. It runs again when it is asked to.
+    until(|| programs.how("End") == Some(How::Ended)).await;
+    programs.restart("End").await.unwrap();
+    until(|| {
+        std::fs::read_to_string(folder.join("ended.txt"))
+            .unwrap_or_default()
+            .len()
+            == 2
+    })
+    .await;
+    until(|| programs.how("End") == Some(How::Ended)).await;
 
     // A wish of the owner: the old one ends first.
     programs.restart("tts").await.unwrap();
     until(|| began() == 2).await;
+    // What the old one had started ended with it.
+    #[cfg(target_os = "linux")]
+    {
+        let kids = std::fs::read_to_string(folder.join("kids.txt")).unwrap();
+        let first = kids.split(' ').next().unwrap().to_owned();
+        let runs = || {
+            let about = std::fs::read_to_string(format!("/proc/{first}/stat")).unwrap_or_default();
+            !about.is_empty() && !about.contains(") Z ")
+        };
+        until(|| !runs()).await;
+    }
     assert!(
         programs
             .restart("Vision")
@@ -479,7 +515,9 @@ async fn the_programs_are_kept_running() {
         assert!(broke.iter().all(|(program, _)| program == "stt"));
         let words = &broke.iter().find(|(_, why)| why.contains("Traceback")).unwrap().1;
         assert!(
-            words.contains("ValueError: no microphone") && !words.contains("Queued"),
+            words.contains("ValueError: no microphone")
+                && words.contains("line 3, in <module>")
+                && !words.contains("Queued"),
             "{words}"
         );
         assert!(broke.iter().any(|(_, why)| why == "Process exited with code 1"));
@@ -495,6 +533,16 @@ async fn the_programs_are_kept_running() {
     }
     assert!(programs.restart("TTS").await.is_err());
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn which_programs_there_are() {
+    let names = |more: &[(&'static str, &str)]| -> Vec<&str> {
+        let all = jarvis_voice::programs::all(&settings(more));
+        all.iter().map(|one| one.name).collect()
+    };
+    assert_eq!(names(&[]), ["TTS", "STT", "WakeWord", "Vision"]);
+    assert_eq!(names(&[("JARVIS_VISION", "off")]), ["TTS", "STT", "WakeWord"]);
 }
 
 #[tokio::test(start_paused = true)]
