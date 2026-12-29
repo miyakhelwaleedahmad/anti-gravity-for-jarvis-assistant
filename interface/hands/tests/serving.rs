@@ -391,7 +391,9 @@ async fn a_script_that_takes_too_long_ends_with_its_children() {
 async fn what_a_script_leaves_running_goes_on() {
     let place = Place::new("leaving", "", 1_000);
     let leaves = "const { spawn } = require('child_process');
-        const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], { stdio: 'ignore' });
+        // On Windows Node ends its children with itself, when they are not on their own.
+        const detached = process.platform === 'win32';
+        const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], { stdio: 'ignore', detached });
         require('fs').writeFileSync('child.txt', String(child.pid));
         child.unref();";
     place.desk.put("projects/web/slow.js", leaves);
