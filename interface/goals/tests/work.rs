@@ -136,6 +136,7 @@ async fn each_way_not_to_be_good_has_its_name() {
     let loops = json!({"tools": {"read_file": [{"gives": "text"}]}, "model": [
         {"calls": [["read_file", {"path": "a"}], ["read_file", {"path": "b"}]]}
     ]});
+    let loops_too = loops.clone();
     let few = Spent {
         llm_calls: u64::MAX,
         tool_calls: 1,
@@ -173,6 +174,21 @@ async fn each_way_not_to_be_good_has_its_name() {
             Some(few),
             Class::Budget,
             "TOOL_BUDGET_EXHAUSTED",
+        ),
+        // An empty purse for the models is another trouble than one for the tools.
+        (
+            "models",
+            vec![strict],
+            loops_too,
+            roles::CODING,
+            "explain it",
+            Some(Spent {
+                llm_calls: 1,
+                tool_calls: u64::MAX,
+                tokens: u64::MAX,
+            }),
+            Class::Budget,
+            "BUDGET_EXCEEDED",
         ),
         (
             "fact",
@@ -278,6 +294,8 @@ async fn a_no_of_the_owner_is_no_failure_and_silence_is_no_no() {
     for (answers, asked, how) in [
         (&["no"][..], Asked::Denied, "not approved"),
         (&["", "no"][..], Asked::Denied, "not approved"),
+        // A no stays a no when the next question is not answered.
+        (&["no", ""][..], Asked::Denied, "not approved"),
         (&[""][..], Asked::TimedOut, "not answered"),
         (&["other"][..], Asked::TimedOut, ""),
     ] {
