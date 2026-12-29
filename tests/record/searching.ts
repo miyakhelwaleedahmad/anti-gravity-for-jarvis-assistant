@@ -118,6 +118,8 @@ export const searching = (work: string): Recording => ({
         fs.rmSync(`${control}.log`, { force: true });
         fs.writeFileSync(control, JSON.stringify(step.fake ?? {}));
         if (step.again) await sup.stop();
+        // Only silence is a matter of 0.7 s. The largest picture needs longer on a busy PC.
+        (sup as unknown as { o: { callTimeoutMs: number } }).o.callTimeoutMs = /"bytes:\d{7,}"/.test(JSON.stringify(step)) ? 20_000 : 700;
         how = step.chrome ?? ''; opened = [];
         browser.forgetTaskBrowser();
         if (step.task === 'obscura') browser.noteObscuraTask();

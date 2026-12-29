@@ -1935,6 +1935,7 @@ dependencies = [
 name = "jarvis-goals"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "jarvis-agents",
  "jarvis-base",
  "jarvis-core",
