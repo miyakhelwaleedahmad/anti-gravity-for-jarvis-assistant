@@ -501,7 +501,8 @@ impl Jarvis {
     }
 
     fn on(name: &str, pc: Pc) -> Self {
-        let folder = std::env::temp_dir().join(format!("jarvis-requests-{name}-{}", std::process::id()));
+        // Not the temp folder: on Windows it lies in AppData, where no project may be.
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("requests-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("projects/web")).unwrap();
         std::fs::write(
