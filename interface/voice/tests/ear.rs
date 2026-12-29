@@ -3,7 +3,7 @@
 
 mod bench;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bench::{Program, connect, until};
@@ -12,7 +12,7 @@ use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_core::plan::judge::Thinks;
 use jarvis_core::plan::{Facts, Past, Tools};
-use jarvis_core::request::around::{Goals, Memory, Said, World};
+use jarvis_core::request::around::{Goals, Memory, Said, Voice as _, World};
 use jarvis_core::request::states::State;
 use jarvis_core::request::{Parts, Requests};
 use jarvis_core::tool::{Outcome, Toolbox};
@@ -20,6 +20,7 @@ use jarvis_core::words::delegation::Clock;
 use jarvis_core::words::route::Myself;
 use jarvis_guard::files::{Folders, ThisDisk};
 use jarvis_guard::gate::Front;
+use jarvis_guard::question::{About, Question, Source};
 use jarvis_guard::risk::Args;
 use jarvis_guard::{Guard, Who};
 use jarvis_health::ledger::{Ledger, Part};
@@ -33,6 +34,8 @@ use serde_json::{Value, json};
 /// The rest of JARVIS: a model that answers after a while, and no tools.
 struct Rest {
     thinks: Duration,
+    /// What the owner said, as it reached JARVIS.
+    asked: Mutex<Vec<String>>,
 }
 
 impl Thinks for Rest {
@@ -77,7 +80,11 @@ impl Memory for Rest {
     fn lines(&self, _: usize) -> Vec<Said> {
         Vec::new()
     }
-    fn add(&self, _: By, _: &str, _: bool) {}
+    fn add(&self, who: By, text: &str, _: bool) {
+        if who == By::User {
+            self.asked.lock().unwrap().push(text.to_owned());
+        }
+    }
     fn context<'a>(&'a self, _: &'a str, _: bool) -> Later<'a, String> {
         Box::pin(async { String::new() })
     }
@@ -117,6 +124,8 @@ struct Room {
     mouth: Arc<Mouth>,
     requests: Arc<Requests>,
     ledger: Arc<Ledger>,
+    guard: Arc<Guard>,
+    rest: Arc<Rest>,
     way: ear::Way,
     port: u16,
     wake: Program,
@@ -129,6 +138,7 @@ async fn room(more: &[(&'static str, &str)], thinks: u64) -> Room {
     let settings = Settings::of(all);
     let rest = Arc::new(Rest {
         thinks: Duration::from_millis(thinks),
+        asked: Mutex::default(),
     });
     let line = Arc::new(Line::new(&settings).unwrap());
     let ledger = Arc::new(Ledger::default());
@@ -150,14 +160,14 @@ async fn room(more: &[(&'static str, &str)], thinks: u64) -> Room {
         temp: "/tmp".into(),
         home: "/home".into(),
     };
-    let guard = Guard::new(folders, Arc::new(ThisDisk), rest.clone(), &data, &settings);
+    let guard = Arc::new(Guard::new(folders, Arc::new(ThisDisk), rest.clone(), &data, &settings));
     let parts = ear::Parts {
         line: line.clone(),
         mouth: mouth.clone(),
         requests: requests.clone(),
-        guard: Arc::new(guard),
+        guard: guard.clone(),
         ledger: ledger.clone(),
-        orders: rest,
+        orders: rest.clone(),
     };
     let (ear, way, hears) = Ear::new(parts, &settings);
     let port = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -172,6 +182,8 @@ async fn room(more: &[(&'static str, &str)], thinks: u64) -> Room {
         mouth,
         requests,
         ledger,
+        guard,
+        rest,
         way,
         port: number,
         wake,
@@ -205,6 +217,39 @@ impl Room {
     fn says_jarvis(&self) {
         self.wake
             .say("wake_word", json!({"detected": true, "has_command": false}));
+    }
+
+    fn asked(&self) -> Vec<String> {
+        self.rest.asked.lock().unwrap().clone()
+    }
+
+    /// Everything the wake word is told in the next moment.
+    async fn orders(&mut self) -> Vec<String> {
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        let all = self.wake.all().into_iter();
+        all.map(|one| one["payload"]["action"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    /// JARVIS asks the owner something, and says it.
+    async fn question(&self, tts: Option<&mut Program>) -> tokio::task::JoinHandle<bool> {
+        let question = Question::new(About {
+            tool: Some("files"),
+            action: Some("delete"),
+            target: "a.txt",
+            risk: 2,
+            source: Source::Voice,
+            ..About::default()
+        });
+        let guard = self.guard.clone();
+        let asked = tokio::spawn(async move { guard.gate.ask(question, &Stop::new()).await.approved });
+        until(|| self.guard.gate.waiting().is_some()).await;
+        if let Some(tts) = tts {
+            self.mouth.speak("Shall I delete it, sir?", false);
+            speaks(tts).await;
+            until(|| self.guard.gate.hears_answer() && !self.guard.gate.still_asking()).await;
+        }
+        asked
     }
 
     fn faults(&self) -> Vec<String> {
@@ -355,4 +400,178 @@ async fn orders_to_jarvis_itself_and_the_screen() {
     tokio::time::sleep(Duration::from_millis(100)).await;
     let screen = room.way.screen().unwrap();
     assert_eq!((screen.window.as_str(), screen.text.as_str()), ("Chrome", "a page"));
+}
+
+#[tokio::test]
+async fn what_is_not_for_jarvis() {
+    let mut room = room(&[], 0).await;
+    let (stt, mut tts) = (room.comes(Role::Hearing).await, room.comes(Role::Speaking).await);
+    let eyes = room.comes(Role::Eyes).await;
+    // Not the wake word after all; sounds while nobody speaks; a program of another kind with a trouble of its own.
+    room.wake.say("wake_word", json!({"detected": false}));
+    room.wake.say("speech_detected", json!({}));
+    eyes.say("hardware_error", json!({"device": "screen", "error": "no screen"}));
+    assert!(room.orders().await.is_empty());
+    assert!(room.ledger.history(Part::WakeToStt).iter().all(|did| did.ok));
+    // Another language in the room, without "Jarvis" before it; with it, it is the owner.
+    room.wake.say(
+        "stt_result",
+        json!({"text": "what kya hai is this", "via": "follow_up"}),
+    );
+    assert_eq!(room.orders().await, ["resume"]);
+    // A stray word, and nothing at all.
+    room.wake.say("stt_result", json!({"text": "purple"}));
+    assert_eq!(room.orders().await, ["resume"]);
+    room.wake.say("stt_result", json!({"text": "  "}));
+    assert!(room.orders().await.is_empty());
+    // Its own voice, coming back.
+    room.mouth.speak("The sky is blue today, sir.", false);
+    speaks(&mut tts).await;
+    room.no_echo_any_more().await;
+    room.orders().await;
+    room.wake.say("stt_result", json!({"text": "the sky is blue today"}));
+    assert_eq!(room.orders().await, ["resume"]);
+    assert!(room.asked().is_empty(), "{:?}", room.asked());
+
+    stt.say(
+        "stt_result",
+        json!({"text": "why is water wet", "engine": "Google STT"}),
+    );
+    assert_eq!(speaks(&mut tts).await, "Because it is so, sir.");
+    assert_eq!(room.asked(), ["why is water wet"]);
+    assert_eq!(room.way.heard_by(), Some("Google STT"));
+}
+
+#[tokio::test]
+async fn a_command_in_two_parts() {
+    let mut room = room(&[], 0).await;
+    let _tts = room.comes(Role::Speaking).await;
+    let first = |room: &Room| {
+        let part = json!({"detected": true, "has_command": false, "partial_command": "Search"});
+        room.wake.say("wake_word", part);
+    };
+    first(&room);
+    assert_eq!(room.order().await, "context_active 10");
+    room.wake.say("stt_result", json!({"text": "cats on the internet"}));
+    until(|| room.asked().len() == 1).await;
+    assert_eq!(room.asked(), ["search cats on the internet"]);
+    until(|| room.requests.states.now() == State::Idle || room.mouth.is_open()).await;
+    room.mouth.hush();
+    // The second part comes too late: it stands alone.
+    first(&room);
+    room.orders().await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(11)).await;
+    tokio::time::resume();
+    room.wake.say("stt_result", json!({"text": "why is water wet"}));
+    until(|| room.asked().len() == 2).await;
+    assert_eq!(room.asked()[1], "why is water wet");
+}
+
+#[tokio::test]
+async fn jarvis_asks_and_the_owner_answers() {
+    let mut room = room(&[], 0).await;
+    let (mut stt, mut tts) = (room.comes(Role::Hearing).await, room.comes(Role::Speaking).await);
+    let asked = room.question(Some(&mut tts)).await;
+    room.orders().await;
+    // "Jarvis" is the beginning of the answer: nothing is broken off, and the hearing listens.
+    room.says_jarvis();
+    assert_eq!(stt.next().await["type"], "listen_start");
+    assert!(!room.orders().await.contains(&"clear".to_owned()));
+    stt.say("stt_result", json!({"text": "approve"}));
+    assert!(asked.await.unwrap(), "the answer reached the question");
+    assert!(room.asked().is_empty(), "and is no command");
+    // The same yes once more, a moment later, stops nothing and asks nothing.
+    room.wake
+        .say("wake_word", json!({"detected": true, "has_command": true}));
+    room.wake.say("stt_result", json!({"text": "approve"}));
+    let orders = room.orders().await;
+    assert!(
+        !orders.contains(&"clear".to_owned()) && room.asked().is_empty(),
+        "{orders:?}"
+    );
+
+    // A yes before JARVIS has said its question approves nothing.
+    let early = room.question(None).await;
+    assert!(room.guard.gate.still_asking());
+    room.wake.say("stt_result", json!({"text": "yes"}));
+    room.orders().await;
+    assert!(room.guard.gate.waiting().is_some() && room.asked().is_empty());
+    early.abort();
+}
+
+#[tokio::test]
+async fn jarvis_is_stopped_by_its_name() {
+    let mut room = room(&[("JARVIS_FOLLOWUP_SECONDS", "200")], 60_000).await;
+    let mut tts = room.comes(Role::Speaking).await;
+    let hears = |room: &Room, text: &str| room.wake.say("stt_result", json!({"text": text}));
+    hears(&room, "why is water wet");
+    until(|| room.requests.states.now() == State::Planning).await;
+    // Small talk does not stop the work, and waits for nothing.
+    hears(&room, "thank you");
+    hears(&room, "why is snow white");
+    let told = tts.next().await["payload"].clone();
+    assert!(told["text"].as_str().unwrap().starts_with("One moment, sir."), "{told}");
+    // A newer one takes the place of the one that waits.
+    hears(&room, "why is grass green");
+    until(|| room.asked().len() == 1).await;
+    room.orders().await;
+    // Its name ends the work and what waited.
+    let mut stt = room.comes(Role::Hearing).await;
+    room.says_jarvis();
+    assert_eq!(stt.next().await["type"], "listen_start");
+    let orders = room.orders().await;
+    assert!(orders.contains(&"clear".to_owned()), "{orders:?}");
+    stt.say("stt_no_speech", json!({"reason": "timeout"}));
+    room.orders().await;
+    assert_eq!(
+        room.asked(),
+        ["why is water wet"],
+        "nothing that waited is asked after all"
+    );
+    // Two minutes are the most without its name.
+    assert_eq!(room.way.follow_up(), 120);
+    // What was on the screen is old after ten seconds.
+    let eyes = room.comes(Role::Eyes).await;
+    eyes.say("vision_frame", json!({"active_window": "Chrome", "ocr_text": "a page"}));
+    until(|| room.way.screen().is_some()).await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(11)).await;
+    assert!(room.way.screen().is_none());
+}
+
+#[tokio::test]
+async fn the_newest_one_waits_and_a_broken_loudspeaker_is_of_the_voice() {
+    let mut room = room(&[("JARVIS_STT_SESSION_MAX_MS", "1000")], 1_500).await;
+    let mut tts = room.comes(Role::Speaking).await;
+    let hears = |room: &Room, text: &str| room.wake.say("stt_result", json!({"text": text}));
+    hears(&room, "why is water wet");
+    until(|| room.requests.states.now() == State::Planning).await;
+    hears(&room, "why is snow white");
+    assert!(speaks(&mut tts).await.starts_with("One moment"));
+    room.no_echo_any_more().await;
+    hears(&room, "why is grass green");
+    until(|| room.asked().len() == 2).await;
+    assert_eq!(room.asked(), ["why is water wet", "why is grass green"]);
+    room.requests.interrupt("the test");
+    room.mouth.hush();
+    room.orders().await;
+
+    // The microphone program tells of the loudspeaker: the voice is in trouble, not the ear.
+    let mut stt = room.comes(Role::Hearing).await;
+    stt.say("hardware_error", json!({"device": "tts", "error": "unplugged"}));
+    until(|| room.mouth.outcome().is_some_and(|one| one.outcome == "no_audio_device")).await;
+    assert!(room.faults().is_empty());
+
+    // The hearing forgot that it listens. JARVIS speaks meanwhile, and then the wake word waits
+    // for the hearing only as long as one listening can take.
+    until(|| !room.mouth.is_speaking()).await;
+    room.requests.states.reset();
+    room.says_jarvis();
+    stt.next().await;
+    room.mouth.told("speaking_start", &json!({}));
+    room.mouth.told("speaking_end", &json!({}));
+    let orders = room.orders().await;
+    assert!(!orders.contains(&"resume".to_owned()), "{orders:?}");
+    assert_eq!(room.order().await, "resume");
 }
