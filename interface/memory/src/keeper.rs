@@ -235,6 +235,7 @@ impl Memory for Keeper {
             End::Done => ("task_complete", "success", "success", "", 4),
             End::AskedBack => return,
             End::Failed(why) => ("task_failed", "failure", "failed", why.as_str(), 8),
+            End::NotApproved(why) => ("task_failed", "cancelled", "cancelled", why.as_str(), 5),
             End::Blocked(why) => ("task_failed", "blocked", "blocked", why.as_str(), 8),
         };
         let _ = self.jobs.send(Job::Ended {

@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 
 use super::run::{OUTCOME_UNKNOWN, is_permission_denial};
 use super::{Plan, PlanState, State, Step};
+use crate::say::results::without_rules;
 
 /// Whoever answers a question for the brain: the router, or a script in a test.
 pub trait Thinks: Send + Sync {
@@ -450,7 +451,7 @@ fn refusal(failed: &[&Step]) -> Option<String> {
     let reason = replaced!(reason, r"^Refused by safety policy:\s*", "", "");
     Some(format!(
         "I couldn't do that, sir. {}",
-        replaced!(&reason, r"^Error:\s*", "i", "")
+        without_rules(&replaced!(&reason, r"^Error:\s*", "i", ""))
     ))
 }
 

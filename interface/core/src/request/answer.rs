@@ -65,7 +65,34 @@ fn reply_of(text: &str) -> Option<String> {
     Some(without_wrapper(&text).trim().to_owned()).filter(|reply| !reply.is_empty())
 }
 
-/// From the answer of a tool that speaks for itself.
+/// From the answers of tools that speak for themselves, each with its own.
+fn own_replies(steps: &[Step], show: &dyn Fn(&str)) -> String {
+    let mut said: Vec<String> = Vec::new();
+    for (i, step) in steps.iter().enumerate() {
+        // Several searches in the memory are one answer.
+        if step.tool == "search_memory" && steps[..i].iter().any(|before| before.tool == step.tool) {
+            continue;
+        }
+        let reply = own_reply(&steps[i..], show);
+        if !said.contains(&reply) {
+            said.push(reply);
+        }
+    }
+    if said.is_empty() {
+        return "Task completed, sir.".into();
+    }
+    said.join(" ")
+}
+
+/// A text a tool read that is too long to be the answer. A model says what is in it.
+fn is_long_text(step: &Step) -> bool {
+    let result = step.result.as_deref().unwrap_or_default();
+    !matches!(step.tool.as_str(), "run_command" | "get_weather" | "search_memory")
+        && length(result) >= 150
+        && data(result).is_none()
+}
+
+/// From the answer of the first of these steps.
 fn own_reply(steps: &[Step], show: &dyn Fn(&str)) -> String {
     let Some(step) = steps.first() else {
         return "Task completed, sir.".into();
@@ -168,9 +195,9 @@ impl Errand<'_> {
         let idle = verb.filter(|_| shows.verified.is_empty() && shows.unconfirmed.is_empty());
         let whole = idle.is_none() && shows.not_run.is_empty();
 
-        let speaks = |step: &Step| SPEAK_FOR_THEMSELVES.contains(&step.tool.as_str());
+        let speaks = |step: &Step| SPEAK_FOR_THEMSELVES.contains(&step.tool.as_str()) && !is_long_text(step);
         if whole && plan.steps.iter().all(speaks) {
-            let reply = own_reply(&plan.steps, &|text| self.show(text));
+            let reply = own_replies(&plan.steps, &|text| self.show(text));
             self.tell(&reply, plan.steps.first());
             return;
         }

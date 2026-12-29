@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::results::{joined, sayable};
 use crate::plan::judge::check_failed;
 use crate::plan::run::is_permission_denial;
+use crate::say::results::without_rules;
 use crate::tool::{Outcome, data};
 
 const FULL_CONTROL_HINT: &str = "That needs full control mode, sir. Say 'enable full control mode', then ask again.";
@@ -34,7 +35,7 @@ pub fn failed(outcome: &Outcome, otherwise: &str) -> String {
         "VERIFICATION_FAILED" => check_failed(&outcome.output),
         "RISK_REFUSED" => format!(
             "I couldn't do that, sir. {}",
-            replaced!(&outcome.output, r"^Refused by safety policy:\s*", "", "")
+            without_rules(&replaced!(&outcome.output, r"^Refused by safety policy:\s*", "", ""))
         ),
         _ if is_permission_denial(code) || is_permission_denial(&outcome.output) => FULL_CONTROL_HINT.into(),
         _ if !code.is_empty() && jarvis_base::text::length(code) <= 120 => format!("{otherwise} {code}"),

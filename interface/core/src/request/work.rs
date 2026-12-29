@@ -112,7 +112,7 @@ impl Errand<'_> {
                 self.go(State::Idle);
                 return if asks_back(&words) {
                     End::AskedBack
-                } else if is_action(self.input) {
+                } else if is_action(self.input) && self.creative.is_none() {
                     End::Failed(NO_PLAN.into())
                 } else {
                     End::Done
@@ -272,6 +272,9 @@ impl Errand<'_> {
             if judged.repair_strategy == Remedy::Abort || repairs >= REPAIRS {
                 if let Some(words) = judged.voice_message.as_ref().filter(|_| judged.should_speak) {
                     self.say(words);
+                }
+                if judged.summary.contains("APPROVAL_DENIED") {
+                    return End::NotApproved(judged.summary);
                 }
                 self.parts().memory.happened("task_failed", &judged.summary, 8);
                 return End::Failed(judged.summary);

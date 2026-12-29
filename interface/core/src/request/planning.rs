@@ -39,6 +39,9 @@ pub(super) enum Planned {
     Stopped,
 }
 
+/// The model wanted a tool that does not fit the request.
+const NOT_WITH_THESE: &str = "I can't do that with the tools I have for this, sir.";
+
 /// A line of the talk for the model. What was made from a tool's answer may
 /// repeat a web page, so it goes back as data.
 fn told(said: &Said) -> Message {
@@ -58,26 +61,9 @@ fn told(said: &Said) -> Message {
 /// that is nothing else counts, and only tools that were offered now: an example
 /// in an answer, or something copied from a page, is no command.
 fn written_calls(answer: &str, offered: &[&str]) -> Vec<ToolCall> {
-    let answer = answer.trim();
-    let fenced = found!(r"^```(?:json)?\s*([\s\S]*?)\s*```$", "i", answer);
-    let body = fenced.as_ref().map_or(answer, |hit| hit.text(1).trim());
-    if !body.starts_with(['[', '{']) || body.contains("```") {
-        return Vec::new();
-    }
-    let Ok(body) = serde_json::from_str::<Value>(body) else {
-        return Vec::new();
-    };
-    let items = match &body {
-        Value::Array(items) => items.clone(),
-        one => one["tool_calls"]
-            .as_array()
-            .cloned()
-            .unwrap_or_else(|| vec![one.clone()]),
-    };
     let one = |(i, item): (usize, Value)| {
         let function = &item["function"];
-        let name = [&item["tool"], &item["name"], &function["name"]];
-        let name = name.into_iter().find_map(Value::as_str)?.to_owned();
+        let name = name_in(&item)?.to_owned();
         if !offered.contains(&name.as_str()) {
             return None;
         }
@@ -102,7 +88,40 @@ fn written_calls(answer: &str, offered: &[&str]) -> Vec<ToolCall> {
             extra_content: None,
         })
     };
-    items.into_iter().enumerate().filter_map(one).collect()
+    items_in(answer).into_iter().enumerate().filter_map(one).collect()
+}
+
+/// What an answer holds that is nothing but data.
+fn items_in(answer: &str) -> Vec<Value> {
+    let answer = answer.trim();
+    let fenced = found!(r"^```(?:json)?\s*([\s\S]*?)\s*```$", "i", answer);
+    let body = fenced.as_ref().map_or(answer, |hit| hit.text(1).trim());
+    if !body.starts_with(['[', '{']) || body.contains("```") {
+        return Vec::new();
+    }
+    match serde_json::from_str::<Value>(body) {
+        Ok(Value::Array(items)) => items,
+        Ok(one) => match one["tool_calls"].as_array() {
+            Some(calls) => calls.clone(),
+            None => vec![one],
+        },
+        Err(_) => Vec::new(),
+    }
+}
+
+fn name_in(item: &Value) -> Option<&str> {
+    let name = [&item["tool"], &item["name"], &item["function"]["name"]];
+    name.into_iter().find_map(Value::as_str)
+}
+
+/// A call of a tool as text. It is nothing to read out.
+fn is_written_call(answer: &str) -> bool {
+    let holds = |item: &Value| {
+        let args = ["args", "arguments", "parameters", "function"];
+        name_in(item).is_some() && args.iter().any(|name| item.get(name).is_some())
+    };
+    let items = items_in(answer);
+    !items.is_empty() && items.iter().all(holds)
 }
 
 fn one_step(goal: &str, tool: &str, args: Value) -> Plan {
@@ -209,7 +228,14 @@ impl Errand<'_> {
                 ),
             ));
         }
-        let lines = parts.memory.lines(5);
+        let mut lines = parts.memory.lines(5);
+        // The question itself comes at the end, once.
+        if lines
+            .last()
+            .is_some_and(|last| last.role != Role::Assistant && last.text == self.input)
+        {
+            lines.pop();
+        }
         let mut left = TALK;
         let fits = lines.iter().rev().take_while(|line| {
             let size = length(&line.text) / 4;
@@ -280,6 +306,10 @@ impl Errand<'_> {
             if words.is_empty() {
                 tracing::warn!("the model answered nothing");
                 return self.without_a_model(input);
+            }
+            if is_written_call(&words) {
+                tracing::warn!("the model wrote a call of a tool that was not offered");
+                return self.words(input, NOT_WITH_THESE.to_owned());
             }
             return self.words(input, words);
         }

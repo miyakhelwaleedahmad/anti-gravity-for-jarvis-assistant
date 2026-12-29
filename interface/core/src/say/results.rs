@@ -44,6 +44,23 @@ pub fn sayable(text: &str, most: usize) -> String {
     cut(&replaced!(&text, r"^[\s,]+|[\s,]+$", "g", ""), most)
 }
 
+/// Why a command was refused, for the ear: the rule that caught it is for the log.
+pub fn without_rules(why: &str) -> String {
+    let why = replaced!(
+        why,
+        r"Command matches (?:critical danger|blocked) pattern: \/.*\/[a-z]*",
+        "g",
+        "That command is on my list of dangerous ones."
+    );
+    let why = replaced!(
+        &why,
+        r"Command matches (?:high|medium)-risk pattern: \/.*\/[a-z]*",
+        "g",
+        "That command can change this PC."
+    );
+    replaced!(&why, r"\.\.(?=\s|$)", "g", ".")
+}
+
 fn count(n: usize, one: &str) -> String {
     format!("{n} {one}{}", if n == 1 { "" } else { "s" })
 }
@@ -471,5 +488,31 @@ pub fn repair_failed(code: &str, output: &str, evidence: Option<&str>) -> String
             format!("the safety policy refused it ({})", first(&why, 120))
         }
         _ => format!("that failed: {}", first(evidence.unwrap_or(output), 120)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_rules;
+
+    #[test]
+    fn no_rule_is_read_aloud() {
+        for (why, said) in [
+            (
+                r"Command matches critical danger pattern: /format\s+[a-z]:/i",
+                "That command is on my list of dangerous ones.",
+            ),
+            (
+                r"Command matches blocked pattern: /\bdel\b.*\/s/i",
+                "That command is on my list of dangerous ones.",
+            ),
+            (
+                r"Command matches high-risk pattern: /^(npm|x)(\s|$)/i.",
+                "That command can change this PC.",
+            ),
+            ("The file is not in the workspace.", "The file is not in the workspace."),
+        ] {
+            assert_eq!(without_rules(why), said);
+        }
     }
 }
