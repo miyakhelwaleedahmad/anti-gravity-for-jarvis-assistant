@@ -35,6 +35,22 @@ pub fn terms(text: &str) -> Vec<String> {
         .collect()
 }
 
+pattern!(SHORT, r"(?<![a-z0-9-])[a-z][a-z0-9]{2}(?![a-z0-9-])", "g");
+/// Words of three letters that say nothing, besides those of `STOP`.
+const FILLERS: &str = " say see let put too yet way out off new one two per via day ";
+
+/// The words a note is found by. A short one counts too: "tea", "car", "mum".
+pub fn findable(text: &str) -> Vec<String> {
+    let small = text.to_lowercase();
+    let short = SHORT.all(&small).map(|hit| hit.all().to_owned()).filter(|word| {
+        let word = format!(" {word} ");
+        !STOP.contains(&word) && !FILLERS.contains(&word)
+    });
+    let mut words = terms(text);
+    words.extend(short);
+    words
+}
+
 /// "not", "never", "dislikes"; two of them are a yes.
 pub fn says_no(text: &str) -> bool {
     NO.all(&text.replace('_', " ")).count() % 2 == 1

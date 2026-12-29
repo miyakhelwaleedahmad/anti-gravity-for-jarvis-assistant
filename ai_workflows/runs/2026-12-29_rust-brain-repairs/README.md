@@ -18,3 +18,16 @@ stands in the test that compares, so everything else still counts as a mistake.
 
 Tests: `tools/tests/requests.rs` (`repaired`, `asked_once`), `goals/tests/book.rs`, `core/src/say/results.rs`. All 250 recorded sentences
 go as before but for these.
+
+## Step 2: what it remembers, and dates
+
+| Before | Now |
+|---|---|
+| The web or a specialist says the opposite of the owner's own word: both were kept, and told | Not kept. The owner may change their mind at any time |
+| A goal for "2027-02-30" was planned for 2 March, without a word | "2027-02-30 is not a date I can read" |
+| A word of three letters was not searched in the notes: "tea" found nothing | It is found, as a whole word ("tea" is not "team") |
+| Three facts of the form "User LIVES_IN …" made a memory space with the name "User" | "User" is no subject. A space of that name that is in the vault already stays |
+
+That the same sentence within a minute got an old memory was never copied.
+
+Tests: `memory/tests/memory.rs` (`the_owners_own_word_stands_alone`), `memory/tests/notes.rs` (`a_short_word_finds_its_note`), `core/tests/moments.rs`.

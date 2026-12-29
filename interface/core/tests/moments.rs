@@ -60,6 +60,11 @@ fn the_moment_counts_as_before() {
         let case: Value = serde_json::from_str(line).unwrap();
         cases += 1;
         let (now, before) = (judge(&case["in"]), &case["out"]);
+        // On purpose: the old brain took 2 March for it, without a word.
+        if case["in"]["schedule"] == "2027-02-30T09:00" {
+            assert_eq!(now, "\"2027-02-30T09:00\" is not a date I can read");
+            continue;
+        }
         if now != *before {
             wrong.push(format!("{}\n  before {before}\n  now    {now}", case["in"]));
         }

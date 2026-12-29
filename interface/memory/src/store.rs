@@ -495,6 +495,14 @@ impl Store {
         };
         let id = fact.id.clone();
         let mut data = self.data();
+        // What the owner says now is never refused, only what others found.
+        let is_theirs = fact.origin() != Origin::User;
+        let says_otherwise =
+            |old: &&Fact| is_theirs && !fact.may_replace(old) && changes(&fact.fact, &old.fact).is_some();
+        if let Some(old) = data.long_term.known.iter().find(says_otherwise) {
+            // The old brain kept both, and told both.
+            return Err(format!("[Memory] not kept: the owner's own word is \"{}\".", old.fact));
+        }
         let older = std::mem::take(&mut data.long_term.known);
         for old in older {
             match changes(&fact.fact, &old.fact).filter(|_| fact.may_replace(&old)) {

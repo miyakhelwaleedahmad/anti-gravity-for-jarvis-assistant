@@ -353,20 +353,15 @@ pub fn schedule(text: &str, clock: &Clock) -> Result<Schedule, String> {
 }
 
 /// "2026-10-11T09:00" on the owner's clock, or with its own zone behind it.
-///
-/// "2027-02-30" is read as 2 March, as JavaScript does: a mistake that is
-/// copied until the owner decides (tests/recordings/README.md).
+/// A day that is not in the calendar ("2027-02-30") is no date; the old brain took 2 March.
 fn moment(written: &str, zone: &str) -> Option<i64> {
-    use jiff::ToSpan;
     use jiff::civil::{Date, Time};
     let hit = found!(
         r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2})?$",
         written
     )?;
     let part = |n: usize| hit.group(n).map_or(Some(0), |digits| digits.parse::<i8>().ok());
-    let day = part(3).filter(|day| (1..=31).contains(day))?;
-    let first = Date::new(hit.text(1).parse().ok()?, part(2)?, 1).ok()?;
-    let mut date = first.checked_add(i64::from(day - 1).days()).ok()?;
+    let mut date = Date::new(hit.text(1).parse().ok()?, part(2)?, part(3)?).ok()?;
     let mut hour = part(4)?;
     if hour == 24 && (part(5)?, part(6)?) == (0, 0) {
         (date, hour) = (date.tomorrow().ok()?, 0);
