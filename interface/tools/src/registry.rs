@@ -14,11 +14,12 @@ use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_core::plan;
 use jarvis_core::plan::run::OUTCOME_UNKNOWN;
+use jarvis_core::tool::Toolbox;
+pub use jarvis_core::tool::{Look, Outcome};
 use jarvis_guard::permit::Running;
 use jarvis_guard::risk::{Args, Seen, word};
 use jarvis_guard::{Call, Guard, Who};
 use jarvis_models::talk::Later;
-use serde::Serialize;
 use serde_json::Value;
 use tokio::time::Instant;
 
@@ -35,15 +36,6 @@ const TO_LOOK: Duration = Duration::from_secs(5);
 const TO_LOOK_AT_WINDOWS: Duration = Duration::from_secs(60);
 const AGAIN: u32 = 2;
 const BEFORE_AGAIN: Duration = Duration::from_millis(500);
-
-/// What a look at the effect of a call showed.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Look {
-    Verified(String),
-    Failed(String),
-    /// Nobody can tell.
-    Unverifiable(String),
-}
 
 /// Something JARVIS can do. What it is for is in `tools.json`.
 pub trait Tool: Send + Sync {
@@ -67,41 +59,6 @@ pub trait Tool: Send + Sync {
 pub trait Watch: Send + Sync {
     fn tried(&self, tried: &Tried);
     fn looked(&self, tool: &str, good: bool, evidence: &str);
-}
-
-/// What became of a call.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Outcome {
-    pub success: bool,
-    pub output: String,
-    /// The kind of failure, in a word or in its own words.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    /// The one that ran.
-    pub tool: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub attempt_number: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub from_fallback: Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub from_cache: bool,
-    #[serde(skip)]
-    pub look: Option<Look>,
-    /// What the tool said, when the look afterwards says otherwise.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub details: Option<String>,
-}
-
-impl Outcome {
-    fn no(tool: &str, error: impl Into<String>, output: impl Into<String>) -> Self {
-        Self {
-            tool: tool.to_owned(),
-            error: Some(error.into()),
-            output: output.into(),
-            ..Self::default()
-        }
-    }
 }
 
 struct Entry {
@@ -611,5 +568,28 @@ impl plan::Tools for Registry {
 
     fn past(&self, tool: &str) -> plan::Past {
         self.books.past(tool)
+    }
+}
+
+impl Toolbox for Registry {
+    fn can(&self, tool: &str) -> bool {
+        self.about(tool).is_some_and(|about| self.missing(about).is_none())
+    }
+
+    fn offered(&self, tools: &[&str]) -> Vec<Value> {
+        Self::offered(self, tools)
+    }
+
+    fn overview(&self) -> String {
+        Self::overview(self)
+    }
+
+    fn acts(&self, tool: &str, args: &Args) -> bool {
+        // One nobody knows: the worst is assumed.
+        self.about(tool).is_none_or(|about| about.acts(args))
+    }
+
+    fn execute<'a>(&'a self, tool: &'a str, args: &'a Args, who: &'a Who, stop: &'a Stop) -> Later<'a, Outcome> {
+        Box::pin(Self::execute(self, tool, args, who, stop))
     }
 }

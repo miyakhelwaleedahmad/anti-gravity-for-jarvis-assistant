@@ -1,18 +1,20 @@
 //! JARVIS's brain in Rust (docs/implementation/JARVIS_RUST_BRAIN.md).
 //!
-//! It reads its settings, starts, waits and stops in order. It does nothing
-//! else yet, and the old brain stays the one that works.
+//! It reads its settings, starts, waits and stops in order. It has no memory and
+//! no hands yet, and the old brain stays the one that works.
 //!
 //! ```text
 //! jarvis-brain check   what it finds on this PC, without starting
 //! jarvis-brain models  whether the addresses, keys and models are right; costs nothing
 //! jarvis-brain try     starts, waits a moment, stops
+//! jarvis-brain what …  what it would make of a sentence; does nothing with it
 //! jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so
 //! ```
 
 mod engine;
 mod life;
 mod place;
+mod what;
 
 use std::io::Write as _;
 use std::process::ExitCode;
@@ -41,10 +43,15 @@ macro_rules! say {
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let word = words.first().map(String::as_str);
+    if let (Some("what"), true) = (word, words.len() > 1) {
+        say!("{}", what::what(&words[1..].join(" ")));
+        return ExitCode::SUCCESS;
+    }
     if !matches!((word, words.len()), (None, 0) | (Some("check" | "models" | "try"), 1)) {
         say!("jarvis-brain check   what it finds on this PC, without starting");
         say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
+        say!("jarvis-brain what …  what it would make of a sentence; does nothing with it");
         say!("jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so");
         return ExitCode::from(2);
     }
@@ -89,7 +96,7 @@ fn main() -> ExitCode {
         }
         (None, Engine::Shadow | Engine::Rust) => {
             tracing::error!(
-                "The Rust brain cannot think yet: phase 4 of 10 is being built. Set JARVIS_BRAIN_ENGINE=legacy."
+                "The Rust brain cannot work alone yet: it has no memory and no hands (phase 4 of 10 is built). Set JARVIS_BRAIN_ENGINE=legacy."
             );
             return ExitCode::from(NOT_STARTED);
         }

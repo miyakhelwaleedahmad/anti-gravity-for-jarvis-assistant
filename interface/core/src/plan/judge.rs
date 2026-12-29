@@ -8,7 +8,7 @@ use jarvis_base::{found, hits, pattern, replaced};
 use jarvis_models::fault::ModelFault;
 use jarvis_models::route::Category;
 use jarvis_models::router::Router;
-use jarvis_models::talk::{Later, Message, Reply, Request, Role};
+use jarvis_models::talk::{Later, Message, Reply, Request, Role, Tell};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::LazyLock;
@@ -19,11 +19,23 @@ use super::{Plan, PlanState, State, Step};
 /// Whoever answers a question for the brain: the router, or a script in a test.
 pub trait Thinks: Send + Sync {
     fn ask(&self, request: Request) -> Later<'_, Result<Reply, ModelFault>>;
+
+    /// The reply in pieces, as it comes.
+    fn stream<'a>(&'a self, request: Request, tell: Tell<'a>) -> Later<'a, Result<(), ModelFault>> {
+        Box::pin(async move {
+            tell(&self.ask(request).await?.content);
+            Ok(())
+        })
+    }
 }
 
 impl Thinks for Router {
     fn ask(&self, request: Request) -> Later<'_, Result<Reply, ModelFault>> {
         Box::pin(Router::ask(self, request))
+    }
+
+    fn stream<'a>(&'a self, request: Request, tell: Tell<'a>) -> Later<'a, Result<(), ModelFault>> {
+        Box::pin(Router::stream(self, request, tell))
     }
 }
 

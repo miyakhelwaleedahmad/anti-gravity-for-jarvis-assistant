@@ -107,7 +107,7 @@ fn the_old_brain_stays_the_one_that_works() {
     for engine in ["rust", "shadow"] {
         let (code, text) = place.run(&[], &[("JARVIS_BRAIN_ENGINE", engine)]);
         assert_eq!(code, Some(78), "{text}");
-        assert!(text.contains("cannot think yet"), "{text}");
+        assert!(text.contains("cannot work alone yet"), "{text}");
     }
     assert_eq!(place.run(&["try"], &[("JARVIS_DEV_SERVER_ID", "x")]).0, Some(78));
     assert_eq!(place.run(&["fly"], &[]).0, Some(2));
