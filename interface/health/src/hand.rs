@@ -1,8 +1,9 @@
 //! The owner's tools for JARVIS itself (`core/tools/selfCheckTool.ts`,
-//! `selfRepairTool.ts`, `improvementsTool.ts`).
+//! `selfRepairTool.ts`, `improvementsTool.ts`, `speakFirstTool.ts`).
 
 use serde_json::{Value, json};
 
+use crate::first::{FirstWords, Mode, Verdict};
 use crate::improve::{Improvements, told};
 
 fn no(why: &str) -> Value {
@@ -49,4 +50,32 @@ pub fn improve(it: &Improvements, action: &str, id: &str, is_owner: bool) -> Val
         }
         _ => no(&format!("Unknown action \"{}\"", crate::clip(action, 20))),
     }
+}
+
+/// `speak_first`. `is_owner`: only the owner decides it, and no agent.
+pub fn speak_first(it: &FirstWords, action: &str, id: &str, is_owner: bool) -> Value {
+    if action == "status" {
+        let mode = it.mode();
+        return json!({"success": true, "mode": mode, "message": mode.told()});
+    }
+    if !is_owner {
+        return no("Only the owner can change this.");
+    }
+    let verdict = match action {
+        "useful" => Some(Verdict::Useful),
+        "unwanted" => Some(Verdict::Unwanted),
+        _ => None,
+    };
+    if let Some(verdict) = verdict {
+        return if it.judge(id, verdict) {
+            json!({"success": true, "message": "Noted, sir."})
+        } else {
+            no("There is no such message.")
+        };
+    }
+    let Some(mode) = Mode::named(action) else {
+        return no(&format!("Unknown action \"{}\"", crate::clip(action, 20)));
+    };
+    it.set(mode);
+    json!({"success": true, "mode": mode, "message": mode.told()})
 }

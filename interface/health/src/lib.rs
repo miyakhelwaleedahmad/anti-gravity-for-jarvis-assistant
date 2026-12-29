@@ -3,11 +3,13 @@
 //! several of them, `improve` watches whether a repair helped.
 
 pub mod check;
+pub mod first;
 pub mod hand;
 pub mod heal;
 pub mod improve;
 pub mod ledger;
 pub mod mirror;
+pub mod now;
 pub mod own;
 pub mod picture;
 pub mod place;

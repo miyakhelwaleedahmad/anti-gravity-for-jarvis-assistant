@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use jarvis_base::{found, hits, paths};
+use jarvis_base::{found, hits, paths, replaced};
 use serde::{Deserialize, Serialize};
 
 const FRAMES: usize = 8;
@@ -211,4 +211,9 @@ fn commit_of(root: &Path) -> Option<String> {
     let packed = read(shared.join("packed-refs"))?;
     let commit = packed.lines().find_map(|line| line.strip_suffix(&format!(" {name}")))?;
     is_commit(commit).then(|| commit.to_owned())
+}
+
+/// Folds what is written on several lines, for one line.
+pub(crate) fn one_line(text: &str) -> String {
+    replaced!(text, r"\s+", "g", " ").trim().to_owned()
 }
