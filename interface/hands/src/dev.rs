@@ -19,7 +19,7 @@ use jarvis_tools::{Look, Tool, Work};
 use serde_json::{Value, json};
 
 use crate::report::{Report, check, looked};
-use crate::run::Line;
+use crate::run::{Line, Shell};
 use crate::servers::{Servers, manager, scripts, tail};
 
 const MOST_SCRIPTS: usize = 60;
@@ -65,6 +65,7 @@ impl Dev {
         let ci = std::env::var("CI").unwrap_or_else(|_| "1".into());
         let line = Line {
             line: &line,
+            by: Shell::Cmd,
             folder: Path::new(project),
             with: &[("CI", &ci), ("FORCE_COLOR", "0")],
         };

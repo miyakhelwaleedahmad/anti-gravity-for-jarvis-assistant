@@ -13,7 +13,7 @@ use jarvis_models::talk::Later;
 use jarvis_tools::{Tool, Work};
 
 use crate::report::said;
-use crate::run::Line;
+use crate::run::{Line, Shell};
 
 const TO_RUN: Duration = Duration::from_secs(30);
 
@@ -71,6 +71,7 @@ impl RunCommand {
         work.guard().tells(TOOL, command, "SAFE_READ_ONLY", None);
         let line = Line {
             line: command,
+            by: Shell::Cmd,
             folder: Path::new(&folder),
             with: &[],
         };

@@ -52,6 +52,14 @@ impl Everyday {
         if let Some(why) = problem(url, hosts) {
             return Err(format!("Not opened: {why}."));
         }
+        self.bring(Some(url)).await
+    }
+
+    /// Chrome itself, or a page of the guard's own list.
+    ///
+    /// # Errors
+    /// It is not shown.
+    pub async fn bring(&self, page: Option<&str>) -> Result<(), String> {
         let Some(program) = &self.program else {
             return Err(
                 "Your everyday Chrome was not found on this PC. Set JARVIS_CHROME_PATH in .env to the full path of \
@@ -59,9 +67,9 @@ impl Everyday {
                     .into(),
             );
         };
-        tracing::info!("showing {url} in the everyday Chrome");
+        tracing::info!("showing {} in the everyday Chrome", page.unwrap_or("a window"));
         let mut command = Command::new(program);
-        command.arg(url).env_clear().envs(environment());
+        command.args(page).env_clear().envs(environment());
         command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         #[cfg(windows)]
         command.creation_flags(0x0000_0208); // detached, a group of its own

@@ -176,3 +176,49 @@ Obscura is spoken to directly, with lines of JSON, and without another package. 
 ### Not in it yet
 
 - **Not tested:** the owner's PC, the real YouTube, the real Obscura.
+
+## Piece 4: windows, apps, keyboard, mouse, programs, files (`interface/hands/src/steer`, `interface/pc`)
+
+| Part | Tools | Takes over from |
+|---|---|---|
+| `steer/apps`, `steer/app`, `steer/open` | `control_app`, `open_app` | `control/appMatch`, `control/appController`, `skills/automation` |
+| `steer/window` | `control_window` | `control/windowController` |
+| `steer/input` | `control_keyboard`, `control_mouse` | `control/keyboardController`, `control/mouseController` |
+| `steer/process`, `steer/system` | `control_process`, `control_system` | `control/processController`, `control/systemController`, `control/adminController` |
+| `steer/file` | `control_file` | `control/fileController` |
+| `steer/elements`, `steer/picture` | `ui_elements`, `ui_action`, `screenshot`, `clipboard` | `control/uiAutomation`, `control/uiRefs`, `control/desktopControl` |
+| `pc/{desk,input,clip,programs,picture,elements}` | none; what Windows itself is asked and told | `control/*.ps1` |
+
+No PowerShell is started any more, but for a command of the owner in PowerShell. Whether something may be done is the guard's to say,
+before the call. A tool asks only what the owner could not see then: which windows, which program.
+
+### Checked
+
+- `steering.jsonl` is new, with 388 cases on made-up desktops: 180 names, 168 calls, 31 times `open_app`. All the same but for the
+  differences below.
+- Tests for what the recording does not show: whether it worked is looked at afterwards (gone, hidden, still open, in front, running);
+  the owner's yes is asked for once, and again when the call did not show which window or program it is; keys in any order; a key that
+  is not known; passwords in other programs; what a link leads to; a command that fails or is stopped.
+- Under Wine, and on GitHub's Windows: a window of the test's own is moved, closed, clicked, typed into and photographed; a program is
+  started and ended. The buttons of a window (UI Automation) are missing in Wine: only GitHub's Windows tries them.
+- Rules broken on purpose: 86. The tests noticed 69 at once and 16 more after new tests. The last one is a second net behind another
+  check.
+
+### Different on purpose
+
+- An app that is closed to be started again is closed once, also when the start fails.
+- A window of an unknown program is asked about also when it was named by its title. It may be a browser.
+- `control_process` asks again when the program has another name than the one that was said ("note", and Notepad runs).
+- Nobody is asked about a file that is not there. A folder that is not there is not "deleted", and `delete_folder` deletes no file.
+- Moving a window leaves its size, and resizing leaves its place.
+- Many more keys are known. One that is not known is refused: the old brain said "Pressed" and did nothing. A key combination is
+  dangerous in any order and also with "control" for "ctrl"; Ctrl+F4 is one too.
+- A place that is on no screen is refused. A small number for the wheel means its steps.
+- A command that ends with a fault is a failure. The old brain said "success" and gave the fault as text.
+- A launcher that fails is said by `control_app` too.
+- `network_status` no longer tells the hardware addresses of the network cards to a model.
+- `restart_jarvis` says that it cannot do it. The program has no parts to restart until everything is in one (phase 10).
+
+### Not in it yet
+
+- **Not tested:** the owner's PC, and real programs.

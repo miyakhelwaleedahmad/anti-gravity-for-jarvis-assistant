@@ -5,10 +5,15 @@
 //! the guard did that before.
 
 pub mod cage;
+pub mod clip;
 pub mod desk;
+pub mod elements;
 pub mod holders;
+pub mod input;
 pub mod machine;
 pub mod parts;
+pub mod picture;
+pub mod programs;
 #[cfg(windows)]
 mod win;
 
