@@ -14,6 +14,7 @@ pub mod machine;
 pub mod parts;
 pub mod picture;
 pub mod programs;
+pub mod speak;
 #[cfg(windows)]
 mod win;
 

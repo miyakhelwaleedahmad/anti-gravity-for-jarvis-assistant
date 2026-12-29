@@ -147,6 +147,10 @@ it breaks: `cargo build --profile brain -p jarvis-brain`, then it is
 the owner decides, the old brain is the normal one. `jarvis-brain check` shows what it
 finds on this PC, `jarvis-brain try` starts and stops it.
 
+`JARVIS_TTS_WINDOWS=on` lets the Rust brain speak itself, with Windows' own voices, and
+without `voice/tts.py`. They work without internet and sound worse than the usual
+voice, so it is off. The old brain does not know this setting.
+
 The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.

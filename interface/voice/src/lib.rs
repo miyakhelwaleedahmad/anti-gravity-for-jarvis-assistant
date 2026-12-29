@@ -6,5 +6,6 @@ pub mod ear;
 pub mod line;
 pub mod mouth;
 pub mod online;
+pub mod own;
 pub mod programs;
 pub mod words;

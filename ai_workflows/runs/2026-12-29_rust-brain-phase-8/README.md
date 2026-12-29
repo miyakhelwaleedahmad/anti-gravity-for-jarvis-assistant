@@ -11,7 +11,7 @@ The owner, 2026-12-28: complete each phase and merge it when it is done. Phase 8
 |---|---|
 | Search by meaning (`memory/vectorMemory.py`, `miniLm.py`) | **Done.** It runs inside JARVIS (`interface/memory/src/meaning`) |
 | Screen (`vision/screen_capture.py`) | **Not needed.** Nothing in JARVIS ever switches it on, so it only takes memory. The Rust brain starts it only with `JARVIS_VISION=on` |
-| Speaking (`voice/tts.py`) | **Waits for the owner.** See below |
+| Speaking (`voice/tts.py`) | Windows' own voice is built and off. **Which voice it is to be waits for the owner.** See below |
 | Wake word and hearing (`voice/wakeWords.py`, `stt.py`) | **Waits for the owner.** See below |
 
 ## The search by meaning
@@ -58,6 +58,18 @@ and else finds facts by their words, as today.
   2. an online recognition with a key of the owner, which costs money;
   3. as today, with the two Python programs. This is what happens until the owner decides.
 - Packages for the microphone and for Whisper in Rust are not approved yet.
+
+## Speaking without Python: built, and off
+
+The first of the three ways is built (`voice/src/own.rs`, `pc/src/speak.rs`), so the owner can hear it before deciding.
+`JARVIS_TTS_WINDOWS=on` switches it on in the Rust brain; `voice/tts.py` is not started then. No new package.
+
+- JARVIS's own mouth is one more speaking program on the line, so everything around it stays as it is: who has the microphone, a stop, the
+  order of sentences, and a sound of the Gemini voice, which it plays too.
+- `jarvis-brain check` says whether this PC has such a voice. It makes a short sentence and does not play it.
+- Tested with a made-up voice and loudspeaker: two sentences in order, a stop in a long one, a sentence that cannot be made, no loudspeaker,
+  the end of JARVIS. **Not tested: a real Windows voice, a real loudspeaker.** Wine has no such voice.
+- The second way, the Gemini voice, is in the Rust brain already (`JARVIS_TTS_GEMINI`), and needs credit.
 
 ## Gate
 

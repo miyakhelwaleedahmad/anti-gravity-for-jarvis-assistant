@@ -221,4 +221,13 @@ fn check(jarvis: &std::path::Path, settings: &Settings) {
             "no"
         }
     );
+    // Made, and not played: whether JARVIS could speak without its voice program.
+    #[cfg(windows)]
+    say!(
+        "Windows' own voice:  {}",
+        match jarvis_pc::speak::make("Good evening, sir.") {
+            Ok(sound) => format!("there ({} KB for a short sentence)", sound.len() / 1024),
+            Err(why) => format!("not there ({why})"),
+        }
+    );
 }

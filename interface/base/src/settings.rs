@@ -396,6 +396,7 @@ pub const KNOWN: &[Known] = &[
     plain("JARVIS_TTS_GEMINI_STYLE", Part::Voice),
     plain("JARVIS_TTS_GEMINI_TIMEOUT_MS", Part::Voice),
     plain("JARVIS_TTS_GEMINI_VOICE", Part::Voice),
+    plain("JARVIS_TTS_WINDOWS", Part::Voice),
     plain("JARVIS_TTS_MIXER_RETRY_S", Part::Python),
     plain("JARVIS_TTS_MODE", Part::Voice),
     plain("JARVIS_TTS_OFFLINE_SKIP_S", Part::Python),
