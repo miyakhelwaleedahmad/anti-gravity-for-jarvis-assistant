@@ -35,7 +35,7 @@ The table of section 10 of `docs/implementation/JARVIS_RUST_BRAIN.md`, line by l
 | No Redis, no search by meaning | whole: every scene of `outside.rs` runs without them |
 | No voice programs yet | whole: every scene begins before they are there; they leave and come back in the recorded scenes |
 | Nonsense in a call of a tool | `tools/tests/registry.rs` |
-| Nonsense *from* a tool | **no test of its own.** An answer is text and stays text; whether it worked is looked at afterwards |
+| Nonsense *from* a tool | `tools/tests/requests.rs`: `nonsense_from_a_tool_is_not_read_out` (added later the same day) |
 | A tool that hangs | `tools/tests/registry.rs`: `a_reading_tool_is_told_to_stop_after_25_seconds` |
 | A tool that crashes | `base/tests/broken.rs` |
 | Killed in the middle | whole: `killed_in_the_middle_and_then_without_internet` |

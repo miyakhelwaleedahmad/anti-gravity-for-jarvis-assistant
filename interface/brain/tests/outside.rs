@@ -583,6 +583,37 @@ async fn ends(mut jarvis: Outside) -> String {
     output
 }
 
+/// The owner's PC, 2026-12-29: asked three times before the voice was there, JARVIS
+/// then gave the same answer three times.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn asked_again_before_the_voice_is_there() {
+    let mut jarvis = Outside::start(Outside::folder("again"), &[]).await;
+    jarvis
+        .until("ready", |me| me.output.lock().unwrap().contains("Ready after"))
+        .await;
+    for line in ["thank you", "good morning", "thank you", "thank you"] {
+        jarvis.types(line).await;
+        sleep(Duration::from_millis(300)).await;
+    }
+    jarvis.comes("tts").await;
+    jarvis
+        .until("the answer", |me| me.was_told("tts", |one| one == "Anytime, sir."))
+        .await;
+    jarvis.quiet().await;
+    let said = jarvis.told.lock().unwrap().all["tts"].clone();
+    assert_eq!(
+        said,
+        [
+            "JARVIS version 2 is online, sir.",
+            "Good morning, sir.",
+            "Anytime, sir."
+        ]
+    );
+    let folder = jarvis.folder.clone();
+    ends(jarvis).await;
+    let _ = std::fs::remove_dir_all(folder);
+}
+
 /// JARVIS is ended by force, right after it promised to remember something and
 /// while a goal is worked on. Then it starts again, and there is no internet.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

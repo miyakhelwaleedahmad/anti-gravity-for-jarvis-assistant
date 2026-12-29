@@ -92,7 +92,11 @@ pub fn echo(heard: &str, last: &Last, is_fixed: impl FnOnce() -> bool) -> Option
     if heard.len() >= 2 && has_verb {
         return None; // a command is never thrown away
     }
-    if last.began.is_some_and(|began| began < JUST_BEGAN) {
+    // The microphone closes when JARVIS begins, so a question that arrives just then
+    // was asked before. Only what could be its own first words is not.
+    let same = || heard.iter().filter(|word| said.contains(word)).count();
+    let is_alike = || heard.len() < 2 || same() * 2 >= heard.len();
+    if last.began.is_some_and(|began| began < JUST_BEGAN) && is_alike() {
         return Some("heard just as JARVIS began to speak");
     }
     if is_fixed() {
