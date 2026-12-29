@@ -432,6 +432,11 @@ impl VoiceLimit {
         })
     }
 
+    /// The lowest risk that has to be typed.
+    pub fn above(self) -> u8 {
+        self.0 + 1
+    }
+
     pub fn may_approve(self, question: &Question) -> bool {
         !question.is_strong() && question.risk <= self.0
     }

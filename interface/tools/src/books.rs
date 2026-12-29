@@ -37,7 +37,7 @@ struct Pages {
 }
 
 #[derive(Default)]
-pub(crate) struct Books(Mutex<Pages>);
+pub struct Books(Mutex<Pages>);
 
 impl Books {
     fn open(&self) -> MutexGuard<'_, Pages> {

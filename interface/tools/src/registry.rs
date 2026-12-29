@@ -24,8 +24,7 @@ use serde_json::Value;
 use tokio::time::Instant;
 
 use crate::about::{About, Category, Level};
-use crate::books::Books;
-pub use crate::books::Tried;
+pub use crate::books::{Books, Tried};
 use crate::budget::{Sandbox, Work, apart};
 use crate::lines::{Lines, Origin};
 
@@ -74,7 +73,7 @@ pub struct Registry {
     watch: Option<Arc<dyn Watch>>,
     sandbox: Sandbox,
     lines: Lines,
-    books: Books,
+    books: Arc<Books>,
     answers: Mutex<HashMap<String, (Instant, String)>>,
     /// Whatever changes something runs alone.
     line: tokio::sync::Mutex<()>,
@@ -130,7 +129,7 @@ impl Registry {
             watch: None,
             sandbox: Sandbox::new(settings, lines.clone()),
             lines,
-            books: Books::default(),
+            books: Arc::default(),
             answers: Mutex::default(),
             line: tokio::sync::Mutex::default(),
             before_again: BEFORE_AGAIN,
@@ -227,9 +226,9 @@ impl Registry {
         text + ". Only the tools offered with this request can be called."
     }
 
-    /// The last calls, the newest at the end.
-    pub fn latest(&self, most: usize) -> Vec<Tried> {
-        self.books.latest(most)
+    /// What became of every call, the last two hundred of them one by one.
+    pub fn books(&self) -> Arc<Books> {
+        Arc::clone(&self.books)
     }
 
     /// Until all of it is on the disk.

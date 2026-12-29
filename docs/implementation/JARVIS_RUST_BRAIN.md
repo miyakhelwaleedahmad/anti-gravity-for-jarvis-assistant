@@ -9,7 +9,8 @@ Phase 1 is built (`tests/recordings/`, `pnpm run measure`); its numbers from the
 PC are open. Phases 2 and 3 are built: `interface/base`,
 `interface/brain` and `interface/guard`. Phase 4 is built in `interface/core`, `interface/models` and `interface/tools`, without the shadow
 (`ai_workflows/runs/2026-12-28_rust-brain-phase-4/`). Phase 5 is built in `interface/memory`; the
-comparison on a copy of the owner's memory is open. A few camera checks
+comparison on a copy of the owner's memory is open. Phase 6 is under way in `interface/hands`
+(`ai_workflows/runs/2026-12-29_rust-brain-phase-6/`). A few camera checks
 on the owner's PC go on beside it. When everything is finished and confirmed, this file is
 deleted (section 14).**
 

@@ -23,6 +23,8 @@ pub struct Answer {
     pub wait: Option<Duration>,
     /// The server's own word on trying again.
     pub try_again: Option<bool>,
+    /// What else stands before the body, with small letters.
+    pub head: Vec<(String, String)>,
     pub body: BoxStream<'static, Result<Vec<u8>, WireFault>>,
 }
 
@@ -45,6 +47,14 @@ impl From<WireFault> for ModelFault {
 impl Answer {
     pub fn is_good(&self) -> bool {
         (200..300).contains(&self.status)
+    }
+
+    /// A line that stands before the body, by its name in small letters.
+    pub fn head(&self, name: &str) -> Option<&str> {
+        self.head
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, value)| value.as_str())
     }
 
     pub async fn whole(mut self) -> Result<Vec<u8>, WireFault> {
@@ -122,7 +132,11 @@ impl Wire for Internet {
             let wait = number("retry-after-ms")
                 .map(|ms| ms / 1000.0)
                 .or_else(|| number("retry-after"));
+            let head = response.headers().iter();
+            let head =
+                head.filter_map(|(name, value)| Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned())));
             Ok(Answer {
+                head: head.collect(),
                 status: response.status().as_u16(),
                 wait: wait.map(Duration::from_secs_f64),
                 try_again: header("x-should-retry").and_then(|v| v.parse().ok()),
@@ -189,6 +203,7 @@ mod tests {
     fn lines(pieces: &[&str]) -> Lines {
         let pieces: Vec<_> = pieces.iter().map(|p| Ok(p.as_bytes().to_vec())).collect();
         Lines::new(Answer {
+            head: Vec::new(),
             status: 200,
             wait: None,
             try_again: None,
@@ -217,6 +232,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn silence_ends_it() {
         let mut l = Lines::new(Answer {
+            head: Vec::new(),
             status: 200,
             wait: None,
             try_again: None,

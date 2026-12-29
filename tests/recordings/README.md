@@ -35,6 +35,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `goals.jsonl` | 144 | goals: allowed changes, what a failure leads to, plans refused, when something runs again | every system |
 | `research.jsonl` | 21 | what agents write down for each other, and who waits for a place | every system |
 | `doing.jsonl` | 179 | tools at work: files, the web with a stand-in server, what the hands are told, settings | every system |
+| `thinking.jsonl` | 244 | calculations and small analyses, the tasks of a day, the tools that remember, find and forget, comparing two texts | every system |
 | `git.jsonl` | 27 | git in a small repository of its own | where there is git |
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
@@ -43,7 +44,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 texts for the word rules that no sentence looks like.
 
 The Rust brain is held against these files by its own tests: `interface/base/tests/`, `interface/guard/tests/`,
-`interface/core/tests/`, `interface/models/tests/`, `interface/tools/tests/` and `interface/memory/tests/`.
+`interface/core/tests/`, `interface/models/tests/`, `interface/tools/tests/`, `interface/memory/tests/` and
+`interface/hands/tests/`.
 `memory-file.json` is no recording: it is one memory file that both brains read and go on with (`tests/rustMemoryFileTest.ts`).
 
 ## How to read them
@@ -114,6 +116,8 @@ A recording says what the brain does, not what it should do. The Rust brain copi
   256 KB at a place where JARVIS writes is taken for a missing one and written over. A damaged line among the notes that wait for the
   vault holds back all of them. The Rust brain copies none of the three.
 - Three facts of the form "User LIVES_IN …" make a memory space with the name "User", because the word comes up three times.
+- `git commit` looks for keys in the first hundred changes only, and not into a folder that is new or into the first commit: a `.env` in
+  a new folder is committed. `explain_code` gives a private key (`id_rsa`) to the model. The Rust brain copies neither.
 - Words of three letters are not searched in the notes: "tea" finds nothing.
 
 ## Not in here yet

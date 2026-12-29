@@ -81,6 +81,7 @@ impl Wire for Server {
                 }
             };
             Ok(Answer {
+                head: Vec::new(),
                 status: next["status"].as_u64().unwrap_or(200) as u16,
                 wait: next["wait"].as_f64().map(Duration::from_secs_f64),
                 try_again: next["again"].as_bool(),
