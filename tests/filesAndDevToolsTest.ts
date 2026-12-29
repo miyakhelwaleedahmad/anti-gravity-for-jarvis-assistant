@@ -215,6 +215,36 @@ r = await run('git', { action: 'commit', repo, message: 'config' });
 ok('a commit holding a key in a file is refused', !r.success && /looks like a key or password/.test(r.output) && sh(repo, 'rev-parse', 'HEAD') === headBefore, r.output.slice(0, 160));
 fs.unlinkSync(path.join(repo, 'config.txt'));
 approvals.length = 0;
+// A folder that is new was one entry ("conf/"), so nobody looked at the files in it.
+fs.mkdirSync(path.join(repo, 'conf', 'deep'), { recursive: true });
+fs.writeFileSync(path.join(repo, 'conf', 'deep', '.env'), 'SOME_SETTING=1\n');
+r = await run('git', { action: 'commit', repo, message: 'new folder' });
+ok('a .env inside a new folder is refused too', !r.success && /key or credential files \(conf\/deep\/\.env\)/.test(r.output) && sh(repo, 'rev-parse', 'HEAD') === headBefore && sh(repo, 'diff', '--cached', '--name-only') === '', r.output.slice(0, 160));
+r = await run('git', { action: 'commit', repo, message: 'new folder', paths: ['conf'] });
+ok('…also when that folder is named', !r.success && /conf\/deep\/\.env/.test(r.output) && sh(repo, 'rev-parse', 'HEAD') === headBefore, r.output.slice(0, 160));
+fs.rmSync(path.join(repo, 'conf'), { recursive: true });
+// Only the first hundred changes were looked at.
+fs.mkdirSync(path.join(repo, 'many'));
+for (let i = 0; i < 130; i++) fs.writeFileSync(path.join(repo, 'many', `${String(i).padStart(3, '0')}.txt`), 'x\n');
+sh(repo, 'add', '-N', 'many');
+fs.writeFileSync(path.join(repo, 'zz.pem'), 'x\n');
+r = await run('git', { action: 'commit', repo, message: 'many' });
+ok('a key file after a hundred others is refused', !r.success && /zz\.pem/.test(r.output) && sh(repo, 'rev-parse', 'HEAD') === headBefore, r.output.slice(0, 160));
+fs.rmSync(path.join(repo, 'zz.pem'));
+fs.writeFileSync(path.join(repo, 'many', '129.txt'), `password: ${'correct-horse-'.repeat(2)}\n`);
+r = await run('git', { action: 'commit', repo, message: 'many' });
+ok('a password in the last of them too', !r.success && /many\/129\.txt: it holds/.test(r.output) && sh(repo, 'rev-parse', 'HEAD') === headBefore, r.output.slice(0, 160));
+sh(repo, 'reset', '-q', '--', 'many');
+fs.rmSync(path.join(repo, 'many'), { recursive: true });
+// The first commit of a repository has nothing to compare with.
+const fresh = path.join(path.dirname(repo), 'fresh-repo');
+fs.mkdirSync(fresh);
+sh(fresh, 'init', '-q', '-b', 'main'); sh(fresh, 'config', 'user.name', 'T'); sh(fresh, 'config', 'user.email', 't@example.com');
+fs.writeFileSync(path.join(fresh, 'c.txt'), `password: ${'correct-horse-'.repeat(2)}\n`);
+sh(fresh, 'add', 'c.txt');
+r = await run('git', { action: 'commit', repo: fresh, message: 'first' });
+ok('a password in the very first commit is refused', !r.success && /c\.txt: it holds/.test(r.output), r.output.slice(0, 160));
+
 r = await run('git', { action: 'commit', repo, message: 'Update readme' });
 ok('commit: level 2 asked, the new commit checked', r.success && approvals[0]?.risk === 2 && r.verification?.status === 'verified'
   && sh(repo, 'log', '-1', '--format=%s') === 'Update readme' && sh(repo, 'status', '--porcelain') === '', r.verification?.evidence);

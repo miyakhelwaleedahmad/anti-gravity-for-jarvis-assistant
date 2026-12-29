@@ -8,6 +8,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { isSecretFile, SECRET_FILE_REFUSAL } from '../../security/secretFiles.js';
 import { isEnvFile, resolveWorkspacePath } from '../../security/workspacePathPolicy.js';
 
 const LANGUAGE_MAP: Record<string, string> = {
@@ -35,6 +36,8 @@ export async function execute(args: Record<string, unknown>, signal?: AbortSigna
   const check = resolveWorkspacePath(filePath, 'read', 'explain_code');
   if (!check.allowed || !check.resolvedPath) return `Error: explain_code denied - ${check.reason}`;
   if (isEnvFile(check.resolvedPath)) return 'Error: explain_code denied - .env files hold keys and are not read.';
+  // As read_file: a private key inside the JARVIS folder went to the model.
+  if (isSecretFile(check.resolvedPath)) return `Error: explain_code denied - ${SECRET_FILE_REFUSAL}`;
   const resolved = check.resolvedPath;
 
   if (!fs.existsSync(resolved)) {
