@@ -16,8 +16,9 @@ use jarvis_hands::all::{Around, Hands, NOT_YET};
 use jarvis_hands::documents::{Documents, FindIn, TakeIn, pieces};
 use jarvis_hands::eyes::ThisCamera;
 use jarvis_hands::looks::ThisPc;
-use jarvis_hands::own::{ModelSettings, Parts};
+use jarvis_hands::own::{DeepSearch, ModelSettings, Parts, SwitchOn};
 use jarvis_hands::steer::ThisDesktop;
+use jarvis_hands::web::WebSearch;
 use jarvis_memory::index::{Index, Near};
 use jarvis_memory::likings::Likings;
 use jarvis_memory::notes::Notes;
@@ -33,6 +34,8 @@ struct Script {
     /// `None`: nobody answers.
     near: Mutex<Option<Vec<Near>>>,
     kept: Mutex<Vec<Value>>,
+    /// The owner says stop while the first piece is taken in.
+    stops: Mutex<Option<Stop>>,
 }
 
 impl Index for Script {
@@ -46,6 +49,9 @@ impl Index for Script {
             return Box::pin(async { Err("not running".into()) });
         }
         self.kept.lock().unwrap().push(json!({"id": id, "text": text}));
+        if let Some(stop) = &*self.stops.lock().unwrap() {
+            stop.stop("stop");
+        }
         Box::pin(async { Ok(()) })
     }
     fn remove<'a>(&'a self, _: &'a str) -> Later<'a, String> {
@@ -61,8 +67,12 @@ fn cases(is_it: impl Fn(&Value) -> bool) -> Vec<(Value, Value)> {
 }
 
 async fn did(desk: &Desk, tool: Arc<dyn Tool>, given: &Value) -> String {
-    let (given, stop) = (args(given), Stop::new());
-    let work = desk.let_through("data_tools", &given, &Who::default(), &stop).await;
+    did_until(desk, tool, given, &Stop::new()).await
+}
+
+async fn did_until(desk: &Desk, tool: Arc<dyn Tool>, given: &Value, stop: &Stop) -> String {
+    let given = args(given);
+    let work = desk.let_through("data_tools", &given, &Who::default(), stop).await;
     tool.run(work.unwrap())
         .await
         .unwrap_or_else(|why| format!("threw: {why}"))
@@ -207,6 +217,95 @@ async fn documents_are_kept_and_found_as_before() {
         assert!(script.kept.lock().unwrap().is_empty());
         std::fs::remove_dir_all(outside).unwrap();
     }
+}
+
+#[tokio::test]
+async fn what_is_left_out_of_the_documents_is_said() {
+    let desk = Desk::new("left-out");
+    let script = Arc::new(Script::default());
+    let documents = Arc::new(Documents::new(script.clone(), &desk.data()));
+    let take: Arc<dyn Tool> = Arc::new(TakeIn(documents.clone()));
+    let find: Arc<dyn Tool> = Arc::new(FindIn(documents));
+    let limit = take.needs(&args(&json!({})));
+    assert!(limit.unwrap() >= std::time::Duration::from_secs(300));
+
+    // One that is too large is not even read.
+    desk.put("large/x.txt", "");
+    let large = std::fs::File::options().write(true).open(desk.work.join("large/x.txt"));
+    large.unwrap().set_len((16 << 20) + 1).unwrap();
+    let got = did(&desk, take.clone(), &json!({"path": "large"})).await;
+    assert_eq!(got, "Error: large/x.txt: larger than 16 MB");
+
+    // A long list is cut, a piece that is refused is named, and the others are kept.
+    for n in 0..7 {
+        desk.put(&format!("many/empty{n}.txt"), " ");
+    }
+    let long = "a word ".repeat(250);
+    desk.put("many/two.txt", &format!("{long}\n\n{long} refused"));
+    let got = did(&desk, take.clone(), &json!({"path": "many"})).await;
+    assert!(
+        got.starts_with("Ingested 1 chunk(s) from 1 file(s), sir.\nSkipped 8:\n  - many/empty0.txt: empty"),
+        "{got}"
+    );
+    assert_eq!(got.lines().count(), 7, "{got}");
+
+    // A stop ends it, and what was taken in stays.
+    let stop = Stop::new();
+    *script.stops.lock().unwrap() = Some(stop.clone());
+    desk.put("stopped/a.txt", &format!("{long}\n\n{long}"));
+    desk.put("stopped/b.txt", "more");
+    script.kept.lock().unwrap().clear();
+    let got = did_until(&desk, take, &json!({"path": "stopped"}), &stop).await;
+    assert!(
+        got.contains("Ingested 1 chunk(s)") && got.contains("a.txt: stopped before its end"),
+        "{got}"
+    );
+    assert_eq!(script.kept.lock().unwrap().len(), 1);
+
+    // More than 20 answers are never asked for.
+    *script.near.lock().unwrap() = Some(Vec::new());
+    script.kept.lock().unwrap().clear();
+    let got = did(&desk, find.clone(), &json!({"query": "tea", "topK": 500})).await;
+    assert_eq!(got, "Nothing in the 2 ingested document(s) matched that, sir.");
+    assert_eq!(*script.kept.lock().unwrap(), [json!({"most": 60})]);
+    // A list from another time is not read as if it were of today.
+    let manifest = std::fs::read_to_string(desk.data().join("rag/manifest.json")).unwrap();
+    desk.put(
+        "data/rag/manifest.json",
+        &manifest.replace("\"version\": 1", "\"version\": 2"),
+    );
+    let got = did(&desk, find, &json!({"query": "tea"})).await;
+    assert!(got.starts_with("No documents have been ingested yet"), "{got}");
+}
+
+#[test]
+fn a_damaged_choice_of_models_is_said_and_the_list_of_changes_stays_short() {
+    let desk = Desk::new("choices");
+    let selection = Selection::new(Settings::default(), &desk.data());
+    let file = "data/models/model-selection.json";
+    for (text, why) in [
+        (r#"{"schemaVersion": 1, "selections": 5}"#, "it holds something else"),
+        (r#"{"schemaVersion": 2, "selections": {}}"#, "schema version 2"),
+    ] {
+        desk.put(file, text);
+        let status = selection.status();
+        assert!(status["problem"].as_str().unwrap().contains(why), "{status}");
+    }
+    std::fs::remove_file(desk.work.join(file)).unwrap();
+    let list = selection.list("camera").unwrap();
+    let names: Vec<&str> = list["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["name"].as_str().unwrap())
+        .collect();
+    assert!(names.len() > 1, "{list}");
+    for n in 0..25 {
+        let told = selection.set("camera", names[n % 2], "cli");
+        assert!(told.ok, "{told:?}");
+    }
+    let kept: Value = serde_json::from_slice(&std::fs::read(desk.work.join(file)).unwrap()).unwrap();
+    assert_eq!(kept["changes"].as_array().unwrap().len(), 20);
 }
 
 fn plain(desk: &Desk, value: &Value) -> Value {
@@ -377,6 +476,99 @@ async fn every_tool_of_the_list_is_there_but_those_of_the_next_phase() {
     assert!(good && state["chrome"]["running"] == false, "{got}");
     assert_eq!(state["openApps"].is_array(), cfg!(windows), "{got}");
     assert_eq!(state["windowsUnavailable"].is_string(), !cfg!(windows), "{got}");
+}
+
+/// Whether every part of a system is there is asked of the parts; what it runs on is known.
+#[tokio::test]
+async fn on_another_system_the_tools_of_windows_are_told_as_missing() {
+    let desk = Desk::new("elsewhere");
+    let hands = hands(&desk, &Arc::default(), false);
+    let (_, got) = call(&hands, "list_capabilities", json!({})).await;
+    let groups: Vec<Value> = serde_json::from_str(&got).unwrap();
+    let tools = groups.iter().flat_map(|group| group["tools"].as_array().unwrap());
+    let missing: Vec<&Value> = tools.filter(|tool| tool["available"] == false).collect();
+    assert!(missing.iter().any(|tool| tool["name"] == "control_window"), "{got}");
+    let why = |tool: &&Value| {
+        tool["unavailableBecause"]
+            .as_str()
+            .is_some_and(|why| why.contains("needs Windows"))
+    };
+    assert!(missing.iter().all(why), "{got}");
+}
+
+#[tokio::test]
+async fn the_owners_choice_of_models_is_the_one_that_is_used() {
+    let desk = Desk::new("chosen").set(Settings::of([
+        ("JARVIS_LEVEL2_POLICY", "ask"),
+        ("OPENROUTER_API_KEY", "k"),
+    ]));
+    let before = Selection::new(desk.settings.clone(), &desk.data());
+    let list = before.list("camera").unwrap();
+    let usual = hands(&desk, &Arc::default(), true).eyes.online.models();
+    let other = list["choices"].as_array().unwrap().iter();
+    let mut other = other.map(|one| one["id"].as_str().unwrap());
+    let other = other.find(|id| *id != usual[0]).unwrap();
+    assert!(before.set("camera", other, "cli").changed);
+    let now = hands(&desk, &Arc::default(), true).eyes.online.models();
+    assert_eq!(now[0], other);
+}
+
+#[tokio::test]
+async fn a_deep_search_without_a_topic_asks_nobody() {
+    let desk = Desk::new("deep");
+    let web = Arc::new(WebSearch(desk.web(Settings::default())));
+    let got = did(&desk, Arc::new(DeepSearch(web)), &json!({"topic": " "})).await;
+    assert_eq!(got, "Error: topic is required for deep_search.");
+    assert!(desk.server.asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn more_time_for_full_control_mode_is_a_new_yes() {
+    let desk = Desk::new("renew");
+    let hands = hands(&desk, &Arc::default(), true);
+    let said = |given: Value| {
+        let hands = &hands;
+        async move {
+            let who = Who {
+                request: Some("full control".into()),
+                source: Some(Source::Voice),
+                ..Who::default()
+            };
+            let tool = "enable_full_control_session";
+            let done = hands.registry.execute(tool, &args(&given), &who, &Stop::new()).await;
+            done.output
+        }
+    };
+    let asked = || std::mem::take(&mut *desk.owner.asked.lock().unwrap()).len();
+    let got = said(json!({"action": "renew"})).await;
+    assert!(got.contains("No active full control session to renew."), "{got}");
+    // Never longer than half an hour.
+    let got = said(json!({"durationMinutes": 500})).await;
+    assert!(got.contains("(30m 0s remaining"), "{got}");
+    let got = said(json!({"action": "status"})).await;
+    assert!(
+        got.contains("Activated by: voice") && got.contains("Session: ps_"),
+        "{got}"
+    );
+    asked();
+    *desk.owner.yes.lock().unwrap() = false;
+    let got = said(json!({"action": "renew", "durationMinutes": 5})).await;
+    assert!(!got.contains("renewed"), "{got}");
+    assert!(asked() > 0, "the owner is asked again");
+    *desk.owner.yes.lock().unwrap() = true;
+    // Let through without a question: that is no yes to more time.
+    let left = desk.guard.session.left().unwrap();
+    let got = did(
+        &desk,
+        Arc::new(SwitchOn),
+        &json!({"action": "renew", "durationMinutes": 30}),
+    )
+    .await;
+    assert_eq!(got, "Error: more time for full control mode needs your yes, sir.");
+    assert!(desk.guard.session.left().unwrap() <= left);
+    let got = said(json!({"action": "disable"})).await;
+    assert!(got.ends_with("Level 1: Safe Control"), "{got}");
+    assert!(!desk.guard.session.is_on());
 }
 
 #[tokio::test]

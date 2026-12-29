@@ -41,6 +41,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `watching.jsonl` | 18 | YouTube in JARVIS's own Chrome, with a stand-in that has real videos of silence | where there is a Chrome |
 | `searching.jsonl` | 247 | a search on the owner's screen, Obscura (a stand-in), the everyday Chrome, the default browser | not on Windows (its stand-ins ran on a Unix system) |
 | `steering.jsonl` | 388 | windows, apps, programs, keys and files on desktops that are made up: which window a name means, what is asked, what is refused, what is opened | not on Windows (its desktops were made up on a Unix system) |
+| `eyes.jsonl` | 134 | the camera tools with a camera program and online models that are made up: what is said, what is asked, what is sent | everywhere |
+| `rest.jsonl` | 68 | documents in pieces, taken in and found; the models of the specialists; what JARVIS can do | not on Windows (its folders were read on a Unix system) |
 | `git.jsonl` | 27 | git in a small repository of its own | where there is git |
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
@@ -140,6 +142,8 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - Read in the code, and not tried on a PC: a mouse click may fail always (`-Double $false` reaches PowerShell as a text), and so may
   scrolling down (a number below 0 for one that has no sign).
 - Words of three letters are not searched in the notes: "tea" finds nothing.
+- "Learned" is taken for an answer to "do you recognise me?" (`core/tools/faceTool.ts`). One document that is refused gives no reason, and
+  links in a folder of documents are followed (`rag/`). The Rust brain does none of the three.
 
 ## Not in here yet
 

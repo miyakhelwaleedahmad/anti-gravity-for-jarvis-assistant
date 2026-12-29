@@ -222,3 +222,43 @@ before the call. A tool asks only what the owner could not see then: which windo
 ### Not in it yet
 
 - **Not tested:** the owner's PC, and real programs.
+
+## Piece 5: the camera, documents, models, JARVIS itself, and all tools together (`interface/hands`)
+
+| Part | Tools | Takes over from |
+|---|---|---|
+| `eyes` | `look_through_camera`, `take_photo`, `owner_face` | `core/tools/cameraTool`, `photoTool`, `faceTool`, `core/onlineEyes` |
+| `documents` | `ingest_documents`, `search_documents` | `rag/` |
+| `own` | `list_capabilities`, `model_settings`, `deep_search`, full control mode, what the PC and JARVIS are like now | `capabilityTool`, `modelSettingsTool`, `skills/*` |
+| `models/selection` | none; which model each specialist uses, and the owner's command for it | `core/modelSelection` |
+| `all` | every tool of the list in one registry, and what the guard is told of them | `core/toolCatalog` |
+
+80 of the 91 tools are in Rust now. The other 11 belong to parts of phase 7: the agents, the goals, the self-picture and the repair. A
+model is not offered a tool that is not there.
+
+### Checked
+
+- `eyes.jsonl` is new, with 134 cases of the camera program and the online models, both made up: no camera, no cost. `rest.jsonl` is
+  new, with 68: documents in pieces, taken in and found; the models shown, chosen and reset; what JARVIS can do.
+- Tests for what the recording does not show: two questions at once are one look; no agent, goal or repair turns the camera on; no
+  rule of the owner sends a picture; a key in the answer of a model is not said and not written down; a document that is too large,
+  a stop in the middle, a list from another time.
+- Rules broken on purpose: 130. The tests noticed 78 at once and 41 more after new tests. The other 11 are second nets, or cannot be
+  tried here (Chrome ends while it is asked for its tabs).
+- Under Wine: all of it but the camera itself.
+
+### Different on purpose
+
+- "I learned your face" is no answer to "who is it?". The old brain took it for one.
+- One document that is refused says why. The old brain said "nothing could be ingested".
+- A link in a folder of documents is not followed: it can lead out of JARVIS's folder.
+- `model_settings` only shows. Choosing a model is the owner's own command and never a model's.
+- More time for full control mode needs a new yes.
+- "Cancel" says when nothing is running.
+- The state of the PC is read when it is asked for. The addresses in it are without what was typed into a form. Windows that could not
+  be read are said to be not read, not "none".
+
+### Not in it yet
+
+- **Not tested:** the owner's PC and its camera with the Rust brain, and online models.
+- Nothing uses the registry yet. The brain program gets it with phase 7.

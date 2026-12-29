@@ -54,6 +54,11 @@ impl Word {
             Self::Forget => "forget",
         }
     }
+
+    /// It ends by itself after 15 seconds, and after 30 when it learns. This is for one that does not.
+    pub fn limit(self) -> Duration {
+        Duration::from_secs(if self == Self::Learn { 33 } else { 18 })
+    }
 }
 
 /// Why the program gave no answer.
@@ -103,8 +108,7 @@ impl Camera for ThisCamera {
         Box::pin(async move {
             let program = self.program().ok_or(Ended::Broken)?;
             let begun = Instant::now();
-            // It ends by itself after 15 seconds, and after 30 when it learns. This is for one that does not.
-            let limit = Duration::from_secs(if word == Word::Learn { 33 } else { 18 });
+            let limit = word.limit();
             let run = Program {
                 name: &program.to_string_lossy(),
                 args: &[word.name()],

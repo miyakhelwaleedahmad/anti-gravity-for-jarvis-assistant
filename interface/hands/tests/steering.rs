@@ -17,6 +17,8 @@ use jarvis_guard::risk::{PageElement, Seen, WindowElement};
 use jarvis_hands::browser::Browser;
 use jarvis_hands::browser::choice::Choice;
 use jarvis_hands::browser::everyday::Everyday;
+use jarvis_hands::eyes::online::Online;
+use jarvis_hands::eyes::{Camera, Ended, Eyes, LookTool, Word};
 use jarvis_hands::looks::ThisPc;
 use jarvis_hands::steer::app::ControlApp;
 use jarvis_hands::steer::apps::{self, By, Plan};
@@ -30,6 +32,7 @@ use jarvis_hands::steer::system::ControlSystem;
 use jarvis_hands::steer::window::ControlWindow;
 use jarvis_hands::steer::{Desktop, Hand, Start};
 use jarvis_models::talk::Later;
+use jarvis_models::usage::Usage;
 use jarvis_pc::desk::{Act, State, Window, handle, name};
 use jarvis_pc::elements::{Did, Element, Inside, Known};
 use jarvis_pc::input::Key;
@@ -1487,5 +1490,49 @@ async fn a_program_is_started() {
             .start(Start::Program("jarvis has no such program"))
             .await
             .is_err()
+    );
+}
+
+struct InUse;
+
+impl Camera for InUse {
+    fn is_there(&self) -> bool {
+        true
+    }
+    fn run<'a>(&'a self, _: Word, _: &'a Stop) -> Later<'a, Result<String, Ended>> {
+        Box::pin(async { Ok(r#"{"answer":"problem","kind":"in_use","why":"0x80070020"}"#.into()) })
+    }
+}
+
+#[tokio::test]
+async fn the_camera_app_is_named_when_it_has_the_camera() {
+    let place = Place::new("camera-app");
+    let (desk, settings) = (&place.desk, Settings::default());
+    let usage = Arc::new(Usage::new(&desk.data(), &settings));
+    let online = Online::new(desk.server.clone(), usage, &settings);
+    let eyes = Eyes::new(Arc::new(InUse), place.pc.clone(), online, Arc::new(|_| {}), &settings);
+    let look: Arc<dyn Tool> = Arc::new(LookTool(Arc::new(eyes)));
+    let asks = |trace: &str| Who {
+        request: Some("what do you see".into()),
+        trace: Some(trace.into()),
+        ..Who::default()
+    };
+    let said = desk.run_for("data_tools", &look, &json!({}), &asks("1")).await;
+    assert!(
+        said.as_str().unwrap().contains("Another program is using the camera"),
+        "{said}"
+    );
+    place.pc.set(|is| {
+        is.windows = vec![Window {
+            process: 7,
+            program: "ApplicationFrameHost".into(),
+            title: "Camera".into(),
+            handle: 9,
+        }];
+    });
+    let said = desk.run_for("data_tools", &look, &json!({}), &asks("2")).await;
+    assert!(
+        said.as_str().unwrap().contains("The Camera app is using the camera"),
+        "{said}"
     );
 }

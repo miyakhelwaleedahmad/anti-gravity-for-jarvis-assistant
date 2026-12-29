@@ -19,8 +19,11 @@ use jarvis_hands::browser::line::{Port, Target};
 use jarvis_hands::browser::search::{SearchTool, What as Search};
 use jarvis_hands::browser::tools::{BrowserTool, What};
 use jarvis_hands::browser::youtube::Pick;
+use jarvis_hands::looks::ThisPc;
 use jarvis_hands::obscura::Obscura;
 use jarvis_hands::obscura::process::{Limits, Process};
+use jarvis_hands::own::{Parts, State, StateTool};
+use jarvis_models::talk::Later;
 use jarvis_tools::{Look, Tool};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -531,6 +534,14 @@ async fn jarvis_uses_only_its_own_chrome_and_says_so() {
     assert!(place.browser.chrome.close(&running).await.unwrap());
 }
 
+struct NoParts;
+
+impl Parts for NoParts {
+    fn now(&self) -> Later<'_, Value> {
+        Box::pin(async { json!({}) })
+    }
+}
+
 #[tokio::test]
 async fn the_last_tab_leaves_an_empty_one_and_chrome_goes_on() {
     let Some(place) = Place::new("last-tab") else { return };
@@ -538,7 +549,19 @@ async fn the_last_tab_leaves_an_empty_one_and_chrome_goes_on() {
     place.browser.new_tab(&format!("{site}/a")).await.unwrap();
     let at = place.browser.chrome.checked().await.unwrap();
     closed(&at, &place.page("blank").await.id).await;
-    place.browser.new_tab(&format!("{site}/b")).await.unwrap();
+    place.browser.new_tab(&format!("{site}/b?pw=geheim")).await.unwrap();
+    // How the PC is now goes to a model: the tabs, without what was typed into a form.
+    let state: Arc<dyn Tool> = Arc::new(StateTool {
+        what: State::System,
+        pc: Arc::new(ThisPc),
+        browser: place.browser.clone(),
+        parts: Arc::new(NoParts),
+    });
+    let said = place.desk.run("data_tools", &state, &json!({})).await;
+    let said = said.as_str().unwrap();
+    let told: Value = serde_json::from_str(said).unwrap();
+    assert_eq!(told["chrome"]["tabs"].as_array().unwrap().len(), 2, "{said}");
+    assert!(said.contains("\"Two\"") && !said.contains("geheim"), "{said}");
     // Both at once: neither may be the one that ends Chrome.
     let (one, two) = (
         json!({"action": "close", "tab": "One"}),

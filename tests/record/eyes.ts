@@ -73,7 +73,7 @@ export const eyes = (work: string): Recording => ({
     const { approvalGate } = await import('../../security/approvalGate.js') as any;
     const { beginTrace, endTrace } = await import('../../core/traceContext.js');
     const { runAsAgent } = await import('../../core/agents/agentScope.js') as any;
-    const real = { camera: { ...cameraProgram }, cue: { ...faceCue }, file: ownerFace.file, ask: approvalGate.requestApproval, fetch: globalThis.fetch };
+    const real = { camera: { ...cameraProgram }, cue: { ...faceCue }, file: ownerFace.file, knows: ownerFace.known, ask: approvalGate.requestApproval, fetch: globalThis.fetch };
     const NAMES = ['JARVIS_CAMERA', 'JARVIS_CAMERA_ONLINE', 'JARVIS_CAMERA_MODEL', 'JARVIS_CAMERA_BACKUP_MODEL', 'JARVIS_CAMERA_BASE_URL', 'OPENROUTER_API_KEY', 'JARVIS_JEV_API_KEY', 'JARVIS_FALLBACK_BASE_URL', 'JARVIS_FALLBACK_API_KEY'];
     const before = Object.fromEntries(NAMES.map((n) => [n, process.env[n]]));
     const known = path.join(work, 'owner-face.bin'); const picture = path.join(work, 'JARVIS 1.jpg');
@@ -95,7 +95,7 @@ export const eyes = (work: string): Recording => ({
         return { stdout: `${at(text)}\n`, stderr: '', exitCode: 0, cancelled: false, timedOut: false, ...step.run };
       };
       faceCue.waitMs = 0; faceCue.say = async (text: string) => { happened.push({ said: text }); };
-      ownerFace.file = () => known;
+      ownerFace.file = () => known; ownerFace.known = () => fs.existsSync(known); // other recordings leave their own here
       approvalGate.requestApproval = async (q: any, ...more: unknown[]) => { happened.push({ asked: { title: q.action, target: q.target, effect: q.expectedEffect, risk: q.risk, undo: q.reversibility, seconds: more[3] } }); return !step.no; };
       globalThis.fetch = (async (url: string, init: any) => {
         const body = JSON.parse(init.body); const picturePart = body.messages[1].content[1];
@@ -122,7 +122,7 @@ export const eyes = (work: string): Recording => ({
         cases.push({ in: step, out: { ...out, happened } });
       }
     } finally {
-      Object.assign(cameraProgram, real.camera); Object.assign(faceCue, real.cue); ownerFace.file = real.file; approvalGate.requestApproval = real.ask; globalThis.fetch = real.fetch;
+      Object.assign(cameraProgram, real.camera); Object.assign(faceCue, real.cue); ownerFace.file = real.file; ownerFace.known = real.knows; approvalGate.requestApproval = real.ask; globalThis.fetch = real.fetch;
       for (const [n, v] of Object.entries(before)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; }
       wakeOnlineEyes(); fs.rmSync(known, { force: true }); fs.rmSync(picture, { force: true });
     }

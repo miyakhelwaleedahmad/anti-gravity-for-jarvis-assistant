@@ -241,7 +241,16 @@ impl Online {
 
 #[cfg(test)]
 mod tests {
-    use super::called;
+    use std::time::Duration;
+
+    use super::{Trouble, called};
+
+    #[test]
+    fn a_model_that_is_only_slow_is_asked_again_soon() {
+        assert_eq!(Trouble::NoAnswer.rests(), Duration::from_secs(180));
+        assert_eq!(Trouble::NoCredit.rests(), Duration::from_secs(1_800));
+        assert_eq!(Trouble::NoKey.rests(), Duration::from_secs(1_800));
+    }
 
     #[test]
     fn a_model_is_called_as_people_call_it() {

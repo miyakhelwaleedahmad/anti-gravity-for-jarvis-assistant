@@ -408,3 +408,50 @@ impl Hands {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use jarvis_pc::elements::{Element, Inside};
+
+    use super::*;
+    use crate::browser::refs::Info;
+
+    #[test]
+    fn the_guard_is_told_what_the_hands_know() {
+        let work = std::env::temp_dir().join(format!("jarvis-known-{}", std::process::id()));
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::write(work.join("package.json"), r#"{"scripts":{"test":"vitest"}}"#).unwrap();
+        let settings = Settings::default();
+        let choice = Arc::new(Choice::new(&work));
+        let known = Known {
+            browser: Arc::new(Browser::new(&settings, &work, &work, choice)),
+            windows: Arc::default(),
+            servers: Arc::new(Servers::new(&settings)),
+        };
+        let info = Info {
+            label: "Pay now".into(),
+            ..Info::default()
+        };
+        let names = known.browser.refs.remember("t", "http://shop", vec![info]);
+        assert_eq!(known.page_element(&names[0]).unwrap().label, "Pay now");
+        let inside = Inside {
+            elements: vec![Element {
+                name: "OK".into(),
+                ..Element::default()
+            }],
+            ..Inside::default()
+        };
+        let names = known.windows.remember(&inside);
+        assert_eq!(known.window_element(&names[0]).unwrap().name, "OK");
+        assert!(known.page_element("e9").is_none() && known.window_element("u9").is_none());
+
+        let project = work.to_str().unwrap();
+        assert_eq!(known.scripts(project)["test"], "vitest");
+        assert!(!known.script_ran(project, "test"));
+        known.servers.runs_now(project, "test");
+        assert!(known.script_ran(project, "test") && !known.script_ran(project, "deploy"));
+        assert!(!known.served(3000) && !known.is_own_server(42));
+        assert!(!known.push_target(project).is_empty());
+        std::fs::remove_dir_all(work).unwrap();
+    }
+}

@@ -46,7 +46,7 @@ impl WindowRefs {
     }
 
     /// One look at a window, which ends the names of the last one. Gives the names, in the same order.
-    fn remember(&self, inside: &Inside) -> Vec<String> {
+    pub(crate) fn remember(&self, inside: &Inside) -> Vec<String> {
         let words: Vec<&str> = inside
             .elements
             .iter()
