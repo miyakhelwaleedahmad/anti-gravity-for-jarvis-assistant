@@ -291,6 +291,19 @@ async fn nothing_is_lost_while_the_voice_is_away() {
     }
     assert_eq!(said, ["one", "four", "five"], "the first and the newest");
     assert!(room.mouth.is_speaking());
+    // What waits is not said any more when the owner said stop.
+    drop(tts);
+    until(|| !room.mouth.is_open()).await;
+    room.mouth.say("six");
+    room.mouth.hush();
+    room.mouth.say("seven");
+    let mut tts = connect(room.port, "tts").await;
+    assert_eq!(
+        tts.next().await["payload"]["action"],
+        "stop",
+        "it stops nothing that is newer"
+    );
+    assert_eq!(text_of(&mut tts).await.0, "seven");
     // That it was away is no failure of the voice.
     let status = room.ledger.status(Part::BrainToTts, None, 0);
     assert_eq!(status.state, State::Unknown);

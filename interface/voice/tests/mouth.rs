@@ -207,6 +207,7 @@ async fn small_things_that_were_wrong_once() {
     assert!(room.mouth.is_open() && room.mouth.is_speaking());
     // A name nobody knows ends nothing.
     room.mouth.hush();
+    later(700).await;
     room.mouth.told("speaking_end", &json!({"ids": ["tts-99"]}));
     assert!(room.mouth.is_open());
     room.mouth.told("speaking_end", &json!({"ids": [ids[1]]}));

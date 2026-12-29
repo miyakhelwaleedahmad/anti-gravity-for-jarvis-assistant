@@ -258,8 +258,9 @@ impl Line {
                     };
                     me = Some((role, self.enter(role, send.clone())));
                     tracing::info!("{} is connected", role.name());
-                    hears.came(role);
+                    // First what is older: a stop must not end the words that come after it.
                     self.hand_over(role);
+                    hears.came(role);
                 } else if let Some((role, _)) = me {
                     hears.told(role, kind, &what["payload"]);
                 }

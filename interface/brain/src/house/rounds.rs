@@ -93,7 +93,10 @@ pub fn copy(root: &Path, now_ms: u64) -> io::Result<(String, usize)> {
     let files: Vec<Value> = COPIED
         .iter()
         .map(|(source, label)| {
-            let copied = match std::fs::copy(root.join(source), folder.join(name_of(source))) {
+            let to = folder.join(name_of(source));
+            // The size of what is there now, and not of what was meant to be.
+            let copied = std::fs::copy(root.join(source), &to).and_then(|_| Ok(to.metadata()?.len()));
+            let copied = match copied {
                 // Not written yet: nothing is missing.
                 Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0),
                 copied => copied,
