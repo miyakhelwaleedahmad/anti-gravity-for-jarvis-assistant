@@ -125,7 +125,9 @@ fn own_reply(steps: &[Step], show: &dyn Fn(&str)) -> String {
         "get_weather" => {
             show(result);
             return results::weather(result).unwrap_or_else(|| {
-                if length(result) < 150 {
+                if !is_readable(result) {
+                    NONSENSE.into()
+                } else if length(result) < 150 {
                     result.to_owned()
                 } else {
                     "The weather report is in the console, sir.".into()
@@ -143,6 +145,10 @@ fn own_reply(steps: &[Step], show: &dyn Fn(&str)) -> String {
         _ => {}
     }
     let Some(answer) = data(result) else {
+        if !is_readable(result) {
+            show(result);
+            return NONSENSE.into();
+        }
         if length(result) < 150 {
             return result.to_owned();
         }
@@ -153,10 +159,11 @@ fn own_reply(steps: &[Step], show: &dyn Fn(&str)) -> String {
         for (field, most) in [("target", 0), ("message", 0), ("output", 500)] {
             let text = match &answer[field] {
                 serde_json::Value::String(text) => text.clone(),
-                serde_json::Value::Null | serde_json::Value::Bool(false) => continue,
-                other => other.to_string(),
+                // Lists and fields are not for the ear.
+                serde_json::Value::Number(number) => number.to_string(),
+                _ => continue,
             };
-            if text.is_empty() {
+            if text.is_empty() || !is_readable(&text) {
                 continue;
             }
             return match (field, most) {
@@ -169,9 +176,26 @@ fn own_reply(steps: &[Step], show: &dyn Fn(&str)) -> String {
     "Done, sir.".into()
 }
 
+/// Said when a tool's answer is cut off or no words at all.
+const NONSENSE: &str = "I got an answer I cannot read, sir. It is in the console.";
+
+/// Words, and not data that was cut off, nothing, or signs nobody can say.
+fn is_readable(text: &str) -> bool {
+    let text = text.trim();
+    let is_strange = |c: char| c == '\u{fffd}' || (c.is_control() && !matches!(c, '\n' | '\r' | '\t'));
+    !text.is_empty()
+        && !text.starts_with(['{', '['])
+        && !matches!(text, "null" | "undefined" | "true" | "false")
+        && !text.contains(is_strange)
+}
+
 /// A short sentence, and no data.
 fn is_natural(text: &str) -> bool {
-    length(text) <= 280 && !text.starts_with(['{', '[']) && !text.contains("\\n") && !hits!(r#":\s*""#, text)
+    is_readable(text)
+        && length(text) <= 280
+        && !text.starts_with(['{', '['])
+        && !text.contains("\\n")
+        && !hits!(r#":\s*""#, text)
 }
 
 impl Errand<'_> {

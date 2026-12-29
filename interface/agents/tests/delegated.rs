@@ -233,7 +233,21 @@ async fn a_task_comes_to_the_same_as_before() {
     let all = recorded("delegated.jsonl");
     assert_eq!(all.len(), 70);
     for (n, (step, was)) in all.iter().enumerate() {
-        let was = as_recorded(was, &mut rules);
+        let mut was = as_recorded(was, &mut rules);
+        // On purpose: this one stopped at the limit of its steps, and the old brain
+        // said that it had finished.
+        if was["speech"]
+            .as_str()
+            .is_some_and(|said| said.contains("Stopped after the step limit"))
+        {
+            let report = was["report"].as_str().unwrap();
+            assert!(report.contains("confidence 0.50"));
+            was["report"] = report.replace("confidence 0.50", "confidence 0.30").into();
+            was["confidence"] = json!(0.3);
+            was["speech"] = "Sir, the Browser Agent stopped before it was done, because it reached the limit of its \
+                             steps. What it has so far is in the console."
+                .into();
+        }
         if only.is_some_and(|only| only != n) {
             continue;
         }

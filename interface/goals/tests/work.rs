@@ -255,6 +255,24 @@ async fn each_way_not_to_be_good_has_its_name() {
     }
 }
 
+/// It looks and looks, and never comes to an answer.
+#[tokio::test]
+async fn who_stops_at_the_limit_of_its_steps_has_not_done_it() {
+    let step = json!({"tools": {"browser_state": [{"gives": "{\"tabs\":[]}"}]}, "model": [{"calls": [["browser_state", {}]]}]});
+    let bench = bench("limit", &[], step, 0);
+    let (came, roots) = bench
+        .does(roles::BROWSER, "which tabs are open", None, &Stop::new())
+        .await;
+    let failure = came.failure.unwrap();
+    assert_eq!(
+        (failure.classify(), failure.code.as_str()),
+        (Class::Inconclusive, "STEP_LIMIT"),
+        "{failure:?}"
+    );
+    // Nor does a restart make it done.
+    assert!(bench.hands.before(&roots[0]).unwrap().result.is_none());
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_stop_of_the_goal_stops_the_specialist() {
     let bench = bench("stop", &[], json!({"model": [{"says": "Fine."}]}), 60_000);

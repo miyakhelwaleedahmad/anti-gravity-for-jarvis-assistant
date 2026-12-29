@@ -574,6 +574,45 @@ fn as_it_should_be(old: &Value) -> Value {
     serde_json::from_str(&text.replace(late, begins)).unwrap()
 }
 
+/// Mistakes of the old brain that this one does not make. What is new is looked at
+/// here, and taken out of both. `false`: nothing is left to compare.
+fn repaired(about: &str, old: &mut Value, new: &mut Value) -> bool {
+    let last = |of: &mut Value| of["steps"].as_array_mut().unwrap().pop().unwrap();
+    match about {
+        // Without the screen nobody can open Notepad, and least of all who reads the web.
+        "plans that cannot be used" => {
+            let said = last(new)["said"]["error"].as_str().unwrap().to_owned();
+            assert!(
+                said.contains("\"Open notepad and write a list\" needs the screen"),
+                "{said}"
+            );
+            last(old);
+        }
+        "the screen, when the owner allowed it" => {
+            let now = last(new);
+            assert_eq!(now["given"][0]["who"], "pc_agent");
+            assert_eq!(now["goals"][0]["tasks"][0]["acts"], "possible");
+            assert_eq!(now["goals"][0]["status"], "completed");
+            return false;
+        }
+        // Resumed, it failed at once with the work it had. Now it works once more.
+        "criteria that are never met" => {
+            let told = last(new)["told"].to_string();
+            for step in [
+                "planned: Pick",
+                "task_started: Pick",
+                "task_finished: Pick",
+                "goal_failed: Pick",
+            ] {
+                assert_eq!(told.matches(step).count(), 1, "{step}: {told}");
+            }
+            last(old);
+        }
+        _ => {}
+    }
+    true
+}
+
 #[tokio::test]
 async fn every_goal_goes_the_same_way() {
     let only = std::env::var("ONLY").ok();
@@ -585,6 +624,9 @@ async fn every_goal_goes_the_same_way() {
         }
         let mut old = round(&as_it_should_be(&old));
         let mut new = round(&story(n, &asked).await);
+        if !repaired(&about, &mut old, &mut new) {
+            continue;
+        }
         if AT_ONCE.contains(&about.as_str()) {
             in_order(&mut old);
             in_order(&mut new);

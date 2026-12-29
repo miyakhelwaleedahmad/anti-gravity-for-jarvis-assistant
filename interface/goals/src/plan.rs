@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use jarvis_agents::Models;
 use jarvis_agents::roles::{BROWSER, CODING, PC, RESEARCH, SPECIALISTS};
-use jarvis_base::found;
+use jarvis_base::{found, hits, pattern};
 use jarvis_core::words::delegation::specialist;
 use jarvis_models::route::Category;
 use jarvis_models::talk::{Message, Request, Role};
@@ -73,10 +73,34 @@ fn subject(goal: &Goal, step: Option<&Milestone>) -> String {
     }
 }
 
+const APPS: &str = r"(?:notepad|calculator|calc|paint|wordpad|word|excel|powerpoint|outlook|chrome|edge|firefox|spotify|vlc|(?:file )?explorer|task manager|control panel|settings|vs ?code|visual studio(?: code)?|obsidian|whatsapp|telegram|discord|steam)";
+pattern!(
+    WORK_IN_AN_APP,
+    format!(
+        r"^\s*(?:please\s+)?(?:open|launch|start|run|close|quit|restart|minimi[sz]e|maximi[sz]e|switch to|focus)\s+(?:up\s+)?(?:the\s+|my\s+)?{APPS}\b"
+    ),
+    "i"
+);
+
+/// Work at the screen: an app, the mouse, the keys. Only what plainly is.
+pub fn needs_screen(objective: &str) -> bool {
+    WORK_IN_AN_APP.hits(objective)
+        || hits!(
+            r"^\s*(?:please\s+)?(?:(?:double|right|left)[- ]?click|click|drag|scroll|press)\b",
+            "i",
+            objective
+        )
+}
+
 /// The whole goal as one task.
 pub fn single(input: &Input, note: impl Into<String>) -> Plan {
     let subject = subject(&input.goal, input.step.as_ref());
-    let who = Some(specialist(&subject)).filter(|who| allowed(&input.goal).contains(who));
+    let who = if needs_screen(&subject) {
+        PC
+    } else {
+        specialist(&subject)
+    };
+    let who = Some(who).filter(|who| allowed(&input.goal).contains(who));
     let who = who.unwrap_or(RESEARCH);
     let skip = input.advice.len().saturating_sub(3);
     let avoid = if input.advice.is_empty() {

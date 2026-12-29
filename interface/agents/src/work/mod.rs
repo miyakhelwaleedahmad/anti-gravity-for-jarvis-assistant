@@ -6,7 +6,7 @@ mod fit;
 mod memory;
 mod news;
 mod research;
-mod tools;
+pub(crate) mod tools;
 pub mod verify;
 
 use std::collections::BTreeSet;

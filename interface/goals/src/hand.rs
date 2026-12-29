@@ -15,6 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::book::{Book, New, criterion};
 use crate::clip;
 use crate::life::{Budget, Goal, Kind, Policy, Status};
+use crate::plan::needs_screen;
 use crate::run::Runner;
 use crate::told::when;
 use crate::when::{Schedule, zone_here};
@@ -131,6 +132,13 @@ impl Create {
         let screen = args
             .get("allow_desktop")
             .is_some_and(|value| *value == true || *value == "true");
+        if !screen && needs_screen(&objective) {
+            // The old brain gave it to the research specialist, who has no hands.
+            return Err(format!(
+                "Goal not created: \"{}\" needs the screen. Ask me to do it now, or allow the goal to use the desktop.",
+                clip(&objective, 60)
+            ));
+        }
         let most = args.get("max_tasks").and_then(Value::as_f64);
         if most.is_some_and(|most| most < 0.0) {
             return Err("Goal not created: budget maxTasks must be a positive number.".into());
