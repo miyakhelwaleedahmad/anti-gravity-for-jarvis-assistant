@@ -8,7 +8,7 @@ use futures_util::stream::{self, StreamExt};
 use jarvis_agents::Models;
 use jarvis_base::settings::Settings;
 use jarvis_goals::book::{All, New, new_task};
-use jarvis_goals::check::{Judge, Judges, Question, check};
+use jarvis_goals::check::{Judge, Judged, Judges, Question, check};
 use jarvis_goals::learn::{End, From, Lesson};
 use jarvis_goals::life::{Class, Criterion, Goal, Plans, TaskFailure, TaskResult, TaskStatus, Verified};
 use jarvis_goals::plan::{Input, next_step, plan};
@@ -157,6 +157,25 @@ async fn what_the_owner_reads_of_a_check() {
     // Something that could not be checked waits for the owner.
     let verified = criteria(json!([{"kind": "verified", "description": "checked"}]));
     assert_eq!(check("o", &[done("a", "x")], &verified, None).await.met, None);
+}
+
+/// A judge that says why it could not, with a key in it.
+struct Talks(String);
+
+impl Judge for Talks {
+    fn judge<'a>(&'a self, _: &'a Question<'a>) -> Later<'a, Judged> {
+        Box::pin(async { Err(self.0.clone()) })
+    }
+}
+
+#[tokio::test]
+async fn no_judge_brings_a_key_into_the_goals() {
+    let key = "gsk_abcdefghijklmnopqrstuvwxyz0123";
+    let judge = Talks(format!("refused {key}"));
+    let one = criteria(json!([{"kind": "judge", "description": "good"}]));
+    let verdict = check("o", &[done("a", "x")], &one, Some(&judge)).await;
+    let told = &verdict.checks[1].evidence;
+    assert!(told.contains("refused") && !told.contains(key), "{told}");
 }
 
 fn input(goal: Goal) -> Input {

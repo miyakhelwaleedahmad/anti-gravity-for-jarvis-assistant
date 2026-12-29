@@ -241,3 +241,22 @@ async fn a_long_list_is_told_in_short() {
         .await;
     assert!(line(0).starts_with("1 active · next "), "{}", line(0));
 }
+
+#[tokio::test]
+async fn a_time_that_makes_no_sense_makes_no_goal() {
+    let bench = bench("no-sense", &Arc::new(AtomicI64::new(NOON)));
+    for (args, why) in [
+        (json!({"schedule": "every 0 minutes"}), "at least one minute"),
+        (
+            json!({"schedule": "daily at 9:00", "timezone": "Mars/Olympus"}),
+            "is not a time zone",
+        ),
+        (json!({"deadline": "one day"}), "is not a time I can read"),
+    ] {
+        let mut args = args;
+        args["objective"] = json!("x");
+        let said = bench.says("goal_create", args).await;
+        assert!(said.contains(why), "{said}");
+    }
+    assert!(bench.book.all().goals.is_empty());
+}

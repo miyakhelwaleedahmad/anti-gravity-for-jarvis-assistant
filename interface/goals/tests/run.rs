@@ -348,6 +348,70 @@ async fn the_last_moment_and_the_end_of_jarvis() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_failure_does_not_wake_a_goal_that_is_paused() {
+    for class in [Class::InvalidPlan, Class::Permission, Class::Inconclusive] {
+        let bench = bench("asleep", "2", hall(SECOND, Some(Failure::of(class, "no"))));
+        let id = bench.goal(json!({"tasks": tasks(&["a"])})).await;
+        bench.begin();
+        bench
+            .until("work", |bench| !bench.hall.began.lock().unwrap().is_empty())
+            .await;
+        assert!(bench.book.pause(&id, "x").await);
+        bench
+            .until("quiet", |bench| !bench.now(&id).tasks[0].failures.is_empty())
+            .await;
+        let goal = bench.now(&id);
+        assert_eq!(
+            (goal.status, goal.waiting_for, goal.metadata.get("replan")),
+            (Status::Paused, None, None),
+            "{class:?}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_was_missed_is_left_out_and_what_is_on_time_is_not() {
+    let bench = bench("missed", "2", hall(SECOND, None));
+    let every = json!({
+        "kind": "recurring", "policy": {"catchUp": "none"},
+        "schedule": {"type": "interval", "everyMs": 3_600_000},
+    });
+    let id = bench.goal(every).await;
+    let runs = |bench: &Bench| {
+        let all = bench.book.all();
+        let mine = all.goals.iter().filter(|one| one.parent_goal_id.as_ref() == Some(&id));
+        mine.count()
+    };
+    bench.begin();
+    bench.clock.fetch_add(3_600_001, Ordering::SeqCst);
+    bench.until("a run", |bench| runs(bench) == 1).await;
+    // JARVIS was off for some hours.
+    bench.clock.fetch_add(5 * 3_600_000 + 1_800_000, Ordering::SeqCst);
+    bench
+        .until("a note", |bench| {
+            bench.now(&id).history.iter().any(|one| one.event == "instance_skipped")
+        })
+        .await;
+    assert_eq!(runs(&bench), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_new_plan_leaves_the_old_steps_in_the_book() {
+    let bench = bench("again", "2", hall(SECOND, None));
+    let id = bench.goal(json!({"tasks": tasks(&["a", "b", "c"])})).await;
+    bench.book.change(&id, |goal, _| {
+        goal.metadata.insert("replan".into(), json!(true));
+    });
+    bench.begin();
+    bench
+        .until("the end", |bench| bench.now(&id).status == Status::Completed)
+        .await;
+    let goal = bench.now(&id);
+    let old = goal.tasks.iter().filter(|task| task.status == TaskStatus::Cancelled);
+    assert_eq!(old.count(), 3);
+}
+
+#[tokio::test(start_paused = true)]
 async fn once_an_hour_it_tidies_up() {
     let bench = bench("tidy", "2", hall(SECOND, None));
     let id = bench.goal(json!({"tasks": tasks(&["a"])})).await;
