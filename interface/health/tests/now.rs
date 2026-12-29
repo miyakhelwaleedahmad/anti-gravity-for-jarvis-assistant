@@ -424,3 +424,42 @@ async fn two_at_once_are_not_both_the_last_of_the_day() {
     assert_eq!(later.as_json()["why"], "quiet hours");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_locked_pc_does_not_tell_what_is_in_front() {
+    let stage = Arc::new(Stage::default());
+    let world = World::new(clock(&stage), stage.clone(), Arc::new(|| None));
+    let scene = |owner| Scene {
+        app: Some("chrome".into()),
+        private: false,
+        owner,
+        full_screen: false,
+        app_since: None,
+        owner_since: None,
+        at: NOON,
+    };
+    let told = |owner| json!(world.facts(Some(&scene(owner)))).to_string();
+    assert!(told(Owner::Here).contains("chrome"));
+    let locked = told(Owner::Locked);
+    assert!(locked.contains("locked") && !locked.contains("chrome"), "{locked}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_the_last_first_words_are_kept() {
+    let root = folder("kept");
+    let word = |n: i64| json!({"id": format!("fw_{n}"), "kind": "goal_needs_you", "about": "a", "at": NOON - 90 * 86_400_000 + n, "how": "shown", "verdict": null});
+    let words: Vec<Value> = (0..205).map(word).collect();
+    let file = json!({"v": 1, "mode": "show", "since": NOON, "words": words});
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("first_words.json"), file.to_string()).unwrap();
+    let stage = Arc::new(Stage::default());
+    stage.clock.store(NOON, Ordering::SeqCst);
+    let first = open(&root, &stage);
+    let kept = || {
+        let file = std::fs::read_to_string(root.join("first_words.json")).unwrap();
+        let file: Value = serde_json::from_str(&file).unwrap();
+        file["words"].as_array().unwrap().len()
+    };
+    first.set(jarvis_health::first::Mode::Speak);
+    assert_eq!(kept(), 200);
+}

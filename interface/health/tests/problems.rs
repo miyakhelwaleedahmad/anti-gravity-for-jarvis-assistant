@@ -8,13 +8,15 @@ use std::time::Duration;
 
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
+use jarvis_health::check::{Agents, Before, Look};
 use jarvis_health::heal::{Later, Runs, Status, Voice, Voices, Waits};
-use jarvis_health::improve::named_in;
+use jarvis_health::improve::{Improvements, named_in};
 use jarvis_health::ledger::{Did, Ledger, Part};
 use jarvis_health::mirror::{Mirror, Mirrored, Notes, Nowhere};
 use jarvis_health::own::{Looked, Mode, Own, Said};
-use jarvis_health::place::{Code, Where};
-use jarvis_health::problems::{Failure, Problem, Problems, State, With};
+use jarvis_health::picture;
+use jarvis_health::place::{Code, Place, Where};
+use jarvis_health::problems::{Failure, Hint, Problem, Problems, State, With};
 use serde_json::{Value, json};
 
 const NOON: i64 = 1_798_459_200_000;
@@ -321,6 +323,75 @@ fn where_in_the_code_it_was() {
         );
     }
     assert_eq!(at("it was at noon").0, Where::Unknown);
+    assert_eq!(at("at noon on Monday 10:30:20").0, Where::Unknown, "a time is no place");
+    // As Node writes the address of a file.
+    let ours = root.join("core").join("x.ts").to_string_lossy().replace('\\', "/");
+    let address = format!("file:///{}", ours.trim_start_matches('/'));
+    assert_eq!(
+        at(&format!("Error: no\n    at run ({address}:3:4)")),
+        (Where::Known, Some("core/x.ts:3".into()))
+    );
+    let elsewhere = json!({"status": "EXTERNAL", "file": "node:net", "line": 1});
+    let elsewhere: Place = serde_json::from_value(elsewhere).unwrap();
+    assert_eq!(elsewhere.line_of(), None);
+}
+
+#[test]
+fn no_password_is_written_down() {
+    let root = folder("password");
+    let (_, now) = clock();
+    let problems = Problems::open(root.clone(), &root, Arc::new(Nowhere), now);
+    let words = "the login failed, password=moonlight-77";
+    let id = problems.note(&broke("x", words)).issue.issue_id;
+    let blocked = |why| With {
+        blocked: why,
+        ..With::default()
+    };
+    problems.turn(&id, State::Blocked, words, &blocked(None)).unwrap();
+    problems.turn(&id, State::Open, "again", &blocked(None)).unwrap();
+    let issue = problems
+        .turn(&id, State::Blocked, "no way", &blocked(Some(words)))
+        .unwrap();
+    assert!(issue.blocked_reason.unwrap().starts_with("the login failed"));
+    problems.save();
+    for name in ["issues.json", "occurrences.jsonl"] {
+        let text = std::fs::read_to_string(root.join(name)).unwrap();
+        assert!(
+            text.contains("the login failed") && !text.contains("moonlight"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_same_as_a_problem_that_does_not_exist() {
+    let root = folder("same");
+    let (_, now) = clock();
+    let problems = Problems::open(root.clone(), &root, Arc::new(Nowhere), now);
+    let id = problems.note(&broke("x", "it broke")).issue.issue_id;
+    let with = With {
+        same_as: Some("iss-nobody"),
+        ..With::default()
+    };
+    assert!(problems.turn(&id, State::Duplicate, "the same", &with).is_err());
+    assert_eq!(problems.get(&id).unwrap().status, State::Open);
+}
+
+#[test]
+fn only_the_last_fifty_are_remembered() {
+    let ledger = Ledger::default();
+    for at in 0..60 {
+        ledger.note(Did {
+            pipeline: Part::BrainToTts,
+            ok: true,
+            cause: "played".into(),
+            correlation_id: None,
+            at,
+            backup: false,
+        });
+    }
+    let history = ledger.history(Part::BrainToTts);
+    assert_eq!((history.len(), history[0].at), (50, 10));
 }
 
 #[test]
@@ -357,7 +428,8 @@ impl Voices for Slow {
         for (pipeline, at) in [(Part::BrainToLlm, 0), (Part::BrainToTts, -1), (Part::BrainToTts, 0)] {
             self.ledger.note(Did {
                 pipeline,
-                ok: self.sounds && at == 0,
+                // The model answers just when the voice does not: that is no sound.
+                ok: at == 0 && self.sounds == (pipeline == Part::BrainToTts),
                 cause: "played".into(),
                 correlation_id: None,
                 at: (self.now)() + at,
@@ -474,6 +546,9 @@ fn notes_of_the_owner_help_and_own_ones_do_not() {
         ]
     };
     let notes = Notes::new(&settings, &root, Box::new(found));
+    let few = Box::new(|_: &str| vec![("d.md".into(), "t".into(), 2.0), ("e.md".into(), "t".into(), 1.9)]);
+    let few = Notes::new(&settings, &root, few).search("x").unwrap();
+    assert_eq!((few.len(), few[0].path.as_str()), (1, "d.md"), "too little in common");
     let paths: Vec<String> = notes.search("x").unwrap().into_iter().map(|hint| hint.path).collect();
     assert_eq!(paths, ["a.md", "JARVIS/03 Memory/b.md", "c.md"]);
     let gone = Settings::of([("JARVIS_OBSIDIAN_VAULT", root.join("gone").to_str().unwrap())]);
@@ -481,7 +556,7 @@ fn notes_of_the_owner_help_and_own_ones_do_not() {
     assert!(gone.search("x").unwrap_err().contains("does not exist"));
     let (_, now) = clock();
     let problems = Problems::open(root.join("r"), &root, Arc::new(Nowhere), now);
-    let issue = problems.note(&broke("x", "it broke")).issue;
+    let issue = problems.note(&broke("x", "one | two\nthree")).issue;
     assert_eq!(gone.write(&issue, "now").sync_status, "failed");
     // A note of an earlier place moves.
     let old = vault.join("JARVIS/Repairs");
@@ -489,6 +564,12 @@ fn notes_of_the_owner_help_and_own_ones_do_not() {
     let text = format!("---\njarvis_managed: true\njarvis_id: {}\n---\n\nold", issue.issue_id);
     std::fs::write(old.join(format!("{}.md", issue.issue_id)), text).unwrap();
     std::fs::write(old.join("mine.md"), "mine").unwrap();
+    // Of the same name, but about something else.
+    let earlier = vault.join("JARVIS/02 Resolved Errors");
+    std::fs::create_dir_all(&earlier).unwrap();
+    let other = "---\njarvis_managed: true\njarvis_id: iss-other\n---\n\nold";
+    let other_note = earlier.join(format!("{}.md", issue.issue_id));
+    std::fs::write(&other_note, other).unwrap();
     assert_eq!(notes.write(&issue, "now").sync_status, "synced");
     let left: Vec<_> = std::fs::read_dir(&old)
         .unwrap()
@@ -496,4 +577,350 @@ fn notes_of_the_owner_help_and_own_ones_do_not() {
         .map(|one| one.file_name())
         .collect();
     assert_eq!(left, ["mine.md"]);
+    assert_eq!(std::fs::read_to_string(other_note).unwrap(), other);
+    let note = vault.join(format!("JARVIS/01 Active Errors/{}.md", issue.issue_id));
+    let note = std::fs::read_to_string(note).unwrap();
+    assert!(note.contains(r"| one \| two three |"), "{note}");
+}
+
+/// Until the repair that runs is over.
+async fn over(own: &Own) {
+    while own.runs.active().is_some() {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_ends_the_tries_and_a_silent_voice_is_no_success() {
+    let root = folder("tries");
+    let (_, now) = clock();
+    let (own, _) = own(&root, &now, false, &Settings::default());
+    let one = own.problems.note(&broke("brain_to_tts", "it hung")).issue.issue_id;
+    own.problems.note(&broke("orchestrator", "something odd"));
+    let (_, begun) = own.heal(false, None);
+    assert_eq!(begun.run.issue_ids.len(), 2);
+    let run = begun.end.unwrap().await.unwrap();
+    assert_eq!((run.status, run.attempts.len()), (Status::Failed, 2), "{run:?}");
+    assert_eq!(own.problems.get(&one).unwrap().status, State::Open);
+
+    // Only the newest, and stopped while the first try is under way.
+    own.problems.note(&broke("brain_to_tts", "it hung"));
+    let (_, begun) = own.heal(true, None);
+    assert_eq!(begun.run.issue_ids, [one]);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    own.runs.stop();
+    let run = begun.end.unwrap().await.unwrap();
+    assert_eq!((run.status, run.attempts.len()), (Status::Cancelled, 1), "{run:?}");
+}
+
+/// Cannot be started, and says why with a password in it.
+struct Refuses(Mutex<Vec<String>>);
+
+impl Voices for Refuses {
+    fn restart(&self, _: Voice) -> Later<'_, Result<(), String>> {
+        Box::pin(async { Err("no start, password=moonlight-77".into()) })
+    }
+    fn is_connected(&self, _: Voice) -> bool {
+        false
+    }
+    fn check(&self, _: &str) {}
+    fn tell(&self, text: &str) {
+        self.0.lock().unwrap().push(text.into());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_password_is_told_after_a_repair() {
+    let root = folder("told");
+    let (_, now) = clock();
+    let problems = Problems::open(root.clone(), &root, Arc::new(Nowhere), now);
+    let voices = Arc::new(Refuses(Mutex::default()));
+    let runs = Runs::open(
+        problems.clone(),
+        Arc::default(),
+        voices,
+        &Settings::default(),
+        Waits::default(),
+    );
+    problems.note(&broke("brain_to_tts", "it hung"));
+    let run = runs.start(false, None).end.unwrap().await.unwrap();
+    let detail = &run.items[0].detail;
+    assert!(detail.contains("no start") && !detail.contains("moonlight"), "{detail}");
+}
+
+/// Two problems of the voice that came back so often.
+fn came_back(root: &Path, times: [u64; 2]) {
+    let issue = |n: usize| {
+        let part = ["brain_to_tts", "service:tts"][n];
+        json!({
+            "issueId": format!("iss-00000000000{n}"), "signature": format!("sig-{n}"), "normalized": "x",
+            "status": "OPEN", "severity": "medium", "category": "runtime",
+            "component": part, "pipeline": "brain_to_tts", "summary": "it hung",
+            "firstSeen": "2026-12-20T12:00:00.000Z", "lastSeen": "2026-12-28T11:00:00.000Z",
+            "occurrenceCount": 9, "recurrenceCount": times[n], "correlationIds": [],
+            "sourceLocation": {"status": "UNKNOWN", "frames": [], "commit": "x"}, "recent": [], "history": []
+        })
+    };
+    let all = json!({"schemaVersion": 1, "issues": [issue(0), issue(1)]});
+    std::fs::write(root.join("issues.json"), all.to_string()).unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_came_back_most_often_is_told() {
+    for times in [[4, 6], [6, 4]] {
+        let root = folder("often");
+        came_back(&root, times);
+        let (_, now) = clock();
+        let (own, _) = own(&root, &now, false, &Settings::default());
+        let (_, begun) = own.heal(false, None);
+        assert!(begun.reply.contains("has come back 6 times"), "{}", begun.reply);
+        assert!(!begun.reply.contains("back 4 times"), "{}", begun.reply);
+        let run = begun.end.unwrap().await.unwrap();
+        assert!(run.items[0].detail.contains("6 times"), "{}", run.items[0].detail);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_waits_for_the_end_of_the_talk() {
+    let root = folder("waits");
+    let (clock, now) = clock();
+    let (own, _) = own(&root, &now, false, &Settings::default());
+    let later = |ms: i64| clock.fetch_add(ms, Ordering::SeqCst);
+    let switch = |mode, on| own.switch(mode, on, "cli");
+    let breaks = || own.problems.note(&broke("brain_to_tts", "it hung")).issue.issue_id;
+    own.begin();
+    switch(Mode::Conversation, true);
+    own.talks(false);
+    breaks();
+    assert_eq!(own.look(), Looked::Queued);
+    // The owner has it healed: it does not wait any more.
+    own.heal(false, None);
+    assert_eq!(own.look(), Looked::Nothing, "while a repair runs");
+    over(&own).await;
+    own.talks(true);
+    later(2 * 60_000);
+    assert_eq!(own.look(), Looked::Nothing);
+
+    // Switched off meanwhile, it is forgotten.
+    own.talks(false);
+    later(1);
+    breaks();
+    assert_eq!(own.look(), Looked::Queued);
+    switch(Mode::Conversation, false);
+    assert_eq!(own.look(), Looked::Nothing);
+    switch(Mode::Conversation, true);
+    own.talks(true);
+    later(2 * 60_000);
+    assert_eq!(own.look(), Looked::Nothing);
+
+    // Closed meanwhile, there is nothing to do.
+    own.talks(false);
+    later(1);
+    let id = breaks();
+    assert_eq!(own.look(), Looked::Queued);
+    own.close(&[id], "cli");
+    own.talks(true);
+    later(2 * 60_000);
+    assert_eq!(own.look(), Looked::Nothing);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_the_repair_of_a_quiet_hour_stops_when_the_owner_speaks() {
+    let root = folder("quiet");
+    let (clock, now) = clock();
+    let (own, _) = own(&root, &now, true, &Settings::default());
+    own.begin();
+    own.switch(Mode::Idle, true, "cli");
+    own.problems.note(&broke("brain_to_tts", "it hung"));
+    clock.fetch_add(3_600_000, Ordering::SeqCst);
+    assert_eq!(own.look(), Looked::RanIdle);
+    over(&own).await;
+    // This one the owner asked for.
+    own.problems.note(&broke("brain_to_tts", "it hung again"));
+    let (_, begun) = own.heal(false, None);
+    own.talks(false);
+    assert_eq!(begun.end.unwrap().await.unwrap().status, Status::Succeeded);
+}
+
+#[test]
+fn not_everything_is_looked_up_at_once() {
+    struct Counts(Mutex<usize>);
+    impl Mirror for Counts {
+        fn write(&self, _: &Problem, _: &str) -> Mirrored {
+            Mirrored::default()
+        }
+        fn search(&self, _: &str) -> Result<Vec<Hint>, String> {
+            *self.0.lock().unwrap() += 1;
+            Ok(Vec::new())
+        }
+        fn folder(&self) -> Result<String, String> {
+            Err("none".into())
+        }
+    }
+    let root = folder("many");
+    let (_, now) = clock();
+    let problems = Problems::open(root.clone(), &root, Arc::new(Nowhere), now);
+    let runs = Runs::open(
+        problems.clone(),
+        Arc::default(),
+        Arc::new(Refuses(Mutex::default())),
+        &Settings::default(),
+        Waits::default(),
+    );
+    let notes = Arc::new(Counts(Mutex::default()));
+    let own = Own::new(runs, notes.clone(), &Settings::default());
+    for n in 0..30 {
+        problems.note(&broke(&format!("part-{}", "x".repeat(n + 1)), "it broke"));
+    }
+    own.look_into(&problems.active());
+    assert_eq!(*notes.0.lock().unwrap(), 20);
+}
+
+#[test]
+fn how_jarvis_is_in_words() {
+    let root = folder("words");
+    let (clock, now) = clock();
+    let problems = Problems::open(root.clone(), &root, Arc::new(Nowhere), now);
+    let ledger = Arc::new(Ledger::default());
+    let voices = Arc::new(Refuses(Mutex::default()));
+    let runs = Runs::open(
+        problems.clone(),
+        ledger.clone(),
+        voices,
+        &Settings::default(),
+        Waits::default(),
+    );
+    let here = ["tts".to_owned(), "stt".to_owned()];
+    let look = Look {
+        runs: &runs,
+        ledger: &ledger,
+        connected: Some(&here),
+        permission: String::new(),
+        picture: None,
+    };
+    assert_eq!(
+        look.how(),
+        "Not fully well, sir: my wake word is not connected and my hearing waits for the wake word. Say \"check \
+         yourself\" for details."
+    );
+    // A plan runs, whatever the state says.
+    let before = Before {
+        at: NOON,
+        state: "IDLE".into(),
+        plan: Some(vec![("web_search".into(), None)]),
+        ..Before::default()
+    };
+    let told = look.stuck(Some(&before), &[], &Agents::default());
+    assert!(
+        !told.spoken.contains("idle") && told.spoken.contains("web_search"),
+        "{}",
+        told.spoken
+    );
+
+    // What was solved long ago is no news.
+    let id = problems.note(&broke("brain_to_tts", "it hung")).issue.issue_id;
+    problems.solve(&id, true, "it played", None).unwrap();
+    assert!(
+        look.repairs().spoken.contains("1 issue was resolved"),
+        "{}",
+        look.repairs().spoken
+    );
+    clock.fetch_add(8 * DAY, Ordering::SeqCst);
+    assert!(
+        !look.repairs().spoken.contains("1 issue was resolved"),
+        "{}",
+        look.repairs().spoken
+    );
+
+    assert_eq!(picture::say(&["open_app", "files"]), "open app and files");
+    assert_eq!(picture::say(&["a", "b", "c", "d", "e"]), "a, b, c and 2 more");
+}
+
+#[test]
+fn what_to_repair_is_kept_in_order() {
+    let root = folder("improve");
+    let (clock, now) = clock();
+    let problems = Problems::open(root.join("repairs"), &root, Arc::new(Nowhere), now);
+    let mind = root.join("mind");
+    let of = |tool: Option<&str>, part: &str| {
+        let failure = Failure {
+            tool: tool.map(str::to_owned),
+            ..broke(part, "it broke")
+        };
+        problems.note(&failure).issue.issue_id
+    };
+    let (files, app, voice) = (
+        of(Some("files"), "tool:files"),
+        of(Some("open_app"), "tool:open_app"),
+        of(None, "brain_to_tts"),
+    );
+    let open = || Improvements::open(&mind, problems.clone(), |_| true);
+    let improve = open();
+    let wish = |ids: &[&String]| {
+        json!(
+            ids.iter()
+                .map(|id| json!({"issue": id, "why": "often"}))
+                .collect::<Vec<_>>()
+        )
+    };
+    let ids = |all: &[&String]| all.iter().map(|id| (*id).clone()).collect::<Vec<_>>();
+    // The first time everything is looked up in the commits, later only what is new.
+    improve.accept(&wish(&[&files, &app]), &json!([])).unwrap();
+    let all = [&files, &app, &voice];
+    assert_eq!(open().accept(&wish(&all), &json!([])).unwrap(), ids(&all));
+    assert_eq!(improve.accept(&wish(&all), &json!([])).unwrap(), ids(&[&voice]));
+    assert!(
+        improve
+            .accept(&json!(vec![json!({}); 21]), &json!([]))
+            .is_err_and(|why| why == "not a list")
+    );
+    assert!(
+        improve
+            .accept(&json!([]), &json!(vec![json!({}); 101]))
+            .is_err_and(|why| why == "not a list")
+    );
+
+    // Nobody proposed this one.
+    let other = of(None, "orchestrator");
+    assert!(improve.write(&other).is_err());
+
+    // The same commit twice is one repair, and "not now" ends with it.
+    let named = [(files.clone(), "c".repeat(40)), (voice.clone(), "c".repeat(40))].into();
+    improve.not_now(&files);
+    improve.repaired_by(&ids(&[&files, &voice]), &named);
+    assert_eq!(improve.on_disk(&files).unwrap(), (None, Some(NOON)));
+    clock.fetch_add(5_000, Ordering::SeqCst);
+    improve.repaired_by(&ids(&[&files, &voice]), &named);
+    assert_eq!(improve.on_disk(&files).unwrap().1, Some(NOON));
+    // What is still to do stands first.
+    let shown: Vec<String> = improve.view().into_iter().map(|one| one.id).collect();
+    assert_eq!(shown, ids(&[&app, &files, &voice]));
+
+    // Only the repaired tool counts as proof, and a part that is no tool never does.
+    improve.done(&app);
+    for tool in ["files", "files", "browser"] {
+        improve.worked(tool);
+    }
+    let worked: Vec<(String, Option<u64>)> = improve
+        .facts()
+        .changes
+        .into_iter()
+        .map(|change| (change.issue, change.worked))
+        .collect();
+    for (id, times) in [(&files, Some(2)), (&app, Some(0)), (&voice, None)] {
+        assert!(worked.contains(&(id.clone(), times)), "{worked:?}");
+    }
+
+    // A name that is none never becomes the name of a file.
+    let file = mind.join("improvements.json");
+    let text = std::fs::read_to_string(&file).unwrap().replace(&files, "../../away");
+    std::fs::write(&file, text).unwrap();
+    assert!(
+        open()
+            .facts()
+            .changes
+            .iter()
+            .all(|change| !change.issue.contains("away"))
+    );
+    assert!(!open().done("../../away"));
 }
