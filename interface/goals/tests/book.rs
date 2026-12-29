@@ -204,6 +204,7 @@ async fn the_owners_requests_are_kept_for_going_on() {
     for (how, status) in [
         (End::Failed("no net".into()), "retry"),
         (End::Blocked("not allowed".into()), "retry"),
+        (End::NotApproved("no".into()), "cancelled"),
         (End::AskedBack, "cancelled"),
     ] {
         let id = book.begin("close it", false).unwrap();

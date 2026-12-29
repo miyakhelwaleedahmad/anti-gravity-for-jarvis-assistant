@@ -427,6 +427,7 @@ impl Goals for List {
             End::Done => ("completed".into(), String::new()),
             End::AskedBack => ("cancelled".into(), String::new()),
             // The list tries it again later; that is its own matter.
+            End::NotApproved(why) => ("cancelled".into(), why.clone()),
             End::Failed(why) | End::Blocked(why) => ("retry".into(), why.clone()),
         };
     }
@@ -644,6 +645,63 @@ impl Jarvis {
     }
 }
 
+/// The old brain gave the model the owner's sentence twice, one after the other.
+fn asked_once(happened: &mut Value) {
+    for call in happened.as_array_mut().into_iter().flatten() {
+        let Some(messages) = call.pointer_mut("/model/messages").and_then(Value::as_array_mut) else {
+            continue;
+        };
+        let Some(asked) = messages.last().cloned() else {
+            continue;
+        };
+        let before = messages.len() - 1;
+        let same = messages[..before].iter().rposition(|one| *one == asked);
+        // A song's rules may stand between the two.
+        if let Some(at) = same.filter(|at| messages[at + 1..before].iter().all(|m| m["role"] == "system")) {
+            messages.remove(at);
+        }
+    }
+}
+
+/// In every text of it.
+fn replaced(value: &mut Value, from: &str, to: &str) {
+    match value {
+        Value::String(text) => *text = text.replace(from, to),
+        Value::Array(all) => all.iter_mut().for_each(|one| replaced(one, from, to)),
+        Value::Object(all) => all.values_mut().for_each(|one| replaced(one, from, to)),
+        _ => {}
+    }
+}
+
+/// Mistakes of the old brain that this one does not make. The owner, 2026-12-29:
+/// "fix each and every thing".
+fn repaired(about: &str, say: &str, was: &mut Value) {
+    match about {
+        "two tools at once" => {
+            was["said"] = json!(["Lahore: 12 degrees, fog. Karachi: 22 degrees, clear."]);
+        }
+        "a refused call" => {
+            assert!(was["said"][0].as_str().unwrap().contains(r"/format\s+"), "read aloud");
+            was["said"] = json!(["I couldn't do that, sir. That command is on my list of dangerous ones."]);
+        }
+        "an action that needs a yes: no" => was["goal"]["status"] = "cancelled".into(),
+        "a poem" => was["goal"] = json!({"status": "completed"}),
+        // A model says what is in a long file; "it is in the console" was no answer.
+        "a key in a tool's answer" => {
+            was["said"] = json!(["It holds a password, sir."]);
+            was["unused"] = 0.into();
+        }
+        "the plan written as text, in other ways" => {
+            let instead = "I can't do that with the tools I have for this, sir.";
+            replaced(was, r#"{"name":"run_command","arguments":{"command":"dir"}}"#, instead);
+            if say.ends_with("fish") {
+                was["said"] = json!([instead]);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// The old brain told IDLE twice after an answer in words.
 fn once(states: &str) -> String {
     let mut once: Vec<&str> = states.split(' ').collect();
@@ -686,7 +744,14 @@ async fn every_request_goes_as_before() {
                 continue;
             }
             was["states"] = once(was["states"].as_str().unwrap()).into();
-            let now = jarvis.turn(turn).await;
+            asked_once(&mut was["happened"]);
+            repaired(about, turn["say"].as_str().unwrap(), &mut was);
+            let mut now = jarvis.turn(turn).await;
+            if about == "a key in a tool's answer" {
+                let asked = now["happened"].as_array_mut().unwrap().pop().unwrap();
+                let told = asked["model"]["messages"].to_string();
+                assert!(told.contains("mode=fast"), "what the file says: {told}");
+            }
             for field in ["happened", "said", "states", "unused", "goal"] {
                 if now[field] != was[field] {
                     let mut told = format!("{about}: \"{}\", {field}", turn["say"].as_str().unwrap());

@@ -25,6 +25,8 @@ pub enum End {
     /// JARVIS asked something. The answer is a new request.
     AskedBack,
     Failed(String),
+    /// The owner did not say yes. It is not tried again.
+    NotApproved(String),
     /// A step was refused.
     Blocked(String),
 }

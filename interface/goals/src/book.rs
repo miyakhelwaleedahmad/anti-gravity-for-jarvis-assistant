@@ -756,6 +756,17 @@ impl Goals for Book {
                     goal.turn_by(now, Status::Cancelled, "cancelled", why, None);
                     goal.cancel_reason = Some(why.to_owned());
                 }
+                End::NotApproved(why) => {
+                    goal.last_error = Some(why.clone());
+                    goal.turn_by(
+                        now,
+                        Status::Cancelled,
+                        "cancelled",
+                        "the owner did not approve it",
+                        None,
+                    );
+                    goal.cancel_reason = Some("the owner did not approve it".into());
+                }
                 End::Failed(why) | End::Blocked(why) => {
                     goal.retries += 1;
                     goal.last_error = Some(why.clone());
