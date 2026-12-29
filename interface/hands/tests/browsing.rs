@@ -283,6 +283,8 @@ fn plain(desk: &Desk, site: &str, said: &str) -> Value {
     text = jarvis_base::pattern::Pattern::fixed(r"(<work>(?:/[\w.<>() -]+)*)//+", "g").replace(&text, "$1/");
     for (rule, with) in [
         (r"\b[0-9A-F]{32}\b", "<tab>"),
+        // A name that nobody knows, in the words of Chrome on Windows.
+        ("ERR_FAILED", "ERR_NAME_NOT_RESOLVED"),
         (r#""ref": "e\d+""#, r#""ref": "<ref>""#),
         (r#""windowId": \d+"#, r#""windowId": 1"#),
         (r#""browser": "[^"]*""#, r#""browser": "<browser>""#),
