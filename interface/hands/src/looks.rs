@@ -79,9 +79,9 @@ impl Pc for ThisPc {
 }
 
 /// Asked aside: a slow disk does not hold up the rest of JARVIS.
-pub async fn ask<T: Send + 'static>(
-    pc: &Arc<dyn Pc>,
-    what: impl FnOnce(&dyn Pc) -> Read<T> + Send + 'static,
+pub async fn ask<P: ?Sized + Send + Sync + 'static, T: Send + 'static>(
+    pc: &Arc<P>,
+    what: impl FnOnce(&P) -> Read<T> + Send + 'static,
 ) -> Read<T> {
     let pc = Arc::clone(pc);
     let asked = tokio::task::spawn_blocking(move || what(&*pc)).await;

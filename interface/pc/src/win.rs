@@ -5,11 +5,14 @@ use std::ffi::c_void;
 use std::io;
 use std::ptr::null_mut;
 
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::System::Registry::{
     HKEY, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_QWORD, REG_SZ, RRF_NOEXPAND, RRF_RT_ANY, RegCloseKey,
     RegEnumKeyExW, RegGetValueW, RegOpenKeyExW,
 };
+
+use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
 
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
@@ -78,6 +81,37 @@ impl Drop for Handle {
         // SAFETY: it is open, and nobody uses it after this.
         unsafe { CloseHandle(self.0) };
     }
+}
+
+/// While it is there, this thread can use Windows' objects.
+pub struct Com(bool);
+
+impl Com {
+    pub fn here() -> Self {
+        // SAFETY: each good call is answered by one in `drop`, on the same thread.
+        Self(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
+    }
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: as in `here`.
+            unsafe { CoUninitialize() };
+        }
+    }
+}
+
+/// Places and sizes as the screen has them, and not as an old program would see them.
+pub fn in_true_pixels<T>(work: impl FnOnce() -> T) -> T {
+    // SAFETY: it changes only how this thread sees sizes, and changes it back.
+    let before = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    let done = work();
+    if !before.is_null() {
+        // SAFETY: as before.
+        unsafe { SetThreadDpiAwarenessContext(before) };
+    }
+    done
 }
 
 // ── The registry ─────────────────────────────────────────────────────────────

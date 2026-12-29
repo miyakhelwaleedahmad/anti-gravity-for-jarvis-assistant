@@ -19,6 +19,7 @@ pub mod remember;
 mod report;
 pub mod run;
 pub mod servers;
+pub mod steer;
 pub mod texts;
 pub mod weather;
 pub mod web;

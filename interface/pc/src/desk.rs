@@ -70,9 +70,38 @@ pub fn state(handle: u64) -> Read<State> {
     here::state(handle)
 }
 
+/// What is done with a window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    /// To the front, and back on the screen when it was minimised.
+    Focus,
+    /// It is asked to close, as with its own cross. It may ask whether to save.
+    Close,
+    Minimize,
+    Maximize,
+    /// To another place, as large as it is.
+    Move {
+        x: i32,
+        y: i32,
+    },
+    /// Larger or smaller, where it is.
+    Size {
+        width: i32,
+        height: i32,
+    },
+}
+
+/// Does it, and does not look afterwards whether it worked.
+///
+/// # Errors
+/// The window is gone, or Windows did not take it.
+pub fn act(handle: u64, act: Act) -> Read<()> {
+    here::act(handle, act)
+}
+
 #[cfg(not(windows))]
 mod here {
-    use super::{State, Window};
+    use super::{Act, State, Window};
     use crate::{NotRead, Read};
 
     pub fn windows() -> Read<Vec<Window>> {
@@ -86,25 +115,32 @@ mod here {
     pub fn state(_: u64) -> Read<State> {
         Err(NotRead::OnlyWindows)
     }
+
+    pub fn act(_: u64, _: Act) -> Read<()> {
+        Err(NotRead::OnlyWindows)
+    }
 }
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod here {
     use std::collections::HashMap;
+    use std::ptr::null_mut;
 
     use windows_sys::Win32::Foundation::{HWND, LPARAM};
     use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GW_OWNER, GetForegroundWindow, GetWindow, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
-        IsWindow, IsWindowVisible, IsZoomed,
+        IsWindow, IsWindowVisible, IsZoomed, PostMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, WM_CLOSE,
     };
     use windows_sys::core::BOOL;
 
-    use super::{State, Window};
-    use crate::Read;
+    use super::{Act, State, Window};
     use crate::holders::programs;
-    use crate::win::{done, text};
+    use crate::win::{done, in_true_pixels, text};
+    use crate::{NotRead, Read};
 
     /// More are not listed.
     const MOST: usize = 80;
@@ -165,6 +201,55 @@ mod here {
             return Ok(None);
         }
         Ok(Some(look(window, &programs()?)))
+    }
+
+    /// `to` is the place or the size; `keeps` says which one stays.
+    fn place(window: HWND, to: (i32, i32), keeps: u32) -> std::io::Result<()> {
+        // SAFETY: each only tells a window something.
+        unsafe {
+            // One that fills the screen has no place of its own.
+            if IsIconic(window) != 0 || IsZoomed(window) != 0 {
+                ShowWindow(window, SW_RESTORE);
+            }
+            let how = keeps | SWP_NOZORDER | SWP_NOACTIVATE;
+            let placed = in_true_pixels(|| SetWindowPos(window, null_mut(), to.0, to.1, to.0, to.1, how));
+            done(placed, "SetWindowPos")
+        }
+    }
+
+    pub fn act(handle: u64, act: Act) -> Read<()> {
+        let window = handle as HWND;
+        // SAFETY: each only tells a window something, and a number that is none is refused.
+        unsafe {
+            if IsWindow(window) == 0 {
+                return Err(NotRead::Refused("The window is gone.".into()));
+            }
+            match act {
+                Act::Focus => {
+                    if IsIconic(window) != 0 {
+                        ShowWindowAsync(window, SW_RESTORE);
+                    }
+                    // Windows lets only the program that had the last input bring something to the
+                    // front. This is an input that moves nothing.
+                    let nothing = INPUT {
+                        r#type: INPUT_MOUSE,
+                        ..Default::default()
+                    };
+                    SendInput(1, &raw const nothing, i32::try_from(size_of::<INPUT>()).unwrap_or(0));
+                    SetForegroundWindow(window);
+                }
+                Act::Close => done(PostMessageW(window, WM_CLOSE, 0, 0), "The close message")?,
+                Act::Minimize => {
+                    ShowWindowAsync(window, SW_MINIMIZE);
+                }
+                Act::Maximize => {
+                    ShowWindowAsync(window, SW_MAXIMIZE);
+                }
+                Act::Move { x, y } => place(window, (x, y), SWP_NOSIZE)?,
+                Act::Size { width, height } => place(window, (width, height), SWP_NOMOVE)?,
+            }
+        }
+        Ok(())
     }
 
     pub fn state(handle: u64) -> Read<State> {

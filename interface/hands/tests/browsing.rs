@@ -614,6 +614,58 @@ async fn a_page_that_sends_jarvis_home_is_left() {
     assert!(place.browser.chrome.close(&chrome).await.unwrap());
 }
 
+#[tokio::test]
+async fn a_page_for_the_owner_comes_forward_once() {
+    use jarvis_hands::steer::app::has_tab;
+    let Some(place) = Place::new("shown") else { return };
+    let shop = site(json!({"/": "<title>Shop</title>", "/tea": "<title>Tea</title>"})).await;
+    let shop = shop.replace("127.0.0.1", "a.example");
+    let urls = async |at: &Port| -> Vec<String> {
+        let all = at.pages().await.unwrap();
+        let mut all: Vec<String> = all.into_iter().map(|page| page.url.replace(&shop, "")).collect();
+        all.sort();
+        all
+    };
+    // The empty tab of a Chrome that has just started is not left behind.
+    let (at, first) = place.browser.show(Some(&shop)).await.unwrap();
+    until_so(async || urls(&at).await == ["/"]).await;
+    // The front page is open already, and another page is not that one.
+    let again = shop.replace("a.example", "www.a.example");
+    assert_eq!(place.browser.show(Some(&again)).await.unwrap().1.id, first.id);
+    let (_, tea) = place.browser.show(Some(&format!("{shop}/tea"))).await.unwrap();
+    let (_, more) = place.browser.show(Some(&format!("{shop}/tea"))).await.unwrap();
+    assert!(tea.id != first.id && more.id != tea.id);
+    until_so(async || urls(&at).await == ["/", "/tea", "/tea"]).await;
+    // Chrome itself: no new tab.
+    place.browser.show(None).await.unwrap();
+    assert_eq!(at.pages().await.unwrap().len(), 3);
+    assert!(place.browser.show(Some("file:///etc/passwd")).await.is_err());
+    let look = has_tab(&place.browser, at.port, &tea.id).await;
+    assert!(
+        matches!(&look, Look::Verified(saw) if saw.ends_with("/tea")),
+        "{look:?}"
+    );
+    assert!(matches!(
+        has_tab(&place.browser, at.port, "AB12").await,
+        Look::Failed(_)
+    ));
+    assert!(matches!(has_tab(&place.browser, 1, &tea.id).await, Look::Failed(_)));
+    let chrome = place.browser.chrome.running().await.unwrap().unwrap();
+    assert!(place.browser.chrome.close(&chrome).await.unwrap());
+}
+
+/// Chrome does it a moment later.
+async fn until_so(look: impl AsyncFn() -> bool) {
+    let begun = std::time::Instant::now();
+    while !look().await {
+        assert!(
+            begun.elapsed() < Duration::from_secs(10),
+            "it was not so after 10 seconds"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
 /// The port of a server that ends. A program that another test starts just now can hold it for a moment.
 async fn closes(door: tokio::net::TcpListener) -> u16 {
     let port = door.local_addr().unwrap().port();

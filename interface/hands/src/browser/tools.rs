@@ -19,6 +19,7 @@ use super::line::{Done, Fault, Port, Target};
 use super::tabs::{Tab, clean, clean_url, framed, hidden};
 use crate::diagnose;
 use crate::report::{Report, check, looked, said};
+use crate::steer::told;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum What {
@@ -451,29 +452,15 @@ impl BrowserTool {
         } else {
             Box::pin(self.control(work, &action, asked)).await
         };
-        #[allow(clippy::cast_possible_truncation)]
-        let took = begun.elapsed().as_millis() as u64;
-        let report = |good: bool, message: &str, error: Option<String>| {
-            Report::default()
-                .with("success", good)
-                .with("action", called)
-                .with("target", about)
-                .with("permissionLevel", work.guard().session.level())
-                .with("durationMs", took)
-                .with("message", message)
-                .with("error", error)
+        let (said, did) = match done {
+            Ok((message, did)) => (Ok(message), did),
+            Err(why) => (Err(why.to_string()), None),
         };
-        Ok(match done {
-            Ok((message, did)) => {
-                let mut report = report(true, &message, None);
-                if let Some(did) = did {
-                    report = report.with("check", check(did.good, &did.evidence));
-                }
-                report
-            }
-            Err(why) => report(false, "", Some(why.to_string())),
+        let mut report = told(work, called, about, begun, &said);
+        if let Some(did) = did {
+            report = report.with("check", check(did.good, &did.evidence));
         }
-        .pretty())
+        Ok(report.pretty())
     }
 }
 

@@ -40,6 +40,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `browsing.jsonl` | 101 | JARVIS in a real Chrome on fixed pages: reading, clicking, typing, choosing, tabs, files (`tests/brainBrowserTest.ts`) | where there is a Chrome |
 | `watching.jsonl` | 18 | YouTube in JARVIS's own Chrome, with a stand-in that has real videos of silence | where there is a Chrome |
 | `searching.jsonl` | 247 | a search on the owner's screen, Obscura (a stand-in), the everyday Chrome, the default browser | not on Windows (its stand-ins ran on a Unix system) |
+| `steering.jsonl` | 388 | windows, apps, programs, keys and files on desktops that are made up: which window a name means, what is asked, what is refused, what is opened | not on Windows (its desktops were made up on a Unix system) |
 | `git.jsonl` | 27 | git in a small repository of its own | where there is git |
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
@@ -130,6 +131,14 @@ A recording says what the brain does, not what it should do. The Rust brain copi
   (`control/browserAgent.ts`). The Rust brain writes `[hidden]` there.
 - "Pause the video" on a page without one says "paused", and that it was checked. A search for "python" on YouTube reads the older tab of
   "python tutorial" (`control/youtubeControl.ts`). The Rust brain does neither.
+- Only Enter, Escape, Tab, W, F4 and single letters and digits are pressed. For every other key (Delete, Space, Page Down, F5, "esc") JARVIS
+  says "Pressed" and presses nothing (`control/win_automate.ps1`). The Rust brain knows them, and refuses a key it does not know.
+- When an app is closed to start it again and the start fails, it is closed a second time (`control/actionQueue.ts` tries everything twice).
+  Deleting a file that is not there asks the owner twice, and deleting a folder that is not there is told as "Deleted". Moving a window
+  makes it 800 x 600, and resizing it moves it to 100, 100. The Rust brain does none of it.
+- "F4, Alt" closes a window without the question that "Alt, F4" gets: the order of the keys decides. In the Rust brain it does not.
+- Read in the code, and not tried on a PC: a mouse click may fail always (`-Double $false` reaches PowerShell as a text), and so may
+  scrolling down (a number below 0 for one that has no sign).
 - Words of three letters are not searched in the notes: "tea" finds nothing.
 
 ## Not in here yet

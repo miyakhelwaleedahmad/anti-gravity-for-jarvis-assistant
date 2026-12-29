@@ -29,7 +29,7 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::ports;
 use crate::report::Report;
-use crate::run::Line;
+use crate::run::{Line, Shell};
 
 /// Between two looks whether it answers.
 const LOOK: Duration = Duration::from_millis(250);
@@ -397,6 +397,7 @@ impl Servers {
         let line = format!("{} run {script}", manager(project));
         let line = Line {
             line: &line,
+            by: Shell::Cmd,
             folder: Path::new(project),
             with: &with,
         };

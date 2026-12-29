@@ -142,6 +142,18 @@ struct Needs {
     free: bool,
 }
 
+/// The site of an address, without "www.". `front`: only when it is the site's front page.
+fn site(url: &str, front: bool) -> Option<String> {
+    let url = Url::parse(url)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))?;
+    let is_front = url.path() == "/" && url.query().is_none() && url.fragment().is_none();
+    let host = url.host_str()?.to_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    let port = url.port().map(|port| format!(":{port}")).unwrap_or_default();
+    (is_front || !front).then(|| format!("{}://{host}{port}", url.scheme()))
+}
+
 impl Browser {
     /// The tabs, read again a few times when the network fails: that changes
     /// nothing. When it keeps failing after JARVIS asked for something, nobody
@@ -785,6 +797,36 @@ impl Browser {
             (true, format!("a new tab shows {}", clean_url(&page.url, 150)))
         };
         Ok((Did::new(&target, did, saw).on(Some(&page)), made))
+    }
+
+    /// For the owner's eyes: Chrome itself, or a page in a new tab. The front page
+    /// of a site that is open already comes forward instead of a second one.
+    pub async fn show(&self, page: Option<&str>) -> Done<(Port, Target)> {
+        if let Some(why) = page.and_then(|url| problem(url, false)) {
+            return Err(why.into());
+        }
+        let at = self.chrome.ensure().await?;
+        let before = at.pages().await?;
+        let front = page.and_then(|url| site(url, true));
+        let open = front.and_then(|front| before.iter().find(|tab| site(&tab.url, false).as_ref() == Some(&front)));
+        let tab = match (open, page) {
+            (Some(tab), _) => tab.clone(),
+            (None, Some(url)) => at.open(url).await?,
+            (None, None) => match before.first() {
+                Some(tab) => tab.clone(),
+                None => at.open("about:blank").await?,
+            },
+        };
+        at.bring_forward(&tab.id).await?;
+        // A Chrome that has just started shows one empty tab. It is not left behind.
+        if let [only] = before.as_slice()
+            && only.url == "about:blank"
+            && page.is_some()
+            && only.id != tab.id
+        {
+            let _ = at.close(&only.id).await;
+        }
+        Ok((at, tab))
     }
 
     /// The tab a name means, for switching to it or closing it.

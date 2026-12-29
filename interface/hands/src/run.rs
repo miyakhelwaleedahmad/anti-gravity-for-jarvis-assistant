@@ -141,11 +141,19 @@ impl Program<'_> {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shell {
+    #[default]
+    Cmd,
+    PowerShell,
+}
+
 /// A line for the shell, as the guard let it through. It runs in a cage: what it
 /// starts ends with it when it is stopped.
 #[derive(Clone, Copy, Debug)]
 pub struct Line<'a> {
     pub line: &'a str,
+    pub by: Shell,
     pub folder: &'a Path,
     pub with: &'a [(&'a str, &'a str)],
 }
@@ -164,7 +172,12 @@ pub struct Told {
 }
 
 #[cfg(windows)]
-fn shell(line: &str) -> Command {
+fn shell(line: &str, by: Shell) -> Command {
+    if by == Shell::PowerShell {
+        let mut command = Command::new("powershell.exe");
+        command.args(["-NoProfile", "-NonInteractive", "-Command", line]);
+        return command;
+    }
     let shell = std::env::var_os("ComSpec").unwrap_or_else(|| "cmd.exe".into());
     let mut command = Command::new(shell);
     // As it is: cmd takes away the outer signs and leaves the inner ones.
@@ -174,7 +187,7 @@ fn shell(line: &str) -> Command {
 
 /// Only for the tests.
 #[cfg(not(windows))]
-fn shell(line: &str) -> Command {
+fn shell(line: &str, _: Shell) -> Command {
     let mut command = Command::new("sh");
     command.args(["-c", line]);
     command
@@ -201,7 +214,7 @@ impl Line<'_> {
     pub fn start(&self) -> Result<(Child, Cage), String> {
         let not = |what: &str, e: std::io::Error| format!("{what}: {e}; nothing was started");
         let mut cage = Cage::new().map_err(|e| not("Windows gave nothing to hold it together", e))?;
-        let mut command = shell(self.line);
+        let mut command = shell(self.line, self.by);
         ready(&mut command, self.with, Some(self.folder));
         Cage::prepare(command.as_std_mut());
         let child = command.spawn().map_err(|e| not("it could not start", e))?;
