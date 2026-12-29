@@ -6,7 +6,8 @@ use sha2::{Digest as _, Sha256};
 use crate::text::first;
 use crate::{hits, replaced};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Permission,
     /// The network, or somebody else's service.
@@ -14,6 +15,7 @@ pub enum Kind {
     /// Something is not installed or not plugged in.
     Environment,
     /// A mistake in JARVIS.
+    #[serde(rename = "code_defect")]
     Code,
     /// A program that ended, hung or was too slow.
     Runtime,

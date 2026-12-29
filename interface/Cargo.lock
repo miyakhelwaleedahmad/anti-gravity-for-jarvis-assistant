@@ -1882,6 +1882,7 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "reqwest",
+ "serde",
  "serde_json",
  "sha2",
  "tokio",
@@ -1978,6 +1979,21 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "tracing",
+]
+
+[[package]]
+name = "jarvis-health"
+version = "0.1.0"
+dependencies = [
+ "jarvis-base",
+ "jarvis-core",
+ "jarvis-memory",
+ "jarvis-mind",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tokio",
  "tracing",
 ]
 
