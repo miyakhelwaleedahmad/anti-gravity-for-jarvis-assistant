@@ -59,7 +59,9 @@ pub fn all(settings: &Settings) -> Vec<Which> {
         which("STT", "voice/stt.py", 0),
         which("WakeWord", "voice/wakeWords.py", 500),
     ];
-    if settings.not_off("JARVIS_VISION") {
+    // Nothing ever switches this one on ("vision_start"): it only takes memory. So
+    // it is started only for an owner who wants it.
+    if settings.is_on("JARVIS_VISION") {
         all.push(which("Vision", "vision/screen_capture.py", 5_000));
     }
     all
