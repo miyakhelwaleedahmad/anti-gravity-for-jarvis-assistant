@@ -97,6 +97,17 @@ fn is_window_close(tool: &str, args: &Args) -> bool {
     tool == "control_window" && ["close", "close_current"].contains(&word(args, "action").to_lowercase().as_str())
 }
 
+fn call<'a>(about: &'a About, args: &'a Args) -> Call<'a> {
+    Call {
+        tool: &about.name,
+        args,
+        risk: about.risk_of(args),
+        floor: about.floor,
+        effect: about.effect_of(args),
+        undo: about.undo_of(args),
+    }
+}
+
 /// Several calls may share one permit's tries, one after the other.
 type Let = Arc<tokio::sync::Mutex<Running>>;
 
@@ -201,6 +212,17 @@ impl Registry {
         entries.map(|entry| entry.offered.clone()).collect()
     }
 
+    /// The risk of this call for this asker, as the guard judges it. 4 for a tool nobody knows.
+    pub fn risk(&self, tool: &str, args: &Args, who: &Who) -> u8 {
+        let Some(entry) = self.entry(tool) else { return 4 };
+        self.guard.risk(call(&entry.about, args), who, &*self.seen)
+    }
+
+    /// A call that was refused before it came here, for the guard's record.
+    pub fn refused(&self, tool: &str, risk: u8, why: &str) {
+        self.guard.tells(tool, why, &format!("LEVEL_{risk}"), Some(why));
+    }
+
     /// By what they work on, and by their names.
     pub fn groups(&self) -> Vec<(Category, Vec<&About>)> {
         let group = |category| {
@@ -268,15 +290,7 @@ impl Registry {
             let output = format!("Execution of tool \"{tool}\" was aborted: Error: ABORTED");
             return Outcome::no(tool, "ABORTED", output);
         }
-        let asked = Call {
-            tool,
-            args,
-            risk: about.risk_of(args),
-            floor: about.floor,
-            effect: about.effect_of(args),
-            undo: about.undo_of(args),
-        };
-        let permit = match self.guard.permit(asked, who, &*self.seen, stop).await {
+        let permit = match self.guard.permit(call(about, args), who, &*self.seen, stop).await {
             Ok(permit) => permit,
             Err(no) => return Outcome::no(tool, no.code(), no.what()),
         };

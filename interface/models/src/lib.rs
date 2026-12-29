@@ -7,6 +7,7 @@ pub mod choices;
 mod claude;
 mod compatible;
 pub mod fault;
+pub mod jev;
 pub mod providers;
 pub mod route;
 pub mod router;

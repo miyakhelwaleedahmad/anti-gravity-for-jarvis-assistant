@@ -12,7 +12,7 @@ use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_guard::Who;
 use jarvis_guard::question::Source;
-use jarvis_hands::all::{Around, Hands, NOT_YET};
+use jarvis_hands::all::{Around, FROM_OTHERS, Hands};
 use jarvis_hands::documents::{Documents, FindIn, TakeIn, pieces};
 use jarvis_hands::eyes::ThisCamera;
 use jarvis_hands::looks::ThisPc;
@@ -404,6 +404,7 @@ fn hands(desk: &Desk, ran: &Arc<AtomicBool>, windows: bool) -> Hands {
         parts: Arc::new(AllThere),
         cancel: Arc::new(move || ran.swap(false, Ordering::SeqCst)),
         watch: None,
+        more: Vec::new(),
     };
     Hands::new(around).unwrap()
 }
@@ -425,7 +426,7 @@ async fn every_tool_of_the_list_is_there_but_those_of_the_next_phase() {
     let hands = hands(&desk, &ran, true);
     let there: Vec<&str> = hands.registry.names().collect();
     assert_eq!(there.len(), 80);
-    assert!(NOT_YET.iter().all(|name| !there.contains(name)));
+    assert!(FROM_OTHERS.iter().all(|name| !there.contains(name)));
 
     // What JARVIS can do is told as before, without what is not there yet.
     let mut seen = 0;
@@ -444,7 +445,7 @@ async fn every_tool_of_the_list_is_there_but_those_of_the_next_phase() {
         }
         for group in was.as_array_mut().unwrap() {
             let tools = group["tools"].as_array_mut().unwrap();
-            tools.retain(|tool| !NOT_YET.contains(&tool["name"].as_str().unwrap()));
+            tools.retain(|tool| !FROM_OTHERS.contains(&tool["name"].as_str().unwrap()));
         }
         assert_eq!(serde_json::from_str::<Value>(&got).unwrap(), was, "{input}");
     }

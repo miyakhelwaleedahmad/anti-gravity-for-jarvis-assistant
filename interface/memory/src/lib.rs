@@ -3,7 +3,7 @@
 
 pub mod context;
 pub mod diary;
-pub mod files;
+
 pub mod index;
 pub mod keeper;
 pub mod likings;

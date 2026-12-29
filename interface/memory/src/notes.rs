@@ -20,7 +20,6 @@ use jarvis_base::{hits, pattern, replaced};
 use serde::Serialize;
 use serde_json::json;
 
-use crate::files;
 use crate::polarity::{alike, says_no, terms, topic};
 use crate::rules::changes;
 use crate::spaces::{
@@ -29,6 +28,7 @@ use crate::spaces::{
 };
 use crate::store::Time;
 use crate::vault::{Field, Head, Note, ROOT, Vault, Waiting, below, number_of, safe_name, title};
+use jarvis_base::files;
 
 const DAY_MS: i64 = 86_400_000;
 /// A new space needs this many notes in the inbox about one thing …

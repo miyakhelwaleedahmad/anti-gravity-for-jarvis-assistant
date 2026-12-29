@@ -93,6 +93,8 @@ pub struct Around {
     /// Stops what runs now, and says whether anything did.
     pub cancel: Arc<dyn Fn() -> bool + Send + Sync>,
     pub watch: Option<Arc<dyn Watch>>,
+    /// Tools that other parts of JARVIS bring: the agents, the goals and what JARVIS knows of itself.
+    pub more: Vec<(&'static str, Arc<dyn Tool>)>,
 }
 
 /// What stays after the registry is made: for the owner's own commands, and for the end.
@@ -136,8 +138,8 @@ impl Seen for Known {
     }
 }
 
-/// Tools of parts that are not in Rust yet (phase 7). A model is not offered them.
-pub const NOT_YET: [&str; 11] = [
+/// They come from other parts (`Around::more`). Whatever is not there is not offered to a model.
+pub const FROM_OTHERS: [&str; 11] = [
     "delegate_task",
     "agent_status",
     "cancel_agent_task",
@@ -368,6 +370,7 @@ impl Hands {
             ("get_permission_status", Arc::new(Permission)),
             ("cancel_current_action", Arc::new(Cancel(around.cancel))),
         ];
+        all.extend(around.more);
         all.extend(BROWSER.map(|(name, what)| -> Named {
             let browser = browser.clone();
             (name, Arc::new(BrowserTool { browser, what }))
@@ -390,7 +393,7 @@ impl Hands {
             let place = all.iter().position(|(name, _)| *name == about.name);
             match place {
                 Some(place) => registry.add(about, all.swap_remove(place).1)?,
-                None if NOT_YET.contains(&about.name.as_str()) => {}
+                None if FROM_OTHERS.contains(&about.name.as_str()) => {}
                 None => return Err(format!("the tool {} is on the list, and nobody does it", about.name)),
             }
         }

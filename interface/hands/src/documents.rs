@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
+use jarvis_base::files::replace;
 use jarvis_base::numbers::trim;
 use jarvis_base::replaced;
 use jarvis_base::time::now_ms;
 use jarvis_guard::files::is_secret;
 use jarvis_guard::risk::Args;
-use jarvis_memory::files::replace;
 use jarvis_memory::index::Index;
 use jarvis_models::talk::Later;
 use jarvis_tools::{Tool, Work};

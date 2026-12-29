@@ -17,7 +17,7 @@ use serde::ser::{Serialize, SerializeMap as _, Serializer};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-use crate::files;
+use jarvis_base::files;
 
 /// JARVIS's folder in the vault.
 pub const ROOT: &str = "JARVIS";

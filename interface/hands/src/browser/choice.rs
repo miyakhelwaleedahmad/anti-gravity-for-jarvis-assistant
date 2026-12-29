@@ -78,7 +78,7 @@ impl Choice {
         };
         all["browser"] = json!({"default": browser, "by": by, "at": at});
         let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
-        jarvis_memory::files::replace(&self.file, &text).map_err(|e| e.to_string())?;
+        jarvis_base::files::replace(&self.file, &text).map_err(|e| e.to_string())?;
         // A new choice begins a new task.
         self.goes_on_in(None);
         Ok(())

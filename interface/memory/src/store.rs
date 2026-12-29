@@ -16,10 +16,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tokio::sync::{Notify, mpsc};
 
-use crate::files;
 use crate::index::Index;
 use crate::polarity::says_no;
 use crate::rules::{Candidate, changes, rank};
+use jarvis_base::files;
 
 const MOST_FACTS: usize = 500;
 /// Tokens of the talk that are kept, about four letters each.

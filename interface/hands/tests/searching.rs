@@ -294,7 +294,17 @@ async fn obscura_is_used_as_before() {
     let place = Place::new("obscura", quick());
     let cases = cases(is_obscura);
     assert_eq!(cases.len(), 102);
-    steps(&place, cases, |_| Everyday::new(&Settings::default())).await;
+    let everyday = |_: &str| Everyday::new(&Settings::default());
+    // Only silence is a matter of 0.7 s. The largest picture needs longer on a busy PC.
+    let is_large = |(input, _): &(Value, Value)| input["fake"].to_string().contains("bytes:11534336");
+    let (large, usual): (Vec<_>, Vec<_>) = cases.into_iter().partition(is_large);
+    assert_eq!(large.len(), 1);
+    steps(&place, usual, everyday).await;
+    let patient = Limits {
+        to_answer: Duration::from_secs(20),
+        ..quick()
+    };
+    steps(&Place::new("obscura-large", patient), large, everyday).await;
 }
 
 /// The everyday Chrome is a script here, so that it is seen what it was asked.

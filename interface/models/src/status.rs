@@ -147,6 +147,7 @@ impl Status {
                 }
                 Why::BadRequest => format!("refused the request{in_brackets}"),
                 Why::BadResponse => "answered without usable content".into(),
+                Why::OtherModel => "answered with another model than the one that was asked".into(),
                 Why::Aborted | Why::Unknown => "request failed".into(),
             };
             let state = if matches!(fault.why, Why::Auth | Why::Model) {

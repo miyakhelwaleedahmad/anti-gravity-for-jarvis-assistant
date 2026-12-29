@@ -23,6 +23,8 @@ pub enum Why {
     BadRequest,
     /// An answer without anything usable in it.
     BadResponse,
+    /// Another model answered than the one that must, or nobody says which.
+    OtherModel,
     /// The owner or the end of JARVIS stopped it. No failure of the provider.
     Aborted,
     Unknown,
@@ -32,7 +34,10 @@ impl Why {
     /// About this model or this request: the same provider may still answer
     /// with another model. Everything else is about the provider.
     pub fn is_about_the_model(self) -> bool {
-        matches!(self, Self::Model | Self::BadRequest | Self::BadResponse)
+        matches!(
+            self,
+            Self::Model | Self::BadRequest | Self::BadResponse | Self::OtherModel
+        )
     }
 }
 
@@ -121,7 +126,7 @@ impl From<ModelFault> for jarvis_base::fault::Fault {
             Why::RateLimit | Why::Network | Why::Server | Why::Unknown => Kind::Unreachable,
             Why::Auth | Why::BadRequest => Kind::Wrong,
             Why::Model => Kind::Missing,
-            Why::BadResponse => Kind::Broken,
+            Why::BadResponse | Why::OtherModel => Kind::Broken,
         };
         Self::new(kind, fault.message)
     }

@@ -55,7 +55,7 @@ const FAILURES: any[] = [
   { code: 'TOOL_BUDGET_EXHAUSTED', message: 'spent' }, { code: 'BUDGET_EXCEEDED', message: 'spent', causes: ['BUDGET_EXCEEDED', 'MODEL_UNAVAILABLE'] }, { code: 'VERIFICATION_INCONCLUSIVE', message: 'x' }, { code: 'DEPENDENCY_FAILED', message: 'depends on a that ended' }, { message: 'something strange' }, { code: 'TIMED_OUT', message: 'ran past its budget' },
 ];
 
-export const goals = (work: string): Recording => ({
+export const goals = (): Recording => ({
   name: 'goals',
   about: 'Goals: allowed changes, how a failure is treated, plans that are refused, and when something runs again',
   async cases() {
@@ -97,6 +97,7 @@ export const goals = (work: string): Recording => ({
     cases.push({ in: { mayWorkOn: 'a goal without the screen' }, out: allowed }, { in: { mayWorkOn: 'a goal with the screen' }, out: planner.allowedSpecialists(goal({ policy: { allowDesktop: true } })) });
     for (const [about, tasks] of [['one', [task('a')]], ['none', []], ['seven', 'abcdefg'.split('').map((t) => task(t))], ['twice the same', [task('a'), task('a')]], ['no words', [task('')]], ['somebody unknown', [task('a', { specialist: 'cook' })]], ['the screen', [task('a', { specialist: 'pc_agent' })]], ['waits for nobody', [task('a', { dependsOn: ['z'] })]], ['a circle', [task('a', { dependsOn: ['b'] }), task('b', { dependsOn: ['a'] })]], ['in order', [task('a'), task('b', { dependsOn: ['a'] })]]] as Array<[string, never[]]>) cases.push({ in: { plan: about, tasks }, out: planner.planProblem(tasks, allowed) ?? 'good' });
     for (const [objective, advice] of [['find the best laptop', []], ['open notepad and write a list', ['notepad was closed']], ['fix the failing test in my project', []]] as Array<[string, string[]]>) cases.push({ in: { withoutModel: objective, advice }, out: planner.fallbackPlan({ goal: goal({ objective, description: objective }), lessons: [], advice, done: [] }, 'no model') });
-    return cases.map((c) => ({ in: plain(c.in, work), out: plain(c.out, work) }));
+    // Every time here is a fixed one, so it stays as it is.
+    return cases.map((c) => JSON.parse(JSON.stringify(c)) as Case);
   },
 });
