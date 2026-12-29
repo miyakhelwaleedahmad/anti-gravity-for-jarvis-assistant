@@ -33,6 +33,7 @@ const asks = await import('./record/approvals.js');
 const { plans, replies, tools } = await import('./record/plans.js');
 const { models } = await import('./record/models.js');
 const { facts, memory, notes } = await import('./record/memory.js');
+const { vault } = await import('./record/vault.js');
 const { agents, goals } = await import('./record/work.js');
 const { doing, git, notesOfAgents } = await import('./record/doing.js');
 const { registry } = await import('./record/registry.js');
@@ -46,7 +47,7 @@ const recordings: Recording[] = [
   // Before the requests: those put a script in the place of every tool.
   doing(work), git(work), notesOfAgents(work),
   requests(work),
-  facts(), memory(work), notes(work), agents(work), goals(work),
+  facts(), memory(work), notes(work), vault(work), agents(work), goals(work),
 ];
 
 const code = await compare('What the brain decides, as recorded', recordings, say);

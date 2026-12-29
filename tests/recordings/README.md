@@ -30,6 +30,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `facts.jsonl` | 112 | facts: which one replaces which, how well one answers a question, preferences in a sentence | every system |
 | `memory.jsonl` | 14 | a life of facts: remembered, found, faded, forgotten; and the memory put before a model | every system |
 | `notes.jsonl` | 52 | notes in an Obsidian vault: where one goes, what the file holds, what is found again | every system |
+| `vault.jsonl` | 173 | whole lives of a vault, with every file after every step: new spaces, a drive that is away, the owner's own notes, lessons, likes and dislikes | every system |
 | `agents.jsonl` | 287 | which tools each kind of agent may use, when work is split, the limits | every system |
 | `goals.jsonl` | 144 | goals: allowed changes, what a failure leads to, plans refused, when something runs again | every system |
 | `research.jsonl` | 21 | what agents write down for each other, and who waits for a place | every system |
@@ -42,7 +43,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 texts for the word rules that no sentence looks like.
 
 The Rust brain is held against these files by its own tests: `interface/base/tests/`, `interface/guard/tests/`,
-`interface/core/tests/`, `interface/models/tests/` and `interface/tools/tests/`.
+`interface/core/tests/`, `interface/models/tests/`, `interface/tools/tests/` and `interface/memory/tests/`.
+`memory-file.json` is no recording: it is one memory file that both brains read and go on with (`tests/rustMemoryFileTest.ts`).
 
 ## How to read them
 
@@ -105,6 +107,14 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - "Write me a poem" ends with a poem and a failed goal: "write" is taken as work, and no tool ran.
 - A call of a tool that was not offered, written as text by a model, is read aloud: "{"name":"run command", …".
 - After "no" to a question, the goal is kept as one to try again.
+- A long talk is summarised again with every new sentence until the next start, so the summary grows and repeats itself
+  (`memory/memoryManager.ts`, `addMessage`). The Rust brain does not copy this one.
+- A task that goes well at once is not in the diary: "what did I do yesterday" does not know it. The Rust brain writes it down.
+- A liking with quotes in it ("I like "dark" stories") is never confirmed, and each time a new note is made. A note of the owner over
+  256 KB at a place where JARVIS writes is taken for a missing one and written over. A damaged line among the notes that wait for the
+  vault holds back all of them. The Rust brain copies none of the three.
+- Three facts of the form "User LIVES_IN …" make a memory space with the name "User", because the word comes up three times.
+- Words of three letters are not searched in the notes: "tea" finds nothing.
 
 ## Not in here yet
 

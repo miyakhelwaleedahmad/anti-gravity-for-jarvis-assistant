@@ -62,7 +62,7 @@ pub fn live(data: &Path, settings: &Settings, limit: Option<Duration>) -> u8 {
         tokio::spawn(wait_for_the_end(stop.clone()));
         events.tell(Event::Ready);
         tracing::info!(
-            "Ready after {} ms. It has no memory and no hands yet: phase 4 of 10.",
+            "Ready after {} ms. It has no hands yet: phase 5 of 10.",
             start.elapsed().as_millis()
         );
         // Only in a program built for tests.

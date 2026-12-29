@@ -20,7 +20,7 @@ pub enum Stance {
 }
 
 impl Stance {
-    fn word(self) -> &'static str {
+    pub fn word(self) -> &'static str {
         if self == Self::Like { "like" } else { "dislike" }
     }
 }
@@ -77,7 +77,8 @@ impl Asks {
 
 // Stories, poems and jokes. A later subject (work, how to talk) is added here.
 const DOMAIN: &str = "creative";
-const GENERAL: &str = "creative";
+/// What applies to all of them ("I love science fiction").
+pub const GENERAL: &str = "creative";
 struct Subject {
     id: &'static str,
     words: &'static str,
@@ -199,6 +200,14 @@ pub fn subject(text: &str) -> Option<&'static str> {
         .find(|(_, rule)| rule.hits(&t))
         .map(|(s, _)| s.id)
         .or_else(|| hits!(r"\b(?:creative|all|everything)\b", &t).then_some(GENERAL))
+}
+
+/// A subject as it is said: "stories", and all three for the general one.
+pub fn plural(subject: &str) -> &str {
+    if subject == GENERAL {
+        return "stories, poems and jokes";
+    }
+    SUBJECTS.iter().find(|s| s.id == subject).map_or(subject, |s| s.plural)
 }
 
 enum Object {

@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 jarvis-base = { path = "../base" }
 jarvis-core = { path = "../core" }
+jarvis-memory = { path = "../memory" }
 jarvis-models = { path = "../models" }
 jarvis-tools = { path = "../tools" }
 jiff.workspace = true

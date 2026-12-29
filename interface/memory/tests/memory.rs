@@ -10,6 +10,8 @@ use jarvis_core::words::delegation::Clock;
 use jarvis_core::words::liking;
 use jarvis_memory::context::{Depth, Wish, context};
 use jarvis_memory::index::{Index, Near};
+use jarvis_memory::likings::Likings;
+use jarvis_memory::notes::Notes;
 use jarvis_memory::polarity::{are_opposite, says_no};
 use jarvis_memory::rules;
 use jarvis_memory::store::{Fact, Forgotten, New, Store};
@@ -752,15 +754,26 @@ async fn a_request_finds_the_talk_the_facts_and_the_tasks() {
     let life = Life::new("keeper");
     let time = life.clock.clone();
     let diary = Arc::new(Diary::new(&life.folder, Arc::new(move || time.load(Ordering::SeqCst))));
-    let memory = Keeper::new(life.store.clone(), diary, Arc::new(Pc(life.clock.clone())));
-    life.store.remember(&New::said("User LIKES tea")).unwrap();
+    std::fs::create_dir_all(life.folder.join("vault/.obsidian")).unwrap();
+    std::fs::write(life.folder.join("vault/Shop.md"), "The tea shop opens at nine.").unwrap();
+    let vault = life.folder.join("vault");
+    let settings = Settings::of([("JARVIS_OBSIDIAN_VAULT", vault.to_str().unwrap())]);
+    let time = life.clock.clone();
+    let now: jarvis_memory::store::Time = Arc::new(move || time.load(Ordering::SeqCst));
+    let notes = Arc::new(Notes::new(&settings, &life.folder, now.clone()));
+    let likings = Arc::new(Likings::new(notes.clone(), now));
+    let world = Arc::new(Pc(life.clock.clone()));
+    let memory = Arc::new(Keeper::new(life.store.clone(), diary, notes, likings, world));
+    memory.remember(&New::said("User LIKES green tea")).unwrap();
     memory.add(Role::User, "do I like tea", false);
     memory.add(Role::Assistant, "You do, sir.", true);
     let lines = memory.lines(5);
     assert_eq!((lines.len(), lines[1].from_tools, lines[1].at), (2, true, NOON));
     assert!(lines[0].role == Role::User && lines[1].role == Role::Assistant);
     let long = memory.context("do I like tea", true).await;
-    assert!(long.contains("[assistant, from tool results] You do, sir.") && long.contains("from you] User LIKES tea"));
+    assert!(
+        long.contains("[assistant, from tool results] You do, sir.") && long.contains("from you] User LIKES green tea")
+    );
     assert!(long.contains("now=Monday 2026-12-28 17:00 local time (UTC+05:00, Asia/Karachi)"));
     assert!(
         memory
@@ -769,9 +782,31 @@ async fn a_request_finds_the_talk_the_facts_and_the_tasks() {
             .contains("Skipped (fast/simple query).")
     );
 
+    // The notes: found for a long answer, and written while JARVIS works.
+    let long = memory.context("which shop has tea", true).await;
+    assert!(long.contains("[SECOND BRAIN NOTES]") && long.contains("The tea shop opens at nine."));
+    let stop = jarvis_base::stop::Stop::new();
+    let (keeper, ends) = (memory.clone(), stop.clone());
+    let work = tokio::spawn(async move { keeper.keep_notes(&ends).await });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let fact = vault.join("JARVIS/08 Memory Inbox/User LIKES green tea.md");
+    assert!(fact.exists(), "the fact is in the vault");
+    // The folders are made as soon as there is a vault.
+    assert!(vault.join("JARVIS/09 Templates").exists());
     memory.ended("open the door", &End::Failed("it is locked".into()));
     memory.ended("what is this", &End::AskedBack);
     memory.ended("open the window", &End::Done);
+    // What is asked for before the end is still written.
+    stop.stop("the end");
+    work.await.unwrap();
+    let log = std::fs::read_to_string(vault.join("JARVIS/07 Daily Logs/2026-12-28.md")).unwrap();
+    assert!(
+        log.contains("failed: open the door — it is locked\n- 12:00 done: open the window\n"),
+        "{log}"
+    );
+    assert!(!log.contains("what is this"));
+    memory.likings.learn("I like funny stories", false).unwrap();
+    assert!(memory.likings("story").contains("Likes: funny stories"));
     assert_eq!(memory.tasks("today"), ["open the window", "open the door"]);
     assert!(memory.tasks("yesterday").is_empty() && memory.tasks("some day").is_empty());
 }
