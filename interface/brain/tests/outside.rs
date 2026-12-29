@@ -628,14 +628,20 @@ async fn killed_in_the_middle_and_then_without_internet() {
     let nobody = format!("http://127.0.0.1:{}/v1beta", free_port().await);
     let mut jarvis = online(&folder, &[("GEMINI_API_URL", &nobody)]).await;
     jarvis.told.lock().unwrap().all.clear();
-    for line in ["why is the sky blue", "thank you", "what are your goals"] {
+    // Windows takes seconds to say that nobody is there: each answer is waited for.
+    for (line, answer) in [
+        (
+            "why is the sky blue",
+            "difficulty reaching my primary reasoning systems",
+        ),
+        ("thank you", "Anytime, sir."),
+        ("what are your goals", "active goals, sir."),
+    ] {
         jarvis.types(line).await;
-        jarvis.quiet().await;
+        jarvis
+            .until(answer, |me| me.was_told("tts", |one| one.contains(answer)))
+            .await;
     }
-    let says = |text: &str| jarvis.was_told("tts", |one| one.contains(text));
-    assert!(says("difficulty reaching my primary reasoning systems"), "it says so");
-    assert!(says("Anytime, sir."), "what needs no model works");
-    assert!(says("active goals, sir."), "and the goals are read");
     ends(jarvis).await;
     let memory = std::fs::read_to_string(folder.join("jarvis/memory/jarvis_memory.json")).unwrap();
     assert!(
