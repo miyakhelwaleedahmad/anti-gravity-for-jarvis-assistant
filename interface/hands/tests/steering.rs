@@ -254,7 +254,7 @@ impl Place {
             "open_app" => Arc::new(OpenApp {
                 desktop,
                 browser,
-                everyday: Everyday::new(&settings),
+                everyday: Arc::new(Everyday::new(&settings)),
             }),
             "ui_elements" => Arc::new(UiElements { desktop, refs }),
             "ui_action" => Arc::new(UiAction { desktop, refs }),

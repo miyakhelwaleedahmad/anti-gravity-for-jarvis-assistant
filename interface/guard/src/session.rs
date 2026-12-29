@@ -260,6 +260,13 @@ impl Session {
         format!("Current Permission Level: {level}{left}")
     }
 
+    /// The name of the session, and who switched it on.
+    pub fn about(&self) -> (Option<String>, Option<String>) {
+        let _ = self.level(); // one that is over is no session
+        let state = self.lock();
+        (state.0.session_id.clone(), state.0.activated_by.clone())
+    }
+
     /// Anybody can write into the file. An end that is further away than the
     /// longest session was not written by JARVIS, and does not count.
     fn restore(&self, now: u64) {

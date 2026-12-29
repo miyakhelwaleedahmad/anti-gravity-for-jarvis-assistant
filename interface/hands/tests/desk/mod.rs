@@ -141,8 +141,8 @@ impl Wire for Server {
 pub struct Good;
 
 impl Index for Good {
-    fn near<'a>(&'a self, _: &'a str, _: usize) -> Later<'a, Vec<jarvis_memory::index::Near>> {
-        Box::pin(async { Vec::new() })
+    fn search<'a>(&'a self, _: &'a str, _: usize) -> Later<'a, Result<Vec<jarvis_memory::index::Near>, String>> {
+        Box::pin(async { Ok(Vec::new()) })
     }
     fn add<'a>(&'a self, _: &'a str, _: &'a str) -> Later<'a, Result<(), String>> {
         Box::pin(async { Ok(()) })

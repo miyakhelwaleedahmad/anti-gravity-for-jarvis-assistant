@@ -106,11 +106,20 @@ pub const SPECIALISTS: [Specialist; 5] = [
 ];
 
 /// Small letters, and one space for spaces, dashes and underscores.
-fn plain(name: &str) -> String {
+pub(crate) fn plain(name: &str) -> String {
     replaced!(&name.trim().to_lowercase(), r"[\s_-]+", "g", " ")
 }
 
 impl Specialist {
+    /// The camera's model when none is set.
+    pub(crate) fn built_in(&self) -> &'static str {
+        if self.id == "camera_backup" {
+            SEEING[1].1
+        } else {
+            self.usual[0].1
+        }
+    }
+
     /// Its approved models: the owner's own list, or the usual one. What is of
     /// another family is left out, with a word about it.
     pub fn models(&self, settings: &Settings, notes: &mut Vec<String>) -> Vec<(String, String)> {

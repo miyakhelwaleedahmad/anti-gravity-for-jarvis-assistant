@@ -102,8 +102,8 @@ struct Script {
 }
 
 impl Index for Script {
-    fn near<'a>(&'a self, _: &'a str, _: usize) -> Later<'a, Vec<Near>> {
-        Box::pin(async { self.near.lock().unwrap().clone() })
+    fn search<'a>(&'a self, _: &'a str, _: usize) -> Later<'a, Result<Vec<Near>, String>> {
+        Box::pin(async { Ok(self.near.lock().unwrap().clone()) })
     }
     fn add<'a>(&'a self, _: &'a str, _: &'a str) -> Later<'a, Result<(), String>> {
         Box::pin(async { Ok(()) })

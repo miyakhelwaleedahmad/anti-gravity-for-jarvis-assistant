@@ -10,6 +10,7 @@ pub mod fault;
 pub mod providers;
 pub mod route;
 pub mod router;
+pub mod selection;
 pub mod status;
 pub mod talk;
 pub mod turn;
