@@ -86,7 +86,16 @@ export const STEPS: Step[] = [
   { say: "what's trending on youtube", tools: { youtube_trending: [{ gives: NEWS }] }, model: down },
   { say: "what's trending on youtube", tools: { youtube_trending: [no], news_search: [{ gives: 'No news results.' }], web_search: [{ gives: WEB }] }, model: down },
   { say: 'latest headlines', tools: { news_search: [no], web_search: [no] }, model: down },
+  { say: 'find the best GitHub projects for giving JARVIS browser awareness', env: { JARVIS_AGENT_MAX_DEPTH: '2' }, tools: { ...hub, github_repo: [{ gives: README, times: 1 }, { gives: README.replace('"MIT"', '"GPL-3.0"') }] }, model: down },
+  { say: 'find the best GitHub projects for giving JARVIS browser awareness', tools: { ...hub, github_repo: [{ gives: README.replace('"stars":900', '"readmeTruncated":true,"stars":900') }] }, model: down },
+  { say: 'what is the latest news about github libraries', who: 'research_agent', tools: { ...hub, news_search: [{ gives: NEWS }] }, model: down },
+  { say: 'find the best GitHub projects for giving JARVIS browser awareness', tools: { ...hub, github_repo: [{ gives: README, times: 1 }, { gives: README.replace('"MIT"', '"GPL-3.0"'), times: 1 }, no] }, model: down },
+  { say: 'find the best GitHub projects for giving JARVIS browser awareness', tools: { ...hub, github_repo: [{ gives: README, times: 1 }, { gives: README.replace('"MIT"', 'null') }] }, model: [{ when: ['final answer'], says: '{"answer":"Take acme/cdp-kit, MIT, or big/pilot, Apache-2.0."}' }] },
+  { say: 'analyse the first log; analyse the second log', who: 'data_agent', budget: { toolCalls: 1 }, tools: { data_tools: [{ gives: J({ success: true, result: 1 }) }] }, model: [{ when: ['first log'], says: 'It is fine.' }, { calls: [['data_tools', { operation: 'a' }], ['data_tools', { operation: 'b' }]] }] },
   // Limits.
+  { say: 'what is 2 + 2; what is 3 * 3; what is 4 * 4', budget: { toolCalls: 2 }, tools: { data_tools: [{ gives: J({ success: true, result: 4 }) }] }, model: down },
+  { say: 'explain the server; then explain the window', who: 'coding_agent', env: strict, budget: { toolCalls: 1 }, tools: { read_file: [{ gives: 'text' }] }, model: [{ calls: [['read_file', { path: 'a' }], ['read_file', { path: 'b' }]] }] },
+  { say: 'look at the windows; look at the disk', who: 'pc_agent', budget: { toolCalls: 1 }, tools: { windows_overview: [{ gives: 'Notepad' }] }, model: [{ calls: [['windows_overview', {}], ['windows_overview', {}]] }] },
   { say: 'find the best GitHub projects for giving JARVIS browser awareness', env: { JARVIS_AGENT_MAX_DEPTH: '1' }, tools: hub, model: down },
   { say: 'find the best GitHub projects for giving JARVIS browser awareness', env: { JARVIS_AGENT_MAX_DEPTH: '2' }, tools: hub, model: down },
   { say: 'find the best GitHub projects for giving JARVIS browser awareness', env: { JARVIS_AGENT_MAX_CHILDREN: '1' }, tools: hub, model: down },
@@ -134,7 +143,7 @@ export const delegated = (work: string): Recording => ({
           const last = req.messages.at(-1);
           // The rules and the names of the tools are long: once is enough.
           const known = told.has(system); told.add(system);
-          asks.push({ model: req.model, role: req.agentRole, ...(req.routeAs ? { routeAs: req.routeAs } : {}), category: req.category, most: req.max_tokens, tools: (req.tools ?? []).map((t: any) => t.function.name), system: known ? system.slice(0, 60) : system, turns: req.messages.length, last: { role: last.role, content: last.content } });
+          asks.push({ model: req.model, role: req.agentRole, ...(req.routeAs ? { routeAs: req.routeAs } : {}), category: req.category, most: req.max_tokens, tools: (req.tools ?? []).map((t: any) => t.function.name), system: known ? system.slice(0, 200) : system, turns: req.messages.length, last: { role: last.role, content: last.content } });
           const rule = pick(step.model, `${system}\n${String(req.messages[1].content)}`) ?? { fails: 'no script' };
           if (rule.fails) { const e = new Error(rule.fails, rule.cause ? { cause: Object.assign(new Error('another model'), { name: rule.cause }) } : undefined); if (rule.named) e.name = rule.named; throw e; }
           return { content: rule.says ?? '', ...(rule.served ? { model: rule.served } : {}), usage: { totalTokens: 100 }, ...(rule.calls ? { tool_calls: rule.calls.map(([name, args], i) => ({ id: `c${i}`, type: 'function', function: { name, arguments: J(args) } })) } : {}) };

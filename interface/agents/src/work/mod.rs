@@ -337,7 +337,7 @@ fn rank(cause: &Cause) -> usize {
 
 /// The different causes of several failures, the one to act on first at the
 /// front. A part without a cause of its own was not answered by its model.
-fn causes<'a>(failures: impl Iterator<Item = Option<&'a Failure>>) -> Vec<Cause> {
+pub(crate) fn causes<'a>(failures: impl Iterator<Item = Option<&'a Failure>>) -> Vec<Cause> {
     let mut all: Vec<Cause> = Vec::new();
     for failure in failures {
         let cause = match failure {

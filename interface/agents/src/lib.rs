@@ -21,3 +21,10 @@ pub use crew::{Answer, Crew, Hands, Models, Order};
 fn random(length: usize) -> String {
     jarvis_base::chance::letters(b"0123456789abcdef", length)
 }
+
+// So that the bench of the tests can be used inside too.
+#[cfg(test)]
+extern crate self as jarvis_agents;
+
+#[cfg(test)]
+mod tests;

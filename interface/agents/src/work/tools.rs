@@ -514,7 +514,6 @@ pub(super) async fn work(job: &Job, way: &Style) -> Result<Made, Trouble> {
     }
     if looped.answer.is_empty() && looped.calls == 0 {
         (looped.answer, looped.calls, looped.failures) = by_rules(job, &task, way).await?;
-        looped.served.clear();
         by = "keyword_rules";
     }
     limitations.extend(

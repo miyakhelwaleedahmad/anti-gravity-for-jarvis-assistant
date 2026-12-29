@@ -39,7 +39,7 @@ pub struct Router {
     /// ordinary question to another provider.
     named: HashMap<String, Asked>,
     breakers: Mutex<HashMap<String, Breaker>>,
-    pub usage: Usage,
+    pub usage: Arc<Usage>,
     pub status: Status,
     pub turn: Turn,
 }
@@ -222,7 +222,7 @@ impl Router {
     ) -> Self {
         Self {
             first: order.first().map_or_else(String::new, |(name, _)| name.clone()),
-            usage: Usage::new(data, &settings),
+            usage: Arc::new(Usage::new(data, &settings)),
             status: Status::new(&providers),
             turn: Turn::new(&settings),
             breakers: Mutex::default(),

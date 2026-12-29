@@ -183,7 +183,7 @@ impl Run {
     }
 
     /// The next free in all that is left to a task: its own purse and those above it.
-    fn left(&self, task: &str) -> Spent {
+    pub(crate) fn left(&self, task: &str) -> Spent {
         let mut left: Option<Spent> = None;
         let mut now = self.at(task);
         while let Some(i) = now {
@@ -1145,7 +1145,7 @@ impl Crew {
         }
     }
 
-    fn finish(
+    pub(crate) fn finish(
         &self,
         root: &str,
         task: &str,
@@ -1456,6 +1456,11 @@ impl Crew {
             }
         }
         marked
+    }
+
+    /// What its clock says, in milliseconds since 1970.
+    pub fn time(&self) -> i64 {
+        (self.now)()
     }
 
     /// `data/agents`

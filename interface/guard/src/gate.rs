@@ -88,6 +88,8 @@ pub struct Decided {
     pub answer: Option<String>,
     /// For `Scope`: the question whose yes covered this one.
     pub part_of: Option<String>,
+    /// The agents' task it was asked for.
+    pub root_task: Option<String>,
     /// Milliseconds since 1970.
     pub at: u64,
 }
@@ -444,6 +446,7 @@ impl Gate {
             by,
             answer: answer.map(|a| first(&redact(a), 40).to_owned()),
             part_of: part_of.map(str::to_owned),
+            root_task: q.agent_ids.as_ref().map(|ids| ids.root_task.clone()),
             at: now_ms(),
         };
         tracing::info!(

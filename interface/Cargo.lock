@@ -1883,6 +1883,7 @@ dependencies = [
  "jiff",
  "reqwest",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1923,6 +1924,23 @@ dependencies = [
  "jarvis-base",
  "jarvis-guard",
  "jarvis-models",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "jarvis-goals"
+version = "0.1.0"
+dependencies = [
+ "jarvis-agents",
+ "jarvis-base",
+ "jarvis-core",
+ "jarvis-guard",
+ "jarvis-models",
+ "jarvis-tools",
  "jiff",
  "serde",
  "serde_json",

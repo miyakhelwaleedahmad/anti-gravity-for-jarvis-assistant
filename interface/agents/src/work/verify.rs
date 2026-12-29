@@ -208,6 +208,14 @@ fn verdict(checks: &[Check]) -> Verdict {
     }
 }
 
+/// The verdict on a result, and what was not good.
+#[cfg(test)]
+pub(crate) fn looked(given: &Value) -> (&'static str, Vec<String>) {
+    let checks = by_rules(&Given::deserialize(given).unwrap());
+    let bad = checks.iter().filter(|check| !check.ok);
+    (verdict(&checks).name(), bad.map(|check| check.name.clone()).collect())
+}
+
 /// "https://github.com/owner/name/tree/main": owner/name.
 fn project_of(url: &str) -> Option<String> {
     let hit = found!(

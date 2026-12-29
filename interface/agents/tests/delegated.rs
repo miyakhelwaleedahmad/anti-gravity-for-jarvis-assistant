@@ -200,7 +200,7 @@ fn differs(at: &str, was: &Value, now: &Value) -> Option<String> {
 /// The recording's own shape, where it keeps rules only once.
 fn as_recorded(was: &Value, whole: &mut Vec<String>) -> Value {
     let mut was = tidy(was, "<root>");
-    let is_whole = |system: &str| system.chars().count() > 60;
+    let is_whole = |system: &str| system.chars().count() != 200;
     let of = |ask: &Value| ask["system"].as_str().unwrap().to_owned();
     let new = was["asks"].as_array().into_iter().flatten().map(of);
     whole.extend(new.filter(|system| is_whole(system)));
@@ -231,7 +231,7 @@ async fn a_task_comes_to_the_same_as_before() {
     let only: Option<usize> = std::env::var("ONLY").ok().and_then(|n| n.parse().ok());
     let mut wrong = Vec::new();
     let all = recorded("delegated.jsonl");
-    assert_eq!(all.len(), 61);
+    assert_eq!(all.len(), 70);
     for (n, (step, was)) in all.iter().enumerate() {
         let was = as_recorded(was, &mut rules);
         if only.is_some_and(|only| only != n) {

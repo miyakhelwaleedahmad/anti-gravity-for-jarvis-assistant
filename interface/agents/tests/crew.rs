@@ -247,6 +247,40 @@ async fn a_call_is_made_in_the_name_of_the_agent_and_of_the_goal() {
     );
 }
 
+#[tokio::test]
+async fn the_owner_can_switch_checking_remembering_and_keeping_off() {
+    let step = json!({"tools": {"data_tools": [{"gives": "{\"success\":true,\"result\":4}"}],
+        "browser_state": [{"gives": "My shop"}]}, "model": [{"calls": [["browser_state", {}]], "times": 1}, {"says": "One tab."}]});
+    let off = [
+        ("JARVIS_AGENT_VERIFY", "0"),
+        ("JARVIS_AGENT_MEMORY", "0"),
+        ("JARVIS_AGENT_ARCHIVE", "0"),
+    ];
+    for (settings, is_on) in [(&off[..], false), (&[][..], true)] {
+        let bench = bench("switches", settings, step.clone(), 0);
+        let answer = bench.does(roles::DATA, "what is 2 + 2").await;
+        assert_eq!(bench.crew.needs_check(&answer), is_on);
+        let checked = bench.crew.check(&answer, "q").await.unwrap();
+        let home = AtHome {
+            said: Mutex::default(),
+            shown: Mutex::default(),
+            facts: Mutex::default(),
+        };
+        let kept = bench.crew.keep_known(&answer, "q", Some(&checked), &home);
+        assert_eq!(kept > 0, is_on);
+        assert_eq!(bench.place.0.join("agents").exists(), is_on);
+        // What a tool gave back is no fact, however sure it is.
+        let mut answer = Answer::clone(&*bench.does(roles::BROWSER, "which tabs are open").await);
+        assert!(!answer.findings.is_empty());
+        for one in &mut answer.findings {
+            one.confidence = 0.9;
+        }
+        let kept = bench.crew.keep_known(&answer, "q", Some(&checked), &home);
+        assert_eq!(kept, usize::from(is_on), "only the answer");
+        assert!(bench.script.asks.lock().unwrap().iter().all(|ask| ask.background));
+    }
+}
+
 /// Who writes the code may not check it, when the owner wants another one for that.
 #[tokio::test]
 async fn checking_is_done_by_another_model_or_not_at_all() {
@@ -423,6 +457,24 @@ async fn the_owner_hands_over_asks_and_stops() {
     );
     a_while(2_000).await;
     assert_eq!(home.said.lock().unwrap().len(), 1, "a stop is not told twice");
+    // The last one, or all of them.
+    let stop: Arc<dyn Tool> = Arc::new(StopWork(bench.crew.clone()));
+    for (args, stopped) in [(json!({}), 1), (json!({"which": "all"}), 2)] {
+        let (one, two) = (
+            bench.begin(roles::PC, "look at one"),
+            bench.begin(roles::PC, "look at two"),
+        );
+        a_while(100).await;
+        let said = use_tool(&bench, stop.clone(), args).await;
+        let said: Value = serde_json::from_str(&said).unwrap();
+        assert_eq!(said["stopped"], stopped);
+        let first = one.answer().await.status;
+        let is_stopped = first == State::Cancelled;
+        assert_eq!(
+            (is_stopped, two.answer().await.status),
+            (stopped == 2, State::Cancelled)
+        );
+    }
 }
 
 #[tokio::test]
@@ -480,6 +532,16 @@ async fn what_was_done_is_kept_and_what_was_cut_off_is_marked() {
     let cut = folder.join("task-cut.json");
     std::fs::write(&cut, r#"{"rootTaskId":"task-cut","status":"RUNNING","other":1}"#).unwrap();
     std::fs::write(folder.join("bad.json"), "{").unwrap();
+    // One that is at work now is not cut off.
+    let slow = self::bench("kept-now", &[], talks(), 1_000);
+    let now = slow.begin(roles::BROWSER, "now");
+    let its = slow.place.0.join("agents").join(format!("{}.json", now.root));
+    while !its.exists() {
+        a_while(5).await;
+    }
+    assert!(slow.crew.mark_cut_off().is_empty());
+    slow.crew.stop_all();
+    now.answer().await;
     assert_eq!(bench.crew.mark_cut_off(), ["task-cut"]);
     let cut: Value = serde_json::from_slice(&std::fs::read(&cut).unwrap()).unwrap();
     assert_eq!((&cut["status"], &cut["other"]), (&json!("INTERRUPTED"), &json!(1)));
