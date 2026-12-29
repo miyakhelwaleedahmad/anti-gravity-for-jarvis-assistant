@@ -9,6 +9,8 @@
 //! jarvis-brain try     starts, waits a moment, stops
 //! jarvis-brain what …  what it would make of a sentence; does nothing with it
 //! jarvis-brain memory …  what it finds in the memory about a question; changes nothing
+//! jarvis-brain copies  the copies of the memory and the goals that are there
+//! jarvis-brain back …  puts the files of one of them back; JARVIS must not run
 //! jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so
 //! ```
 
@@ -51,12 +53,18 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let asks_memory = word == Some("memory") && words.len() > 1;
-    if !asks_memory && !matches!((word, words.len()), (None, 0) | (Some("check" | "models" | "try"), 1)) {
+    let is_one = matches!(
+        (word, words.len()),
+        (None, 0) | (Some("check" | "models" | "try" | "copies"), 1) | (Some("back"), 2)
+    );
+    if !asks_memory && !is_one {
         say!("jarvis-brain check   what it finds on this PC, without starting");
         say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
         say!("jarvis-brain what …  what it would make of a sentence; does nothing with it");
         say!("jarvis-brain memory …  what it finds in the memory about a question; changes nothing");
+        say!("jarvis-brain copies  the copies of the memory and the goals that are there");
+        say!("jarvis-brain back …  puts the files of one of them back; JARVIS must not run");
         say!("jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so");
         return ExitCode::from(2);
     }
@@ -99,6 +107,10 @@ fn main() -> ExitCode {
             }
         };
     }
+    if let Some("copies" | "back") = word {
+        let data = place::data(&jarvis, &settings);
+        return copies(data.parent().unwrap_or(&jarvis), &settings, words.get(1));
+    }
     if log::start(Log::new(std::io::stdout(), &settings)).is_err() {
         say!("[Brain] The log could not be started.");
         return ExitCode::FAILURE;
@@ -123,6 +135,32 @@ fn main() -> ExitCode {
         }
     };
     ExitCode::from(life::live(&place::data(&jarvis, &settings), &settings, what))
+}
+
+/// The copies that are there, or one of them put back.
+fn copies(root: &std::path::Path, settings: &Settings, back: Option<&String>) -> ExitCode {
+    use house::rounds;
+    let Some(name) = back else {
+        for name in rounds::copies(root) {
+            say!("{name}");
+        }
+        return ExitCode::SUCCESS;
+    };
+    // Whoever has this port is JARVIS, the old one or this one.
+    let port = settings.whole("BRIDGE_PORT", 9_000, 0, 65_535) as u16;
+    if std::net::TcpListener::bind(("127.0.0.1", port)).is_err() {
+        say!("JARVIS runs, and would write over the files. Stop JARVIS first.");
+        return ExitCode::FAILURE;
+    }
+    match rounds::bring_back(root, name) {
+        Ok(back) if back.is_empty() => say!("There was nothing in this copy."),
+        Ok(back) => say!("Put back: {}. What was there is beside it, as .bak.", back.join(", ")),
+        Err(why) => {
+            say!("Not done: {why}");
+            return ExitCode::FAILURE;
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 /// The models of the owner's settings and choices, each with an answer.

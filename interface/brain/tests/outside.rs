@@ -444,7 +444,7 @@ fn comes_to(orders: &Value) -> Value {
         .filter(|one| *one != "context_active 15 s")
         .collect();
     let is_paused = all.iter().rev().find(|one| ["pause", "resume"].contains(*one)) == Some(&"pause");
-    let window = all.iter().rposition(|one| is_window(&one));
+    let window = all.iter().rposition(is_window);
     let clear = all.iter().rposition(|one| *one == "clear");
     json!({"kinds": kinds, "paused": is_paused, "without its name": window > clear})
 }

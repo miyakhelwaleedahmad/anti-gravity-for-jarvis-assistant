@@ -1952,6 +1952,7 @@ name = "jarvis-brain"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "cpu-time",
  "futures-util",
  "jarvis-agents",
  "jarvis-base",

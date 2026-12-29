@@ -87,6 +87,17 @@ async fn who_gets_in_and_what_waits() {
     assert_eq!(wake.next().await["payload"]["action"], "clear");
     until(|| line.here() == ["tts", "wakeword"]).await;
 
+    // Half a minute later nobody wants it any more.
+    line.order(Role::Hearing, "old", None);
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(31)).await;
+    tokio::time::resume();
+    line.order(Role::Hearing, "new", None);
+    let mut stt = connect(port, "stt").await;
+    assert_eq!(stt.next().await["payload"]["action"], "new");
+    drop(stt);
+    until(|| !line.is_here(Role::Hearing)).await;
+
     // The newer one of two takes the place. That the older one goes changes nothing.
     let mut newer = connect(port, "tts").await;
     until(|| {
@@ -120,6 +131,86 @@ async fn who_gets_in_and_what_waits() {
     // The end lets everybody go.
     stop.stop("the end");
     until(|| line.here().is_empty()).await;
+}
+
+/// A connection that says one thing. Whether it is let in, and what it is told.
+async fn tries(port: u16, origin: Option<&str>, says: &str) -> Result<Vec<String>, String> {
+    use futures_util::{SinkExt as _, StreamExt as _};
+    use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest as _};
+    let mut request = format!("ws://127.0.0.1:{port}").into_client_request().unwrap();
+    if let Some(origin) = origin {
+        request.headers_mut().insert("origin", origin.parse().unwrap());
+    }
+    let (mut line, _) = tokio_tungstenite::connect_async(request)
+        .await
+        .map_err(|e| e.to_string())?;
+    line.send(Message::text(says)).await.unwrap();
+    let mut told = Vec::new();
+    let read = async {
+        while let Some(Ok(what)) = line.next().await {
+            told.push(what.to_string());
+        }
+    };
+    // Whoever is let in is not told that it is over.
+    match tokio::time::timeout(Duration::from_millis(1_500), read).await {
+        Ok(()) => Err(told.join("|")),
+        Err(_) => Ok(told),
+    }
+}
+
+#[tokio::test]
+async fn strangers_stay_out() {
+    let more = [("JARVIS_BRIDGE_ALLOWED_ORIGINS", "http://known.test, http://other.test")];
+    let (line, hall, port, _stop) = open(&settings(&more)).await;
+    let ready = |token: Value| json!({"type": "client_ready", "payload": {"role": "tts", "token": token}}).to_string();
+    let long = "a".repeat(600);
+    for wrong in [json!("wrong"), json!(""), Value::Null, json!(12), json!(long)] {
+        let out = tries(port, None, &ready(wrong.clone())).await.unwrap_err();
+        assert!(out.contains("Authentication required"), "{wrong}: {out}");
+    }
+    // The token has to come first, and in a message.
+    let early = json!({"type": "stt_result", "payload": {"text": "open notepad", "token": bench::TOKEN}});
+    assert!(tries(port, None, &early.to_string()).await.is_err());
+    assert!(tries(port, None, "hello").await.is_err());
+    // A page in a browser does not even get so far, with the right token.
+    for page in ["http://evil.test", "null"] {
+        let out = tries(port, Some(page), &ready(json!(bench::TOKEN))).await.unwrap_err();
+        assert!(out.contains("401"), "{page}: {out}");
+    }
+    assert!(hall.heard.lock().unwrap().is_empty() && line.here().is_empty());
+    // One that the owner named gets in, and one that is no page.
+    for from in [Some("http://other.test"), Some(""), None] {
+        assert!(tries(port, from, &ready(json!(bench::TOKEN))).await.is_ok(), "{from:?}");
+    }
+    until(|| hall.heard.lock().unwrap().len() == 6).await;
+
+    // Without a token only when the owner said so.
+    let (_, hall, port, _stop) = open(&Settings::of([("JARVIS_BRIDGE_DEV_MODE", "true")])).await;
+    assert!(tries(port, None, &ready(Value::Null)).await.is_ok());
+    assert_eq!(hall.heard.lock().unwrap()[0], "tts came");
+}
+
+#[tokio::test]
+async fn who_says_nothing_has_to_go() {
+    use futures_util::StreamExt as _;
+    let (_, _, port, _stop) = open(&settings(&[])).await;
+    let (mut line, _) = tokio_tungstenite::connect_async(format!("ws://127.0.0.1:{port}"))
+        .await
+        .unwrap();
+    assert!(
+        line.next()
+            .await
+            .unwrap()
+            .unwrap()
+            .to_text()
+            .unwrap()
+            .contains("connected")
+    );
+    tokio::time::pause(); // the ten seconds pass at once
+    let began = Instant::now();
+    while let Some(Ok(_)) = line.next().await {}
+    let took = began.elapsed().as_millis();
+    assert!((9_000..=10_010).contains(&took), "{took}");
 }
 
 /// The mouth hears its program itself.

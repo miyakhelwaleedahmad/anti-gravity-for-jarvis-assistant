@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 axum.workspace = true
+cpu-time = "=1.0.0"
 jarvis-agents = { path = "../agents" }
 jarvis-base = { path = "../base" }
 jarvis-core = { path = "../core" }
@@ -31,7 +32,7 @@ ureq.workspace = true
 
 [dev-dependencies]
 futures-util.workspace = true
-tokio = { workspace = true, features = ["io-util", "process"] }
+tokio = { workspace = true, features = ["io-util", "process", "test-util"] }
 tokio-tungstenite.workspace = true
 
 [lints]

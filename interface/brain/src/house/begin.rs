@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use axum::routing::get;
+use cpu_time::ProcessTime;
 use jarvis_agents::hand::{Ask as AskAgents, HandOver, StopWork};
 use jarvis_agents::task::StoppedBy;
 use jarvis_agents::{Crew, Models};
@@ -66,6 +67,7 @@ use tokio::net::TcpListener;
 use super::aloud::Aloud;
 use super::console::print;
 use super::errors::Past;
+use super::rounds::{self, Files, Strain, Watch};
 use super::tells::Of;
 use super::views::Load;
 use super::{Held, House, Rest};
@@ -73,6 +75,7 @@ use super::{Held, House, Rest};
 const ONLINE: &str = "JARVIS version 2 is online, sir.";
 const MEASURES: Duration = Duration::from_secs(10);
 const LOADS: usize = 60;
+const LOOKS_AT_FILES: Duration = Duration::from_secs(3);
 /// The owner is told when full control mode is about to end.
 const LOOKS_AT_SESSION: Duration = Duration::from_secs(10);
 const FADES: Duration = Duration::from_secs(60 * 60);
@@ -429,6 +432,11 @@ impl Built {
             &stop,
             |house, stop| async move { health_page(&house, &stop).await },
         );
+        spawn(
+            &house,
+            &stop,
+            |house, stop| async move { keep_copies(&house, &stop).await },
+        );
 
         for root in rest.crew.mark_cut_off() {
             tracing::info!("the agents' work {root} was cut off by the end of JARVIS; it does not begin again");
@@ -449,6 +457,9 @@ impl Built {
         let which = programs::all(&house.settings);
         let (voices, voice_tasks) = Programs::start(which, &house.jarvis, &house.settings, &of, &stop);
         let _ = rest.programs.set(voices);
+        spawn(&house, &stop, |house, stop| async move {
+            watch_the_files(&house, &stop).await
+        });
         house.mouth.speak(ONLINE, false);
         house.read_the_console();
         steps(&house, goals, door, voice_tasks, keeps, last)
@@ -576,6 +587,8 @@ async fn look_after(house: &House, stop: &Stop) {
     let mut session = tokio::time::interval(LOOKS_AT_SESSION);
     let mut fade = tokio::time::interval_at(tokio::time::Instant::now() + FADES, FADES);
     let mut before = None;
+    let mut watch = Watch::default();
+    let mut worked = (ProcessTime::try_now().ok(), tokio::time::Instant::now());
     let obscura = rest.hands.obscura.clone();
     let ahead = async move { obscura.read_ahead().await };
     tokio::pin!(ahead);
@@ -597,6 +610,17 @@ async fn look_after(house: &House, stop: &Stop) {
                 if is_first {
                     continue;
                 }
+                let since = std::mem::replace(&mut worked, (ProcessTime::try_now().ok(), tokio::time::Instant::now()));
+                let own = worked.0.zip(since.0).map(|(now, then)| now.duration_since(then));
+                let memory_mb = memory_stats::memory_stats().map_or(0.0, |own| (own.physical_mem as f64 / 1_048_576.0).round());
+                let strain = Strain {
+                    late_ms: late,
+                    cpu: own.unwrap_or_default().as_secs_f64() / since.1.elapsed().as_secs_f64().max(0.001) * 100.0,
+                    memory_mb,
+                };
+                for (how, from, text) in watch.look(strain) {
+                    house.alert(how, from, &text, true);
+                }
                 let mb = |gb: f64| (gb * 1_024.0).round();
                 let mut loads = rest.loads.lock().unwrap_or_else(PoisonError::into_inner);
                 if loads.len() == LOADS {
@@ -605,7 +629,7 @@ async fn look_after(house: &House, stop: &Stop) {
                 loads.push_back(Load {
                     at: (house.now)(),
                     cpu,
-                    memory_mb: memory_stats::memory_stats().map_or(0.0, |own| (own.physical_mem as f64 / 1_048_576.0).round()),
+                    memory_mb,
                     late_ms: late.round(),
                     free_mb: mb(memory.free_gb),
                     total_mb: mb(memory.total_gb),
@@ -625,6 +649,74 @@ async fn look_after(house: &House, stop: &Stop) {
                 let (faded, gone) = rest.keeper.store.fade();
                 tracing::debug!("the memory: {faded} facts faded, {gone} went to the archive");
             }
+        }
+    }
+}
+
+/// A copy of the memory and the goals, now and then.
+async fn keep_copies(house: &House, stop: &Stop) {
+    let Some(every) = rounds::every(&house.settings) else {
+        tracing::info!("no copies are kept (JARVIS_BACKUP_INTERVAL_HOURS=0)");
+        return;
+    };
+    while stop.unless(tokio::time::sleep(every)).await.is_ok() {
+        let root = house.data.parent().unwrap_or(&house.jarvis).to_owned();
+        let copied = tokio::task::spawn_blocking(move || rounds::copy(&root, now_ms())).await;
+        match copied {
+            Ok(Ok((name, 0))) => tracing::info!("a copy of the memory and the goals was kept: {name}"),
+            Ok(Ok((name, bad))) => {
+                let text = format!("{bad} files are missing in the copy {name}");
+                house.alert("warning", "backup", &text, false);
+            }
+            Ok(Err(e)) => house.alert("warning", "backup", &format!("no copy could be kept: {e}"), false),
+            Err(e) => tracing::error!("keeping a copy broke: {e}"),
+        }
+    }
+}
+
+/// A voice program whose file was changed is started anew, when nobody speaks.
+async fn watch_the_files(house: &Arc<House>, stop: &Stop) {
+    let Some(programs) = house.rest().and_then(|rest| rest.programs.get()) else {
+        return;
+    };
+    // The one for the screen is not watched, as before.
+    let which = programs::all(&house.settings)
+        .into_iter()
+        .filter(|one| one.file.starts_with("voice/"));
+    let which: Vec<programs::Which> = which.collect();
+    let mut files = Files::default();
+    let mut waits: Vec<&'static str> = Vec::new();
+    loop {
+        let (all, jarvis) = (which.clone(), house.jarvis.clone());
+        let written = move || {
+            let of = |file: &str| {
+                std::fs::metadata(jarvis.join(file))
+                    .and_then(|about| about.modified())
+                    .ok()
+            };
+            all.iter().map(|one| (one.name, of(one.file))).collect::<Vec<_>>()
+        };
+        if let Ok(written) = tokio::task::spawn_blocking(written).await {
+            for name in files.look(&written) {
+                if !waits.contains(&name) {
+                    waits.push(name);
+                }
+            }
+        }
+        if house.is_quiet() {
+            for name in std::mem::take(&mut waits) {
+                if !rounds::may_restart(name, programs.how(name).as_ref()) {
+                    tracing::info!("the file of {name} was changed; it is used at the next start");
+                    continue;
+                }
+                tracing::info!("the file of {name} was changed: it is started anew");
+                if let Err(why) = programs.restart(name).await {
+                    tracing::warn!("{why}");
+                }
+            }
+        }
+        if stop.unless(tokio::time::sleep(LOOKS_AT_FILES)).await.is_err() {
+            return;
         }
     }
 }

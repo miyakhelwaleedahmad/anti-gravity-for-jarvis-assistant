@@ -7,6 +7,7 @@ mod begin;
 mod console;
 mod errors;
 mod knows;
+pub mod rounds;
 mod tells;
 mod views;
 
