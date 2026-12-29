@@ -18,11 +18,13 @@ use jarvis_hands::browser::everyday::Everyday;
 use jarvis_hands::browser::line::{Port, Target};
 use jarvis_hands::browser::search::{SearchTool, What as Search};
 use jarvis_hands::browser::tools::{BrowserTool, What};
+use jarvis_hands::browser::youtube::Pick;
 use jarvis_hands::obscura::Obscura;
 use jarvis_hands::obscura::process::{Limits, Process};
 use jarvis_tools::{Look, Tool};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 const WHERE: [&str; 6] = [
     "/opt/pw-browsers/chromium",
@@ -120,6 +122,20 @@ async fn site(pages: Value) -> String {
 struct Place {
     desk: Desk,
     browser: Arc<Browser>,
+    _one_of_two: SemaphorePermit<'static>,
+}
+
+/// More than two that start at once are too much for a small PC.
+static CHROMES: Semaphore = Semaphore::const_new(2);
+
+/// Each test has a thread of its own, so waiting holds up nobody else.
+fn one_of_two() -> SemaphorePermit<'static> {
+    loop {
+        match CHROMES.try_acquire() {
+            Ok(one) => return one,
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
 }
 
 const TOOLS: [(&str, What); 15] = [
@@ -148,6 +164,7 @@ impl Place {
     /// With a stand-in for YouTube.
     fn at(name: &str, youtube: &str) -> Option<Self> {
         let chrome = a_chrome()?;
+        let one_of_two = one_of_two();
         let desk = Desk::new(name);
         let work = desk.work.to_str().unwrap().to_owned();
         let settings = Settings::of([
@@ -173,6 +190,7 @@ impl Place {
         Some(Self {
             desk,
             browser: Arc::new(browser),
+            _one_of_two: one_of_two,
         })
     }
 
@@ -573,6 +591,13 @@ async fn a_page_that_sends_jarvis_home_is_left() {
     assert!(said.contains("net::ERR_CONNECTION_REFUSED"), "{said}");
     let said = place.does("browser_tab", &json!({"action": "new", "url": gone})).await;
     assert!(said.contains("(the tab shows an error page)"), "{said}");
+    // YouTube is not there either: that is said, and not that it had no videos.
+    let found = place.browser.youtube("tea", Pick::Best).await.unwrap();
+    assert!(!found.did.good && found.videos.is_none(), "{found:?}");
+    assert!(
+        found.did.evidence.ends_with("(the tab shows an error page)"),
+        "{found:?}"
+    );
     // What a diagnosis hears of it.
     let tabs = jarvis_hands::diagnose::Tabs::open(&*place.browser).await.unwrap();
     assert!(
@@ -998,10 +1023,9 @@ async fn a_tab_and_chrome_close_only_with_the_owners_word() {
     assert!(said.contains("was not closed"), "{said}");
     assert!(place.browser.chrome.running().await.unwrap().is_some());
     // With the strict setting, neither without full control.
-    let Place { desk, browser } = place;
     place = Place {
-        desk: desk.set(Settings::of([("JARVIS_LEVEL2_POLICY", "session")])),
-        browser,
+        desk: place.desk.set(Settings::of([("JARVIS_LEVEL2_POLICY", "session")])),
+        ..place
     };
     let said = place
         .does("browser_tab", &json!({"action": "close", "tab": "My work"}))

@@ -619,6 +619,49 @@ fn runs(process: u32) -> bool {
             .is_empty()
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn an_agent_shows_the_owner_no_page_and_chrome_gets_no_key() {
+    use std::os::unix::fs::PermissionsExt;
+    let place = Place::new("agents", quick());
+    let program = place.desk.work.join("chrome");
+    std::fs::write(&program, "#!/bin/sh\nenv > \"$0.env\"\n").unwrap();
+    std::fs::set_permissions(&program, PermissionsExt::from_mode(0o755)).unwrap();
+    let everyday = || Everyday::new(&Settings::of([("JARVIS_CHROME_PATH", program.to_str().unwrap())]));
+    let env = place.desk.work.join("chrome.env");
+    for (tool, given) in [
+        ("site_search", json!({"site": "github", "query": "tea"})),
+        ("youtube_search", json!({"query": "tea"})),
+    ] {
+        let said = place
+            .does(&place.tool(tool, everyday()), &given, &who(&json!({"agent": true})))
+            .await;
+        let why = said["error"].as_str().unwrap();
+        assert!(
+            why.starts_with("Your everyday Chrome is the browser for this"),
+            "{said}"
+        );
+        assert!(!env.exists() && place.sent() == json!([]));
+    }
+    // Only what JARVIS built itself, also when it is asked past the search.
+    let no = everyday()
+        .show("https://evil.example/", &hosts(YOUTUBE))
+        .await
+        .unwrap_err();
+    assert!(
+        no.starts_with("Not opened: evil.example is not one of the sites"),
+        "{no}"
+    );
+    assert!(!env.exists());
+    everyday().show("https://github.com/x", &hosts(YOUTUBE)).await.unwrap();
+    let env = std::fs::read_to_string(env).unwrap();
+    assert!(env.contains("PATH=") && !env.contains("CARGO_MANIFEST_DIR"), "{env}");
+    // A settings file that is something else stays as it is.
+    place.desk.put("data/models/model-selection.json", "[1]");
+    let why = place.choice.save_usual(Which::Jarvis, "voice", "now").unwrap_err();
+    assert!(why.ends_with("could not be read, so it was left as it is"), "{why}");
+}
+
 #[test]
 fn a_folder_of_this_pc_is_not_told() {
     use jarvis_hands::obscura::process::without_folders;

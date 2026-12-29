@@ -440,7 +440,7 @@ impl Tool for SearchTool {
 
     /// Chrome may have to start, the results and a video to load, and the video to begin.
     fn needs(&self, _: &Args) -> Option<Duration> {
-        Some(2 * self.browser.to_load + Duration::from_secs(45))
+        Some(2 * self.browser.to_load + Duration::from_secs(75))
     }
 }
 

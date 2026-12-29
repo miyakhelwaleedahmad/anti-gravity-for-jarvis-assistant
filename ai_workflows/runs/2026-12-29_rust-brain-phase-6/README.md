@@ -117,13 +117,14 @@ is noticed.
 ### Checked
 
 - `browsing.jsonl` is new: 100 steps in a real Chrome on fixed pages, made with today's tools. The Rust tools do the same steps and
-  answer the same, but for the differences below. They need 6 seconds, today's tools 17 (most of both is waiting for Chrome).
+  answer the same, but for the differences below. They need 7 seconds, today's tools 17 (most of both is waiting for Chrome).
 - Tests for what the recording does not show: JARVIS uses only its own Chrome and says so; two requests at once start one Chrome; the
   last tab; a sensitive tab and the whole Chrome only after a yes; a web page that sends JARVIS on to a router at home; no Chrome, a
   Chrome that ends at once, one that does not answer; another browser on the port of JARVIS's Chrome; a line that leads away from
   this PC.
 - The whole test program 54 times, six at a time on a busy PC: no failure.
-- Breaking the rules on purpose is under way while this is written; what it finds comes with piece 3b.
+- Rules broken on purpose: 71. The tests noticed 36 at once and 28 more after new tests. The other seven: five second nets behind
+  another check, one that only a busy PC shows, and one that gives Chrome its own way of downloading back.
 
 One weakness came up there and is gone: Chrome answers before its first tab is on the screen, and JARVIS then asked "Which tab, sir?"
 instead of opening the page. On a slow PC that would have happened often.
@@ -140,3 +141,38 @@ instead of opening the page. On a slow PC that would have happened often.
 
 - YouTube, a search on a site, pages in the everyday Chrome, Obscura and the setting for the default browser (piece 3b).
 - **Not tested:** the owner's PC and real web pages.
+
+## Piece 3b: searches on the screen, YouTube, the everyday Chrome, Obscura (`interface/hands`)
+
+| Part | Tools | Takes over from |
+|---|---|---|
+| `browser/search`, `browser/everyday` | `site_search`, `youtube_search`, `browser_settings`; showing a page in the owner's own Chrome | `core/tools/youtubeTools`, `core/everydaySearch`, `control/everydayChrome`, `core/tools/browserSettingsTool` |
+| `browser/youtube` | `youtube_play`; results, the best one, whether it really plays | `control/youtubeControl` |
+| `obscura` | `obscura_browse`, `obscura_read`, `obscura_wait`, `obscura_view`, `obscura_tabs` | `control/obscura/*`, `core/tools/obscuraBrowserTools` |
+
+Obscura is spoken to directly, with lines of JSON, and without another package. Its 22 reviewed tools are data now
+(`obscura/allowed.json`); a test holds them against the list of Obscura v0.2.9. It runs in a cage, so it ends with JARVIS.
+
+### Checked
+
+- `searching.jsonl` is new, with 247 cases: Obscura's tools with the stand-in of today's tests, what goes wrong with it, searches in
+  the everyday Chrome, addresses, names of results, the setting. All the same but for the differences below.
+- `watching.jsonl` is new: 18 steps with a stand-in for YouTube that has real videos of silence, in a real Chrome.
+- Tests for what the recordings do not show: Obscura ends after a while without work, stays off after three crashes, does not end by
+  itself, answers nonsense, is not there; an agent shows the owner no page; no key goes to Chrome or Obscura.
+- Rules broken on purpose: 50. The tests noticed 34 at once and 9 more after new tests. The other seven are second nets, or the same
+  thing written in another way.
+- On GitHub's Windows the browser works in a real Chrome. Two things came up only there: Windows takes two seconds to say that nobody
+  is on a port, so a Chrome that had ended was taken for a busy one; and Chrome does not take a folder written with "/". Both are gone.
+
+### Different on purpose
+
+- "Pause" on a page without a video says so. The old brain said "paused", and that it had checked it.
+- After a search on YouTube the results are read from the new tab. The old brain looked for the tab by the words, and read the tab of
+  "python tutorial" for "python".
+- When Obscura stops in the middle of a search, the owner hears why, without the words "TIMEOUT (outcome unknown)".
+- Chrome has 45 seconds to start and not 20.
+
+### Not in it yet
+
+- **Not tested:** the owner's PC, the real YouTube, the real Obscura.

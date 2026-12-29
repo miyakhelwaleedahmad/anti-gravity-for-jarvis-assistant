@@ -112,7 +112,8 @@ impl Chrome {
             program: program(settings).map(|program| program.to_string_lossy().into_owned()),
             may_start: !hits!("^(off|0|false|no)$", "i", start.trim()),
             more: Vec::new(),
-            to_start: Duration::from_secs(20),
+            // From a slow disk the first start of a day takes long.
+            to_start: Duration::from_secs(45),
             starting: tokio::sync::Mutex::default(),
         }
     }

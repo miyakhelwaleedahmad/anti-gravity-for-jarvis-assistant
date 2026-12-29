@@ -528,7 +528,7 @@ impl Tool for BrowserTool {
         match self.what {
             What::Download => Some(Duration::from_secs(150)),
             What::Navigate | What::Tab | What::Click | What::Type | What::Control => {
-                Some(self.browser.to_load + Duration::from_secs(30))
+                Some(self.browser.to_load + Duration::from_secs(60))
             }
             _ => None,
         }
