@@ -500,7 +500,7 @@ async fn what_goes_wrong_with_obscura_is_told() {
         Limits {
             to_start: Duration::from_millis(400),
             to_answer: Duration::from_secs(5),
-            crashes: 1_000,
+            crashes: 2,
             ..Limits::default()
         },
     );
@@ -511,6 +511,13 @@ async fn what_goes_wrong_with_obscura_is_told() {
         "Obscura did not start within 0.4 s, so JARVIS stopped it."
     );
     assert_eq!(process.is_running(), None);
+    // One that never starts is left alone for a while too.
+    turn_error(&process).await;
+    let why = turn_error(&process).await;
+    assert!(
+        why.starts_with("Obscura stopped 2 times") && why.ends_with("it was not started again."),
+        "{why}"
+    );
 
     let place = Place::new(
         "wrong-2",
@@ -531,6 +538,18 @@ async fn what_goes_wrong_with_obscura_is_told() {
         said.text.contains("could not read Obscura's answer to browser_count"),
         "{}",
         said.text
+    );
+    // It gave up, and the page before is still there: that is not the page that was asked for.
+    let open = async |url: &str| place.obscura.call("browser_navigate", args(&json!({"url": url}))).await;
+    assert!(open("https://example.com/a").await.is_good());
+    place.behaves(&json!({"tools": {"browser_navigate": "deadline-blank"}}));
+    let said = open("https://example.com/b").await;
+    assert_eq!(
+        (said.how.word(), said.text.as_str()),
+        (
+            "failed",
+            "The page did not open: Obscura gave up after 30 s, and it shows https://example.com/a."
+        )
     );
     // It ended while nobody asked it anything: a new one is started.
     place.behaves(&Value::Null);
