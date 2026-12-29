@@ -722,7 +722,7 @@ impl Router {
         let sent = self.model_of(route, name);
         let no = |what: String| {
             Err(ModelFault::of(
-                Why::BadResponse,
+                Why::OtherModel,
                 format!("model identity not confirmed: {name} {what}"),
             ))
         };
