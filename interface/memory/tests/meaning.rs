@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
-use jarvis_memory::index::Index as _;
+use jarvis_memory::index::{Index as _, Service};
 use jarvis_memory::meaning::model::{Meaning, MiniLm, Net, Weights, nearness};
-use jarvis_memory::meaning::own::{Facts, Ours, Own};
+use jarvis_memory::meaning::own::{Facts, Ours, OursOrElse, Own};
 use jarvis_memory::meaning::pieces::Pieces;
 use jarvis_memory::meaning::store::Store;
 use jarvis_memory::polarity::are_opposite;
@@ -69,6 +69,37 @@ fn a_text_in_the_pieces_the_model_knows() {
     assert_eq!(all.len(), 50);
     assert!(Pieces::new(HashMap::new()).is_err());
     assert!(Pieces::read(r#"{"model": {"type": "BPE", "vocab": {}}}"#).is_err());
+}
+
+#[test]
+fn a_word_that_is_not_known() {
+    let known = ["[UNK]", "[CLS]", "[SEP]", "a", "##b", "xx", "##xx"];
+    let known = known
+        .iter()
+        .zip(0..)
+        .map(|(word, id)| ((*word).to_owned(), id))
+        .collect();
+    let pieces = Pieces::new(known).unwrap();
+    assert_eq!(pieces.of("ab"), [1, 3, 4, 2]);
+    assert_eq!(
+        pieces.of("abz a"),
+        [1, 0, 3, 2],
+        "one part is not known, so the word is not"
+    );
+    assert_eq!(pieces.of(&"x".repeat(100)).len(), 52);
+    assert_eq!(pieces.of(&"x".repeat(102)), [1, 0, 2], "too long");
+    let list = |lower: bool| {
+        json!({
+            "model": {"type": "WordPiece", "continuing_subword_prefix": "##", "vocab": {"[UNK]": 0, "[CLS]": 1, "[SEP]": 2}},
+            "normalizer": {"type": "BertNormalizer", "lowercase": lower}, "pre_tokenizer": {"type": "BertPreTokenizer"},
+        })
+        .to_string()
+    };
+    assert!(Pieces::read(&list(true)).is_ok());
+    assert!(
+        Pieces::read(&list(false)).is_err(),
+        "a model for large and small letters"
+    );
 }
 
 /// The weights of `tiny()` in tests/record/meaning.py.
@@ -134,6 +165,23 @@ fn a_small_model_gives_the_same_numbers() {
         assert!(Net::new(broken, 2).is_err(), "{name}");
     }
     assert!(Net::new(tiny(), 3).is_err());
+    let mut narrow = tiny();
+    for (name, shape) in [("weight", vec![7, 8]), ("bias", vec![7])] {
+        let count = shape.iter().product();
+        narrow.insert(
+            format!("encoder.layer.0.attention.output.dense.{name}"),
+            (shape, vec![0.1; count]),
+        );
+    }
+    assert!(Net::new(narrow, 2).is_err(), "a part that gives fewer numbers");
+    // Very large numbers do not run over.
+    let mut large = tiny();
+    for part in ["query", "key"] {
+        let name = format!("encoder.layer.0.attention.self.{part}.weight");
+        large.get_mut(&name).unwrap().1.iter_mut().for_each(|x| *x *= 1_000.0);
+    }
+    let made = Net::new(large, 2).unwrap().embed(&[1, 2, 3]);
+    assert!(made.iter().all(|x| x.is_finite()), "{made:?}");
 }
 
 /// The real model, when it is on this PC and somebody asks for it:
@@ -283,6 +331,109 @@ async fn it_follows_the_facts() {
         ["doc:7", "f1", "f2", "other"],
         "a part of a document is no fact, and stays"
     );
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[tokio::test]
+async fn what_the_owner_set_and_small_things() {
+    // What was added is on the disk at the end, also when nothing else changed.
+    let data = place("small");
+    let (own, index) = ready(&data).await;
+    index.add("abc", "f1").await.unwrap();
+    index.add("xyz", "f2").await.unwrap();
+    let ends = Stop::new();
+    ends.stop("at once");
+    own.keep(&ends).await;
+    assert_eq!(texts(&data), json!(["abc", "xyz"]));
+    // Forgotten before the model is read, and it does not come back with it.
+    let own = Own::new(&data, &Settings::default());
+    assert_eq!(Ours(own.clone()).remove("abc").await, "deleted");
+    own.begin_with(|| Ok(Arc::new(Letters))).await;
+    assert_eq!(own.told(), Ok(1));
+    // A fact that was replaced once and is true again stays.
+    let facts = Facts {
+        current: vec![("xyz".into(), "f2".into())],
+        old: vec!["xyz".into()],
+    };
+    assert_eq!(own.follow(facts, are_opposite, &Stop::new()).await, (0, 0));
+    assert_eq!(own.told(), Ok(1));
+    // Another model: its numbers have another count, and nothing is compared with the old ones.
+    struct Two;
+    impl Meaning for Two {
+        fn of(&self, _: &str) -> Vec<f32> {
+            vec![1.0, 0.0]
+        }
+    }
+    let own = Own::new(&data, &Settings::default());
+    own.begin_with(|| Ok(Arc::new(Two))).await;
+    assert_eq!(own.told(), Ok(0));
+
+    let set = Settings::of([("VECTOR_MIN_SCORE", "0.9"), ("JARVIS_VECTOR_PERSIST", "false")]);
+    let data = place("not kept");
+    let own = Own::new(&data, &set);
+    own.begin_with(|| Ok(Arc::new(Letters))).await;
+    let index = Ours(own.clone());
+    index.add("abc", "f1").await.unwrap();
+    index.add("abx", "f2").await.unwrap();
+    assert_eq!(
+        index.search("abc", 5).await.unwrap().len(),
+        1,
+        "only what is near enough"
+    );
+    own.keep(&ends).await;
+    assert!(!data.join("vector").exists(), "the owner wants nothing kept");
+}
+
+/// Without a model of its own JARVIS asks the program on port 8000, when it runs.
+#[tokio::test]
+async fn the_old_program_is_the_second_way() {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let data = place("service");
+    let (own, index) = ready(&data).await;
+    index.add("a secret", "f1").await.unwrap();
+    let ends = Stop::new();
+    ends.stop("at once");
+    own.keep(&ends).await;
+
+    let port = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", port.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        loop {
+            let (mut line, _) = port.accept().await.unwrap();
+            let mut asked = vec![0; 4_096];
+            let count = line.read(&mut asked).await.unwrap();
+            let is_search = String::from_utf8_lossy(&asked[..count]).starts_with("POST /search");
+            let body = if is_search {
+                r#"{"results": [{"text": "from the old one", "fact_id": "x", "score": 0.5}]}"#
+            } else {
+                r#"{"deleted": true}"#
+            };
+            let head = format!(
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            line.write_all(head.as_bytes()).await.unwrap();
+        }
+    });
+    let service = Service::at(&address, &data, &Settings::default());
+    let own = Own::new(&data, &Settings::default());
+    let both = OursOrElse::new(own.clone(), service.clone());
+    assert!(both.search("secret", 1).await.is_err(), "its own model may still come");
+    own.begin_with(|| Err("another model is wished for".into())).await;
+    assert_eq!(both.search("secret", 1).await.unwrap()[0].text, "from the old one");
+    assert_eq!(both.remove("a secret").await, "deleted");
+    own.keep(&ends).await;
+    assert_eq!(
+        texts(&data),
+        json!(["a secret"]),
+        "the old program has the files, and changes them itself"
+    );
+    // It is gone: then JARVIS takes the forgotten text out of the files.
+    server.abort();
+    let _ = server.await;
+    assert_eq!(both.remove("a secret").await, "deleted");
+    own.keep(&ends).await;
+    assert_eq!(texts(&data), json!([]));
     let _ = std::fs::remove_dir_all(&data);
 }
 

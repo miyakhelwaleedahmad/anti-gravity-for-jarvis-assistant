@@ -42,6 +42,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `door.jsonl` | 17 | the port for the window and the self-aware layer: who gets in, and every answer | every system |
 | `voice.jsonl` | 388 | JARVIS's own voice coming back, how long a text takes to be said, the voice from the internet | every system |
 | `repair.jsonl` | 167 | what a repair of JARVIS's own code may change, and how its patch is judged | every system |
+| `meaning.jsonl` | 53 | a text in the pieces the small model knows, and what it means in numbers; made by `tests/record/meaning.py`, by hand | every system |
 | `doing.jsonl` | 179 | tools at work: files, the web with a stand-in server, what the hands are told, settings | every system |
 | `thinking.jsonl` | 244 | calculations and small analyses, the tasks of a day, the tools that remember, find and forget, comparing two texts | every system |
 | `looking.jsonl` | 125 | what the PC has and shows, project scripts, commands, why an application does not work | not on Windows (its commands ran in a Unix shell) |

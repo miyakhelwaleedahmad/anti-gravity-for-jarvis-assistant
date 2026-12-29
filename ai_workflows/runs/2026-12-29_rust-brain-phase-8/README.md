@@ -1,0 +1,62 @@
+# Rust brain, phase 8: the Python parts
+
+## 01 Request
+
+The owner, 2026-12-28: complete each phase and merge it when it is done. Phase 8 moves what is still Python
+(`docs/implementation/JARVIS_RUST_BRAIN.md`, section 8). A part that hears or speaks worse than today is not switched over.
+
+## The four parts
+
+| Part | State |
+|---|---|
+| Search by meaning (`memory/vectorMemory.py`, `miniLm.py`) | **Done.** It runs inside JARVIS (`interface/memory/src/meaning`) |
+| Screen (`vision/screen_capture.py`) | **Not needed.** Nothing in JARVIS ever switches it on, so it only takes memory. The Rust brain starts it only with `JARVIS_VISION=on` |
+| Speaking (`voice/tts.py`) | **Waits for the owner.** See below |
+| Wake word and hearing (`voice/wakeWords.py`, `stt.py`) | **Waits for the owner.** See below |
+
+## The search by meaning
+
+| File | Does | Takes over from |
+|---|---|---|
+| `pieces` | a text in the pieces the model knows | the package `tokenizers` |
+| `model` | the six layers of all-MiniLM-L6-v2, from the file that is on the PC already; nothing is fetched | `miniLm.py`, NumPy |
+| `store` | the texts and their numbers, in the same two files (`data/vector`) | `vectorMemory.py` |
+| `own` | reads the model 20 seconds after the start, tells it the facts, takes away what is not true any more | `vectorMemorySupervisor.ts`, the end of `memoryManager.ts` |
+
+No new package. Without the model, or with another one (`EMBEDDING_MODEL`), JARVIS asks the old program on port 8000 if the owner runs it,
+and else finds facts by their words, as today.
+
+## Checked
+
+- `meaning.jsonl` is a new recording of today's Python: 50 texts in nine scripts, from the whole word splitter and the real model, and a small
+  model of the same kind.
+- The real model in Rust gives the same numbers for all 50 texts (to 0.0002). This is tried by hand, for the model is 90 MB and not in
+  the project: `JARVIS_TEST_MODEL=1 cargo test --release -p jarvis-memory --test meaning`. A text took 36 ms on the development machine, without
+  AVX. **Not measured on the owner's PC.**
+- The whole Rust program ran with the real model and two facts. Today's Python then read the files Rust had written and compared them with
+  its own numbers: "RESULT: the same".
+- What the owner wants forgotten leaves the files at once, also before the model is read and when there is none.
+@@ROUNDS@@
+## Different on purpose
+
+- No program of its own, no port 8000 and no token for it: the search is a part of JARVIS.
+- A search that finds nothing near enough is empty, as before. Searching and adding at the same moment wait for each other.
+
+## What waits for the owner
+
+- **Speaking.** The voice of today comes from Microsoft's Edge browser through the package `edge-tts`. Its current version carries a copy
+  of the browser's hidden way to show that it is Edge, and Microsoft changes that from time to time to keep other programs out. It is not copied
+  into JARVIS: it is somebody else's lock, and it would break again and again. So without Python JARVIS can speak with
+  1. Windows' own voices: free, offline, but they sound worse;
+  2. the Gemini voice through OpenRouter, which the Rust brain already has: it sounds good and costs money;
+  3. as today, with the small Python program beside the Rust brain. This is what happens until the owner decides.
+- **Hearing.** The wake word and the commands go to Google with a key that belongs to the package `SpeechRecognition`, and not to the owner.
+  It is not copied into JARVIS either. Without Python JARVIS can hear with
+  1. Whisper on the PC. Whether that is quick enough in Rust without AVX, only the owner's PC can say; a small speed test is ready;
+  2. an online recognition with a key of the owner, which costs money;
+  3. as today, with the two Python programs. This is what happens until the owner decides.
+- Packages for the microphone and for Whisper in Rust are not approved yet.
+
+## Gate
+
+"Python is no longer needed": **not reached.** The memory and the screen do not need it any more; the voice does.
