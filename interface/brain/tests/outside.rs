@@ -108,10 +108,16 @@ async fn free_port() -> u16 {
 }
 
 impl Outside {
-    async fn start() -> Self {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("outside-{}", std::process::id()));
+    /// A folder of its own that is empty.
+    fn folder(name: &str) -> PathBuf {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("jarvis")).unwrap();
+        folder
+    }
+
+    /// In a folder as it is.
+    async fn start(folder: PathBuf, more: &[(&str, &str)]) -> Self {
         let jarvis = folder.join("jarvis").to_string_lossy().into_owned();
         let script = Arc::new(Mutex::new(Script::default()));
         let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -149,6 +155,7 @@ impl Outside {
                 ("JARVIS_INTERFACE", "off".into()),
                 ("JARVIS_MIND", "off".into()),
             ])
+            .envs(more.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -465,7 +472,7 @@ async fn as_today_from_outside() {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    let mut jarvis = Outside::start().await;
+    let mut jarvis = Outside::start(Outside::folder("outside"), &[]).await;
     for role in ["tts", "stt", "wakeword"] {
         jarvis.comes(role).await;
     }
@@ -535,4 +542,169 @@ async fn as_today_from_outside() {
     assert_eq!(facts, approved.into(), "only what the owner said yes to");
     assert!(!output.contains("not-a-real-key-"), "a key in the log");
     let _ = std::fs::remove_dir_all(&jarvis.folder);
+}
+
+fn files(folder: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut open = vec![folder.to_owned()];
+    while let Some(at) = open.pop() {
+        for entry in std::fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                open.push(path);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// With its voice, and it has said that it is there.
+async fn online(folder: &Path, more: &[(&str, &str)]) -> Outside {
+    let mut jarvis = Outside::start(folder.to_owned(), more).await;
+    for role in ["tts", "stt", "wakeword"] {
+        jarvis.comes(role).await;
+    }
+    jarvis
+        .until("online", |me| me.was_told("tts", |one| one.contains("is online, sir.")))
+        .await;
+    jarvis.quiet().await;
+    jarvis
+}
+
+async fn ends(mut jarvis: Outside) -> String {
+    jarvis.types("exit").await;
+    let end = tokio::time::timeout(Duration::from_secs(20), jarvis.program.wait()).await;
+    let code = end.expect("it did not end").unwrap().code();
+    let output = jarvis.output.lock().unwrap().clone();
+    assert_eq!(code, Some(0), "{output}");
+    output
+}
+
+/// JARVIS is ended by force, right after it promised to remember something and
+/// while a goal is worked on. Then it starts again, and there is no internet.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn killed_in_the_middle_and_then_without_internet() {
+    let folder = Outside::folder("killed");
+    let mut jarvis = online(&folder, &[]).await;
+    let tea = json!([["save_relation", {"entity1": "User", "relation": "LIKES", "entity2": "tea"}]]);
+    let goal = "set a goal to read the README every day";
+    *jarvis.script.lock().unwrap() = Script {
+        replies: vec![json!({"tools": tea})].into(),
+        ..Script::default()
+    };
+    jarvis.types(goal).await;
+    jarvis
+        .until("the goal", |me| me.was_told("tts", |one| one.contains("Goal recorded")))
+        .await;
+    jarvis.quiet().await;
+    jarvis.told.lock().unwrap().all.clear();
+    *jarvis.script.lock().unwrap() = Script {
+        replies: vec![json!({"tools": tea})].into(),
+        ..Script::default()
+    };
+    jarvis.send("wakeword", "stt_result", json!({"text": "remember that I like tea"}));
+    jarvis
+        .until("the question", |me| {
+            me.was_told("tts", |one| one.contains("approve or cancel"))
+                && me.was_told("wakeword", |one| one.starts_with("context_active"))
+        })
+        .await;
+    sleep(Duration::from_millis(600)).await;
+    jarvis.send("wakeword", "stt_result", json!({"text": "approve", "via": "follow_up"}));
+    jarvis
+        .until("the promise", |me| {
+            me.was_told("tts", |one| one.starts_with("I will remember"))
+        })
+        .await;
+    jarvis.program.kill().await.unwrap();
+    drop(jarvis);
+    let memory = std::fs::read_to_string(folder.join("jarvis/memory/jarvis_memory.json")).unwrap();
+    assert!(memory.contains("User LIKES tea"), "what it promised is kept: {memory}");
+
+    // Nobody listens at this port.
+    let nobody = format!("http://127.0.0.1:{}/v1beta", free_port().await);
+    let mut jarvis = online(&folder, &[("GEMINI_API_URL", &nobody)]).await;
+    jarvis.told.lock().unwrap().all.clear();
+    for line in ["why is the sky blue", "thank you", "what are your goals"] {
+        jarvis.types(line).await;
+        jarvis.quiet().await;
+    }
+    let says = |text: &str| jarvis.was_told("tts", |one| one.contains(text));
+    assert!(says("difficulty reaching my primary reasoning systems"), "it says so");
+    assert!(says("Anytime, sir."), "what needs no model works");
+    assert!(says("active goals, sir."), "and the goals are read");
+    ends(jarvis).await;
+    let memory = std::fs::read_to_string(folder.join("jarvis/memory/jarvis_memory.json")).unwrap();
+    assert!(
+        memory.contains("User LIKES tea"),
+        "and still there after the end: {memory}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Half of a file, as after a power cut.
+const HALF: &str = "{\"half\": [1, 2";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn damaged_files() {
+    let folder = Outside::folder("damaged");
+    let mut jarvis = online(&folder, &[]).await;
+    jarvis.types("set a goal to read the README every day").await;
+    jarvis
+        .until("the goal", |me| me.was_told("tts", |one| one.contains("Goal recorded")))
+        .await;
+    jarvis.quiet().await;
+    ends(jarvis).await;
+
+    // The memory and the goals are never written over: JARVIS does not start,
+    // leaves them, and says how a copy comes back.
+    for file in ["memory/jarvis_memory.json", "data/runtime/goals.json"] {
+        let file = folder.join("jarvis").join(file);
+        let good = std::fs::read(&file).unwrap();
+        std::fs::write(&file, HALF).unwrap();
+        let mut jarvis = Outside::start(folder.clone(), &[]).await;
+        let end = tokio::time::timeout(Duration::from_secs(20), jarvis.program.wait()).await;
+        assert_ne!(end.expect("it did not end").unwrap().code(), Some(0));
+        jarvis
+            .until("the way back", |me| {
+                me.output.lock().unwrap().contains("jarvis-brain back <name>")
+            })
+            .await;
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), HALF);
+        std::fs::write(&file, good).unwrap();
+    }
+
+    // Everything else: JARVIS works, and nothing damaged is thrown away.
+    let damaged: Vec<PathBuf> = files(&folder.join("jarvis/data"))
+        .into_iter()
+        .filter(|file| !file.ends_with("brain.lock") && !file.ends_with("goals.json"))
+        .collect();
+    for file in &damaged {
+        std::fs::write(file, HALF).unwrap();
+    }
+    std::fs::write(folder.join("jarvis/.env"), b"\xff\xfe===\nno name\nJARVIS_MIND\n").unwrap();
+    let mut jarvis = online(&folder, &[]).await;
+    jarvis.types("thank you").await;
+    jarvis
+        .until("an answer", |me| me.was_told("tts", |one| one == "Anytime, sir."))
+        .await;
+    ends(jarvis).await;
+    let now = files(&folder.join("jarvis/data"));
+    for file in damaged {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        // How the first words are shown: nothing the owner would miss.
+        if name == "first_words.json" {
+            continue;
+        }
+        let is_kept = now.iter().any(|one| {
+            let same = one.file_name().unwrap().to_str().unwrap();
+            let is_it = *one == file || same.starts_with(&format!("{name}.corrupt-"));
+            is_it && std::fs::read_to_string(one).unwrap().starts_with(HALF)
+        });
+        assert!(is_kept, "{} is gone", file.display());
+    }
+    let _ = std::fs::remove_dir_all(&folder);
 }

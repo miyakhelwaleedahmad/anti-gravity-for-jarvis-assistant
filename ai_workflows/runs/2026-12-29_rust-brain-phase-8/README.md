@@ -36,7 +36,9 @@ and else finds facts by their words, as today.
 - The whole Rust program ran with the real model and two facts. Today's Python then read the files Rust had written and compared them with
   its own numbers: "RESULT: the same".
 - What the owner wants forgotten leaves the files at once, also before the model is read and when there is none.
-@@ROUNDS@@
+- **Rules broken on purpose**: 50, 31 noticed at once, 44 with the new tests, 6 not. Those 6 change no answer: spaces that are taken away
+  again a step later, a quick way out before the model is asked, and three guards against dividing by nothing.
+
 ## Different on purpose
 
 - No program of its own, no port 8000 and no token for it: the search is a part of JARVIS.

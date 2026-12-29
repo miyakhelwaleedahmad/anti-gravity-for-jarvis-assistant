@@ -325,7 +325,7 @@ impl SaveRelation {
         }
         // Without a request nobody is there to ask, and nothing counts as confirmed.
         let Some(request) = &work.who.request else {
-            return self.keep(&fact, false);
+            return self.keep(&fact, false).await;
         };
         let of = work.who.agent_ids.as_ref().map(|ids| &ids.root_task);
         let of = of.or(work.who.trace.as_ref()).unwrap_or(request);
@@ -347,7 +347,7 @@ impl SaveRelation {
                 "Already kept in long-term memory: \"{fact}\". Not stored again."
             )),
             Some(Answered::Yes) => {
-                let done = self.keep(&fact, true)?;
+                let done = self.keep(&fact, true).await?;
                 *answered = Some(Answered::Stored);
                 Ok(done)
             }
@@ -355,7 +355,7 @@ impl SaveRelation {
         }
     }
 
-    fn keep(&self, fact: &str, confirmed: bool) -> Result<String, String> {
+    async fn keep(&self, fact: &str, confirmed: bool) -> Result<String, String> {
         let new = New {
             fact,
             source: "relation",
@@ -364,6 +364,8 @@ impl SaveRelation {
         };
         let kept = self.keeper.remember(&new);
         kept.map_err(|why| format!("save_relation failed: {why}"))?;
+        // It is on the disk before the owner hears that it will be remembered.
+        self.keeper.store.write().await;
         let aloud = relation(fact).unwrap_or_else(|| fact.to_owned());
         Ok(format!("I will remember, sir: {aloud}."))
     }

@@ -261,6 +261,7 @@ pub struct Store {
     jobs: mpsc::UnboundedSender<Job>,
     /// Taken by whoever does them.
     todo: Mutex<Option<mpsc::UnboundedReceiver<Job>>>,
+    writing: tokio::sync::Mutex<()>,
 }
 
 fn tokens(text: &str) -> usize {
@@ -301,6 +302,7 @@ impl Store {
             patience: Duration::from_millis(settings.whole("JARVIS_VECTOR_SEARCH_BUDGET_MS", 1_500, 100, 10_000)),
             jobs,
             todo: Mutex::new(Some(todo)),
+            writing: tokio::sync::Mutex::default(),
         };
         store.clear_contradictions();
         Ok(store)
@@ -342,6 +344,8 @@ impl Store {
 
     /// Now, whatever is written.
     pub async fn write(&self) {
+        // One after the other: an older state never comes over a newer one.
+        let _one = self.writing.lock().await;
         let data = self.data().clone();
         let file = self.file.clone();
         let written = tokio::task::spawn_blocking(move || {

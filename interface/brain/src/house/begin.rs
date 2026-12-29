@@ -136,6 +136,17 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         let what = what.to_owned();
         move |e: std::io::Error| format!("{what} cannot be read: {e}")
     };
+    // Such a file stays as it is, and the owner is told where its copies are.
+    let damaged = |what: &str| {
+        let broken = broken(what);
+        move |e| {
+            let why = broken(e);
+            format!(
+                "{why}. The file is not touched. \"jarvis-brain copies\" shows its copies, and \"jarvis-brain back <name>\" \
+                 brings one back"
+            )
+        }
+    };
     let wire: Arc<dyn Wire> = Arc::new(Internet::new().map_err(|fault| fault.to_string())?);
     let router = Arc::new(Router::new(settings.clone(), &wire, data));
     let ledger = Arc::new(Ledger::default());
@@ -211,7 +222,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
 
     let meaning = Meanings::new(data, &settings);
     let index = Arc::new(OursOrElse::new(meaning.clone(), Service::new(data, &settings)));
-    let store = Store::open(root, index.clone(), now.clone(), &settings).map_err(broken("the memory"))?;
+    let store = Store::open(root, index.clone(), now.clone(), &settings).map_err(damaged("the memory"))?;
     let diary = Arc::new(Diary::new(data, now.clone()));
     let likings = Arc::new(Likings::new(notes.clone(), now.clone()));
     let world = super::knows::world(&house);
@@ -244,7 +255,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
 
     let models: Arc<dyn Models> = router.clone();
     let crew = Crew::new(settings.clone(), models.clone(), data, now.clone());
-    let book = Book::open(root, now.clone(), &settings).map_err(broken("the goals"))?;
+    let book = Book::open(root, now.clone(), &settings).map_err(damaged("the goals"))?;
     let workers = Arc::new(Specialists {
         crew: crew.clone(),
         guard: guard.clone(),
