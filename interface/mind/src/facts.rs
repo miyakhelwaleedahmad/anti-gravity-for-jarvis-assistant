@@ -117,7 +117,7 @@ pub struct Goal {
     pub ended: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Standing {
     /// It worked, not long ago, and has not failed since.
@@ -134,7 +134,7 @@ pub enum Standing {
 
 /// How much the counted results say about a tool. Not a percentage: a small
 /// number of results is little proof, however good they are.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Proof {
     /// It worked often, and almost always.
@@ -144,13 +144,13 @@ pub enum Proof {
     None,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PartPicture {
     pub id: PartId,
     pub standing: Standing,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolPicture {
     pub name: String,
@@ -161,7 +161,7 @@ pub struct ToolPicture {
     pub proof: Proof,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Picture {
     pub v: u32,
     pub boot: String,
