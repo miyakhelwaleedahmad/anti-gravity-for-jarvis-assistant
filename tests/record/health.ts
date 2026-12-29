@@ -242,8 +242,8 @@ export const health = (work: string): Recording => ({
         for (const name of set) delete process.env[name];
         process.env['JARVIS_OBSIDIAN_VAULT'] = '';
         console.log = say; console.warn = warn;
-        const text = JSON.stringify(plain(JSON.parse(JSON.stringify(out)), root))
-          .split(JSON.stringify(REPO_ROOT).slice(1, -1)).join('<repo>')
+        // The code first: on GitHub it lies in the home folder, which "plain" has a name for too.
+        const text = JSON.stringify(plain(JSON.parse(JSON.stringify(out).split(JSON.stringify(REPO_ROOT).slice(1, -1)).join('<repo>')), root))
           .replace(/occ-[0-9a-z]+-[0-9a-z]+/g, '<occ>').replace(/"commit":"[0-9a-f]{12}"/g, '"commit":"<commit>"').replace(/commit `[0-9a-f]{12}`/g, 'commit `<commit>`').replace(/code of [0-9a-f]{12}/g, 'code of <commit>')
           // Windows writes a path with its own sign between the names.
           .replace(/"path":"[^"]*"/g, (field) => field.replace(/\\\\/g, '/'))
