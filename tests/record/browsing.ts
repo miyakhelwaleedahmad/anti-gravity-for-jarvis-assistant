@@ -95,7 +95,9 @@ export const browsing = (work: string): Recording => ({
       let text = typeof value === 'string' ? value : JSON.stringify(value ?? null);
       const slash = (s: string) => s.replace(/\\\\/g, '/').replace(/\\/g, '/');
       for (const [place, name] of [[work, '<work>'], [base, '<site>'], [base.slice(7), '<site>']] as const) text = text.split(JSON.stringify(place).slice(1, -1)).join(name).split(slash(place)).join(name);
-      text = text.replace(/<work>[\\/]+(\w+)[\\/]+/g, '<work>/$1/').replace(/\b[0-9A-F]{32}\b/g, '<tab>').replace(/"ref": "e\d+"/g, '"ref": "<ref>"').replace(/"windowId": \d+/g, '"windowId": 1').replace(/"browser": "[^"]*"/g, '"browser": "<browser>"')
+      // The folders of Windows as those here, one sign after the other.
+      for (let i = 0; i < 4; i++) text = text.replace(/(<work>(?:\/[\w.<>() -]+)*)[\\/]{1,4}(?=[\w.])/g, '$1/');
+      text = text.replace(/\b[0-9A-F]{32}\b/g, '<tab>').replace(/"ref": "e\d+"/g, '"ref": "<ref>"').replace(/"windowId": \d+/g, '"windowId": 1').replace(/"browser": "[^"]*"/g, '"browser": "<browser>"')
         .replace(/browser-[\dTZ-]+\.png/g, 'browser-<when>.png').replace(/\d+ KB image/g, 'n KB image').replace(/\d+ pixels from the top \(it was \d+\)/g, 'n pixels from the top (it was n)').replace(/"durationMs": \d+/g, '"durationMs": 0').replace(/\(\d+ updates?\)/g, '(n updates)')
         .replace(/"protocol": "[^"]*"/g, '"protocol": "1.3"').replace(/within [\d.]+ seconds \([^)]*\)/g, 'within n seconds')
         // A page that could not load: Chrome shows the title before it for a moment, then the address.
