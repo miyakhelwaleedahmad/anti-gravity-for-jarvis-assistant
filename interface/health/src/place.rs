@@ -132,7 +132,7 @@ impl Code {
                 add(hit.text(1), hit.text(2), hit.group(3), None);
             } else if let Some(hit) = found!(r#"^File "(.+)", line (\d+)(?:, in (.+))?$"#, line) {
                 add(hit.text(1), hit.text(2), None, hit.group(3));
-            } else if let Some(hit) = found!(r"panicked at (.+\.rs):(\d+):(\d+):?$", line) {
+            } else if let Some(hit) = found!(r"panicked at (.+?\.rs):(\d+):(\d+)(?::|$)", line) {
                 // The compiler writes the path from the folder of the Rust code on.
                 let file = hit.text(1).replace('\\', "/");
                 let is_ours = !file.starts_with('/') && !hits!(r"^[A-Za-z]:|(?:^|/)\.cargo/|^library/", &file);

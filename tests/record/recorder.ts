@@ -17,6 +17,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { isDeepStrictEqual } from 'util';
 
 /** The network as it is, for a recording that needs a server on this PC. */
 export const realFetch = globalThis.fetch;
@@ -126,7 +127,9 @@ export async function compare(title: string, recordings: Recording[], say: (line
       continue;
     }
     const then = fs.existsSync(fileOf(r)) ? fs.readFileSync(fileOf(r), 'utf8').trimEnd().split(/\r?\n/) : [];
-    const different = now.flatMap((l, i) => (l === then[i] ? [] : [[then[i] ?? '(not recorded)', l]]));
+    // The order of the fields says nothing: another brain writes them in its own.
+    const same = (a: string, b?: string) => a === b || (!!b && isDeepStrictEqual(JSON.parse(a), JSON.parse(b)));
+    const different = now.flatMap((l, i) => (same(l, then[i]) ? [] : [[then[i] ?? '(not recorded)', l]]));
     passed += now.length - different.length;
     failed += different.length + Math.max(0, then.length - now.length);
     say(`  ${r.name}: ${now.length - different.length} of ${now.length} as recorded`);

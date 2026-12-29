@@ -653,6 +653,21 @@ async fn overview(path: String, stop: Stop) -> Value {
     jarvis_base::secrets::redact_value(about)
 }
 
+/// All at once.
+async fn look_at(repos: Vec<String>, stop: &Stop) -> Vec<Value> {
+    let looks = repos.into_iter().map(|repo| tokio::spawn(overview(repo, stop.clone())));
+    let mut all = Vec::new();
+    for look in looks.collect::<Vec<_>>() {
+        all.extend(look.await.ok());
+    }
+    all
+}
+
+/// The projects in these folders, each as it stands.
+pub(crate) async fn projects(roots: &[String], stop: &Stop) -> Vec<Value> {
+    look_at(repositories(roots), stop).await
+}
+
 impl Tool for GitOverview {
     fn run(self: Arc<Self>, work: Work) -> Later<'static, Result<String, String>> {
         Box::pin(async move {
@@ -669,14 +684,7 @@ impl Tool for GitOverview {
             if repos.is_empty() {
                 return Ok("No git repository found in the project folders (JARVIS_PROJECT_DIRS).".into());
             }
-            let mut tasks = Vec::new();
-            for repo in repos {
-                tasks.push(tokio::spawn(overview(repo, work.stop.clone())));
-            }
-            let mut all = Vec::new();
-            for task in tasks {
-                all.extend(task.await.ok());
-            }
+            let all = look_at(repos, &work.stop).await;
             serde_json::to_string_pretty(&all).map_err(|e| e.to_string())
         })
     }

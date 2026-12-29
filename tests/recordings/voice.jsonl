@@ -1,0 +1,388 @@
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"open chrome","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"Opening chrome, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"Opening chrome, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"blue light is scattered more","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"blue light","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"light","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"The sky is blue because blue light is scattered more than red light, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"opening google","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"Shall I open the first one or the second one?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"google for you","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"google","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"I am opening google for you.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"I am opening google for you.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"get to that right after","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"One moment, sir. I will get to that right after this.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stop","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"Stopped, sir.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"Stopped, sir.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"Would you like me to search YouTube for it?","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"Your notes are in the vault, sir. Three of them are new.","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"open chrome","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is blue","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light is scattered more","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"blue light","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"light","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the second one","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"second one","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the first one or the second one","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening google","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google for you","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"google","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"one moment sir","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"moment sir","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"right after this","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"get to that right after","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"stopped sir","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"stop","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"no","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"yes please","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"let me know","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here are","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"here","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"would you like me to","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"search youtube for it","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"youtube","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"three of them are new","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"notes are in the vault three are new sir","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"your notes in the vault are three new ones","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"what time is it","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"the sky is not blue because red light is scattered","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"Opening Chrome, sir!","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"jarvis version 2 is online","said":"","ago":1500},"out":{"echo":true}}
+{"in":{"heard":"sir","said":"","ago":1500},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":4000},"out":{"echo":true}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":4001},"out":{"echo":false}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":9000,"ended":3000},"out":{"echo":true}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":2000,"ended":9000},"out":{"echo":true}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":1500,"began":499},"out":{"echo":true}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":1500,"began":500},"out":{"echo":true}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":1500,"fixed":true},"out":{"echo":true}}
+{"in":{"heard":"opening chrome sir","said":"Opening chrome, sir.","ago":1500,"began":100,"fixed":true},"out":{"echo":true}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":4000},"out":{"echo":false}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":4001},"out":{"echo":false}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":9000,"ended":3000},"out":{"echo":false}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":2000,"ended":9000},"out":{"echo":false}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":1500,"began":499},"out":{"echo":true}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":1500,"began":500},"out":{"echo":false}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":1500,"fixed":true},"out":{"echo":false}}
+{"in":{"heard":"purple","said":"Opening chrome, sir.","ago":1500,"began":100,"fixed":true},"out":{"echo":true}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":4000},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":4001},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":9000,"ended":3000},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":2000,"ended":9000},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":1500,"began":499},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":1500,"began":500},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":1500,"fixed":true},"out":{"echo":false}}
+{"in":{"heard":"open notepad","said":"Opening chrome, sir.","ago":1500,"began":100,"fixed":true},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":4000},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":4001},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":9000,"ended":3000},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":2000,"ended":9000},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":1500,"began":499},"out":{"echo":true}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":1500,"began":500},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":1500,"fixed":true},"out":{"echo":false}}
+{"in":{"heard":"chrome","said":"Opening chrome, sir.","ago":1500,"began":100,"fixed":true},"out":{"echo":true}}
+{"in":{"say":""},"out":{"ms":1000}}
+{"in":{"say":"Yes."},"out":{"ms":1400}}
+{"in":{"say":"Opening chrome, sir."},"out":{"ms":2200}}
+{"in":{"say":"https://www.youtube.com/"},"out":{"ms":4600}}
+{"in":{"say":"It is 12:45, sir."},"out":{"ms":2950}}
+{"in":{"say":"(see 123 and 1234)"},"out":{"ms":2800}}
+{"in":{"say":"don't well-known"},"out":{"ms":1800}}
+{"in":{"say":"a@b.c"},"out":{"ms":1750}}
+{"in":{"say":"Rindfleischetikettierung"},"out":{"ms":4600}}
+{"in":{"say":"ہاں جی بالکل"},"out":{"ms":2200}}
+{"in":{"say":"\"quoted,\" [text]; end:"},"out":{"ms":2200}}
+{"in":{"say":"one two  three\nfour"},"out":{"ms":2600}}
+{"in":{"say":"+49 170 1234567"},"out":{"ms":2900}}
+{"in":{"say":"😀 ok"},"out":{"ms":1800}}
+{"in":{"env":{}},"out":{"off":"JARVIS_TTS_GEMINI is not \"on\"","order":["flash-lite","flash"],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"none","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"Gemini TTS off (JARVIS_TTS_GEMINI is not \"on\"); edge-tts, then the offline voice."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"on"}},"out":{"off":"no OpenRouter key (JARVIS_TTS_API_KEY, OPENROUTER_API_KEY or JARVIS_JEV_API_KEY)","order":["flash-lite","flash"],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"none","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"Gemini TTS off (no OpenRouter key (JARVIS_TTS_API_KEY, OPENROUTER_API_KEY or JARVIS_JEV_API_KEY)); edge-tts, then the offline voice."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"yes","OPENROUTER_API_KEY":"k-1"}},"out":{"off":null,"order":["flash-lite","flash"],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"OPENROUTER_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"economy mode: Gemini Flash-Lite → Gemini Flash → edge-tts → offline voice; voice Charon, ZDR only; key from OPENROUTER_API_KEY."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"ON ","JARVIS_TTS_API_KEY":"k-1","OPENROUTER_API_KEY":"k-2","JARVIS_TTS_MODE":"Quality"}},"out":{"off":null,"order":["flash","flash-lite"],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"JARVIS_TTS_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"quality mode: Gemini Flash → Gemini Flash-Lite → edge-tts → offline voice; voice Charon, ZDR only; key from JARVIS_TTS_API_KEY."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"1","JARVIS_JEV_API_KEY":"k-1","JARVIS_TTS_FAILOVER":"off"}},"out":{"off":null,"order":["flash-lite"],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"JARVIS_JEV_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"economy mode: Gemini Flash-Lite → edge-tts → offline voice; voice Charon, ZDR only; key from JARVIS_JEV_API_KEY."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1","JARVIS_TTS_GEMINI_FLASH":"no","JARVIS_TTS_ZDR":"false","JARVIS_TTS_GEMINI_VOICE":"kore"}},"out":{"off":null,"order":["flash-lite"],"voice":"Kore","limit":8000,"pause":300000,"zdr":false,"key":"JARVIS_TTS_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"economy mode: Gemini Flash-Lite → edge-tts → offline voice; voice Kore; key from JARVIS_TTS_API_KEY."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1","JARVIS_TTS_GEMINI_FLASH":"0","JARVIS_TTS_GEMINI_FLASH_LITE":"off"}},"out":{"off":"both Gemini models are turned off","order":[],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"JARVIS_TTS_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"Gemini TTS off (both Gemini models are turned off); edge-tts, then the offline voice."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1","JARVIS_TTS_GEMINI_VOICE":"Elvis","JARVIS_TTS_GEMINI_TIMEOUT_MS":"500","JARVIS_TTS_RECOVERY_S":"0"}},"out":{"off":null,"order":["flash-lite","flash"],"voice":"Charon","limit":8000,"pause":0,"zdr":true,"key":"JARVIS_TTS_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"economy mode: Gemini Flash-Lite → Gemini Flash → edge-tts → offline voice; voice Charon, ZDR only; key from JARVIS_TTS_API_KEY."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1","JARVIS_TTS_GEMINI_TIMEOUT_MS":"9000.7","JARVIS_TTS_RECOVERY_S":"60","JARVIS_TTS_FLASH_MODEL":" own/model "}},"out":{"off":null,"order":["flash-lite","flash"],"voice":"Charon","limit":9000,"pause":60000,"zdr":true,"key":"JARVIS_TTS_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"own/model"},"told":"economy mode: Gemini Flash-Lite → Gemini Flash → edge-tts → offline voice; voice Charon, ZDR only; key from JARVIS_TTS_API_KEY."}}
+{"in":{"env":{"JARVIS_TTS_GEMINI":"maybe","JARVIS_TTS_API_KEY":"k-1"}},"out":{"off":"JARVIS_TTS_GEMINI is not \"on\"","order":["flash-lite","flash"],"voice":"Charon","limit":8000,"pause":300000,"zdr":true,"key":"JARVIS_TTS_API_KEY","models":{"flash-lite":"google/gemini-3.8-flash-lite-tts","flash":"google/gemini-3.8-flash-tts"},"told":"Gemini TTS off (JARVIS_TTS_GEMINI is not \"on\"); edge-tts, then the offline voice."}}
+{"in":{"about":"it speaks","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1"},"steps":["wav","open","pcm","odd piece"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":"gemini-lite","seconds":1,"bytes":48044,"asked":1,"next":2},{"by":"gemini-lite","seconds":1,"bytes":48044,"asked":1,"next":2},{"by":"gemini-lite","seconds":1,"bytes":48044,"asked":1,"next":2},{"by":"gemini-lite","seconds":1,"bytes":48056,"asked":1,"next":2}],"told":"Gemini voice economy, next Flash-Lite; Flash-Lite 4/4; Flash 0/0; 0 fallbacks, 0 handed to edge-tts"}}
+{"in":{"about":"the first one fails, and is left alone for a while","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1"},"steps":[500,"wav","wav",{"wait":299},"wav",{"wait":2},"wav"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":2,"next":1},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":1,"next":1},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":1,"next":1},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":1,"next":1},{"by":null,"asked":2,"next":0}],"told":"Gemini voice economy, every model cooling down; Flash-Lite 0/2, last failure network, skipped 300 s more; Flash 4/5, last failure network, skipped 300 s more; 4 fallbacks, 1 handed to edge-tts"}}
+{"in":{"about":"both fail","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1"},"steps":[503,"gone",{"wait":10},{"wait":300},"wav"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":null,"asked":2,"next":0},{"by":null,"asked":0,"next":0},{"by":null,"asked":0,"next":0},{"by":"gemini-lite","seconds":1,"bytes":48044,"asked":1,"next":2}],"told":"Gemini voice economy, next Flash-Lite; Flash-Lite 1/2, last failure undefined; Flash 0/1, last failure network; 0 fallbacks, 3 handed to edge-tts"}}
+{"in":{"about":"no credit","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1"},"steps":[402,{"wait":1000},"wav"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":null,"asked":1,"next":0},{"by":null,"asked":0,"next":0},{"by":null,"asked":0,"next":0}],"told":"Gemini voice paused (payment (HTTP 402: scripted)); edge-tts speaks"}}
+{"in":{"about":"the key is refused","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1"},"steps":["wav",401,"wav"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":"gemini-lite","seconds":1,"bytes":48044,"asked":1,"next":2},{"by":null,"asked":1,"next":0},{"by":null,"asked":0,"next":0}],"told":"Gemini voice paused (auth (HTTP 401: scripted)); edge-tts speaks"}}
+{"in":{"about":"no sound in it","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1"},"steps":["text","empty",{"wait":301},"no format","wav"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":null,"asked":2,"next":0},{"by":null,"asked":0,"next":0},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":2,"next":1}],"told":"Gemini voice economy, next Flash; Flash-Lite 0/2, last failure bad_audio, skipped 300 s more; Flash 1/2, last failure undefined; 1 fallback, 2 handed to edge-tts"}}
+{"in":{"about":"too many requests","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1","JARVIS_TTS_RECOVERY_S":"0"},"steps":[429,"wav",429,"wav","wav",{"wait":61},"wav"]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":2,"next":2},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":2,"next":2},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":1,"next":2},{"by":"gemini-flash","seconds":1,"bytes":48044,"asked":1,"next":2},{"by":null,"asked":2,"next":2}],"told":"Gemini voice economy, next Flash-Lite; Flash-Lite 0/5, last failure network; Flash 4/5, last failure network; 4 fallbacks, 1 handed to edge-tts"}}
+{"in":{"about":"only one, and it fails","env":{"JARVIS_TTS_GEMINI":"on","JARVIS_TTS_API_KEY":"k-1","JARVIS_TTS_FAILOVER":"off"},"steps":[404,{"wait":1},{"wait":300},413,{"wait":301},400]},"out":{"first":{"url":"https://openrouter.ai/api/v1/audio/speech","key":"Bearer k-1","body":{"model":"google/gemini-3.8-flash-lite-tts","input":"Good morning, sir.","voice":"Charon","instructions":"Speak as JARVIS, a calm, clear and polite assistant, at a natural pace.","response_format":"wav","provider":{"zdr":true}}},"spoke":[{"by":null,"asked":1,"next":0},{"by":null,"asked":0,"next":0},{"by":null,"asked":1,"next":0},{"by":null,"asked":0,"next":0},{"by":null,"asked":1,"next":0}],"told":"Gemini voice economy, every model cooling down; Flash-Lite 0/3, last failure invalid_request, skipped 300 s more; 0 fallbacks, 5 handed to edge-tts"}}

@@ -234,7 +234,7 @@ impl Errand<'_> {
             if self.is_over() {
                 return End::Failed(NO_END.into());
             }
-            lock(&self.all.current).plan = Some(Arc::clone(&plan));
+            self.all.planned(&plan);
             self.go(State::Executing);
             let doing = Doing {
                 errand: self,

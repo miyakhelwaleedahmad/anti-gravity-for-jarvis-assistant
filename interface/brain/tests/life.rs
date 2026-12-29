@@ -104,11 +104,18 @@ fn a_look_shows_names_and_no_values() {
 fn the_old_brain_stays_the_one_that_works() {
     let place = Place::new("engine", "");
     assert_eq!(place.run(&[], &[]).0, Some(0));
-    for engine in ["rust", "shadow"] {
-        let (code, text) = place.run(&[], &[("JARVIS_BRAIN_ENGINE", engine)]);
-        assert_eq!(code, Some(78), "{text}");
-        assert!(text.contains("cannot work alone yet"), "{text}");
-    }
+    assert_eq!(
+        place.run(&[], &[("JARVIS_BRAIN_ENGINE", "ruts")]).0,
+        Some(0),
+        "a slip of the pen"
+    );
+    let (code, text) = place.run(&[], &[("JARVIS_BRAIN_ENGINE", "shadow")]);
+    assert_eq!(code, Some(78), "{text}");
+    assert!(text.contains("is not built"), "{text}");
+    // Only when it is called by its name, and never without the token of the voice programs.
+    let (code, text) = place.run(&[], &[("JARVIS_BRAIN_ENGINE", "rust")]);
+    assert_eq!(code, Some(78), "{text}");
+    assert!(text.contains("JARVIS_BRIDGE_TOKEN is not set"), "{text}");
     assert_eq!(place.run(&["try"], &[("JARVIS_DEV_SERVER_ID", "x")]).0, Some(78));
     assert_eq!(place.run(&["fly"], &[]).0, Some(2));
 }
@@ -158,4 +165,32 @@ fn a_signal_ends_it_in_order() {
         text.contains("Ending (SIGTERM)") && text.contains("Ended cleanly"),
         "{text}"
     );
+}
+
+#[test]
+fn a_copy_is_put_back_only_when_jarvis_does_not_run() {
+    let place = Place::new("copies", "");
+    assert_eq!(place.run(&["copies"], &[]), (Some(0), String::new()));
+    let name = "2026-12-29_10-20-30";
+    let folder = place.0.join("data/backups").join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    // As the old brain writes them.
+    std::fs::write(folder.join("goals.json"), "the goals").unwrap();
+    let list = r#"{"snapshotId":"x","files":[{"label":"Goals and lessons","src":"data/runtime/goals.json","ok":true},
+        {"label":"?","src":"../../elsewhere","ok":true}]}"#;
+    std::fs::write(folder.join("manifest.json"), list).unwrap();
+    assert_eq!(place.run(&["copies"], &[]).1.trim(), name);
+
+    let jarvis = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = jarvis.local_addr().unwrap().port().to_string();
+    let env = [("BRIDGE_PORT", port.as_str())];
+    let (code, text) = place.run(&["back", name], &env);
+    assert_eq!(code, Some(1), "{text}");
+    assert!(text.contains("Stop JARVIS first"), "{text}");
+    drop(jarvis);
+    let (code, text) = place.run(&["back", name], &env);
+    assert_eq!(code, Some(0), "{text}");
+    assert!(text.contains("Put back: Goals and lessons."), "{text}");
+    let goals = std::fs::read_to_string(place.0.join("data/runtime/goals.json")).unwrap();
+    assert_eq!(goals, "the goals");
 }

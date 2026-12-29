@@ -2,9 +2,14 @@
 //! shows it, and it decides what a new sentence does. A move that is not
 //! allowed is refused and written down; it breaks nothing.
 
+use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
 
 use jarvis_base::events::{Event, Events};
+use jarvis_base::time::now_ms;
+
+/// Moves that are remembered, for the window.
+const KEPT: usize = 40;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum State {
@@ -59,6 +64,8 @@ impl State {
 
 pub struct States {
     now: Mutex<State>,
+    /// The last moves and when they were, in milliseconds since 1970.
+    moves: Mutex<VecDeque<(State, u64)>>,
     events: Events,
 }
 
@@ -66,8 +73,15 @@ impl States {
     pub fn new(events: Events) -> Self {
         Self {
             now: Mutex::default(),
+            moves: Mutex::default(),
             events,
         }
+    }
+
+    /// The last moves, the newest at the end.
+    pub fn moves(&self) -> Vec<(State, u64)> {
+        let moves = self.moves.lock().unwrap_or_else(PoisonError::into_inner);
+        moves.iter().copied().collect()
     }
 
     pub fn now(&self) -> State {
@@ -84,6 +98,12 @@ impl States {
             return false;
         }
         *now = to;
+        let mut moves = self.moves.lock().unwrap_or_else(PoisonError::into_inner);
+        if moves.len() == KEPT {
+            moves.pop_front();
+        }
+        moves.push_back((to, now_ms()));
+        drop(moves);
         // Told while nobody else can move: listeners hear the moves in their order.
         self.events.tell(Event::State(to.name()));
         true

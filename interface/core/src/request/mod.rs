@@ -10,6 +10,7 @@ mod planning;
 pub mod states;
 mod work;
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -37,6 +38,8 @@ use states::{State, States};
 const OFFER_HOLDS: Duration = Duration::from_secs(60);
 /// The same failing tools are not named again within this time.
 const NAMED: Duration = Duration::from_secs(10 * 60);
+/// Plans that are remembered.
+const PLANS: usize = 6;
 const TOO_LONG: &str = "That took too long, sir. Please ask me again.";
 
 /// The parts a request works with.
@@ -51,10 +54,22 @@ pub struct Parts {
     pub me: Arc<dyn Myself + Send + Sync>,
 }
 
+/// What was going on when a new request came and took its place.
+#[derive(Clone)]
+pub struct Before {
+    /// Milliseconds since 1970.
+    pub at: u64,
+    pub state: State,
+    pub since: Option<u64>,
+    pub words: Option<String>,
+    pub plan: Option<Shared>,
+}
+
 /// The request that JARVIS works on.
 #[derive(Default)]
 struct Current {
     number: u64,
+    words: String,
     stop: Stop,
     is_running: bool,
     plan: Option<Shared>,
@@ -65,6 +80,9 @@ pub struct Requests {
     pub states: States,
     runner: Runner,
     current: Mutex<Current>,
+    before: Mutex<Option<Before>>,
+    /// The last plans and when they were made, for the window.
+    plans: Mutex<VecDeque<(Shared, u64)>>,
     /// The request JARVIS offered to try again.
     offer: Mutex<Option<(String, Instant)>>,
     /// The failing tools that were named last.
@@ -133,6 +151,8 @@ impl Requests {
             states: States::new(events),
             runner: Runner::new(settings),
             current: Mutex::default(),
+            before: Mutex::default(),
+            plans: Mutex::default(),
             offer: Mutex::default(),
             named: Mutex::default(),
             still_working: Duration::from_millis(settings.amount("JARVIS_PLANNING_STILL_WORKING_MS", 8_000.0) as u64),
@@ -143,6 +163,25 @@ impl Requests {
     /// The plan that runs now, to look at.
     pub fn plan(&self) -> Option<Shared> {
         lock(&self.current).plan.clone()
+    }
+
+    /// The last plans and when they were made, the newest at the end.
+    pub fn plans(&self) -> Vec<(Shared, u64)> {
+        lock(&self.plans).iter().cloned().collect()
+    }
+
+    /// What was going on when the request before this one was replaced.
+    pub fn before(&self) -> Option<Before> {
+        lock(&self.before).clone()
+    }
+
+    fn planned(&self, plan: &Shared) {
+        lock(&self.current).plan = Some(plan.clone());
+        let mut plans = lock(&self.plans);
+        if plans.len() == PLANS {
+            plans.pop_front();
+        }
+        plans.push_back((plan.clone(), now_ms()));
     }
 
     /// The fixed command in these words, as things are now.
@@ -168,8 +207,19 @@ impl Requests {
     }
 
     /// Takes the place of whatever was going on.
-    fn take_over(&self, source: Source) -> (u64, Stop) {
+    fn take_over(&self, input: &str, source: Source) -> (u64, Stop) {
         let state = self.states.now();
+        {
+            let current = lock(&self.current);
+            let moves = self.states.moves();
+            *lock(&self.before) = Some(Before {
+                at: now_ms(),
+                state,
+                since: moves.last().map(|(_, at)| *at),
+                words: current.is_running.then(|| current.words.clone()),
+                plan: current.plan.clone(),
+            });
+        }
         if matches!(state, State::Speaking | State::Interrupted) {
             tracing::info!("a new request while JARVIS is {}", state.name());
             self.parts.voice.hush();
@@ -184,6 +234,7 @@ impl Requests {
         current.number += 1;
         current.stop = Stop::new();
         current.plan = None;
+        input.clone_into(&mut current.words);
         let state = self.states.now();
         if was_running || state == State::Listening {
             self.states.reset();
@@ -205,7 +256,7 @@ impl Requests {
     }
 
     async fn one(&self, input: &str, source: Source) -> Option<String> {
-        let (number, stop) = self.take_over(source);
+        let (number, stop) = self.take_over(input, source);
         let route = self.route(input);
         let is_talk = route.is_some();
         let mut errand = Errand {
