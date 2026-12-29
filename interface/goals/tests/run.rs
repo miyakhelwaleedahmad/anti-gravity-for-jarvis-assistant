@@ -409,6 +409,30 @@ async fn a_new_plan_leaves_the_old_steps_in_the_book() {
     let goal = bench.now(&id);
     let old = goal.tasks.iter().filter(|task| task.status == TaskStatus::Cancelled);
     assert_eq!(old.count(), 3);
+
+    // Of very many only what was given up goes, never what was done.
+    let bench = self::bench("many", "2", hall(SECOND, None));
+    let names: Vec<String> = (0..50).map(|n| format!("t{n}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let id = bench.goal(json!({"tasks": tasks(&names)})).await;
+    bench.book.change(&id, |goal, _| {
+        for task in &mut goal.tasks[..45] {
+            task.status = TaskStatus::Completed;
+            task.result = Some(TaskResult {
+                summary: "done".into(),
+                confidence: 0.8,
+                ..TaskResult::default()
+            });
+        }
+        goal.metadata.insert("replan".into(), json!(true));
+    });
+    bench.begin();
+    bench
+        .until("the end", |bench| bench.now(&id).status == Status::Completed)
+        .await;
+    let of = |what: TaskStatus| bench.now(&id).tasks.iter().filter(|task| task.status == what).count();
+    assert_eq!(of(TaskStatus::Cancelled), 0);
+    assert!(of(TaskStatus::Completed) > 45);
 }
 
 #[tokio::test(start_paused = true)]
