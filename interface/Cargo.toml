@@ -1,7 +1,7 @@
 [workspace]
-members = ["base", "brain", "camera", "core", "guard", "link", "mind", "models", "tools"]
+members = ["base", "brain", "camera", "core", "guard", "link", "memory", "mind", "models", "tools"]
 # So that plain "cargo test", "clippy" and "build" take all of them.
-default-members = [".", "base", "brain", "camera", "core", "guard", "link", "mind", "models", "tools"]
+default-members = [".", "base", "brain", "camera", "core", "guard", "link", "memory", "mind", "models", "tools"]
 
 [workspace.package]
 edition = "2024"
@@ -18,6 +18,7 @@ tokio-util = "=0.7.20"
 # Its addresses are read as a browser reads them. How it encrypts is chosen in models/Cargo.toml.
 reqwest = { version = "=0.13.5", default-features = false }
 jiff = { version = "=1.1.1", default-features = false, features = ["std", "alloc", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+sha2 = { version = "=0.11.3", default-features = false }
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.24", default-features = false, features = ["registry", "std"] }

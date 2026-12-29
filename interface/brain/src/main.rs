@@ -1,18 +1,20 @@
 //! JARVIS's brain in Rust (docs/implementation/JARVIS_RUST_BRAIN.md).
 //!
-//! It reads its settings, starts, waits and stops in order. It has no memory and
-//! no hands yet, and the old brain stays the one that works.
+//! It reads its settings, starts, waits and stops in order. It has no hands yet,
+//! and the old brain stays the one that works.
 //!
 //! ```text
 //! jarvis-brain check   what it finds on this PC, without starting
 //! jarvis-brain models  whether the addresses, keys and models are right; costs nothing
 //! jarvis-brain try     starts, waits a moment, stops
 //! jarvis-brain what …  what it would make of a sentence; does nothing with it
+//! jarvis-brain memory …  what it finds in the memory about a question; changes nothing
 //! jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so
 //! ```
 
 mod engine;
 mod life;
+mod memory;
 mod place;
 mod what;
 
@@ -47,11 +49,13 @@ fn main() -> ExitCode {
         say!("{}", what::what(&words[1..].join(" ")));
         return ExitCode::SUCCESS;
     }
-    if !matches!((word, words.len()), (None, 0) | (Some("check" | "models" | "try"), 1)) {
+    let asks_memory = word == Some("memory") && words.len() > 1;
+    if !asks_memory && !matches!((word, words.len()), (None, 0) | (Some("check" | "models" | "try"), 1)) {
         say!("jarvis-brain check   what it finds on this PC, without starting");
         say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
         say!("jarvis-brain what …  what it would make of a sentence; does nothing with it");
+        say!("jarvis-brain memory …  what it finds in the memory about a question; changes nothing");
         say!("jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so");
         return ExitCode::from(2);
     }
@@ -80,6 +84,20 @@ fn main() -> ExitCode {
     if word == Some("models") {
         return models(&settings, &place::data(&jarvis, &settings));
     }
+    if asks_memory {
+        let data = place::data(&jarvis, &settings);
+        let root = data.parent().unwrap_or(&jarvis);
+        return match memory::memory(root, &settings, &words[1..].join(" ")) {
+            Ok(text) => {
+                say!("{text}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                say!("The memory cannot be read: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if log::start(Log::new(std::io::stdout(), &settings)).is_err() {
         say!("[Brain] The log could not be started.");
         return ExitCode::FAILURE;
@@ -96,7 +114,7 @@ fn main() -> ExitCode {
         }
         (None, Engine::Shadow | Engine::Rust) => {
             tracing::error!(
-                "The Rust brain cannot work alone yet: it has no memory and no hands (phase 4 of 10 is built). Set JARVIS_BRAIN_ENGINE=legacy."
+                "The Rust brain cannot work alone yet: it has no hands (phase 5 of 10 is built). Set JARVIS_BRAIN_ENGINE=legacy."
             );
             return ExitCode::from(NOT_STARTED);
         }

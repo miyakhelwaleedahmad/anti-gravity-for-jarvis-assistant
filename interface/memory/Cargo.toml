@@ -1,0 +1,25 @@
+[package]
+name = "jarvis-memory"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "What JARVIS remembers: facts, the talk, the diary, the notes, in the files of today"
+publish = false
+
+[dependencies]
+jarvis-base = { path = "../base" }
+jarvis-core = { path = "../core" }
+jarvis-models = { path = "../models" }
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true
