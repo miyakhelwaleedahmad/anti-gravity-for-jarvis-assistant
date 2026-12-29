@@ -94,11 +94,14 @@ the old brain had no command for that.
 - **All of JARVIS from outside.** `outside.jsonl` plays the whole program: 28 scenes of the voice, the 17 pages of the window, the memory
   and the end. The Rust program is started as it is, with stand-ins for the voice programs and the models, and says, hears and asks the
   same. So it does as a Windows program under Wine.
+- **The way back was tried.** Today's brain wrote facts, the talk, a goal and a problem; the Rust program ran on that folder and ended; today's
+  brain read all of it again, the same. An unfinished request was "paused", as when today's brain ends. With invented facts, on the
+  development machine.
 - `voice.jsonl` (388) and `repair.jsonl` (167) are new recordings of today's rules. The Rust parts answer the same, but for what stands
   below.
 - A repair was tried with the real `git` and `cargo`, and one of TypeScript with the real `tsc` and `tsx`; only the two models were played.
   The owner's folder stayed as it was each time. **These tests need `git`, `cargo` and JARVIS's packages; under Wine they are not tried.**
-- 26 tests of the voice, 12 of the repair and of crashes, 19 of the program. All pass on Linux; under Wine all but the ones named above
+- 32 tests of the voice, 12 of the repair and of crashes, 19 of the program. All pass on Linux; under Wine all but the ones named above
   and the ones that need Python.
 @@ROUNDS@@- Found by these tests and repaired: the comparison of two versions took the tests of the first for the second, because of how `cargo` sees
   that a file is new; an old "stop" would have cut off newer words when the voice program came back; with a wrong clock on the PC the
