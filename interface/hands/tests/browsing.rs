@@ -191,8 +191,13 @@ fn plain(desk: &Desk, site: &str, said: &str) -> Value {
         .replace(&slashed, "<work>")
         .replace(site, "<site>")
         .replace(site.trim_start_matches("http://"), "<site>");
+    // The folders of Windows as those of the recording, one sign after the other.
+    let folder = jarvis_base::pattern::Pattern::fixed(r"(<work>(?:/[\w.<>() -]+)*)\\+", "g");
+    for _ in 0..4 {
+        text = folder.replace(&text, "$1/");
+    }
+    text = jarvis_base::pattern::Pattern::fixed(r"(<work>(?:/[\w.<>() -]+)*)//+", "g").replace(&text, "$1/");
     for (rule, with) in [
-        (r"<work>[\\/]+(\w+)[\\/]+", "<work>/$1/"),
         (r"\b[0-9A-F]{32}\b", "<tab>"),
         (r#""ref": "e\d+""#, r#""ref": "<ref>""#),
         (r#""windowId": \d+"#, r#""windowId": 1"#),
