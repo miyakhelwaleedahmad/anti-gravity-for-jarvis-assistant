@@ -57,7 +57,9 @@ export const watching = (): Recording => ({
     const { listPages } = await import('../../perception/cdpClient.js') as any;
     for (let i = 0; i < 150 && !(await listPages(chrome.port)).some((p: any) => p.title === 'My work'); i++) await new Promise((r) => setTimeout(r, 100));
     const plain = (value: unknown): unknown => {
-      const text = String(value).split(base).join('<site>').split(base.slice(7)).join('<site>').replace(/\([\d.]+ s in\)/g, '(n s in)').replace(/\b[0-9A-F]{32}\b/g, '<tab>').replace(/"windowId": \d+/g, '"windowId": 1');
+      const text = String(value).split(base).join('<site>').split(base.slice(7)).join('<site>').replace(/\([\d.]+ s in\)/g, '(n s in)').replace(/\b[0-9A-F]{32}\b/g, '<tab>').replace(/"windowId": \d+/g, '"windowId": 1')
+        // A name that nobody knows, in the words of Chrome on Windows.
+        .replace(/ERR_FAILED/g, 'ERR_NAME_NOT_RESOLVED');
       try { return JSON.parse(text); } catch { return text; }
     };
     const cases: Case[] = [{ in: 'the pages', out: PAGES }];
