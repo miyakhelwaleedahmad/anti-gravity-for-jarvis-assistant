@@ -657,6 +657,8 @@ fn plain(value: &Value, root: &Path) -> Value {
         ("commit `unknown`", "commit `<commit>`"),
         ("code of unknown", "code of <commit>"),
         ("<gsk_x+>|gsk_x+", "<key>"),
+        // Cut after 160 signs, so it depends on how long the path of this folder is.
+        (r"(\| Traceback \(most recent call last\):)[^|]*\|", "$1 … |"),
     ] {
         text = Pattern::fixed(rule, "g").replace(&text, with);
     }

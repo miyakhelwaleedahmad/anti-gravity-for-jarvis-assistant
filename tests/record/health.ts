@@ -244,7 +244,9 @@ export const health = (work: string): Recording => ({
         console.log = say; console.warn = warn;
         const text = JSON.stringify(plain(JSON.parse(JSON.stringify(out)), root))
           .split(JSON.stringify(REPO_ROOT).slice(1, -1)).join('<repo>')
-          .replace(/occ-[0-9a-z]+-[0-9a-z]+/g, '<occ>').replace(/"commit":"[0-9a-f]{12}"/g, '"commit":"<commit>"').replace(/commit `[0-9a-f]{12}`/g, 'commit `<commit>`').replace(/code of [0-9a-f]{12}/g, 'code of <commit>');
+          .replace(/occ-[0-9a-z]+-[0-9a-z]+/g, '<occ>').replace(/"commit":"[0-9a-f]{12}"/g, '"commit":"<commit>"').replace(/commit `[0-9a-f]{12}`/g, 'commit `<commit>`').replace(/code of [0-9a-f]{12}/g, 'code of <commit>')
+          // In the table of a note a message is cut after 160 signs: how much of it is there depends on how long this folder's path is.
+          .replace(/(\| Traceback \(most recent call last\):)[^|]*\|/g, '$1 … |');
         const masked = JSON.stringify(steps).split(key()).join('<key>');
         cases.push({ in: { about, steps: JSON.parse(masked) }, out: JSON.parse(text.split(key()).join('<key>')) });
       }
