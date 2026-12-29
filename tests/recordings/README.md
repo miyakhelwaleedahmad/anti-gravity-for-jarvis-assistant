@@ -36,6 +36,7 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `research.jsonl` | 21 | what agents write down for each other, and who waits for a place | every system |
 | `doing.jsonl` | 179 | tools at work: files, the web with a stand-in server, what the hands are told, settings | every system |
 | `thinking.jsonl` | 244 | calculations and small analyses, the tasks of a day, the tools that remember, find and forget, comparing two texts | every system |
+| `looking.jsonl` | 125 | what the PC has and shows, project scripts, commands, why an application does not work | not on Windows (its commands ran in a Unix shell) |
 | `git.jsonl` | 27 | git in a small repository of its own | where there is git |
 | `outside.jsonl` | 75 | **the whole program from outside** | every system |
 | `models.jsonl` | 73 | which model is asked, who answers when one fails, the exact text sent to each provider | every system |
@@ -118,6 +119,10 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - Three facts of the form "User LIVES_IN …" make a memory space with the name "User", because the word comes up three times.
 - `git commit` looks for keys in the first hundred changes only, and not into a folder that is new or into the first commit: a `.env` in
   a new folder is committed. `explain_code` gives a private key (`id_rsa`) to the model. The Rust brain copies neither.
+- `run_command` cuts away the first space of an answer: `git status --short` then says "M file" for " M file", which means "ready to
+  commit". The Rust brain keeps it.
+- A project script gets 20 seconds, although its own setting says ten minutes, and it is not ended then. The Rust brain gives it five
+  minutes, the most a tool may have, and ends it with all it started.
 - Words of three letters are not searched in the notes: "tea" finds nothing.
 
 ## Not in here yet

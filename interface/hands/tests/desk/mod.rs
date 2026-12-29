@@ -301,6 +301,12 @@ impl Desk {
         }
     }
 
+    /// The places a recording names, put in for a call.
+    pub fn here(&self, given: &Value) -> Value {
+        let work = self.work.to_str().unwrap().replace('\\', "/");
+        serde_json::from_str(&given.to_string().replace("<work>", &work)).unwrap()
+    }
+
     /// As the recording writes an answer: data as data, this folder, times and numbers by name.
     pub fn tidy(&self, value: &Value) -> Value {
         let value = match value.as_str().map(serde_json::from_str::<Value>) {
