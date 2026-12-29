@@ -296,3 +296,64 @@ async fn going_on_gives_each_stopped_task_one_more_try() {
     assert!(book.cancel(&goal.id, "x").await == Status::Failed.may_become(Status::Cancelled));
     assert!(!book.pause("nobody", "x").await);
 }
+
+#[tokio::test]
+async fn small_rules_of_the_list() {
+    let (place, clock) = (Place::new("small"), Arc::new(AtomicI64::new(NOON)));
+    // Less than no time to keep them is no time at all: the usual week holds.
+    let book = open_at(&place, &clock, &[("JARVIS_GOAL_RETENTION_DAYS", "-1")]).unwrap();
+    let tasks = json!([{"title": "a", "specialist": "x"}, {"title": "b", "specialist": "x"}]);
+    let once = json!({"kind": "temporary", "objective": "once", "tasks": tasks,
+        "budget": {"llmCalls": 5, "toolCalls": 2}});
+    let (once, _) = book.create(new(once)).await.unwrap();
+    let often =
+        json!({"kind": "recurring", "objective": "often", "schedule": {"type": "interval", "everyMs": 3_600_000}});
+    let (often, _) = book.create(new(often)).await.unwrap();
+
+    // Of two that fit as well it is the first, and words decide before the time.
+    let meant = |words: &str| book.all().meant(words).map(|goal| goal.id.clone());
+    assert_eq!(meant("latest"), Some(once.id.clone()));
+    assert_eq!(meant("the often one"), Some(often.id.clone()));
+    assert_eq!((meant("on it"), meant("nothing")), (None, None));
+
+    // What is left to spend, and never less than nothing.
+    let mut used = once.usage.clone().unwrap();
+    (used.spent.llm_calls, used.spent.tool_calls) = (3, 9);
+    let left = once.budget.as_ref().unwrap().left(&used);
+    assert_eq!((left.llm_calls, left.tool_calls, left.tokens), (2, 0, u64::MAX));
+
+    // What was done stays done when the rest is cancelled.
+    book.change(&once.id, |goal, _| goal.tasks[0].status = TaskStatus::Completed);
+    assert!(book.cancel(&once.id, "enough").await && book.cancel(&often.id, "enough").await);
+    let states = book.look(&once.id, |goal| [goal.tasks[0].status, goal.tasks[1].status]);
+    assert_eq!(states, Some([TaskStatus::Completed, TaskStatus::Cancelled]));
+
+    clock.fetch_add(6 * DAY, Ordering::SeqCst);
+    assert_eq!(book.put_away().await, 0, "a week is not over");
+    clock.fetch_add(DAY, Ordering::SeqCst);
+    assert_eq!(book.put_away().await, 1);
+    assert!(
+        book.look(&often.id, |_| ()).is_some(),
+        "a recurring one stays in the list"
+    );
+
+    // The history does not grow for ever: 200 for a goal, 20 for a request.
+    let request = book.begin("open it", false).unwrap();
+    for (id, most) in [(&often.id, 200), (&request, 20)] {
+        for n in 0..250 {
+            book.change(id, |goal, now| goal.note(now, "x", n.to_string(), None));
+        }
+        let kept = book.look(id, |goal| {
+            (goal.history.len(), goal.history.last().unwrap().reason.clone())
+        });
+        assert_eq!(kept, Some((most, "249".into())));
+    }
+    // A request that is over does not fail afterwards.
+    book.end(&request, &End::Done);
+    book.end(&request, &End::Failed("late".into()));
+    let goal = book.look(&request, Clone::clone).unwrap();
+    assert_eq!(
+        (goal.status, goal.retries, goal.last_error),
+        (Status::Completed, 0, None)
+    );
+}

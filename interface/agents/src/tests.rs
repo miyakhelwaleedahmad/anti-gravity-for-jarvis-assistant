@@ -384,3 +384,149 @@ fn what_a_result_is_checked_for() {
     let empty = check(json!({"confidence": 0.7, "findings": [], "sources": []}));
     assert_eq!(empty.0, "verified");
 }
+
+/// Ids by their order, without times, and without what is empty.
+fn tidy(value: &Value, names: &mut Vec<(String, String)>) -> Value {
+    match value {
+        Value::Object(all) => {
+            let kept = all
+                .iter()
+                .filter(|(name, one)| !name.ends_with("At") && *name != "at" && !one.is_null());
+            kept.map(|(name, one)| (name.clone(), tidy(one, names))).collect()
+        }
+        // A claim without a source has none, and not one without a name.
+        Value::Array(all) => {
+            let kept = all.iter().filter(|one| *one != "");
+            kept.map(|one| tidy(one, names)).collect()
+        }
+        Value::String(text) => {
+            let is_id = text.len() == 12
+                && ["src-", "fnd-", "clm-", "cfl-"]
+                    .iter()
+                    .any(|kind| text.starts_with(kind));
+            if !is_id {
+                return value.clone();
+            }
+            if let Some((_, name)) = names.iter().find(|(id, _)| id == text) {
+                return json!(name);
+            }
+            let kind = &text[..3];
+            let n = names.iter().filter(|(_, name)| name.starts_with(kind)).count() + 1;
+            names.push((text.clone(), format!("{kind} {n}")));
+            json!(format!("{kind} {n}"))
+        }
+        // One digit less than there is: the sums are made in another order.
+        Value::Number(n) => json!((n.as_f64().unwrap() * 1e9).round() / 1e9),
+        other => other.clone(),
+    }
+}
+
+/// What agents write down for each other: held against tests/recordings/research.jsonl.
+#[test]
+fn the_board_is_the_same_as_before() {
+    let recorded = bench::recorded("research.jsonl");
+    let mut board = Board::default();
+    let mut names = Vec::new();
+    let mut old_names = Vec::new();
+    let mut n = 0;
+    let mut same = |board: &Board, about: &str, told: crate::board::Told, got: Option<Value>| {
+        let (_, was) = recorded.iter().find(|(asked, _)| asked == about).unwrap();
+        let told: Vec<Value> = told
+            .into_iter()
+            .map(|(kind, mut data)| {
+                data["type"] = kind.into();
+                data
+            })
+            .collect();
+        if let Some(got) = got {
+            assert_eq!(tidy(&got, &mut names), tidy(&was["got"], &mut old_names), "{about}");
+        }
+        let told = tidy(&json!(told), &mut names);
+        assert_eq!(told, tidy(&was["told"], &mut old_names), "{about}");
+        let _ = board;
+        n += 1;
+    };
+    let agent = |agent: &str, task: &str| By {
+        task: task.into(),
+        ..by(agent)
+    };
+    let (a, b) = (agent("a", "t1"), agent("b", "t2"));
+    let source = |one: &Source, again: bool| Some(json!({"source": one, "duplicate": again}));
+
+    let long = "https://Example.com/a/?utm_source=x#top";
+    let one = board.source(Source::new(long, "Test A", "web", 0.9), &a);
+    same(&board, "a source", None, source(&one, false));
+    let mut better = Source::new("https://example.com/a", "Test A again", "web", 2.0);
+    better.metadata.insert("x".into(), json!(1));
+    let again = board.source(better, &b);
+    same(
+        &board,
+        "the same address, written another way, better",
+        None,
+        source(&again, true),
+    );
+    let poor = board.source(Source::new("", "A forum", "forum", 0.2), &b);
+    same(&board, "a poor source", None, source(&poor, false));
+
+    let finding = |text: &str, sure: f64, from: &[&str], tags: &[&str]| Finding {
+        source_ids: from.iter().map(|id| (*id).to_owned()).collect(),
+        tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
+        ..Finding::new(text, sure, "")
+    };
+    for (about, new, by, is_known) in [
+        (
+            "a finding",
+            finding(" Laptop A has 16 GB of memory. ", 0.7, &[&one.id], &["memory"]),
+            &a,
+            false,
+        ),
+        (
+            "the same finding by another agent",
+            finding("laptop a has 16 gb of memory", 0.4, &[&poor.id], &[]),
+            &b,
+            true,
+        ),
+        (
+            "the same finding by the same agent",
+            finding("Laptop A has 16 GB of memory", 0.1, &[], &[]),
+            &a,
+            true,
+        ),
+    ] {
+        let told = board.finding(new, by);
+        let got = json!({"finding": board.findings[0], "duplicate": is_known});
+        same(&board, about, told, Some(got));
+    }
+
+    let told = board.claim("Laptop A", "price", "900", &one.id, 0.9, &a);
+    let got = json!({"claim": board.claims[0]});
+    same(&board, "a claim", told, Some(got));
+    let told = board.claim("laptop a", "Price", " 900 ", "", 0.5, &b);
+    let got = json!({"claim": board.claims.last()});
+    same(&board, "the same claim", told, Some(got));
+    let told = board.claim("Laptop A", "price", "1200", &poor.id, 0.5, &b);
+    let got = json!({"claim": board.claims.last(), "conflict": board.conflicts.last()});
+    same(&board, "another price", told, Some(got));
+    let price = board.conflicts[0].id.clone();
+    for about in ["settled by the better source", "settled again"] {
+        let told = board.settle(&price, 0.2, false, &a);
+        let got = json!(board.conflict(&price));
+        same(&board, about, told, Some(got));
+    }
+    assert_eq!(board.claim("Laptop B", "weight", "1 kg", "", 0.5, &a), None);
+    let told = board.claim("Laptop B", "weight", "2 kg", "", 0.5, &b);
+    let got = json!({"claim": board.claims.last(), "conflict": board.conflicts.last()});
+    same(&board, "two weights", told, Some(got));
+    let weight = board.conflicts[1].id.clone();
+    for (about, open) in [("nobody knows better, left open", true), ("nobody knows better", false)] {
+        let told = board.settle(&weight, 0.2, open, &a);
+        let got = json!(board.conflict(&weight));
+        same(&board, about, told, Some(got));
+    }
+    assert_eq!(
+        (board.sources.len(), board.findings.len(), board.claims.len()),
+        (2, 1, 5)
+    );
+    // The rest is places (`places`), Jev's settings and the PC in words, each tested where it is.
+    assert_eq!((n, recorded.len()), (14, 21));
+}
