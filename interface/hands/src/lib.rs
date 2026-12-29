@@ -7,6 +7,7 @@ pub mod command;
 pub mod data;
 pub mod dev;
 pub mod diagnose;
+pub mod eyes;
 pub mod files;
 pub mod git;
 pub mod github;
