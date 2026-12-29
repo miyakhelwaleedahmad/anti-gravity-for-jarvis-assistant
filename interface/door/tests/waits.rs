@@ -196,6 +196,58 @@ async fn too_much_and_what_nobody_sends() {
 }
 
 #[tokio::test]
+async fn the_door_is_on_this_address_only() {
+    let bench = Bench::new().await;
+    // Another address of the same PC: whoever listens on all of them answers here too.
+    let other = tokio::net::TcpStream::connect(("127.0.0.2", bench.port()));
+    let other = tokio::time::timeout(Duration::from_secs(5), other).await;
+    assert!(!matches!(other, Ok(Ok(_))));
+}
+
+#[tokio::test]
+async fn nothing_grows_without_an_end() {
+    let bench = Bench::new().await;
+    bench.jarvis.long.store(5_000, Ordering::SeqCst);
+    let stop = json!({"action": "stop_agents"});
+    let got = bench.owner("POST", "/api/action", Some(&stop)).await.json();
+    assert_eq!(got["output"].as_str().unwrap().len(), 2_000);
+    let got = bench.owner("GET", "/api/view?name=broken", None).await.json();
+    assert_eq!(
+        (&got["ok"], got["reason"].as_str().unwrap().len()),
+        (&json!(false), 200)
+    );
+    bench.jarvis.fails.store(true, Ordering::SeqCst);
+    let got = bench.owner("GET", "/api/status", None).await.json();
+    let goals = got["goals"].as_str().unwrap();
+    assert_eq!(goals.len(), "unavailable: ".len() + 120, "{goals}");
+
+    let layer = &bench.layer;
+    bench.jarvis.goals.store(150, Ordering::SeqCst);
+    let told = json!(layer.facts(0, Duration::ZERO).await);
+    assert_eq!(told["goals"].as_array().unwrap().len(), 100);
+
+    // A tool that works again has no failures in a row.
+    let in_a_row = || async {
+        let told = json!(layer.facts(0, Duration::ZERO).await);
+        let tools = told["tools"].as_array().unwrap().clone();
+        tools.iter().find(|tool| tool["name"] == "files").unwrap()["failuresInRow"].clone()
+    };
+    layer.called("files", Some("it crashed"), NOON);
+    layer.called("files", Some("it crashed"), NOON);
+    assert_eq!(in_a_row().await, 2);
+    layer.called("files", None, NOON);
+    assert_eq!(in_a_row().await, 0);
+
+    // The same tool twice is no picture of JARVIS, and one it does not have neither.
+    let tool = |name: &str| json!({"name": name, "standing": "works", "ok": 1, "failed": 0});
+    let picture = |tools: Vec<Value>| json!({"v": 1, "boot": layer.boot, "parts": [], "tools": tools});
+    assert!(layer.take_picture(&picture(vec![tool("files")])).is_ok());
+    for wrong in [vec![tool("files"), tool("files")], vec![tool("rocket")]] {
+        assert_eq!(layer.take_picture(&picture(wrong)), Err("an unknown tool"));
+    }
+}
+
+#[tokio::test]
 async fn the_port_is_taken_only_once_and_the_end_does_not_wait() {
     let bench = Bench::new().await;
     let locks = Locks {

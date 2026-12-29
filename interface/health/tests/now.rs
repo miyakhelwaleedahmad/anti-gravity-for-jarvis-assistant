@@ -442,6 +442,15 @@ async fn a_locked_pc_does_not_tell_what_is_in_front() {
     assert!(told(Owner::Here).contains("chrome"));
     let locked = told(Owner::Locked);
     assert!(locked.contains("locked") && !locked.contains("chrome"), "{locked}");
+    let private = Scene {
+        private: true,
+        ..scene(Owner::Here)
+    };
+    let private = json!(world.facts(Some(&private))).to_string();
+    assert!(
+        private.contains("A private program") && !private.contains("chrome"),
+        "{private}"
+    );
 }
 
 #[tokio::test(start_paused = true)]

@@ -64,7 +64,7 @@ export const door = (): Recording => ({
         mind: async () => new MindFeed({
           part: () => part, hasModelKey: () => false, tools: () => [{ name: 'files', off: false }, { name: 'dev', off: true }], goals: () => goals,
           suggest: async (kind, what, since) => { offered.push([kind, what, since]); return { taken: false, again: 'later', why: 'quiet hours' }; },
-          improvements: { facts: () => ({ issues: [{ id: 'iss-1', kind: 'runtime', cameBack: 1, lately: [7] }], changes: [] }), accept: async (p) => (Array.isArray(p) ? undefined : 'not a list') } as never,
+          improvements: { facts: () => ({ issues: [{ id: 'iss-1', kind: 'runtime', cameBack: 1, lately: [7] }], changes: [] }), accept: async (p: any) => (Array.isArray(p) ? undefined : 'not a list') } as never,
           subscribe: (f) => { on = f; return () => {}; },
         }),
       });

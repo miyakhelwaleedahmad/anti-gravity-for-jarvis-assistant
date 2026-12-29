@@ -11,8 +11,8 @@ PC are open. Phases 2 and 3 are built: `interface/base`,
 (`ai_workflows/runs/2026-12-28_rust-brain-phase-4/`). Phase 5 is built in `interface/memory`; the
 comparison on a copy of the owner's memory is open. Phase 6 is built in `interface/hands` and `interface/pc`
 (`ai_workflows/runs/2026-12-29_rust-brain-phase-6/`); the owner has not tried the tools yet. Phase 7 is under way in
-`interface/agents` and `interface/goals` (`ai_workflows/runs/2026-12-29_rust-brain-phase-7/`). A few camera checks
-on the owner's PC go on beside it. When everything is finished and confirmed, this file is
+`interface/agents`, `interface/goals`, `interface/health` and `interface/door`
+(`ai_workflows/runs/2026-12-29_rust-brain-phase-7/`). A few camera checks on the owner's PC go on beside it. When everything is finished and confirmed, this file is
 deleted (section 14).**
 
 ---

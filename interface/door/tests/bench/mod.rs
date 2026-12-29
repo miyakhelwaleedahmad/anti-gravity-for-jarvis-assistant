@@ -3,7 +3,7 @@
 
 #![allow(dead_code, reason = "each test uses its part of it")]
 
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use jarvis_base::stop::Stop;
@@ -33,6 +33,10 @@ pub struct Jarvis {
     pub part: Mutex<(Option<State>, Option<String>)>,
     pub said: Arc<Mutex<Vec<String>>>,
     pub offered: Mutex<Vec<Value>>,
+    /// So much is added to whatever a tool says.
+    pub long: AtomicUsize,
+    /// So many goals are open.
+    pub goals: AtomicUsize,
 }
 
 pub fn asked(id: &str) -> Asked {
@@ -54,15 +58,16 @@ pub fn asked(id: &str) -> Asked {
 impl House for Jarvis {
     fn run<'a>(&'a self, tool: &'a str, args: Map<String, Value>) -> Later<'a, Done> {
         Box::pin(async move {
+            let more = "a".repeat(self.long.load(Ordering::SeqCst));
             if self.fails.load(Ordering::SeqCst) {
                 return Done {
-                    error: Some(format!("{tool} is not allowed")),
+                    error: Some(format!("{tool} is not allowed{more}")),
                     ..Done::default()
                 };
             }
             Done {
                 success: true,
-                output: format!("{tool} {}", Value::Object(args)),
+                output: format!("{tool} {}{more}", Value::Object(args)),
                 error: None,
             }
         })
@@ -76,7 +81,10 @@ impl House for Jarvis {
         Box::pin(async move {
             Some(Ok(match name {
                 "voice" => json!({"state": "IDLE", "key": format!("gsk_{}", "x".repeat(30))}),
-                "broken" => return Some(Err("goals are still loading".into())),
+                "broken" => {
+                    let more = "a".repeat(self.long.load(Ordering::SeqCst));
+                    return Some(Err(format!("goals are still loading{more}")));
+                }
                 "slow one" => json!([1, null]),
                 _ => return None,
             }))
@@ -140,13 +148,14 @@ impl Known for Jarvis {
         vec![tool("files", false), tool("dev", true)]
     }
     fn goals(&self) -> Vec<GoalFacts> {
-        vec![GoalFacts {
+        let goal = GoalFacts {
             id: "g1".into(),
             due_at: Some(5),
             needs_you: true,
             at: 6,
             ended: false,
-        }]
+        };
+        vec![goal; self.goals.load(Ordering::SeqCst).max(1)]
     }
     fn repairs(&self) -> (Vec<IssueFacts>, Vec<ChangeFacts>) {
         let issue = IssueFacts {
