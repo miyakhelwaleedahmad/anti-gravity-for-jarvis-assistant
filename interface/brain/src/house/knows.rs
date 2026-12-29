@@ -117,6 +117,13 @@ impl House {
 
     /// Whether the search by meaning is there.
     async fn meaning(&self) -> (&'static str, String) {
+        let own = self.rest().map(|rest| (rest.meaning.told(), rest.meaning.is_off()));
+        match own {
+            Some((Ok(count), _)) => return ("online", format!("embedding model ready, {count} texts")),
+            Some((Err(_), false)) => return ("loading", "embedding model loading".into()),
+            // Perhaps the owner runs the old program for another model.
+            Some((Err(_), true)) | None => {}
+        }
         let asked = tokio::task::spawn_blocking(|| {
             let agent: ureq::Agent = ureq::Agent::config_builder()
                 .timeout_global(Some(Duration::from_millis(800)))
@@ -137,7 +144,8 @@ impl House {
         } else if told["model_state"] == "loading" {
             ("loading", "embedding model loading".into())
         } else {
-            ("offline", "no answer on port 8000".into())
+            let why = self.rest().and_then(|rest| rest.meaning.told().err());
+            ("offline", why.unwrap_or_else(|| "no answer on port 8000".into()))
         }
     }
 }

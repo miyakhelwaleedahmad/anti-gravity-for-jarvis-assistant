@@ -73,6 +73,8 @@ struct Rest {
     book: Arc<Book>,
     runner: Arc<Runner>,
     improve: Arc<Improvements>,
+    /// The search by meaning.
+    meaning: Arc<jarvis_memory::meaning::own::Own>,
     propose: Arc<jarvis_repair::hand::Propose>,
     first: Arc<FirstWords>,
     world: World,
