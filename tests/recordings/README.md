@@ -105,12 +105,13 @@ providers' servers are written down in the script of a case; the network is swit
 
 ## Mistakes of today's brain, recorded as they are
 
-A recording says what the brain does, not what it should do. The Rust brain copies these only until the owner decides:
+A recording says what the brain does, not what it should do. The owner decided on 2026-12-29 that they are repaired. (*): the
+Rust brain copied it at first, and does not any more (`ai_workflows/runs/2026-12-29_rust-brain-repairs/`).
 
-- Asked for the weather in two places, JARVIS says only the first.
-- A refused command is explained with the pattern that caught it ("/format\s+[a-z]:/i"), read aloud.
-- The owner's sentence goes to the model twice: as the last line of the talk and as the question.
-- "What does the config say?" with a long file ends in "Done, sir. The result is in the console."
+- Asked for the weather in two places, JARVIS says only the first. (*)
+- A refused command is explained with the pattern that caught it ("/format\s+[a-z]:/i"), read aloud. (*)
+- The owner's sentence goes to the model twice: as the last line of the talk and as the question. (*)
+- "What does the config say?" with a long file ends in "Done, sir. The result is in the console." (*)
 - What JARVIS hears within half a second after it starts to speak is thrown away as its own echo, a real question too.
 - A fact from the web that says the opposite of the owner's own word is kept beside it, more than once.
 - "JARVIS is online" is written a few milliseconds before the port is open.
@@ -122,9 +123,9 @@ A recording says what the brain does, not what it should do. The Rust brain copi
   has no answer, and does not copy this one.
 - The same sentence within a minute gets the memory as it was the first time, without what was said since
   (`memory/unifiedContextBuilder.ts`; `invalidateSession` is never called).
-- "Write me a poem" ends with a poem and a failed goal: "write" is taken as work, and no tool ran.
-- A call of a tool that was not offered, written as text by a model, is read aloud: "{"name":"run command", …".
-- After "no" to a question, the goal is kept as one to try again.
+- "Write me a poem" ends with a poem and a failed goal: "write" is taken as work, and no tool ran. (*)
+- A call of a tool that was not offered, written as text by a model, is read aloud: "{"name":"run command", …". (*)
+- After "no" to a question, the goal is kept as one to try again. (*)
 - A long talk is summarised again with every new sentence until the next start, so the summary grows and repeats itself
   (`memory/memoryManager.ts`, `addMessage`). The Rust brain does not copy this one.
 - A task that goes well at once is not in the diary: "what did I do yesterday" does not know it. The Rust brain writes it down.
