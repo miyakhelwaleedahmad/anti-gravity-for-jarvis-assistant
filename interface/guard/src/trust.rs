@@ -9,8 +9,10 @@
 //! an action itself, so that text on a page cannot get a key pressed. Agents,
 //! goals and repairs may only open, close and arrange windows.
 
-use jarvis_base::pattern;
+use jarvis_base::numbers::trim;
 use jarvis_base::pattern::Pattern;
+use jarvis_base::text::length;
+use jarvis_base::{pattern, replaced};
 
 use crate::command::only_reads;
 use crate::files::Files;
@@ -141,4 +143,62 @@ pub fn without_asking(tool: &str, args: &Args, asker: &Asker<'_>, risk: &Risk, f
         ("dev", "stop_server") => said(&STOP_WORDS),
         _ => false,
     }
+}
+
+// ── "Remember that …" ────────────────────────────────────────────────────────
+
+pattern!(
+    /// The fact stands in the same sentence: not "do you remember", and not "… Remember it".
+    REMEMBER, r"^(?:(?:hey|hi|ok|okay) )?(?:jarvis )?(?:please )?remember (?:that )?");
+/// Words a fact may have or leave out. "to", "from", "was" and "not" are none of them.
+const SMALL: [&str; 13] = [
+    "a", "an", "the", "that", "is", "are", "am", "has", "have", "in", "on", "at", "of",
+];
+const ME: [&str; 6] = ["i", "me", "my", "mine", "myself", "user"];
+
+/// The words that carry the meaning, in their order. "C++" is not "C".
+fn meaning(text: &str) -> String {
+    let words: Vec<&str> = text.split(' ').filter(|word| !word.is_empty()).collect();
+    let last = words.len().saturating_sub(1);
+    let words = words
+        .iter()
+        .enumerate()
+        .filter(|(i, word)| *i == last || !SMALL.contains(word));
+    let words = words.map(|(_, word)| {
+        if ME.contains(word) {
+            return "user".to_owned();
+        }
+        let one = if length(word) > 3 && !word.ends_with("ss") {
+            let one = replaced!(word, "ies$", "", "y");
+            replaced!(&replaced!(&one, "(ch|sh|x|o)es$", "", "$1"), "s$", "", "")
+        } else {
+            (*word).to_owned()
+        };
+        replaced!(&one, "^(fav|col)our", "", "$1or")
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+fn plain(text: &str) -> String {
+    let mut t = replaced!(&text.to_lowercase(), "[’‘]", "g", "'");
+    t = replaced!(&t, r"\bcan't\b|\bcannot\b", "g", "can not");
+    t = replaced!(&t, r"\bwon't\b", "g", "will not");
+    t = replaced!(&t, r"n't\b", "g", " not");
+    t = replaced!(&t, r"\bi'm\b", "g", "i am");
+    t = replaced!(&t, r"'s(?=[\s_]|$)", "g", "");
+    trim(&replaced!(&t, r#"[\s_.,;:!?"“”()[\]]+"#, "g", " ")).to_owned()
+}
+
+/// Whether the request says "remember …" and then just this fact.
+pub fn said_to_remember(fact: &str, request: &str) -> bool {
+    let asked = plain(request);
+    if !REMEMBER.hits(&asked) {
+        return false;
+    }
+    let said = REMEMBER.replace(&asked, "");
+    let said = said.strip_suffix(" please").unwrap_or(&said);
+    let want = meaning(&plain(fact));
+    // "Green is my favourite colour" and "my favourite colour is green" are the same.
+    let turned = replaced!(said, "^(.+?) (?:is|are) (my .+)$", "", "$2 is $1");
+    want.contains(' ') && (meaning(said) == want || meaning(&turned) == want)
 }

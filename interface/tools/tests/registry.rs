@@ -388,7 +388,7 @@ async fn every_call_goes_as_before() {
             let last = number["last"].as_str().map(jarvis_base::secrets::redact);
             assert_eq!(now["last"], json!(last), "{what}");
         }
-        let history = pc.registry.latest(50);
+        let history = pc.registry.books().latest(50);
         let history: Vec<Value> = history
             .iter()
             .map(|h| {

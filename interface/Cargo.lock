@@ -1913,6 +1913,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-hands"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "jarvis-base",
+ "jarvis-core",
+ "jarvis-guard",
+ "jarvis-memory",
+ "jarvis-models",
+ "jarvis-tools",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "jarvis-interface"
 version = "0.12.0"
 dependencies = [

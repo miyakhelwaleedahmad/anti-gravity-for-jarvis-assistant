@@ -16,7 +16,7 @@ use crate::question::{About, AgentIds, Goal, Question, Source, Undo};
 use crate::rate::Rates;
 use crate::risk::{Args, Asker, Decision, Policy, Risk, Seen, assess, call_name, decide};
 use crate::session::Session;
-use crate::trust::without_asking;
+use crate::trust::{said_to_remember, without_asking};
 
 /// One call of a tool, with what the tool says about itself.
 #[derive(Clone, Copy, Debug)]
@@ -128,6 +128,42 @@ impl Guard {
         )))
     }
 
+    /// The rules about paths, for a tool that works with files.
+    pub fn files(&self) -> Files<'_> {
+        Files {
+            folders: &self.folders,
+            disk: &*self.disk,
+        }
+    }
+
+    /// The rules about the owner's project folders.
+    pub fn projects<T>(&self, use_them: impl FnOnce(&Projects<'_>) -> T) -> T {
+        let files = self.files();
+        let roots = roots(&files, &self.settings);
+        use_them(&Projects {
+            files: &files,
+            roots: &roots,
+        })
+    }
+
+    /// For the log: a tool was let at this, or was not.
+    pub fn tells(&self, tool: &str, what: &str, risk: &str, refused: Option<&str>) {
+        match refused {
+            Some(why) => self.audit.denied(what, risk, why, tool),
+            None => self.audit.allowed(what, risk, tool),
+        }
+    }
+
+    /// The owner said just this in the request, after "remember", and wants to
+    /// be asked only about what is dangerous.
+    pub fn owner_said(&self, fact: &str, who: &Who) -> bool {
+        let said = who
+            .request
+            .as_deref()
+            .is_some_and(|request| said_to_remember(fact, request));
+        said && who.is_direct() && self.policy == Policy::Trust
+    }
+
     /// The call really runs now: it counts for the limit of a minute.
     pub fn runs(&self, call: &Running) {
         self.rates.note(call.tool(), call.level());
@@ -135,10 +171,7 @@ impl Guard {
 
     /// The risk of a call, and whether the owner's rule covers it.
     fn judge(&self, call: Call<'_>, who: &Who, seen: &dyn Seen) -> (Risk, bool) {
-        let files = Files {
-            folders: &self.folders,
-            disk: &*self.disk,
-        };
+        let files = self.files();
         let roots = roots(&files, &self.settings);
         let projects = Projects {
             files: &files,

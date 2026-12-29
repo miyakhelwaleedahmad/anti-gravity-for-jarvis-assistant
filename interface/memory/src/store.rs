@@ -201,11 +201,19 @@ pub enum Job {
     Remove { text: String },
 }
 
+/// A fact that is no longer known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gone {
+    pub id: String,
+    pub fact: String,
+    /// What the index did: "deleted", or why not.
+    pub index: String,
+}
+
 /// What was forgotten.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Forgotten {
-    /// The facts, and for each what the index did.
-    Gone(Vec<(String, String)>),
+    Gone(Vec<Gone>),
     /// So many fit: too many to guess which were meant.
     TooMany(usize),
 }
@@ -234,6 +242,7 @@ impl<'a> New<'a> {
 /// Facts that were true before.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Before {
+    pub id: String,
     pub fact: String,
     pub from: i64,
     pub until: i64,
@@ -607,6 +616,7 @@ impl Store {
             .into_iter()
             .take(most)
             .map(|(f, _)| Before {
+                id: f.id.clone(),
                 fact: f.fact.clone(),
                 from: f.timestamp,
                 until: f.superseded_at.unwrap_or(f.timestamp),
@@ -699,7 +709,11 @@ impl Store {
         let mut told = Vec::new();
         for fact in gone {
             let index = self.index.remove(&fact.fact).await;
-            told.push((fact.fact, index));
+            told.push(Gone {
+                id: fact.id,
+                fact: fact.fact,
+                index,
+            });
         }
         Forgotten::Gone(told)
     }

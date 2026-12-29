@@ -177,6 +177,11 @@ impl Gate {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The highest risk a spoken yes may approve.
+    pub fn voice_limit(&self) -> VoiceLimit {
+        self.voice
+    }
+
     /// There is a console that hands its lines to `typed`.
     pub fn has_console(&self, yes: bool) {
         self.lock().console = yes;

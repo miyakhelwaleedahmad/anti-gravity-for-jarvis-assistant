@@ -72,6 +72,14 @@ impl Audit {
         );
     }
 
+    pub fn allowed(&self, command: &str, risk: &str, tool: &str) {
+        self.write(
+            "COMMAND_ALLOWED",
+            now_ms(),
+            json!({"command": command, "riskLevel": risk, "toolName": tool}),
+        );
+    }
+
     pub fn asked(&self, q: &Question) {
         let mut fields = json!({
             "requestId": q.id, "toolName": q.tool, "action": q.action, "why": q.why, "target": q.target,

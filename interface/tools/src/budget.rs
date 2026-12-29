@@ -121,6 +121,14 @@ pub struct Work {
 }
 
 impl Work {
+    /// From a call that runs, and there is no other way to get one than a permit.
+    /// The registry's way has more: a time limit, a second try, a look afterwards.
+    pub fn of(running: Running, who: Who, stop: Stop, guard: Arc<Guard>) -> Self {
+        let args = running.args().clone();
+        let call = Arc::new(tokio::sync::Mutex::new(running));
+        Self::new(args, stop, Arc::new(who), call, guard)
+    }
+
     pub(crate) fn new(
         args: Args,
         stop: Stop,
@@ -150,6 +158,17 @@ impl Work {
     /// The call as the guard let it through.
     pub async fn call(&self) -> tokio::sync::MutexGuard<'_, Running> {
         self.call.lock().await
+    }
+
+    /// Waits for `other` while the time of this call stands still: another call
+    /// asks the owner the same thing just now.
+    pub async fn while_the_owner_answers<T>(&self, other: impl Future<Output = T>) -> T {
+        let _standing = self
+            .clock
+            .as_ref()
+            .filter(|clock| clock.stand())
+            .map(|clock| Standing(clock));
+        other.await
     }
 
     /// Asks the owner in the middle of the work. A yes to the whole call

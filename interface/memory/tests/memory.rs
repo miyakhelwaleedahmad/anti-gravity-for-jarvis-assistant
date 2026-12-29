@@ -209,7 +209,8 @@ impl Life {
             "forget" => match self.store.forget(None, word(1), 5).await {
                 Forgotten::TooMany(n) => json!({ "tooMany": n }),
                 Forgotten::Gone(gone) => {
-                    let (facts, index): (Vec<_>, Vec<_>) = gone.into_iter().unzip();
+                    let facts: Vec<&str> = gone.iter().map(|gone| gone.fact.as_str()).collect();
+                    let index: Vec<&str> = gone.iter().map(|gone| gone.index.as_str()).collect();
                     json!({"removed": facts, "vectorIndex": index})
                 }
             },

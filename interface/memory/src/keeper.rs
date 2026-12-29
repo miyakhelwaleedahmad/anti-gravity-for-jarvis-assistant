@@ -121,7 +121,8 @@ impl Keeper {
         }
     }
 
-    fn zone(&self) -> TimeZone {
+    /// The owner's.
+    pub fn zone(&self) -> TimeZone {
         TimeZone::get(&self.world.clock().zone).unwrap_or(TimeZone::UTC)
     }
 }
