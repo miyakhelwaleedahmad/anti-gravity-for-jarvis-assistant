@@ -1,0 +1,442 @@
+//! A whole repair in a small JARVIS of its own, with the real git and the real
+//! cargo. Only the two models are played.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+
+use jarvis_base::settings::Settings;
+use jarvis_base::stop::Stop;
+use jarvis_health::mirror::Nowhere;
+use jarvis_health::problems::{Failure, Problems, State};
+use jarvis_models::route::Category;
+use jarvis_models::talk::Later;
+use jarvis_repair::compare::compare;
+use jarvis_repair::mend::{End, Experts, Mender, Report};
+use serde_json::{Value, json};
+
+const BAD: &str = "/// The sum.\npub fn add(a: i64, b: i64) -> i64 {\n    a - b\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn with_nothing() {\n        assert_eq!(super::add(2, 0), 2);\n    }\n}\n";
+const TEST: &str = "#[test]\nfn two_and_three() {\n    assert_eq!(fixture_sum::add(2, 3), 5);\n}\n";
+const FILE: &str = "interface/sum/src/lib.rs";
+const NEW: &str = "interface/sum/tests/two_and_three.rs";
+
+fn ran(program: &str, folder: &Path, args: &[&str]) -> Option<String> {
+    let mut command = Command::new(program);
+    command.args(args).current_dir(folder);
+    if program == "git" {
+        command.env("GIT_CONFIG_GLOBAL", "").env("GIT_CONFIG_NOSYSTEM", "1");
+    }
+    let done = command.output().ok()?;
+    let text = String::from_utf8_lossy(&done.stdout).trim().to_owned();
+    assert!(
+        done.status.success(),
+        "{program} {args:?}: {}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+    Some(text)
+}
+
+struct Place {
+    root: PathBuf,
+    jarvis: PathBuf,
+    head: String,
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+impl Place {
+    /// `None`: there is no git or no cargo here (under Wine).
+    fn new(name: &str) -> Option<Self> {
+        let has = |program: &str| {
+            Command::new(program)
+                .arg("--version")
+                .output()
+                .is_ok_and(|ran| ran.status.success())
+        };
+        if !has("git") || !has("cargo") {
+            eprintln!("not tried: there is no git or no cargo here");
+            return None;
+        }
+        let root = std::env::temp_dir().join(format!("jarvis repair {name} {}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let jarvis = root.join("the jarvis");
+        let write = |file: &str, text: &str| {
+            let file = jarvis.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        write(".gitignore", "node_modules\ntarget\n");
+        write(".gitattributes", "* -text\n");
+        write("node_modules/precious/index.js", "do not lose me");
+        write(
+            "interface/Cargo.toml",
+            "[workspace]\nmembers = [\"sum\"]\nresolver = \"3\"\n",
+        );
+        write(
+            "interface/sum/Cargo.toml",
+            "[package]\nname = \"fixture-sum\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        );
+        write(FILE, BAD);
+        ran("cargo", &jarvis.join("interface"), &["generate-lockfile", "--offline"])?;
+        ran("git", &jarvis, &["init", "-q", "-b", "main"])?;
+        ran("git", &jarvis, &["add", "-A"])?;
+        let commit = [
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "-m",
+            "a planted mistake",
+        ];
+        ran("git", &jarvis, &commit)?;
+        let head = ran("git", &jarvis, &["rev-parse", "HEAD"])?;
+        Some(Self { root, jarvis, head })
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        ran("git", &self.jarvis, args).unwrap()
+    }
+
+    /// Everything the owner sees of the folder.
+    fn seen(&self) -> String {
+        let at = |args: &[&str]| self.git(args);
+        format!(
+            "{} {} {} {}",
+            at(&["rev-parse", "--abbrev-ref", "HEAD"]),
+            at(&["rev-parse", "HEAD"]),
+            at(&["status", "--porcelain", "-uall"]),
+            std::fs::read_to_string(self.jarvis.join(FILE)).unwrap()
+        )
+    }
+
+    fn mender(&self, name: &str, experts: Arc<Played>) -> (Mender, String) {
+        let data = self.root.join(name);
+        let now: jarvis_health::Time = Arc::new(|| 1_798_459_200_000);
+        let problems = Problems::open(data.join("repairs"), &self.jarvis, Arc::new(Nowhere), now);
+        let said = "thread 'main' panicked at sum/src/lib.rs:3:5:\nattempt to subtract with overflow";
+        let failure = Failure {
+            part: "tool:calculator".into(),
+            message: said.into(),
+            code: said.into(),
+            ..Failure::default()
+        };
+        let id = problems.note(&failure).issue.issue_id;
+        let mut mender = Mender::new(&self.jarvis, &data, &Settings::default(), problems, experts);
+        // Built once for all the tries of a test.
+        mender.shells.built = self.root.join("built");
+        (mender, id)
+    }
+
+    fn branches(&self) -> usize {
+        self.git(&["branch", "--list", "jarvis/repair/*"]).lines().count()
+    }
+}
+
+/// The two models.
+struct Played {
+    patches: Vec<Value>,
+    approves: bool,
+    asked: Mutex<Vec<(Category, String, Value)>>,
+}
+
+impl Played {
+    fn new(patches: Vec<Value>, approves: bool) -> Arc<Self> {
+        Arc::new(Self {
+            patches,
+            approves,
+            asked: Mutex::default(),
+        })
+    }
+}
+
+impl Experts for Played {
+    fn ask(&self, who: Category, rules: String, question: String) -> Later<'_, Result<(String, Option<u64>), String>> {
+        let question: Value = serde_json::from_str(&question).unwrap();
+        let mut asked = self.asked.lock().unwrap();
+        let written = asked.iter().filter(|(who, ..)| *who == Category::Coding).count();
+        asked.push((who, rules, question));
+        let reply = if who == Category::Review {
+            json!({"approved": self.approves, "notes": "it was the sign"})
+        } else {
+            self.patches[written.min(self.patches.len() - 1)].clone()
+        };
+        Box::pin(async move { Ok((format!("```json\n{reply}\n```"), Some(100))) })
+    }
+}
+
+fn patch(sign: &str, test: &str) -> Value {
+    json!({
+        "files": [
+            {"path": FILE, "edits": [{"old": "a - b", "new": format!("a {sign} b")}]},
+            {"path": NEW, "content": test},
+        ],
+        "testName": "two_and_three",
+        "explanation": "it took away instead of adding",
+    })
+}
+
+fn tries(report: &Report) -> String {
+    let all = report.attempts.iter().map(|one| one.result.as_str());
+    format!(
+        "{:?}: {} [{}]",
+        report.status,
+        report.reason,
+        all.collect::<Vec<_>>().join(" | ")
+    )
+}
+
+#[tokio::test]
+async fn a_good_fix_waits_on_a_branch() {
+    let Some(place) = Place::new("good") else { return };
+    let before = place.seen();
+    let experts = Played::new(vec![patch("+", TEST)], true);
+    let (mender, id) = place.mender("data", experts.clone());
+    let stop = Stop::new();
+    let report = mender.propose(&id, &stop).await;
+    assert_eq!(report.status, End::Proposed, "{}", tries(&report));
+    let (branch, commit) = (report.branch.clone().unwrap(), report.commit.clone().unwrap());
+    assert!(branch.starts_with("jarvis/repair/"), "{branch}");
+    assert!(place.git(&["show", &format!("{branch}:{FILE}")]).contains("a + b"));
+    let files = place.git(&["diff", "--name-only", &place.head, &commit]);
+    assert_eq!(
+        files,
+        format!("{FILE}\n{NEW}"),
+        "the fix, its test, and nothing the tests left"
+    );
+    let labels: Vec<&str> = report.attempts[0]
+        .checks
+        .iter()
+        .map(|check| check.label.as_str())
+        .collect();
+    assert_eq!(labels, ["Rust tests: fixture-sum", "Rust: all parts still fit"]);
+    // The owner's folder is as it was, and nothing is merged.
+    assert_eq!(place.seen(), before);
+    assert_eq!(place.git(&["rev-parse", "main"]), place.head);
+    assert_eq!(report.checkout_unchanged, Some(true));
+    // The copy is gone; what the door in it leads to is not.
+    assert!(!mender.beside.join(&report.repair_id).exists());
+    assert!(place.jarvis.join("node_modules/precious/index.js").is_file());
+    // It is not solved: the owner looks at it first.
+    let issue = mender.problems.get(&id).unwrap();
+    assert_eq!(issue.status, State::Blocked);
+    assert!(issue.blocked_reason.unwrap().contains(&branch));
+    let file = mender.reports.join(format!("{}.json", report.repair_id));
+    let kept: Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    assert_eq!(
+        (&kept["status"], &kept["tokensUsed"]),
+        (&json!("PROPOSED"), &json!(200))
+    );
+
+    // What the models were told.
+    {
+        let asked = experts.asked.lock().unwrap();
+        let (who, rules, question) = &asked[0];
+        assert_eq!(*who, Category::Coding);
+        assert!(rules.contains("The defect is in Rust"));
+        assert_eq!(question["location"]["file"], FILE);
+        assert_eq!(question["testFolder"], "interface/sum/tests/");
+        assert!(
+            question["excerpt"].as_str().unwrap().contains("    3      a - b"),
+            "{question}"
+        );
+        assert!(asked[1].0 == Category::Review && asked[1].2["diff"].as_str().unwrap().contains("+    a + b"));
+    }
+
+    // It is compared with the version before, by all the tests that were there.
+    let compared = compare(&place.jarvis, &place.head, &commit, &mender.shells, &stop).await;
+    let told = compared.told();
+    assert_eq!(
+        told,
+        "Compared with the version before: none of the 1 fixed tests is worse."
+    );
+    assert_eq!(place.git(&["worktree", "list"]).lines().count(), 1, "no copy is left");
+    assert!(place.jarvis.join("node_modules/precious/index.js").is_file());
+
+    // A version in which an old test fails, and one that changes an old test.
+    place.git(&["checkout", "-q", "-b", "worse"]);
+    let worse = BAD.replace("a - b", "a + b + 1");
+    let commit = |text: &str, file: &str| {
+        let file = place.jarvis.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+        place.git(&["add", "-A"]);
+        place.git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"]);
+        place.git(&["rev-parse", "HEAD"])
+    };
+    let one = commit(&worse, FILE);
+    let told = compare(&place.jarvis, &place.head, &one, &mender.shells, &stop)
+        .await
+        .told();
+    let worse = "Do not merge it: 1 of 1 fixed tests passed before and fail with it (tests::with_nothing).";
+    assert_eq!(told, worse);
+    let two = commit(TEST, NEW);
+    let three = commit("", NEW);
+    let told = compare(&place.jarvis, &two, &three, &mender.shells, &stop).await.told();
+    assert_eq!(told, format!("Do not merge it: it changes the fixed test set ({NEW})."));
+    let told = compare(&place.jarvis, &two, "0123456789", &mender.shells, &stop)
+        .await
+        .told();
+    assert!(told.contains("there is no commit 0123456789"), "{told}");
+}
+
+#[tokio::test]
+async fn what_is_no_repair() {
+    let Some(place) = Place::new("bad") else { return };
+    let before = place.seen();
+    let with = |change: fn(&mut Value)| {
+        let mut it = patch("+", TEST);
+        change(&mut it);
+        it
+    };
+    let own = |path: &str, content: &str| {
+        let mut it = patch("+", TEST);
+        it["files"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"path": path, "content": content}));
+        it
+    };
+    let gone = place.root.join("outside.txt");
+    let cases = [
+        (
+            "no test",
+            with(|it| it["testName"] = Value::Null),
+            "no new regression test",
+        ),
+        (
+            "another name",
+            with(|it| it["testName"] = json!("other")),
+            "no new regression test",
+        ),
+        (
+            "proves nothing",
+            patch("+", "#[test]\nfn two_and_three() {}\n"),
+            "passes without the fix",
+        ),
+        (
+            "is not built",
+            patch("+", "#[test]\nfn two_and_three() { nothing(); }\n"),
+            "did not report a failed check",
+        ),
+        (
+            "an old check is gone",
+            with(|it| it["files"][0]["edits"][0] = json!({"old": "assert_eq!(super::add(2, 0), 2);", "new": ""})),
+            "removes 1 assertion",
+        ),
+        (
+            "the packages",
+            own("interface/sum/Cargo.toml", ""),
+            "no repair may change",
+        ),
+        (
+            "a way out",
+            own("node_modules/precious/index.js", "x"),
+            "no repair may change",
+        ),
+        ("the guard", own("interface/guard/src/risk.rs", "x"), "only the owner"),
+        ("outside", own("../outside.txt", "x"), "leaves the repository"),
+        (
+            "an edit without a place",
+            with(|it| it["files"][0]["edits"][0]["old"] = json!("a / b")),
+            "was not found",
+        ),
+        ("no patch", json!("I cannot do that"), "the author failed"),
+    ];
+    for (name, bad, why) in cases {
+        let (mender, id) = place.mender(name, Played::new(vec![bad], true));
+        let report = mender.propose(&id, &Stop::new()).await;
+        assert!(
+            report.status == End::Failed && report.attempts.len() == 2,
+            "{name}: {}",
+            tries(&report)
+        );
+        assert!(tries(&report).contains(why), "{name}: {}", tries(&report));
+        assert!(!mender.beside.join(&report.repair_id).exists(), "{name}");
+    }
+    assert!(!gone.exists() && place.seen() == before && place.branches() == 0);
+    assert!(place.jarvis.join("node_modules/precious/index.js").is_file());
+
+    // The second model says no.
+    let (mender, id) = place.mender("no", Played::new(vec![patch("+", TEST)], false));
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert!(
+        tries(&report).contains("the reviewer did not approve"),
+        "{}",
+        tries(&report)
+    );
+    // The same check fails twice: that is no progress. The second try is told why.
+    let experts = Played::new(vec![patch("*", TEST)], true);
+    let (mut mender, id) = place.mender("twice", experts.clone());
+    mender.tries = 5;
+    let report = mender.propose(&id, &Stop::new()).await;
+    let why = "no progress: the same checks failed twice (Rust tests: fixture-sum)";
+    assert!(report.reason == why && report.attempts.len() == 2, "{}", tries(&report));
+    let again = experts.asked.lock().unwrap()[1].2["previousAttemptFailed"].to_string();
+    assert!(again.contains("two_and_three") && again.contains("FAILED"), "{again}");
+    let issue = mender.problems.get(&id).unwrap();
+    assert!(issue.status == State::Blocked && issue.blocked_reason.unwrap().contains("did not produce"));
+    // Too dear.
+    let (mut mender, id) = place.mender("dear", Played::new(vec![patch("*", TEST)], true));
+    mender.most_tokens = 99;
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert_eq!(report.reason, "the token cap of 99 was reached");
+    // The second try is the good one.
+    let (mender, id) = place.mender("second", Played::new(vec![patch("*", TEST), patch("+", TEST)], true));
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert!(
+        report.status == End::Proposed && report.attempts.len() == 2,
+        "{}",
+        tries(&report)
+    );
+    assert_eq!((place.seen(), place.branches()), (before, 1));
+}
+
+#[tokio::test]
+async fn the_owner_works_on_meanwhile_and_jarvis_ends() {
+    let Some(place) = Place::new("owner") else { return };
+    /// The owner changes a file while the second model looks.
+    struct Busy(Arc<Played>, PathBuf, Option<Stop>);
+    impl Experts for Busy {
+        fn ask(
+            &self,
+            who: Category,
+            rules: String,
+            question: String,
+        ) -> Later<'_, Result<(String, Option<u64>), String>> {
+            if let Some(stop) = &self.2 {
+                stop.stop("the end");
+                return Box::pin(std::future::pending());
+            }
+            if who == Category::Review {
+                std::fs::write(&self.1, "mine").unwrap();
+            }
+            self.0.ask(who, rules, question)
+        }
+    }
+    let good = || Played::new(vec![patch("+", TEST)], true);
+    let (mut mender, id) = place.mender("busy", good());
+    mender.experts = Arc::new(Busy(good(), place.jarvis.join("new.txt"), None));
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert!(
+        report.status == End::Failed && report.checkout_unchanged == Some(false),
+        "{}",
+        tries(&report)
+    );
+    assert!(report.reason.contains("the proposal is withdrawn"), "{}", report.reason);
+    assert_eq!(std::fs::read_to_string(place.jarvis.join("new.txt")).unwrap(), "mine");
+    assert_eq!(place.branches(), 0);
+
+    // JARVIS ends while a model thinks: at once, and nothing half stays.
+    let stop = Stop::new();
+    let (mut mender, id) = place.mender("ends", good());
+    mender.experts = Arc::new(Busy(good(), PathBuf::new(), Some(stop.clone())));
+    let report = mender.propose(&id, &stop).await;
+    assert_eq!(report.status, End::Failed, "{}", tries(&report));
+    assert!(place.branches() == 0 && !mender.beside.join(&report.repair_id).exists());
+}

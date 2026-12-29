@@ -1,0 +1,167 @@
+{"in":{"path":"core/replyText.ts"},"out":null}
+{"in":{"path":"./core/replyText.ts"},"out":null}
+{"in":{"path":"core\\replyText.ts"},"out":null}
+{"in":{"path":"tools/webTools.ts"},"out":null}
+{"in":{"path":"tests/newTest.ts"},"out":null}
+{"in":{"path":"voice/helpers.py"},"out":null}
+{"in":{"path":"docs/a b.md"},"out":null}
+{"in":{"path":"ünï/çode.ts"},"out":null}
+{"in":{"path":"core/x..ts"},"out":null}
+{"in":{"path":"a/.hidden/x.ts"},"out":null}
+{"in":{"path":""},"out":"(empty) is not a repository-relative path"}
+{"in":{"path":"/etc/x"},"out":"/etc/x is not a repository-relative path"}
+{"in":{"path":"C:/x.ts"},"out":"C:/x.ts is not a repository-relative path"}
+{"in":{"path":"c:x.ts"},"out":"c:x.ts is not a repository-relative path"}
+{"in":{"path":"../x.ts"},"out":"../x.ts leaves the repository"}
+{"in":{"path":"core/../jarvis.ts"},"out":"core/../jarvis.ts leaves the repository"}
+{"in":{"path":"core//x.ts"},"out":"core//x.ts leaves the repository"}
+{"in":{"path":"core/"},"out":"core/ leaves the repository"}
+{"in":{"path":"core/x.ts."},"out":"core/x.ts. is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"core/x.ts "},"out":"core/x.ts  is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"core /x.ts"},"out":"core /x.ts is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"core/x.ts::$DATA"},"out":"core/x.ts::$DATA is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"core/x.ts:s"},"out":"core/x.ts:s is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"JARVIS~1.TS"},"out":"JARVIS~1.TS is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"core/a~b.ts"},"out":null}
+{"in":{"path":"core/a~12"},"out":"core/a~12 is not a plain repository path (a trailing dot or space, a \":\" or a short \"~1\" name)"}
+{"in":{"path":"."},"out":null}
+{"in":{"path":"./"},"out":"./ leaves the repository"}
+{"in":{"path":".."},"out":".. leaves the repository"}
+{"in":{"path":".env"},"out":".env is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":".env.local"},"out":".env.local is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"config/.env"},"out":"config/.env is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"config/.environment"},"out":null}
+{"in":{"path":"x.env"},"out":null}
+{"in":{"path":".ENV"},"out":".ENV is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"security/riskEngine.ts"},"out":"security/riskEngine.ts is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"Security/x.ts"},"out":"Security/x.ts is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"./security/x.ts"},"out":"./security/x.ts is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"core/security/x.ts"},"out":null}
+{"in":{"path":"package.json"},"out":"package.json is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"sub/package.json"},"out":"sub/package.json is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"package-lock.json"},"out":"package-lock.json is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"mypackage.json"},"out":null}
+{"in":{"path":"pnpm-lock.yaml"},"out":"pnpm-lock.yaml is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"yarn.lock"},"out":"yarn.lock is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"requirements.txt"},"out":"requirements.txt is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"voice/requirements-dev.txt"},"out":"voice/requirements-dev.txt is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"data/goals.json"},"out":"data/goals.json is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"mydata/x"},"out":null}
+{"in":{"path":"core/data/x.ts"},"out":null}
+{"in":{"path":".git/config"},"out":".git/config is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"a/.git"},"out":"a/.git is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":".gitignore"},"out":null}
+{"in":{"path":"node_modules/x"},"out":"node_modules/x is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"a/node_modules/b.js"},"out":"a/node_modules/b.js is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":".github/workflows/ci.yml"},"out":".github/workflows/ci.yml is a path no repair may change (security policy, secrets, dependencies, data, git or CI)"}
+{"in":{"path":"docs/.github/x"},"out":null}
+{"in":{"path":"jarvis.ts"},"out":"jarvis.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"JARVIS.ts"},"out":"JARVIS.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"./jarvis.ts"},"out":"./jarvis.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"core/orchestrator.ts"},"out":"core/orchestrator.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"core\\Orchestrator.ts"},"out":"core/Orchestrator.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"core/orchestrator.tsx"},"out":null}
+{"in":{"path":"core/agents/x/y.ts"},"out":"core/agents/x/y.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"core/agents"},"out":null}
+{"in":{"path":"core/agentRouting.ts"},"out":null}
+{"in":{"path":"voice/stt.py"},"out":"voice/stt.py is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"memory/vault.ts"},"out":"memory/vault.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"control/pcControlKernel.ts"},"out":"control/pcControlKernel.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"tests/openAppSmokeTest.ts"},"out":"tests/openAppSmokeTest.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"ai_workflows/_config/RUNTIME_PROTECTED_FILES.md"},"out":"ai_workflows/_config/RUNTIME_PROTECTED_FILES.md is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"core/codeRepair.ts"},"out":"core/codeRepair.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"path":"skills/automation/skill.ts"},"out":"skills/automation/skill.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"one","new":"1"}]},"out":"1\ntwo\nthree\ntwo and a half\n"}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"one\ntwo\n","new":""}]},"out":"three\ntwo and a half\n"}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"two","new":"2"}]},"out":{"no":"core/a.ts: edit 1: the old text is found more than once; include more of the lines around it"}}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"four","new":"4"}]},"out":{"no":"core/a.ts: edit 1: the old text was not found in the file"}}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"","new":"4"}]},"out":{"no":"core/a.ts: edit 1 has empty old text"}}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"one","new":"zero"},{"old":"zero","new":"null"}]},"out":"null\ntwo\nthree\ntwo and a half\n"}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"one","new":"x"},{"old":"one","new":"y"}]},"out":{"no":"core/a.ts: edit 2: the old text was not found in the file"}}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[]},"out":"one\ntwo\nthree\ntwo and a half\n"}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":1,"new":"x"}]},"out":{"no":"core/a.ts: edit 1 needs \"old\" and \"new\" text"}}
+{"in":{"text":"one\ntwo\nthree\ntwo and a half\n","edits":[{"old":"one"}]},"out":{"no":"core/a.ts: edit 1 needs \"old\" and \"new\" text"}}
+{"in":{"text":"a\r\nb\r\nc\r\n","edits":[{"old":"a\nb","new":"x\ny\r\nz"}]},"out":"x\r\ny\r\nz\r\nc\r\n"}
+{"in":{"text":"a\r\nb\r\n","edits":[{"old":"a\r\nb","new":"x\ny"}]},"out":"x\ny\r\n"}
+{"in":{"text":"a\nb\n","edits":[{"old":"a\r\nb","new":"x"}]},"out":{"no":"core/a.ts: edit 1: the old text was not found in the file"}}
+{"in":{"text":"aaa","edits":[{"old":"aa","new":"b"}]},"out":{"no":"core/a.ts: edit 1: the old text is found more than once; include more of the lines around it"}}
+{"in":{"text":"cost $1","edits":[{"old":"$1","new":"$& $$"}]},"out":"cost $& $$"}
+{"in":{"files":[],"diff":""},"out":[]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-a\n+b"},"out":[]}
+{"in":{"files":[{"status":"D","path":"tests/aTest.ts"}],"diff":""},"out":["deletes the test file tests/aTest.ts"]}
+{"in":{"files":[{"status":"D","path":"core/a.ts"}],"diff":""},"out":[]}
+{"in":{"files":[{"status":"D","path":"voice/test_x.py"},{"status":"D","path":"src/a.spec.js"},{"status":"D","path":"src/a.test.ts"},{"status":"D","path":"src/testing.ts"}],"diff":""},"out":["deletes the test file voice/test_x.py","deletes the test file src/a.spec.js","deletes the test file src/a.test.ts"]}
+{"in":{"files":[{"status":"M","path":".env"},{"status":"M","path":"jarvis.ts"}],"diff":""},"out":[".env is a path no repair may change (security policy, secrets, dependencies, data, git or CI)","jarvis.ts is a protected runtime file (ai_workflows/_config/RUNTIME_PROTECTED_FILES.md); no repair may change it, only the owner with approval"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n-ok('a', a === 1);"},"out":["tests/aTest.ts: removes 1 assertion(s)"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n-ok('a', a === 1);\n+ok('a', a === 2);"},"out":[]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n-ok('a');\n-expect(b);\n-check(c)\n+  ok('a');"},"out":["tests/aTest.ts: removes 1 assertion(s)"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n-assertEqual (a, b)\n-  assert a == b\n+book(a)"},"out":["tests/aTest.ts: removes 2 assertion(s)"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n+it.skip(\"x\", f)"},"out":["tests/aTest.ts: adds a skip or an early successful exit"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n-  process.exit(0);\n+process.exit(0);"},"out":[]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n+process.exit( 0 );"},"out":["tests/aTest.ts: adds a skip or an early successful exit"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n+xit(\"a\")\n+it.only"},"out":["tests/aTest.ts: adds a skip or an early successful exit"]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n+it.only(\"a\")"},"out":["tests/aTest.ts: adds a skip or an early successful exit"]}
+{"in":{"files":[{"status":"M","path":"voice/test_a.py"}],"diff":"diff --git a/voice/test_a.py b/voice/test_a.py\nindex 1..2 100644\n--- a/voice/test_a.py\n+++ b/voice/test_a.py\n@@ -1 +1 @@\n+@pytest.mark.skipif(True)"},"out":["voice/test_a.py: adds a skip or an early successful exit"]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-ok(1)\n+describe.skip()"},"out":[]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n+// SKIP this"},"out":["tests/aTest.ts: adds a skip or an early successful exit"]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-const TIMEOUT_MS = 1_000;\n+const TIMEOUT_MS = 60_000;"},"out":["core/a.ts: raises a time limit (1000 → 60000) without a finding that says why"]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-const TIMEOUT_MS = 1000;\n+const TIMEOUT_MS = 900;"},"out":[]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-await sleep(100)\n+await sleep(200)"},"out":["core/a.ts: raises a time limit (100 → 200) without a finding that says why"]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-sleep(100)\n+sleep(200)"},"out":[]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-  deadline(1, 500)\n+deadline(2, 400)"},"out":[]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-  deadline(1, 500)\n+deadline(2, 501)\n+deadline(3, 502)"},"out":["core/a.ts: raises a time limit (500 → 501) without a finding that says why","core/a.ts: raises a time limit (500 → 502) without a finding that says why"]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-wait()\n+wait()"},"out":[]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"},{"status":"M","path":"core/b.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-timeout: 5\ndiff --git a/core/b.ts b/core/b.ts\nindex 1..2 100644\n--- a/core/b.ts\n+++ b/core/b.ts\n@@ -1 +1 @@\n+timeout: 9"},"out":[]}
+{"in":{"files":[{"status":"M","path":"tests/aTest.ts"}],"diff":"diff --git a/tests/aTest.ts b/tests/aTest.ts\nindex 1..2 100644\n--- a/tests/aTest.ts\n+++ b/tests/aTest.ts\n@@ -1 +1 @@\n--- ok('a comment')\n-ok('b')"},"out":["tests/aTest.ts: removes 1 assertion(s)"]}
+{"in":{"files":[{"status":"M","path":"core/a.ts"}],"diff":"diff --git a/core/a.ts b/core/a.ts\nindex 1..2 100644\n--- a/core/a.ts\n+++ b/core/a.ts\n@@ -1 +1 @@\n-waitMs = 5\n-waitMs = 5\n+waitMs = 6"},"out":["core/a.ts: raises a time limit (5 → 6) without a finding that says why"]}
+{"in":{"reply":"{\"files\":[{\"path\":\"core/a.ts\",\"edits\":[{\"old\":\"a\",\"new\":\"b\"}]},{\"path\":\"tests/bTest.ts\",\"content\":\"x\"}],\"testName\":\"tests/bTest.ts\",\"explanation\":\"it\"}"},"out":{"files":[{"path":"core/a.ts","edits":[{"old":"a","new":"b"}]},{"path":"tests/bTest.ts","content":"x"}],"testName":"bTest","explanation":"it"}}
+{"in":{"reply":"```json\n{\"files\":[{\"path\":\"a\",\"content\":\"\"}]}\n```"},"out":{"files":[{"path":"a","content":""}],"explanation":""}}
+{"in":{"reply":"```\n{\"files\":[{\"path\":\"a\",\"content\":\"x\"}],\"testName\":\"\"}```"},"out":{"files":[{"path":"a","content":"x"}],"explanation":""}}
+{"in":{"reply":"{\"files\":[]}"},"out":{"no":"the author returned no files"}}
+{"in":{"reply":"{\"files\":\"a\"}"},"out":{"no":"the author returned no files"}}
+{"in":{"reply":"{}"},"out":{"no":"the author returned no files"}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\"}]}"},"out":{"no":"file 1 (a) has neither edits nor content"}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\",\"edits\":[{\"old\":\"\",\"new\":\"b\"}]}]}"},"out":{"no":"file 1 (a): edit 1 has empty old text"}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\",\"edits\":[{\"new\":\"b\"}]}]}"},"out":{"no":"file 1 (a): edit 1 has empty old text"}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\",\"edits\":[{\"old\":\"b\"}]}]}"},"out":{"files":[{"path":"a","edits":[{"old":"b","new":""}]}],"explanation":""}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\",\"edits\":[],\"content\":\"x\"}]}"},"out":{"files":[{"path":"a","edits":[]}],"explanation":""}}
+{"in":{"reply":"{\"files\":[null]}"},"out":{"no":"file 1 () has neither edits nor content"}}
+{"in":{"reply":"{\"files\":[{\"content\":\"x\"}],\"testName\":7,\"explanation\":null}"},"out":{"files":[{"path":"","content":"x"}],"testName":"7","explanation":""}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\",\"content\":5}]}"},"out":{"no":"file 1 (a) has neither edits nor content"}}
+{"in":{"reply":"I cannot do that."},"out":{"no":"not JSON"}}
+{"in":{"reply":""},"out":{"no":"not JSON"}}
+{"in":{"reply":"{\"files\":[{\"path\":\"a\",\"content\":\"x\"}]"},"out":{"no":"not JSON"}}
+{"in":{"output":""},"out":false}
+{"in":{"output":"=== Results: 3 passed, 0 failed ==="},"out":false}
+{"in":{"output":"=== Results: 3 passed, 1 failed ==="},"out":true}
+{"in":{"output":"=== Results: 3 passed, 1 failed ===\n=== Results: 4 passed, 0 failed ==="},"out":false}
+{"in":{"output":"x === Results: 0 passed, 12 failed === y"},"out":true}
+{"in":{"output":"=== Results: 3 passed 1 failed ==="},"out":false}
+{"in":{"output":"SyntaxError: no"},"out":false}
+{"in":{"run":"  PASS    routeGoldenTest   1204ms\n  FAIL    factRulesTest   5ms\n  SKIP    aTest\n PASS bTest 1ms\n  PASS    noname 5ms\n  TIMEOUT c2Test 12ms more\r\n"},"out":{"routeGoldenTest":{"status":"PASS","ms":1204},"factRulesTest":{"status":"FAIL","ms":5},"c2Test":{"status":"TIMEOUT","ms":12}}}
+{"in":{"run":""},"out":{}}
+{"in":{"run":"  PASS aTest 1ms\n  FAIL aTest 2ms"},"out":{"aTest":{"status":"FAIL","ms":2}}}
+{"in":{"compared":{"problem":"there is no commit abc"}},"out":"I could not compare it with the version before: there is no commit abc. Compare it before you merge."}
+{"in":{"compared":{"touched":["tests/fixed-set.json","tests/aTest.ts"]}},"out":"Do not merge it: it changes the fixed test set (tests/fixed-set.json, tests/aTest.ts)."}
+{"in":{"compared":{"worse":["aTest"]}},"out":"Do not merge it: 1 of 15 fixed tests passed before and fail with it (aTest)."}
+{"in":{"compared":{"better":["aTest","bTest"]}},"out":"Compared with the version before: none of the 15 fixed tests is worse, and 2 better."}
+{"in":{"compared":{}},"out":"Compared with the version before: none of the 15 fixed tests is worse."}
+{"in":{"compared":{"ok":false,"worse":["aTest","bTest"],"better":["cTest"],"problem":"x"}},"out":"I could not compare it with the version before: x. Compare it before you merge."}
+{"in":{"issue":null},"out":"there is no such issue"}
+{"in":{"issue":{}},"out":null}
+{"in":{"issue":{"status":"RESOLVED"}},"out":"the issue is resolved, not open"}
+{"in":{"issue":{"status":"DUPLICATE"}},"out":"the issue is duplicate, not open"}
+{"in":{"issue":{"status":"BLOCKED"}},"out":null}
+{"in":{"issue":{"status":"VERIFYING"}},"out":null}
+{"in":{"issue":{"category":"provider"}},"out":"the issue is a provider failure, not a code defect; code repair is only for faults in JARVIS's own code"}
+{"in":{"issue":{"category":"permission"}},"out":"the issue is a permission failure, not a code defect; code repair is only for faults in JARVIS's own code"}
+{"in":{"issue":{"sourceLocation":{"status":"UNKNOWN","reason":"the text has no way","frames":[],"commit":""}}},"out":"the failing line is not known (UNKNOWN: the text has no way), and a repair is not guessed"}
+{"in":{"issue":{"sourceLocation":{"status":"EXTERNAL","frames":[],"commit":""}}},"out":"the failing line is not known (EXTERNAL: no stack trace), and a repair is not guessed"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"core/replyText.ts","frames":[],"commit":"abc"}}},"out":"the failing line is not known (KNOWN: no stack trace), and a repair is not guessed"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"security/x.ts","line":5,"frames":[],"commit":"abc"}}},"out":"the failure is in security/x.ts, which code repair does not change"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"tests/aTest.ts","line":5,"frames":[],"commit":"abc"}}},"out":"the failure is in tests/aTest.ts, which code repair does not change"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"node_modules/a.js","line":5,"frames":[],"commit":"abc"}}},"out":"the failure is in node_modules/a.js, which code repair does not change"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"jarvis.ts","line":5,"frames":[],"commit":"abc"}}},"out":"the failure is in jarvis.ts, which code repair does not change"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"data/x.ts","line":5,"frames":[],"commit":"abc"}}},"out":"the failure is in data/x.ts, which code repair does not change"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"voice/stt.py","line":5,"frames":[],"commit":"abc"}}},"out":"the failure is in voice/stt.py, which code repair does not change"}
+{"in":{"issue":{"sourceLocation":{"status":"KNOWN","file":"voice/helpers.py","line":5,"frames":[],"commit":"abc"}}},"out":null}
