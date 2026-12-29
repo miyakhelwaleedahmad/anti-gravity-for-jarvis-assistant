@@ -2,7 +2,7 @@
 //! with which limits, and what it cost.
 
 mod backup;
-mod breaker;
+pub mod breaker;
 pub mod choices;
 mod claude;
 mod compatible;

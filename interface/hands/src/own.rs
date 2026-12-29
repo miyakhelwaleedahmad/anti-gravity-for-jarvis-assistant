@@ -250,42 +250,43 @@ fn window(one: &Window) -> Value {
     json!({"title": one.title, "processName": one.program, "pid": one.process, "hwnd": one.name()})
 }
 
-impl StateTool {
-    /// JARVIS's own Chrome. Its addresses go to a model: what was typed into a form is not in them.
-    async fn chrome(&self) -> Value {
-        let running = self.browser.chrome.running().await;
-        let Ok(Some(running)) = running else {
-            return json!({"running": false, "tabs": []});
-        };
-        let mut told = json!({"running": true, "debugPort": running.at.port, "tabs": []});
-        match self.browser.open_tabs(&running.at).await {
-            Ok(open) => {
-                let tab = |tab: &crate::browser::tabs::Tab| json!({"title": clean(&tab.title, 120), "url": clean_url(&tab.url, 300), "active": tab.visible});
-                told["tabs"] = open.tabs.iter().map(tab).collect();
-            }
-            Err(why) => told["error"] = why.to_string().into(),
+/// JARVIS's own Chrome. Its addresses go to a model: what was typed into a form is not in them.
+pub(crate) async fn chrome(browser: &Browser) -> Value {
+    let running = browser.chrome.running().await;
+    let Ok(Some(running)) = running else {
+        return json!({"running": false, "tabs": []});
+    };
+    let mut told = json!({"running": true, "debugPort": running.at.port, "tabs": []});
+    match browser.open_tabs(&running.at).await {
+        Ok(open) => {
+            let tab = |tab: &crate::browser::tabs::Tab| json!({"title": clean(&tab.title, 120), "url": clean_url(&tab.url, 300), "active": tab.visible});
+            told["tabs"] = open.tabs.iter().map(tab).collect();
         }
-        told
+        Err(why) => told["error"] = why.to_string().into(),
     }
+    told
+}
 
-    async fn windows(&self) -> Result<(Value, Value), String> {
-        let read = async {
-            let front = ask(&self.pc, |pc| pc.in_front()).await?;
-            let all = ask(&self.pc, |pc| pc.windows()).await?;
-            Ok::<_, jarvis_pc::NotRead>((front, all))
-        };
-        let (front, all) = read.await.map_err(|why| why.to_string())?;
-        let nothing = json!({"title": "", "processName": "", "pid": 0});
-        let front = front.as_ref().map_or(nothing, window);
-        let one = |one: &Window| json!({"name": one.program, "pid": one.process, "windowTitle": one.title, "hwnd": one.name()});
-        Ok((front, all.iter().map(one).collect()))
-    }
+pub(crate) async fn windows(pc: &Arc<dyn Pc>) -> Result<(Value, Value), String> {
+    let read = async {
+        let front = ask(pc, |pc| pc.in_front()).await?;
+        let all = ask(pc, |pc| pc.windows()).await?;
+        Ok::<_, jarvis_pc::NotRead>((front, all))
+    };
+    let (front, all) = read.await.map_err(|why| why.to_string())?;
+    let nothing = json!({"title": "", "processName": "", "pid": 0});
+    let front = front.as_ref().map_or(nothing, window);
+    let one =
+        |one: &Window| json!({"name": one.program, "pid": one.process, "windowTitle": one.title, "hwnd": one.name()});
+    Ok((front, all.iter().map(one).collect()))
+}
 
+impl StateTool {
     async fn tell(&self) -> Value {
         if self.what == State::Parts {
             return self.parts.now().await;
         }
-        let (windows, chrome, parts) = tokio::join!(self.windows(), self.chrome(), self.parts.now());
+        let (windows, chrome, parts) = tokio::join!(windows(&self.pc), chrome(&self.browser), self.parts.now());
         let mut told = json!({"chrome": chrome, "jarvisServices": parts});
         match windows {
             Ok((front, all)) => {

@@ -1,7 +1,7 @@
 //! JARVIS's brain in Rust (docs/implementation/JARVIS_RUST_BRAIN.md).
 //!
-//! It reads its settings, starts, waits and stops in order. It has no hands yet,
-//! and the old brain stays the one that works.
+//! It puts JARVIS's parts together, starts them and ends them in order. The old
+//! brain stays the one that works until the owner says otherwise.
 //!
 //! ```text
 //! jarvis-brain check   what it finds on this PC, without starting
@@ -13,6 +13,7 @@
 //! ```
 
 mod engine;
+mod house;
 mod life;
 mod memory;
 mod place;
@@ -106,20 +107,22 @@ fn main() -> ExitCode {
     if let Some(note) = note {
         tracing::warn!("{note}");
     }
-    let limit = match (word, engine) {
-        (Some(_), _) => Some(TRY),
+    let what = match (word, engine) {
+        (Some(_), _) => life::For::ATry(TRY),
         (None, Engine::Legacy) => {
             tracing::info!("The old brain is the one that works (JARVIS_BRAIN_ENGINE). Nothing to do.");
             return ExitCode::SUCCESS;
         }
-        (None, Engine::Shadow | Engine::Rust) => {
-            tracing::error!(
-                "The Rust brain cannot work alone yet: it has no hands (phase 5 of 10 is built). Set JARVIS_BRAIN_ENGINE=legacy."
-            );
+        (None, Engine::Shadow) => {
+            tracing::error!("Working beside the old brain is not built. Set JARVIS_BRAIN_ENGINE=legacy.");
             return ExitCode::from(NOT_STARTED);
         }
+        (None, Engine::Rust) => {
+            tracing::warn!("The Rust brain works now. It is new: it cannot repair JARVIS's own code yet.");
+            life::For::Jarvis(&jarvis)
+        }
     };
-    ExitCode::from(life::live(&place::data(&jarvis, &settings), &settings, limit))
+    ExitCode::from(life::live(&place::data(&jarvis, &settings), &settings, what))
 }
 
 /// The models of the owner's settings and choices, each with an answer.

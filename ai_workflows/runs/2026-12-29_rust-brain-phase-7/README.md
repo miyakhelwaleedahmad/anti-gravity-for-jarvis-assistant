@@ -47,7 +47,7 @@ Also new: the name of a failure (`base/signature`) and Jev's yes or no (`models/
 
 Port 7790, on this PC only: the page of the owner, the native window and the self-aware layer. The same addresses, answers and keys
 as `system/controlCenter`, `interfaceFeed` and `mindFeed`. The real window and the real layer were run against it in a test.
-`axum` is the web server the owner approved; eight small packages came with it.
+`axum` is the web server the owner approved; seven small packages came with it.
 
 ## Checked
 

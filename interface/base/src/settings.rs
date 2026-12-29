@@ -119,6 +119,11 @@ impl Settings {
         self.values.get(name).map(String::as_str)
     }
 
+    /// Every setting with its value. A value may be a key: never write one down.
+    pub fn all(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.values.iter().map(|(name, value)| (name.as_str(), value.as_str()))
+    }
+
     /// The value without white space around it, when anything is left.
     pub fn text(&self, name: &str) -> Option<&str> {
         self.raw(name).map(trim).filter(|v| !v.is_empty())

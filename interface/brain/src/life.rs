@@ -6,13 +6,12 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use jarvis_base::ending::{Step, stop_all};
-use jarvis_base::events::{Event, Events};
+use jarvis_base::ending::stop_all;
 use jarvis_base::only;
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 
-use crate::NOT_STARTED;
+use crate::{NOT_STARTED, house};
 
 /// For one part, and for all of them together: a part that hangs must not keep JARVIS from ending.
 const PART: Duration = Duration::from_secs(10);
@@ -25,8 +24,17 @@ const THREADS: usize = 2;
 static BROKEN: AtomicBool = AtomicBool::new(false);
 static END: OnceLock<Stop> = OnceLock::new();
 
+/// What a run of the brain is for.
+#[derive(Clone, Copy)]
+pub enum For<'a> {
+    /// Starts, waits so long, and ends. It touches nothing.
+    ATry(Duration),
+    /// All of JARVIS, in this folder.
+    Jarvis(&'a Path),
+}
+
 /// Returns the exit code.
-pub fn live(data: &Path, settings: &Settings, limit: Option<Duration>) -> u8 {
+pub fn live(data: &Path, settings: &Settings, what: For<'_>) -> u8 {
     let start = Instant::now();
     let _only = match only::claim(data) {
         Ok(only) => only,
@@ -35,7 +43,7 @@ pub fn live(data: &Path, settings: &Settings, limit: Option<Duration>) -> u8 {
             return NOT_STARTED;
         }
     };
-    if only::is_taken(voice_port(settings)) {
+    if matches!(what, For::ATry(_)) && only::is_taken(voice_port(settings)) {
         tracing::info!("The old brain is running. This one only starts and stops, and touches nothing.");
     }
     let stop = END.get_or_init(Stop::new).clone();
@@ -58,34 +66,37 @@ pub fn live(data: &Path, settings: &Settings, limit: Option<Duration>) -> u8 {
         }
     };
     let failed = runtime.block_on(async {
-        let events = Events::default();
         tokio::spawn(wait_for_the_end(stop.clone()));
-        events.tell(Event::Ready);
-        tracing::info!(
-            "Ready after {} ms. It has no hands yet: phase 5 of 10.",
-            start.elapsed().as_millis()
-        );
+        let steps = match what {
+            For::ATry(_) => Vec::new(),
+            For::Jarvis(jarvis) => match house::build(jarvis, data, settings.clone(), &stop).await {
+                Ok(built) => built.begin().await,
+                Err(why) => {
+                    tracing::error!("Not started: {why}.");
+                    return Err(());
+                }
+            },
+        };
+        tracing::info!("Ready after {} ms.", start.elapsed().as_millis());
         // Only in a program built for tests.
         #[cfg(debug_assertions)]
         if settings.is_on("JARVIS_TEST_BREAK") {
             tokio::spawn(async { panic!("a test, with password=hunter22") });
         }
-        if let Some(limit) = limit {
+        if let For::ATry(limit) = what {
             let _ = tokio::time::timeout(limit, stop.stopped()).await;
             stop.stop("the try is over");
         }
         stop.stopped().await;
 
         tracing::info!("Ending ({}).", stop.why());
-        events.tell(Event::Ending {
-            why: stop.why().to_owned(),
-        });
         end_anyway_after(ALL);
-        // Every part of the brain gets its step here, in the order of jarvis.ts.
-        let steps: Vec<Step> = Vec::new();
-        stop_all(steps, PART).await
+        Ok(stop_all(steps, PART).await)
     });
     runtime.shutdown_timeout(Duration::from_secs(1));
+    let Ok(failed) = failed else {
+        return NOT_STARTED;
+    };
 
     if BROKEN.load(Ordering::SeqCst) {
         tracing::error!("Ended after a mistake (exit code 1).");
@@ -94,7 +105,8 @@ pub fn live(data: &Path, settings: &Settings, limit: Option<Duration>) -> u8 {
     if failed.is_empty() {
         tracing::info!("Ended cleanly after {} ms.", start.elapsed().as_millis());
     } else {
-        tracing::warn!("Ended, but {} part(s) did not stop cleanly.", failed.len());
+        let names: Vec<&str> = failed.iter().map(|one| one.name).collect();
+        tracing::warn!("Ended, but this did not stop cleanly: {}.", names.join(", "));
     }
     0
 }

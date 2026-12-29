@@ -112,6 +112,7 @@ export class Outside {
         BRIDGE_HOST: '127.0.0.1', BRIDGE_PORT: String(this.ports.bridge), HEALTH_PORT: String(this.ports.health), JARVIS_BRIDGE_TOKEN: TOKEN,
         JARVIS_CONTROL_CENTER: '1', JARVIS_CONTROL_CENTER_PORT: String(this.ports.window), JARVIS_CONTROL_CENTER_TOKEN: WINDOW_TOKEN,
         REDIS_URL: 'redis://127.0.0.1:1', REDIS_PORT: '1', JARVIS_VISION: 'off', JARVIS_LEVEL2_POLICY: 'ask', JARVIS_BACKUP_INTERVAL_HOURS: '0', JARVIS_FOLLOWUP_SECONDS: '15',
+        ...(other ? { JARVIS_BRAIN_ENGINE: 'rust' } : {}),
       },
     });
     const note = (c: Buffer) => { this.output += c.toString(); };

@@ -2,7 +2,7 @@
 //! whether a backup answered (`bridge/llmStatus.ts`). One record for the window,
 //! the health check and the router. No key and no question is in it.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use tokio::time::Instant;
@@ -34,14 +34,18 @@ struct Seen {
     backup: Option<(String, String, Instant)>,
 }
 
-#[derive(Debug)]
 pub struct Status {
     first: String,
     model: String,
+    fast: String,
     key_setting: &'static str,
     has_key: bool,
     seen: Mutex<Seen>,
+    /// Told of every answer and every failure, of each provider.
+    follower: OnceLock<Follower>,
 }
+
+type Follower = Box<dyn Fn(&str, Option<&ModelFault>) + Send + Sync>;
 
 pub fn title(provider: &str) -> &str {
     match provider {
@@ -76,9 +80,51 @@ impl Status {
                 "gemini" => "GEMINI_API_KEY",
                 _ => "GROQ_API_KEY",
             },
+            fast: providers
+                .claude
+                .as_ref()
+                .map_or(&providers.fast, |claude| &claude.fast)
+                .clone(),
             has_key: providers.claude.is_some() || !providers.key.is_empty(),
             seen: Mutex::default(),
+            follower: OnceLock::new(),
         }
+    }
+
+    /// The first provider: the one that is asked before the others.
+    pub fn provider(&self) -> &str {
+        &self.first
+    }
+
+    pub fn model(&self) -> &str {
+        &self.model
+    }
+
+    pub fn fast_model(&self) -> &str {
+        &self.fast
+    }
+
+    pub fn has_key(&self) -> bool {
+        self.has_key
+    }
+
+    /// `who` is told of every answer (`None`) and every failure.
+    pub fn follow(&self, who: impl Fn(&str, Option<&ModelFault>) + Send + Sync + 'static) {
+        let _ = self.follower.set(Box::new(who));
+    }
+
+    fn tell(&self, provider: &str, fault: Option<&ModelFault>) {
+        if let Some(follower) = self.follower.get() {
+            follower(provider, fault);
+        }
+    }
+
+    /// The last time another provider answered: from, to, how long ago, and why.
+    pub fn last_backup(&self) -> Option<(String, String, Duration, String)> {
+        let seen = self.seen();
+        let (from, to, at) = seen.backup.as_ref()?;
+        let why = seen.failed.as_ref().map(|(fault, _)| fault.to_string());
+        Some((from.clone(), to.clone(), at.elapsed(), why.unwrap_or_default()))
     }
 
     fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
@@ -87,6 +133,7 @@ impl Status {
 
     /// A question or a check was answered. Only the first provider counts here.
     pub fn answered(&self, provider: &str) {
+        self.tell(provider, None);
         if provider == self.first {
             let mut seen = self.seen();
             // What is over is forgotten: an old failure is never shown again.
@@ -98,6 +145,7 @@ impl Status {
     }
 
     pub fn failed(&self, provider: &str, fault: &ModelFault) {
+        self.tell(provider, Some(fault));
         if provider == self.first && fault.why != Why::Aborted {
             let mut seen = self.seen();
             seen.failed = Some((fault.clone(), Instant::now()));

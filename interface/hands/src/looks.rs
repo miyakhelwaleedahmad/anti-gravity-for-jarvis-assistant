@@ -90,7 +90,7 @@ pub async fn ask<P: ?Sized + Send + Sync + 'static, T: Send + 'static>(
 
 const BETWEEN_COUNTS: Duration = Duration::from_millis(200);
 
-async fn machine_now(pc: &Arc<dyn Pc>) -> Read<Machine> {
+pub(crate) async fn machine_now(pc: &Arc<dyn Pc>) -> Read<Machine> {
     let before = ask(pc, |pc| pc.counted()).await?;
     tokio::time::sleep(BETWEEN_COUNTS).await;
     ask(pc, move |pc| pc.machine(pc.counted()?.since(before))).await

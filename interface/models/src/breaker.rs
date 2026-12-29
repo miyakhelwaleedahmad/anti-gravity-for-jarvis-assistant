@@ -21,7 +21,7 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 /// What was let through. It comes back with what became of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Ticket {
+pub struct Ticket {
     number: u64,
     trial: bool,
 }
@@ -61,7 +61,7 @@ enum State {
 }
 
 #[derive(Debug)]
-pub(crate) struct Breaker {
+pub struct Breaker {
     name: String,
     limits: Limits,
     state: State,

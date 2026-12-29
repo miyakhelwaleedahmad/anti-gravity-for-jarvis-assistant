@@ -7,14 +7,32 @@ description = "JARVIS's brain in Rust: start, stop, and what can be tried before
 publish = false
 
 [dependencies]
+axum.workspace = true
+jarvis-agents = { path = "../agents" }
 jarvis-base = { path = "../base" }
 jarvis-core = { path = "../core" }
+jarvis-door = { path = "../door" }
+jarvis-goals = { path = "../goals" }
+jarvis-guard = { path = "../guard" }
+jarvis-hands = { path = "../hands" }
+jarvis-health = { path = "../health" }
 jarvis-memory = { path = "../memory" }
+jarvis-mind = { path = "../mind" }
 jarvis-models = { path = "../models" }
+jarvis-pc = { path = "../pc" }
 jarvis-tools = { path = "../tools" }
+jarvis-voice = { path = "../voice" }
 jiff.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "signal"] }
+memory-stats = "=1.2.0"
+serde_json.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal"] }
 tracing.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tokio = { workspace = true, features = ["io-util", "process"] }
+tokio-tungstenite.workspace = true
 
 [lints]
 workspace = true

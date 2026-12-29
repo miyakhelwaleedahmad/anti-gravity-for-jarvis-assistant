@@ -37,6 +37,7 @@ use crate::eyes::{Camera, Eyes, FaceTool, LookTool, PhotoTool, Say};
 use crate::files::FilesTool;
 use crate::git::{self, Git, GitOverview, GitPush};
 use crate::github::{GithubRepo, GithubSearch};
+use crate::glance::Glance;
 use crate::history::History;
 use crate::looks::{ActiveWindow, IsAppOpen, OpenApps, Pc, SystemInfo, SystemOverview, WindowsOverview};
 use crate::notes::{Errors, MemoryBrain};
@@ -105,6 +106,8 @@ pub struct Hands {
     pub obscura: Arc<Process>,
     pub selection: Arc<Selection>,
     pub eyes: Arc<Eyes>,
+    pub choice: Arc<Choice>,
+    pub glance: Arc<Glance>,
 }
 
 /// What only the hands know, for the guard.
@@ -207,6 +210,12 @@ impl Hands {
             browser: browser.clone(),
             windows: refs.clone(),
             servers: servers.clone(),
+        });
+        let glance = Arc::new(Glance {
+            pc: pc.clone(),
+            browser: browser.clone(),
+            guard: guard.clone(),
+            settings: settings.clone(),
         });
         let mut registry = Registry::new(guard, known, &data, &settings, around.windows);
         if let Some(watch) = around.watch {
@@ -408,6 +417,8 @@ impl Hands {
             obscura: process,
             selection,
             eyes,
+            choice,
+            glance,
         })
     }
 }

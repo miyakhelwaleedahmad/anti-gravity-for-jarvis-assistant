@@ -39,6 +39,8 @@ const SPEECH_ENDS: Duration = Duration::from_secs(90);
 const QUEUE_ENDS: Duration = Duration::from_secs(1);
 const LOOK: Duration = Duration::from_millis(100);
 const KEPT: usize = 50;
+/// Milliseconds after a yes in which "Jarvis, approve" is that yes once more.
+const ONCE_MORE: u64 = 10_000;
 const USUAL_GRACE: Duration = Duration::from_millis(1_500);
 
 /// Where questions are shown and said.
@@ -207,6 +209,11 @@ impl Gate {
         Some(format!("{} — {} (level {})", q.action, q.target, q.risk))
     }
 
+    /// The question itself, for the window. Its code is not told.
+    pub fn asked(&self) -> Option<Question> {
+        self.lock().pending.as_ref().map(|pending| pending.question.clone())
+    }
+
     /// The latest decisions, the oldest first.
     pub fn decisions(&self, most: usize) -> Vec<Decided> {
         let inner = self.lock();
@@ -221,6 +228,20 @@ impl Gate {
             .pending
             .as_ref()
             .is_some_and(|p| p.aloud && p.listening.is_none_or(|(from, _)| now < from))
+    }
+
+    /// A spoken answer counts now, or in a moment.
+    pub fn hears_answer(&self) -> bool {
+        let now = Instant::now();
+        let inner = self.lock();
+        let p = inner.pending.as_ref().filter(|p| p.aloud);
+        p.and_then(|p| p.listening).is_some_and(|(_, until)| now <= until)
+    }
+
+    /// The owner said yes just now: said once more, it is that yes again.
+    pub fn just_approved(&self) -> bool {
+        let last = self.decisions(1).pop();
+        last.is_some_and(|last| last.approved && now_ms().saturating_sub(last.at) <= ONCE_MORE)
     }
 
     /// A line of the console. True when it was taken as the answer; it must then

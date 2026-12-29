@@ -1,6 +1,7 @@
 //! What every part of the Rust brain stands on.
 
 pub mod chance;
+pub mod child;
 pub mod ending;
 pub mod events;
 pub mod fault;

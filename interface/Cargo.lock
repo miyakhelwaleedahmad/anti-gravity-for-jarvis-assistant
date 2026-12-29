@@ -1951,14 +1951,29 @@ dependencies = [
 name = "jarvis-brain"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "futures-util",
+ "jarvis-agents",
  "jarvis-base",
  "jarvis-core",
+ "jarvis-door",
+ "jarvis-goals",
+ "jarvis-guard",
+ "jarvis-hands",
+ "jarvis-health",
  "jarvis-memory",
+ "jarvis-mind",
  "jarvis-models",
+ "jarvis-pc",
  "jarvis-tools",
+ "jarvis-voice",
  "jiff",
+ "memory-stats",
+ "serde_json",
  "tokio",
+ "tokio-tungstenite",
  "tracing",
+ "ureq",
 ]
 
 [[package]]
@@ -2156,6 +2171,25 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "jarvis-voice"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "jarvis-base",
+ "jarvis-core",
+ "jarvis-guard",
+ "jarvis-health",
+ "jarvis-models",
+ "jarvis-pc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tokio-tungstenite",
  "tracing",
 ]
 
