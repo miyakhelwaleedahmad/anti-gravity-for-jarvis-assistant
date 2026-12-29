@@ -412,6 +412,15 @@ async fn contradictions_of_an_old_file_are_cleared_and_the_newer_one_stays() {
     assert_eq!(archive[0].superseded_by.as_deref(), Some("b"));
 }
 
+/// Work that goes on beside the test has as long as a busy computer needs.
+async fn soon(done: impl Fn() -> bool) -> bool {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !done() && std::time::Instant::now() < until {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    done()
+}
+
 #[tokio::test(start_paused = true)]
 async fn it_is_written_when_it_is_quiet_and_at_the_end() {
     let life = Life::new("quiet");
@@ -433,8 +442,7 @@ async fn it_is_written_when_it_is_quiet_and_at_the_end() {
     assert_eq!(written(), 0, "it was not quiet");
     wait(400).await;
     tokio::time::resume(); // the disk has the real clock
-    wait(200).await;
-    assert_eq!(written(), 2);
+    assert!(soon(|| written() == 2).await, "{} are written", written());
     life.store.remember(&New::said("User HAS a dog")).unwrap();
     stop.stop("the end");
     keeper.await.unwrap();
@@ -466,7 +474,9 @@ async fn the_same_in_other_words_makes_the_older_one_stronger() {
             ..New::said(fact)
         };
         life.store.remember(&new).unwrap();
+        // Long enough to see one that is joined by mistake.
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        soon(|| life.store.all().0.len() == kept).await;
         let facts = life.store.all().0;
         assert_eq!(facts.len(), kept, "{fact}: {facts:?}");
         if score == 0.96 {
@@ -789,11 +799,11 @@ async fn a_request_finds_the_talk_the_facts_and_the_tasks() {
     let stop = jarvis_base::stop::Stop::new();
     let (keeper, ends) = (memory.clone(), stop.clone());
     let work = tokio::spawn(async move { keeper.keep_notes(&ends).await });
-    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    let fact = vault.join("JARVIS/08 Memory Inbox/User LIKES green tea.md");
-    assert!(fact.exists(), "the fact is in the vault");
-    // The folders are made as soon as there is a vault.
-    assert!(vault.join("JARVIS/09 Templates").exists());
+    // The fact, and the folders: they are made as soon as there is a vault.
+    for part in ["08 Memory Inbox/User LIKES green tea.md", "09 Templates"] {
+        let part = vault.join("JARVIS").join(part);
+        assert!(soon(|| part.exists()).await, "{} is in the vault", part.display());
+    }
     memory.ended("open the door", &End::Failed("it is locked".into()));
     memory.ended("what is this", &End::AskedBack);
     memory.ended("open the window", &End::Done);
