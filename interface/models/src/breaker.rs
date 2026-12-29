@@ -17,6 +17,8 @@ use tokio::time::Instant;
 
 use crate::fault::{ModelFault, Why};
 
+/// The owner may have put credit on it by then.
+const NO_USE_FOR: Duration = Duration::from_secs(600);
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// What was let through. It comes back with what became of it.
@@ -70,6 +72,7 @@ pub struct Breaker {
     calls: VecDeque<Instant>,
     timeouts: u32,
     slow_until: Option<Instant>,
+    no_use_until: Option<Instant>,
 }
 
 impl Breaker {
@@ -83,6 +86,7 @@ impl Breaker {
             calls: VecDeque::new(),
             timeouts: 0,
             slow_until: None,
+            no_use_until: None,
         }
     }
 
@@ -140,6 +144,7 @@ impl Breaker {
         self.refusals = 0;
         self.timeouts = 0;
         self.slow_until = None;
+        self.no_use_until = None;
     }
 
     /// Stopped by the one who asked. The provider did nothing wrong.
@@ -175,6 +180,21 @@ impl Breaker {
                 self.limits.pause.as_secs()
             );
         }
+    }
+
+    /// It takes no question from us: no credit, or a key it does not know. Nobody
+    /// may rely on it as a backup then.
+    pub fn refused_us(&mut self) {
+        tracing::warn!(
+            "{} refuses JARVIS (its credit or its key); it is no backup for {} min",
+            self.name,
+            NO_USE_FOR.as_secs() / 60
+        );
+        self.no_use_until = Some(Instant::now() + NO_USE_FOR);
+    }
+
+    pub fn is_no_use(&self) -> bool {
+        self.no_use_until.is_some_and(|until| Instant::now() < until)
     }
 
     /// How long it still counts as slow.

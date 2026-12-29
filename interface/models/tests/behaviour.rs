@@ -181,6 +181,45 @@ async fn without_a_backup_a_slow_provider_is_still_asked() {
     pc.ask(json!([says("here")]), question("2")).await.unwrap();
 }
 
+/// The owner's PC, 2026-12-29: Gemini was slow once, the backup had no credit, and
+/// JARVIS had no model for three minutes.
+#[tokio::test(start_paused = true)]
+async fn a_backup_that_refuses_leaves_the_slow_one_to_answer() {
+    let pc = pc(&[]);
+    let slow = json!({ "after": 60_000 });
+    // It is not known yet that the backup has no credit.
+    let start = Instant::now();
+    assert!(pc.ask(json!([slow, busy(402)]), question("1")).await.is_err());
+    assert_eq!(start.elapsed(), Duration::from_secs(10));
+    pc.asked();
+    // Now it is: nobody waits for it, and Gemini is asked although it was slow.
+    assert_eq!(pc.ask(json!([says("here")]), question("2")).await.unwrap(), "here");
+    assert_eq!(pc.asked(), ["gemini:brain"]);
+    assert!(!pc.last_record().fallback_used);
+    // There may be credit again after ten minutes.
+    tokio::time::advance(Duration::from_secs(601)).await;
+    assert_eq!(
+        pc.ask(json!([slow, says("backup")]), question("3")).await.unwrap(),
+        "backup"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn when_the_backup_fails_the_slow_one_is_asked_after_all() {
+    let pc = pc(&[]);
+    pc.ask(json!([{ "after": 60_000 }, says("backup")]), question("1"))
+        .await
+        .unwrap();
+    pc.asked();
+    assert_eq!(
+        pc.ask(json!([busy(500), says("here")]), question("2")).await.unwrap(),
+        "here"
+    );
+    assert_eq!(pc.asked(), ["router:qwen", "gemini:brain"]);
+    let record = pc.last_record();
+    assert!(record.provider == "gemini" && !record.fallback_used, "it is no backup");
+}
+
 #[tokio::test(start_paused = true)]
 async fn an_answer_that_stops_in_the_middle_is_too_slow() {
     let pc = pc(&[]);
