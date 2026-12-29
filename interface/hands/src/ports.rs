@@ -30,6 +30,7 @@ const OWN_MEMORY: u16 = 8000;
 
 const TO_OPEN: Duration = Duration::from_millis(300);
 const TO_ANSWER: Duration = Duration::from_secs(1);
+const TO_CONNECT: Duration = Duration::from_millis(700);
 const MOST_BODY: usize = 64 * 1024;
 const MOST_PORTS: usize = 30;
 
@@ -143,7 +144,11 @@ pub enum Quiet {
 pub async fn ask(port: u16, method: &str, path: &str, limit: Duration, most: usize) -> Result<Answered, Quiet> {
     let refused = |e: std::io::Error| Quiet::Refused(e.to_string());
     let work = async {
-        let mut line = TcpStream::connect(("127.0.0.1", port)).await.map_err(refused)?;
+        // A program on this PC that is there takes the line at once, however busy it is.
+        // For one that is not, Windows tries for two seconds.
+        let line = timeout(TO_CONNECT, TcpStream::connect(("127.0.0.1", port))).await;
+        let nobody = |_| Quiet::Refused("nobody took the line".into());
+        let mut line = line.map_err(nobody)?.map_err(refused)?;
         let question = format!(
             "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: JARVIS-devProbe\r\nAccept: */*\r\n\
              Content-Length: 0\r\nConnection: close\r\n\r\n"

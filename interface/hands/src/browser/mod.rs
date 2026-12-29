@@ -68,6 +68,8 @@ impl Browser {
             pictures: data.join("screenshots"),
             downloads: named
                 .filter(|dir| dir.is_absolute())
+                // On Windows Chrome wants the signs of Windows, and the owner may write "C:/x".
+                .map(|dir| dir.components().collect())
                 .unwrap_or_else(|| home.join("Downloads").join("jarvis")),
         }
     }

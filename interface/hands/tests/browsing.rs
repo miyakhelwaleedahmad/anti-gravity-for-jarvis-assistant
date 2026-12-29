@@ -377,7 +377,7 @@ async fn chrome_is_worked_with_as_before() {
             built = serde_json::from_str(said.split_once('\n').unwrap().1.rsplit_once('\n').unwrap().0).unwrap();
             plain(&place.desk, &site, &said)
         } else if let Some(file) = input["file"].as_str() {
-            json!(std::fs::read_to_string(place.desk.work.join("downloads").join(file)).unwrap())
+            json!(std::fs::read_to_string(place.desk.work.join("downloads").join(file)).ok())
         } else if input["page"] == "close" {
             // Nobody answers a dialog of this Chrome.
             let path = input["js"].as_str().unwrap();

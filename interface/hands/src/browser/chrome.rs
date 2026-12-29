@@ -108,7 +108,7 @@ impl Chrome {
         let start = settings.text("JARVIS_CHROME_AUTOSTART").unwrap_or_default();
         Self {
             fixed,
-            profile: named.unwrap_or_else(|| home.join(usual)),
+            profile: named.unwrap_or_else(|| home.join(usual)).components().collect(),
             program: program(settings).map(|program| program.to_string_lossy().into_owned()),
             may_start: !hits!("^(off|0|false|no)$", "i", start.trim()),
             more: Vec::new(),
