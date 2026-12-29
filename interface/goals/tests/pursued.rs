@@ -19,6 +19,7 @@ use jarvis_goals::learn::Fact;
 use jarvis_goals::life::{CatchUp, Goal, Kind, Source, TaskResult, Verified};
 use jarvis_goals::recover::{Asked, Failure};
 use jarvis_goals::run::{Before, Came, Home, Order, Workers};
+use jarvis_goals::when::zone_here;
 use jarvis_goals::{Book, Runner};
 use jarvis_models::fault::{ModelFault, Why};
 use jarvis_models::talk::{Later, Reply, Request};
@@ -221,8 +222,8 @@ impl Names {
         ] {
             text = Pattern::fixed(rule, "g").replace(&text, with);
         }
-        // This PC's zone has two names.
-        text = text.replace("Etc/UTC", "UTC");
+        // It was recorded in UTC. A PC with the same hours may call them otherwise ("Etc/UTC", "Atlantic/Reykjavik").
+        text = text.replace(&zone_here(), "UTC");
         round(&serde_json::from_str(&text).unwrap())
     }
 }

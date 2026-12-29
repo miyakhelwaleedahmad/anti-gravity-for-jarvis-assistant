@@ -34,6 +34,8 @@ One line of JSON for each input: `{"in": …, "out": …}`.
 | `agents.jsonl` | 287 | which tools each kind of agent may use, when work is split, the limits | every system |
 | `goals.jsonl` | 144 | goals: allowed changes, what a failure leads to, plans refused, when something runs again | every system |
 | `research.jsonl` | 21 | what agents write down for each other, and who waits for a place | every system |
+| `delegated.jsonl` | 70 | tasks for the specialists, from the first plan to the report, with made-up tools and models | every system |
+| `pursued.jsonl` | 45 | goals from the owner's words to their end, on a clock that is turned by hand | every system |
 | `doing.jsonl` | 179 | tools at work: files, the web with a stand-in server, what the hands are told, settings | every system |
 | `thinking.jsonl` | 244 | calculations and small analyses, the tasks of a day, the tools that remember, find and forget, comparing two texts | every system |
 | `looking.jsonl` | 125 | what the PC has and shows, project scripts, commands, why an application does not work | not on Windows (its commands ran in a Unix shell) |
@@ -144,6 +146,9 @@ A recording says what the brain does, not what it should do. The Rust brain copi
 - Words of three letters are not searched in the notes: "tea" finds nothing.
 - "Learned" is taken for an answer to "do you recognise me?" (`core/tools/faceTool.ts`). One document that is refused gives no reason, and
   links in a folder of documents are followed (`rag/`). The Rust brain does none of the three.
+- A task for a specialist that ended at the limit of its steps is told as "has finished". A goal that did not reach what was asked, and is
+  resumed, fails again at once without new work (`core/goalVerifier.ts`). "Open notepad" as a goal without the screen goes to the research
+  specialist, who cannot do it.
 
 ## Not in here yet
 
