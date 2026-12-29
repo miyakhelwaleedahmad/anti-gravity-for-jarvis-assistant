@@ -17,6 +17,7 @@ use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_base::time::now_ms;
 use jarvis_core::plan::PlanState;
+use jarvis_core::request::states::State as RequestState;
 use jarvis_core::request::{Parts, Requests};
 use jarvis_door::keys::{layers, owners};
 use jarvis_door::layer::Layer;
@@ -536,7 +537,9 @@ fn steps(
     let broke = house.clone();
     vec![
         of("the request", |rest| {
-            rest.requests.interrupt("JARVIS is ending");
+            if rest.requests.states.now() != RequestState::Idle {
+                rest.requests.interrupt("JARVIS is ending");
+            }
         }),
         wait("the goals", vec![goals]),
         of("the agents", |rest| {
