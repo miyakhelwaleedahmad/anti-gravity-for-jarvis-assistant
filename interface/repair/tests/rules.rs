@@ -7,7 +7,7 @@ use std::path::Path;
 use jarvis_health::problems::Problem;
 use jarvis_repair::compare::{Comparison, outcomes};
 use jarvis_repair::mend::why_not;
-use jarvis_repair::patch::{Edit, Touched, apply, look, read};
+use jarvis_repair::patch::{Edit, MOST_WHOLE, Touched, apply, look, may_be_whole, read};
 use jarvis_repair::paths::{PROTECTED, problem};
 use jarvis_repair::tries::{self, tells_of_a_failure};
 use serde_json::{Value, json};
@@ -278,4 +278,14 @@ fn which_tests_run() {
     for bad in ["", "a b", "a;b", "a&b", "../a", "a\"", "$(a)", "a|b", "%PATH%"] {
         assert!(of(bad, "core/a.ts").is_err(), "{bad}");
     }
+}
+
+#[test]
+fn a_large_file_is_changed_by_edits_only() {
+    assert!(may_be_whole("core/a.ts", &"x".repeat(MOST_WHOLE)).is_ok());
+    let why = may_be_whole("core/a.ts", &"x".repeat(MOST_WHOLE + 1)).unwrap_err();
+    assert!(
+        why.starts_with("core/a.ts has 20001 characters; change an existing file this large with edits"),
+        "{why}"
+    );
 }

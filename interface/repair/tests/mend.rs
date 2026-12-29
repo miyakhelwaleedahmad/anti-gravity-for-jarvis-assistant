@@ -12,6 +12,7 @@ use jarvis_health::problems::{Failure, Problems, State};
 use jarvis_models::route::Category;
 use jarvis_models::talk::Later;
 use jarvis_repair::compare::compare;
+use jarvis_repair::copy::Copy;
 use jarvis_repair::mend::{End, Experts, Mender, Report};
 use serde_json::{Value, json};
 
@@ -395,6 +396,102 @@ async fn what_is_no_repair() {
         tries(&report)
     );
     assert_eq!((place.seen(), place.branches()), (before, 1));
+}
+
+/// The copy itself: nothing gets out of it, and nothing stays in it.
+#[tokio::test]
+async fn the_copy_is_closed() {
+    use jarvis_repair::patch::{Change, What};
+    let Some(place) = Place::new("copy") else { return };
+    let (beside, stop) = (place.root.join("beside"), Stop::new());
+    for bad in ["../x", "a", "a b", "-abc", "A-b-c", ""] {
+        assert!(Copy::make(&place.jarvis, &beside, bad, &stop).await.is_err(), "{bad}");
+    }
+    let copy = Copy::make(&place.jarvis, &beside, "abc-1", &stop).await.unwrap();
+    assert!(
+        Copy::make(&place.jarvis, &beside, "abc-1", &stop).await.is_err(),
+        "it is there already"
+    );
+    let new = |path: &str, text: &str| Change {
+        path: path.into(),
+        what: What::Content(text.into()),
+    };
+    // All of a patch, or nothing of it.
+    let twice = [new("a.txt", "1"), new("./A.txt", "2")];
+    assert!(copy.write(&twice).unwrap_err().contains("is listed twice"));
+    assert!(!copy.at.join("a.txt").exists());
+    // A long file that is there is not sent whole.
+    std::fs::write(copy.at.join("long.txt"), "x".repeat(20_001)).unwrap();
+    assert!(
+        copy.write(&[new("long.txt", "short")])
+            .unwrap_err()
+            .contains("20001 characters")
+    );
+    // Links that lead out, on the way and at its end.
+    #[cfg(unix)]
+    {
+        let outside = place.root.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("mine.txt"), "mine").unwrap();
+        std::os::unix::fs::symlink(&outside, copy.at.join("door")).unwrap();
+        std::os::unix::fs::symlink(outside.join("mine.txt"), copy.at.join("file.txt")).unwrap();
+        for path in ["door/mine.txt", "door/new/deep.txt", "file.txt"] {
+            let why = copy.write(&[new(path, "yours")]).unwrap_err();
+            assert!(why.contains("through a link out"), "{path}: {why}");
+        }
+        assert_eq!(std::fs::read_to_string(outside.join("mine.txt")).unwrap(), "mine");
+        assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 1);
+    }
+    // Back to the beginning: what was new is gone, the packages are not.
+    copy.reset(&stop).await.unwrap();
+    copy.write(&[new("fresh.txt", "1")]).unwrap();
+    let (files, _) = copy.diff(&stop).await.unwrap();
+    let names: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(names, ["fresh.txt"], "and the door to the packages is no part of it");
+    copy.reset(&stop).await.unwrap();
+    assert!(!copy.at.join("fresh.txt").exists() && !copy.at.join("long.txt").exists());
+    assert!(copy.at.join("node_modules/precious/index.js").is_file());
+    copy.remove(true, &stop).await;
+    assert!(!copy.at.exists() && place.branches() == 0);
+    assert!(place.jarvis.join("node_modules/precious/index.js").is_file());
+}
+
+#[tokio::test]
+async fn an_old_test_is_no_new_one_and_a_long_patch_is_seen_by_nobody() {
+    let Some(place) = Place::new("old") else { return };
+    // A test of this name is there already, and the patch changes it.
+    let mut changed = patch("+", TEST);
+    let old = "#[test]\nfn two_and_three() {\n    assert_eq!(fixture_sum::add(2, 0), 2);\n}\n";
+    let file = place.jarvis.join(NEW);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, old).unwrap();
+    place.git(&["add", "-A"]);
+    place.git(&[
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-q",
+        "-m",
+        "an old test",
+    ]);
+    changed["files"][1]["content"] = json!(TEST);
+    let (mender, id) = place.mender("old", Played::new(vec![changed], true));
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert!(tries(&report).contains("no new regression test"), "{}", tries(&report));
+
+    // Longer than the second model is shown: nobody approves what nobody saw.
+    let mut long = patch("+", &format!("{TEST}// {}\n", "x".repeat(61_000)));
+    long["files"][1]["path"] = json!("interface/sum/tests/long.rs");
+    long["testName"] = json!("long");
+    let (mender, id) = place.mender("long", Played::new(vec![long], true));
+    let report = mender.propose(&id, &Stop::new()).await;
+    assert!(
+        report.status == End::Failed && tries(&report).contains("too long to be looked at"),
+        "{}",
+        tries(&report)
+    );
 }
 
 #[tokio::test]
