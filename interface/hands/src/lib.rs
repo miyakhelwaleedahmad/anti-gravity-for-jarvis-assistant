@@ -13,6 +13,7 @@ pub mod github;
 pub mod history;
 pub mod looks;
 pub mod notes;
+pub mod obscura;
 pub mod ports;
 pub mod remember;
 mod report;

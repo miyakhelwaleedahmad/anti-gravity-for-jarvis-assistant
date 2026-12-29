@@ -3,6 +3,7 @@
 //! The rules are the ones of the brain in TypeScript, in its own notation
 //! (`jarvis_base::pattern`), and their answers are held against the recordings.
 
+pub mod alike;
 pub mod browser;
 pub mod camera;
 pub mod commands;

@@ -8,7 +8,7 @@ use std::sync::{Mutex, PoisonError};
 
 use jarvis_core::words::browser::{Browser, named_in};
 use jarvis_guard::Who;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub const EVERYDAY_LIMIT: &str = "Your everyday Chrome is the browser for this, sir, and I can't read or control it \
                                   yet. Say \"in JARVIS Chrome\" to use mine instead.";
@@ -50,6 +50,38 @@ impl Choice {
     pub fn of(&self, who: &Who) -> Option<Browser> {
         let words = who.request.as_deref()?;
         Some(named_in(words).or_else(|| self.task()).unwrap_or_else(|| self.usual()))
+    }
+
+    /// A page for the owner's eyes: whether it goes to the everyday Chrome, and
+    /// then whether Obscura was meant, which has no window. `None`: to JARVIS's own.
+    pub fn everyday_screen(&self, who: &Who) -> Option<bool> {
+        match self.of(who).filter(|_| who.agent.is_none())? {
+            Browser::Jarvis => None,
+            browser => Some(browser == Browser::Obscura),
+        }
+    }
+
+    /// Saves which one is meant when nobody names one. Everything else in the file stays.
+    ///
+    /// # Errors
+    /// The file could not be read or written, and is as it was.
+    pub fn save_usual(&self, browser: Browser, by: &str, at: &str) -> Result<(), String> {
+        let mut all = match std::fs::read(&self.file) {
+            Ok(text) => serde_json::from_slice(&text)
+                .ok()
+                .filter(Value::is_object)
+                .ok_or_else(|| format!("{} could not be read, so it was left as it is", self.file.display()))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                json!({"schemaVersion": 1, "selections": {}, "changes": []})
+            }
+            Err(e) => return Err(e.to_string()),
+        };
+        all["browser"] = json!({"default": browser, "by": by, "at": at});
+        let text = serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?;
+        jarvis_memory::files::replace(&self.file, &text).map_err(|e| e.to_string())?;
+        // A new choice begins a new task.
+        self.goes_on_in(None);
+        Ok(())
     }
 
     /// Why a tool that works only in JARVIS's Chrome does nothing now.
