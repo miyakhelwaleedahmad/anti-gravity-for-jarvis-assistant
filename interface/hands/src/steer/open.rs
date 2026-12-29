@@ -23,7 +23,7 @@ use crate::report::Report;
 pub struct OpenApp {
     pub desktop: Arc<dyn Desktop>,
     pub browser: Arc<Browser>,
-    pub everyday: Everyday,
+    pub everyday: Arc<Everyday>,
 }
 
 fn is_on(args: &Args, name: &str) -> bool {

@@ -20,8 +20,17 @@ pub struct Near {
 }
 
 pub trait Index: Send + Sync {
+    /// The nearest first.
+    fn search<'a>(&'a self, question: &'a str, most: usize) -> Later<'a, Result<Vec<Near>, String>>;
     /// Empty when nothing is near, or when nobody answers.
-    fn near<'a>(&'a self, question: &'a str, most: usize) -> Later<'a, Vec<Near>>;
+    fn near<'a>(&'a self, question: &'a str, most: usize) -> Later<'a, Vec<Near>> {
+        Box::pin(async move {
+            let found = self.search(question, most).await;
+            found
+                .inspect_err(|e| tracing::debug!("no search by meaning: {e}"))
+                .unwrap_or_default()
+        })
+    }
     fn add<'a>(&'a self, text: &'a str, id: &'a str) -> Later<'a, Result<(), String>>;
     /// What became of it, in words.
     fn remove<'a>(&'a self, text: &'a str) -> Later<'a, String>;
@@ -31,8 +40,8 @@ pub trait Index: Send + Sync {
 pub struct NoIndex;
 
 impl Index for NoIndex {
-    fn near<'a>(&'a self, _: &'a str, _: usize) -> Later<'a, Vec<Near>> {
-        Box::pin(async { Vec::new() })
+    fn search<'a>(&'a self, _: &'a str, _: usize) -> Later<'a, Result<Vec<Near>, String>> {
+        Box::pin(async { Err("not running".into()) })
     }
     fn add<'a>(&'a self, _: &'a str, _: &'a str) -> Later<'a, Result<(), String>> {
         Box::pin(async { Err("not running".into()) })
@@ -127,10 +136,9 @@ impl Service {
 }
 
 impl Index for Service {
-    fn near<'a>(&'a self, question: &'a str, most: usize) -> Later<'a, Vec<Near>> {
+    fn search<'a>(&'a self, question: &'a str, most: usize) -> Later<'a, Result<Vec<Near>, String>> {
         Box::pin(async move {
-            let found = self.ask("search", json!({"query": question, "top_k": most})).await;
-            let found = found.inspect_err(|e| tracing::debug!("no search by meaning: {e}"));
+            let found = self.ask("search", json!({"query": question, "top_k": most})).await?;
             let one = |near: &Value| {
                 Some(Near {
                     text: near["text"].as_str()?.to_owned(),
@@ -138,13 +146,9 @@ impl Index for Service {
                     score: near["score"].as_f64()?,
                 })
             };
-            let found = found.unwrap_or_default();
-            found["results"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(one)
-                .collect()
+            // Without a list it did not search: the model may still be loading.
+            let all = found["results"].as_array().ok_or("it gave no answer to the search")?;
+            Ok(all.iter().filter_map(one).collect())
         })
     }
 
