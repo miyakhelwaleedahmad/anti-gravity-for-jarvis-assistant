@@ -500,11 +500,16 @@ mod here {
                     if !one.CurrentIsEnabled().map_err(&refused)?.as_bool() {
                         return Err(no("The element is disabled."));
                     }
-                    did.did = if let Ok(it) = one.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
-                    {
+                    // Windows says of a tick box that it can be invoked too. Ticking it is what is meant.
+                    let ticks = known.kind == "CheckBox";
+                    let toggle = || one.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId);
+                    did.did = if let Some(it) = ticks.then(toggle).and_then(Result::ok) {
+                        it.Toggle().map_err(&refused)?;
+                        "toggled"
+                    } else if let Ok(it) = one.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId) {
                         it.Invoke().map_err(&refused)?;
                         "invoked"
-                    } else if let Ok(it) = one.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId) {
+                    } else if let Ok(it) = toggle() {
                         it.Toggle().map_err(&refused)?;
                         "toggled"
                     } else if let Ok(it) =

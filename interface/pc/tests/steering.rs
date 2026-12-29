@@ -16,10 +16,10 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM}
 use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BS_AUTOCHECKBOX, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, ES_AUTOVSCROLL, ES_MULTILINE,
-    ES_PASSWORD, ES_READONLY, GetDlgItemTextW, GetMessageW, GetWindowRect, MSG, PostQuitMessage, RegisterClassW,
-    TranslateMessage, WM_CLOSE, WM_COMMAND, WM_DESTROY, WNDCLASSW, WS_BORDER, WS_CHILD, WS_OVERLAPPEDWINDOW,
-    WS_TABSTOP, WS_VISIBLE,
+    BM_GETCHECK, BS_AUTOCHECKBOX, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, ES_AUTOVSCROLL,
+    ES_MULTILINE, ES_PASSWORD, ES_READONLY, GetDlgItemTextW, GetMessageW, GetWindowRect, MSG, PostQuitMessage,
+    RegisterClassW, SendDlgItemMessageW, TranslateMessage, WM_CLOSE, WM_COMMAND, WM_DESTROY, WNDCLASSW, WS_BORDER,
+    WS_CHILD, WS_OVERLAPPEDWINDOW, WS_TABSTOP, WS_VISIBLE,
 };
 
 static PRESSED: AtomicU32 = AtomicU32::new(0);
@@ -184,35 +184,62 @@ fn the_parts_of_a_window_are_seen_and_used() {
         "a password is not told"
     );
 
-    let did = elements::act(&known(button), &elements::Act::Press).unwrap();
-    assert_eq!((did.did, did.window_open), ("invoked", true));
+    // Only GitHub's Windows can try this, and slowly: all that is wrong is said at once.
+    let mut wrong = Vec::new();
+    let mut is = |what: &str, now: String, wanted: &str| {
+        if !now.contains(wanted) {
+            wrong.push(format!("{what}: {now}, and not {wanted}"));
+        }
+    };
+    let act = |known: &Known, act: elements::Act| match elements::act(known, &act) {
+        Ok(did) => format!("{}, open {}, holds {}", did.did, did.window_open, did.holds),
+        Err(why) => why.to_string(),
+    };
+    is(
+        "the button",
+        act(&known(button), elements::Act::Press),
+        "invoked, open true",
+    );
     soon("the button was pressed", || PRESSED.load(Ordering::SeqCst) == 1);
     let tick = named("Tick me").expect("the tick");
-    assert_eq!(
-        elements::act(&known(tick), &elements::Act::Press).unwrap().did,
-        "toggled"
+    is(
+        "the tick",
+        act(&known(tick), elements::Act::Press),
+        "toggled, open true",
     );
-    let fill = |one: &elements::Element, words: &str| elements::act(&known(one), &elements::Act::Fill(words.into()));
+    // SAFETY: it only asks.
+    let ticked = unsafe { SendDlgItemMessageW(handle as HWND, 2, BM_GETCHECK, 0, 0) };
+    is("ticked", ticked.to_string(), "1");
+    let fill = |one: &elements::Element, words: &str| act(&known(one), elements::Act::Fill(words.into()));
     let fields: Vec<_> = inside.elements.iter().filter(|one| one.class_name == "Edit").collect();
     assert_eq!(fields.len(), 4);
-    assert!(fill(fields[0], "new é ✓").unwrap().holds);
-    assert!(fill(fields[1], "x").unwrap_err().to_string().contains("password"));
-    assert!(fill(fields[2], "one\ntwo").unwrap().holds);
-    let why = fill(fields[3], "x").unwrap_err().to_string();
-    assert!(why.contains("read-only"), "{why}");
-    let did = elements::act(&known(fields[0]), &elements::Act::Focus).unwrap();
-    println!("the field has the focus: {}", did.holds);
+    is("a field", fill(fields[0], "new é ✓"), "holds true");
+    is("a password", fill(fields[1], "x"), "password");
+    is("many lines", fill(fields[2], "one\ntwo"), "holds true");
+    is("a fixed field", fill(fields[3], "x"), "read-only");
+    println!("the focus: {}", act(&known(fields[0]), elements::Act::Focus));
     // Another one in its place is not touched.
     let mut other = known(button);
     other.name = "Delete all".into();
-    let why = elements::act(&other, &elements::Act::Press).unwrap_err().to_string();
-    assert_eq!(why, "It changed since JARVIS looked: its name is different now.");
+    let changed = "It changed since JARVIS looked: ";
+    is(
+        "another name",
+        act(&other, elements::Act::Press),
+        &format!("{changed}its name is different now."),
+    );
     other.kind = "Edit".into();
-    let why = elements::act(&other, &elements::Act::Press).unwrap_err().to_string();
-    assert_eq!(why, "It changed since JARVIS looked: it is now a Button.");
+    is(
+        "another kind",
+        act(&other, elements::Act::Press),
+        &format!("{changed}it is now a Button."),
+    );
     other.id = "1.2.3".into();
-    let why = elements::act(&other, &elements::Act::Press).unwrap_err().to_string();
-    assert_eq!(why, "The element is no longer there.");
+    is(
+        "gone",
+        act(&other, elements::Act::Press),
+        "The element is no longer there.",
+    );
+    assert!(wrong.is_empty(), "{wrong:#?}");
     assert_eq!(PRESSED.load(Ordering::SeqCst), 1);
     desk::act(handle, desk::Act::Close).unwrap();
     thread.join().unwrap();
