@@ -113,16 +113,16 @@ Rust brain copied it at first, and does not any more (`ai_workflows/runs/2026-12
 - The owner's sentence goes to the model twice: as the last line of the talk and as the question. (*)
 - "What does the config say?" with a long file ends in "Done, sir. The result is in the console." (*)
 - What JARVIS hears within half a second after it starts to speak is thrown away as its own echo, a real question too.
-- A fact from the web that says the opposite of the owner's own word is kept beside it, more than once.
+- A fact from the web that says the opposite of the owner's own word is kept beside it, more than once. (*)
 - "JARVIS is online" is written a few milliseconds before the port is open.
 - `streamDirectChat` in `core/orchestrator.ts` is never reached: a fixed command answers every greeting before it.
 - A model's hidden thinking is spoken in part when its first letters arrive in two pieces ("<thinkswer is 4, sir."). The Rust
   brain does not copy this one.
-- A goal for "2027-02-30" is planned for 2 March, without a word about it.
+- A goal for "2027-02-30" is planned for 2 March, without a word about it. (*)
 - A model that answers nothing, or only thinks, leaves JARVIS silent: the owner hears nothing at all. The Rust brain says that it
   has no answer, and does not copy this one.
 - The same sentence within a minute gets the memory as it was the first time, without what was said since
-  (`memory/unifiedContextBuilder.ts`; `invalidateSession` is never called).
+  (`memory/unifiedContextBuilder.ts`; `invalidateSession` is never called). The Rust brain never did.
 - "Write me a poem" ends with a poem and a failed goal: "write" is taken as work, and no tool ran. (*)
 - A call of a tool that was not offered, written as text by a model, is read aloud: "{"name":"run command", …". (*)
 - After "no" to a question, the goal is kept as one to try again. (*)
@@ -132,7 +132,7 @@ Rust brain copied it at first, and does not any more (`ai_workflows/runs/2026-12
 - A liking with quotes in it ("I like "dark" stories") is never confirmed, and each time a new note is made. A note of the owner over
   256 KB at a place where JARVIS writes is taken for a missing one and written over. A damaged line among the notes that wait for the
   vault holds back all of them. The Rust brain copies none of the three.
-- Three facts of the form "User LIVES_IN …" make a memory space with the name "User", because the word comes up three times.
+- Three facts of the form "User LIVES_IN …" make a memory space with the name "User", because the word comes up three times. (*)
 - `run_command` cuts away the first space of an answer: `git status --short` then says "M file" for " M file", which means "ready to
   commit". The Rust brain keeps it.
 - A project script gets 20 seconds, although its own setting says ten minutes, and it is not ended then. The Rust brain gives it five
@@ -149,7 +149,7 @@ Rust brain copied it at first, and does not any more (`ai_workflows/runs/2026-12
 - "F4, Alt" closes a window without the question that "Alt, F4" gets: the order of the keys decides. In the Rust brain it does not.
 - Read in the code, and not tried on a PC: a mouse click may fail always (`-Double $false` reaches PowerShell as a text), and so may
   scrolling down (a number below 0 for one that has no sign).
-- Words of three letters are not searched in the notes: "tea" finds nothing.
+- Words of three letters are not searched in the notes: "tea" finds nothing. (*)
 - "Learned" is taken for an answer to "do you recognise me?" (`core/tools/faceTool.ts`). One document that is refused gives no reason, and
   links in a folder of documents are followed (`rag/`). The Rust brain does none of the three.
 - A task for a specialist that ended at the limit of its steps is told as "has finished". A goal that did not reach what was asked, and is

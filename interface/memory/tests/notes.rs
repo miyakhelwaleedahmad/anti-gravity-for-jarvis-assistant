@@ -285,9 +285,42 @@ fn written_once(text: &Value) -> Value {
 }
 
 #[test]
+fn a_short_word_finds_its_note() {
+    let life = Life::new("short");
+    let keep = |text| {
+        let new = Keep {
+            text,
+            explicit: true,
+            ..Keep::default()
+        };
+        life.notes.keep(&new).unwrap();
+    };
+    keep("Green tea is bought in the shop at the corner");
+    keep("The team meets on Mondays");
+    keep("The red car needs new tyres");
+    let first = |question: &str| {
+        let found = life.notes.search(question, 5);
+        (
+            found.len(),
+            found.first().map(|one| one.title.clone()).unwrap_or_default(),
+        )
+    };
+    let (n, title) = first("where do I buy tea");
+    assert!(n == 1 && title.starts_with("Green tea"), "{n} {title}");
+    let (n, title) = first("what about my car?");
+    assert!(n == 1 && title.starts_with("The red car"), "{n} {title}");
+    assert_eq!(
+        first("say it now, one day"),
+        (0, String::new()),
+        "words that say nothing"
+    );
+}
+
+#[test]
 fn every_life_of_a_vault_is_as_before() {
     let mut life: Option<(String, Life, BTreeMap<String, Value>)> = None;
     let (mut lives, mut steps) = (0, 0);
+    let mut over: Option<String> = None;
     for case in recorded("vault.jsonl") {
         let about = case["in"]["life"].as_str().unwrap();
         // On purpose: the old brain cannot read its own quotes back
@@ -304,6 +337,20 @@ fn every_life_of_a_vault_is_as_before() {
         let step = case["in"]["step"].as_array().unwrap();
         let got = life.step(step);
         let was = &case["out"];
+        // On purpose: every fact about the owner begins with "User", and the old brain
+        // took that for a subject. From here on this life goes another way.
+        if was["got"]["newCategory"] == "User" {
+            assert_eq!((&got["category"], &got["newCategory"]), (&json!("inbox"), &Value::Null));
+            assert!(
+                life.files()
+                    .keys()
+                    .all(|name| !name.contains("/User/") && !name.contains("User Index"))
+            );
+            over = Some(about.to_owned());
+        }
+        if over.as_deref() == Some(about) {
+            continue;
+        }
         assert_eq!(life.named(got), whole(was["got"].clone()), "{about}: {step:?}");
         steps += 1;
         let after = life.files();

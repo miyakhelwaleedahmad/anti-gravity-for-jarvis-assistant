@@ -248,6 +248,11 @@ async fn every_life_of_facts_is_as_before() {
         };
         lives += 1;
         let (about, was) = (&case["in"]["about"], &case["out"]);
+        // On purpose: the old brain kept what the web said beside the owner's own
+        // word, and told both (`the_owners_own_word_stands_alone`).
+        if about == "the web may not change what the owner said" {
+            continue;
+        }
         let life = Life::new(&i.to_string());
         for (n, step) in steps.iter().enumerate() {
             let step = step.as_array().unwrap();
@@ -287,6 +292,45 @@ async fn every_life_of_facts_is_as_before() {
         assert_eq!(json!(life.store.in_short()), was["told"], "{about}");
     }
     assert!(lives >= 9, "{lives}");
+}
+
+#[tokio::test]
+async fn the_owners_own_word_stands_alone() {
+    let life = Life::new("own");
+    let own = |fact| New {
+        confirmed: true,
+        ..New::said(fact)
+    };
+    let from = |source, fact| New {
+        source,
+        ..New::said(fact)
+    };
+    let facts = || -> Vec<String> { life.store.all().0.into_iter().map(|f| f.fact).collect() };
+    life.store.remember(&own("User IS vegetarian")).unwrap();
+    life.store.remember(&own("User LIVES_IN Lahore")).unwrap();
+    for source in ["web", "agent", "goal_learning"] {
+        for fact in ["User IS_NOT vegetarian", "User LIVES_IN Karachi"] {
+            let why = life.store.remember(&from(source, fact)).unwrap_err();
+            assert!(why.contains("the owner's own word is"), "{source}: {why}");
+        }
+    }
+    assert_eq!(facts(), ["User IS vegetarian", "User LIVES_IN Lahore"]);
+    // What does not say the opposite is kept, and the owner may change their mind.
+    life.store
+        .remember(&from("web", "User LIVES_IN Lahore, Pakistan"))
+        .unwrap();
+    life.store.remember(&own("User IS_NOT vegetarian")).unwrap();
+    assert_eq!(
+        facts(),
+        [
+            "User LIVES_IN Lahore",
+            "User LIVES_IN Lahore, Pakistan",
+            "User IS_NOT vegetarian"
+        ]
+    );
+    // Said by the owner in passing: both stay until one is confirmed.
+    life.store.remember(&New::said("User IS vegetarian")).unwrap();
+    assert_eq!(facts().len(), 4);
 }
 
 #[tokio::test]

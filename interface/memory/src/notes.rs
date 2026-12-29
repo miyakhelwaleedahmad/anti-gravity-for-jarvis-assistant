@@ -20,7 +20,7 @@ use jarvis_base::{hits, pattern, replaced};
 use serde::Serialize;
 use serde_json::json;
 
-use crate::polarity::{alike, says_no, terms, topic};
+use crate::polarity::{alike, findable, says_no, terms, topic};
 use crate::rules::changes;
 use crate::spaces::{
     Decision, INBOX, LESSONS, LESSONS_FOLDER, LOG_FOLDER, NEW_SPACES_A_DAY, NewSpace, Registry, Space, VERSION, once,
@@ -789,7 +789,9 @@ impl Notes {
         for note in self.in_space(vault, &inbox.folder).iter().filter(|note| note.ours) {
             let day = first(&note.head.text("created"), 10).to_owned();
             let text = note.body.split("## History").next().unwrap_or_default();
-            for word in once(terms(&format!("{} {text}", note.title()))) {
+            // Every fact about the owner begins with "User"; that is no subject.
+            let words = once(terms(&format!("{} {text}", note.title())));
+            for word in words.into_iter().filter(|word| word != "user") {
                 let place = *places.entry(word.clone()).or_insert_with(|| {
                     about.push((word, Vec::new(), HashSet::new()));
                     about.len() - 1
@@ -980,7 +982,7 @@ impl Notes {
 
     /// The notes about something, JARVIS's and the owner's, the best first.
     pub fn search(&self, question: &str, most: usize) -> Vec<Found> {
-        let asked = once(terms(question));
+        let asked = once(findable(question));
         let Ok(vault) = self.vault.open() else {
             return Vec::new();
         };
@@ -1247,14 +1249,14 @@ impl Notes {
 
 fn know(note: &Note, changed: (SystemTime, u64)) -> Known {
     let mut words = HashMap::new();
-    for word in terms(&note.body) {
+    for word in findable(&note.body) {
         *words.entry(word).or_insert(0) += 1;
     }
     let space = note.head.text("category");
     Known {
         changed,
         title: note.title().to_owned(),
-        in_title: terms(note.title()).into_iter().collect(),
+        in_title: findable(note.title()).into_iter().collect(),
         words,
         ours: note.ours,
         space: Some(space).filter(|space| !space.is_empty()),
