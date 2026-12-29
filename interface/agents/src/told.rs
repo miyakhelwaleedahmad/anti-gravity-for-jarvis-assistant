@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::crew::{Answer, Crew, Run, State, Task};
 use crate::work::spoken;
+use crate::work::tools::STEP_LIMIT;
 use crate::work::verify::{Verdict, Verification};
 
 /// As many whole sentences as fit.
@@ -27,10 +28,20 @@ pub(crate) fn sentences(text: &str, most: usize) -> String {
     said.trim().to_owned()
 }
 
+/// Whether a specialist had to stop at the limit of its steps. The old brain said
+/// that it had finished.
+pub fn stopped_early(answer: &Answer) -> bool {
+    answer.limitations.iter().any(|one| one.contains(STEP_LIMIT))
+}
+
 /// Said aloud when a task is over; empty when there is nothing to say.
 pub fn speech(answer: &Answer, checked: Option<&Verification>) -> String {
     let who = spoken(answer.specialist.role).unwrap_or("The agents");
     match answer.status {
+        State::Completed if stopped_early(answer) => format!(
+            "Sir, the {who} stopped before it was done, because it reached the limit of its steps. What it has so far is \
+             in the console."
+        ),
         State::Completed => {
             let more = match checked.map(|checked| checked.verdict) {
                 Some(Verdict::Issues) => " The Verification Agent found problems with it; they are listed there.",

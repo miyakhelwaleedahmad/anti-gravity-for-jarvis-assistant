@@ -1084,3 +1084,44 @@ async fn stop_in_the_middle_of_an_answer_asks_no_other_model() {
     let asked = happened.iter().filter(|line| line.get("model").is_some()).count();
     assert_eq!(asked, 1, "{happened:?}");
 }
+
+/// The acceptance table, "nonsense from a tool": cut data, signs nobody can say, far
+/// too much of it, nothing. JARVIS answers each time, and reads none of it out.
+#[tokio::test(start_paused = true)]
+async fn nonsense_from_a_tool_is_not_read_out() {
+    let much = "{\"a\":".repeat(20_000);
+    let nonsense = [
+        "{\"success\": tru",
+        "\u{0}\u{7}\u{1b}[2J\u{fffd}\u{fffd}",
+        "[[[[[[",
+        "{\"success\":true,\"output\":{\"x\":[1,{\"y\":null}]}}",
+        "null",
+        "",
+        &much,
+    ];
+    let jarvis = Jarvis::new("nonsense");
+    for (i, bad) in nonsense.iter().enumerate() {
+        for (tool, args) in [
+            ("system_overview", json!({})),
+            ("get_weather", json!({"location": "Lahore"})),
+            ("search_memory", json!({"query": "tea"})),
+            ("get_open_apps", json!({})),
+        ] {
+            // The model that puts it into words is down: nothing hides behind it.
+            jarvis.script(&json!({
+                "model": [{"tools": [[tool, args]]}, {"fails": "down"}, {"fails": "down"}],
+                "tools": {tool: [bad, bad, bad, bad]},
+            }));
+            jarvis.ask("how is my computer today, and what else").await;
+            let said = jarvis.said().join(" ");
+            let shown: String = said.chars().take(200).collect();
+            assert!(!said.trim().is_empty(), "{tool} {i}: silence");
+            assert!(said.len() < 700, "{tool} {i}: {shown}");
+            assert!(
+                !said.contains(['{', '[', '\u{0}', '\u{1b}', '\u{fffd}']),
+                "{tool} {i}: {shown}"
+            );
+            assert_eq!(jarvis.requests.states.now(), State::Idle);
+        }
+    }
+}

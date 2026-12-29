@@ -142,8 +142,9 @@ cargo build --release
 
 The Rust brain is built in its own way, because it saves its work when a part of
 it breaks: `cargo build --profile brain -p jarvis-brain`, then it is
-`interface/dist/brain/jarvis-brain.exe`. It does nothing yet
-(`docs/implementation/JARVIS_RUST_BRAIN.md`). `jarvis-brain check` shows what it
+`interface/dist/brain/jarvis-brain.exe`. It works only when
+`JARVIS_BRAIN_ENGINE=rust` is set (`docs/implementation/JARVIS_RUST_BRAIN.md`); until
+the owner decides, the old brain is the normal one. `jarvis-brain check` shows what it
 finds on this PC, `jarvis-brain try` starts and stops it.
 
 The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.

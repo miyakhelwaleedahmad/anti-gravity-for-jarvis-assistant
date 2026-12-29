@@ -427,9 +427,12 @@ pub(super) async fn run(job: &Job, task: &str, way: &Style) -> Result<Looped, Tr
         }
     }
     looped.answer = "Stopped after the step limit.".into();
-    looped.note = Some("the step limit was reached".into());
+    looped.note = Some(STEP_LIMIT.into());
     Ok(looped)
 }
+
+/// A limitation of a specialist that had to stop before it was done.
+pub(crate) const STEP_LIMIT: &str = "the step limit was reached";
 
 fn note_result(job: &Job, tool: &str, output: &str, sure: f64) {
     let finding = Finding::new(format!("{tool}: {}", line(output, 300)), sure, "tool-result");
@@ -523,6 +526,8 @@ pub(super) async fn work(job: &Job, way: &Style) -> Result<Made, Trouble> {
             .map(|failure| format!("Tool refused or failed: {failure}")),
     );
     let sure = match (looped.calls > 0, looped.failures.is_empty()) {
+        // It was not done yet.
+        _ if looped.note.as_deref() == Some(STEP_LIMIT) => 0.3,
         (true, true) => 0.7,
         (true, false) => 0.5,
         (false, _) => 0.3,

@@ -245,6 +245,8 @@ impl Mouth {
         });
         state.is_fresh = true;
         if !self.line.is_here(Role::Speaking) {
+            // Asked three times before the voice is there, it is answered once.
+            state.waiting.retain(|before| *before != text);
             if state.waiting.len() >= WAITING {
                 state.waiting.remove(1); // the first and the newest are worth more
             }

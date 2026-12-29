@@ -623,6 +623,14 @@ impl Book {
             }
             let recurs = goal.kind == Kind::Recurring;
             let to = if recurs { Status::Waiting } else { Status::Pending };
+            // Everything was done, and it did not reach what was asked: the same work
+            // would be judged the same. It is planned anew, once.
+            let is_all_done = goal.status == Status::Failed
+                && goal.scope().count() > 0
+                && goal.scope().all(|task| task.status == TaskStatus::Completed);
+            if is_all_done && !recurs {
+                goal.metadata.insert("replan".into(), Value::Bool(true));
+            }
             if !goal.turn_by(now, to, "resumed", "resumed by the user", None) {
                 return false;
             }

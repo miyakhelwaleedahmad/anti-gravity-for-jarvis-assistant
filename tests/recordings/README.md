@@ -112,7 +112,7 @@ Rust brain copied it at first, and does not any more (`ai_workflows/runs/2026-12
 - A refused command is explained with the pattern that caught it ("/format\s+[a-z]:/i"), read aloud. (*)
 - The owner's sentence goes to the model twice: as the last line of the talk and as the question. (*)
 - "What does the config say?" with a long file ends in "Done, sir. The result is in the console." (*)
-- What JARVIS hears within half a second after it starts to speak is thrown away as its own echo, a real question too.
+- What JARVIS hears within half a second after it starts to speak is thrown away as its own echo, a real question too. (*)
 - A fact from the web that says the opposite of the owner's own word is kept beside it, more than once. (*)
 - "JARVIS is online" is written a few milliseconds before the port is open.
 - `streamDirectChat` in `core/orchestrator.ts` is never reached: a fixed command answers every greeting before it.
@@ -154,7 +154,7 @@ Rust brain copied it at first, and does not any more (`ai_workflows/runs/2026-12
   links in a folder of documents are followed (`rag/`). The Rust brain does none of the three.
 - A task for a specialist that ended at the limit of its steps is told as "has finished". A goal that did not reach what was asked, and is
   resumed, fails again at once without new work (`core/goalVerifier.ts`). "Open notepad" as a goal without the screen goes to the research
-  specialist, who cannot do it.
+  specialist, who cannot do it. (*)
 - A self-repair that is stopped leaves its problem "REPAIRING" for ever, and no later success closes it. "Duplicate" without the name of
   the other problem is refused and done all the same (`core/issueStore.ts`). With only refusals written down, "self-heal now" says that no
   issue is recorded. The Rust brain does none of the three.

@@ -7,7 +7,7 @@ use jarvis_base::time::iso;
 use jarvis_goals::book::{New, new_task};
 use jarvis_goals::hand::kind;
 use jarvis_goals::life::{Class, Effects, Goal, Status, Waits};
-use jarvis_goals::plan::{Input, Planned, allowed, effects, problem, single};
+use jarvis_goals::plan::{Input, Planned, allowed, effects, needs_screen, problem, single};
 use jarvis_goals::recover::{Again, Asked, Failure, Then, decide};
 use jarvis_goals::when::{DAY, Schedule, moment, zone_here};
 use jiff::civil::Date;
@@ -190,6 +190,30 @@ fn answer(asked: &Value) -> Option<Value> {
         return Some(json!({"via": plan.via, "note": plan.note, "tasks": plan.tasks}));
     }
     None
+}
+
+#[test]
+fn what_needs_the_screen() {
+    for screen in [
+        "Open notepad and write a list",
+        "please close the calculator",
+        "start VS Code",
+        "Minimize my Chrome",
+        "click the blue button",
+        "double-click the file",
+    ] {
+        assert!(needs_screen(screen), "{screen}");
+    }
+    for other in [
+        "Open an issue about the crash",
+        "Start a blog about tea",
+        "Read about notepad",
+        "Close the gap in the tests",
+        "open source licences compared",
+        "Word origins of tea",
+    ] {
+        assert!(!needs_screen(other), "{other}");
+    }
 }
 
 #[test]

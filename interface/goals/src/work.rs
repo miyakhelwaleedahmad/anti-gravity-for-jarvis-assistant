@@ -5,6 +5,7 @@ use std::sync::Arc;
 use jarvis_agents::crew::{Answer, Cause, Crew, Order as Task, State, StoppedBy};
 use jarvis_agents::limits::{Purse, Spent};
 use jarvis_agents::roles::MEMORY;
+use jarvis_agents::told::stopped_early;
 use jarvis_agents::work::verify::Verdict;
 use jarvis_base::hits;
 use jarvis_base::settings::Settings;
@@ -209,6 +210,10 @@ impl Workers for Specialists {
                 let missed = not_remembered(&answer.limitations, &task.specialist, &task.description);
                 failure = missed.map(|why| Failure::of(Class::Inconclusive, why).coded("MEMORY_NOT_STORED"));
             }
+            if failure.is_none() && stopped_early(&answer) {
+                let why = "the specialist stopped at the limit of its steps before it was done";
+                failure = Some(Failure::of(Class::Inconclusive, why).coded("STEP_LIMIT"));
+            }
             if failure.is_none() && self.crew.needs_check(&answer) {
                 let checked = self.crew.check(&answer, goal.aim()).await;
                 let bad = checked.iter().flat_map(|checked| &checked.checks).filter(|one| !one.ok);
@@ -271,7 +276,10 @@ impl Workers for Specialists {
         let request = kept["request"].as_str().unwrap_or_default();
         // A step that did not keep its fact runs again, and says so.
         let missed = not_remembered(&words(&answer["limitations"]), by, request);
-        let is_done = kept["status"] == "COMPLETED" && answer.is_object() && missed.is_none();
+        let early = words(&answer["limitations"])
+            .iter()
+            .any(|one| one.contains("step limit"));
+        let is_done = kept["status"] == "COMPLETED" && answer.is_object() && missed.is_none() && !early;
         let sources = answer["sources"].as_array().into_iter().flatten().take(10);
         let sources = sources.filter_map(|one| {
             Some(Source {

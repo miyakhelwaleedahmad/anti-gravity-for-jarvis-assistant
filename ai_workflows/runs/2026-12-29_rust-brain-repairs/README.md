@@ -31,3 +31,30 @@ go as before but for these.
 That the same sentence within a minute got an old memory was never copied.
 
 Tests: `memory/tests/memory.rs` (`the_owners_own_word_stands_alone`), `memory/tests/notes.rs` (`a_short_word_finds_its_note`), `core/tests/moments.rs`.
+
+## Step 3: specialists and goals
+
+| Before | Now |
+|---|---|
+| A specialist that ended at the limit of its steps "has finished", 0.5 to 0.7 sure | It "stopped before it was done", 0.3 sure. For a goal the task is not done, also after a restart |
+| A goal that did not reach what was asked, and is resumed, failed again at once with the work it had | It is planned and worked on once more |
+| "Open notepad" as a goal went to the research specialist, who has no hands | Without the screen the goal is not made, and JARVIS says why. With it, the desktop specialist does it |
+| A tool that answered nonsense (cut off data, "null", signs) was read aloud | "I got an answer I cannot read, sir. It is in the console." |
+
+Tests: `agents/tests/delegated.rs`, `goals/tests/pursued.rs` (`repaired`), `goals/tests/rules.rs`, `goals/tests/work.rs`,
+`tools/tests/requests.rs` (`nonsense_from_a_tool_is_not_read_out`). With the last one the table "going wrong" of the acceptance record has a
+test for every line.
+
+## Step 4: the voice
+
+| Before | Now |
+|---|---|
+| What arrived within half a second after JARVIS began to speak was thrown away as its own echo, a real question too | Only when at least half of its words are JARVIS's own |
+| Asked three times before the voice program was there, JARVIS gave the same answer three times (seen on the owner's PC) | Once |
+
+Tests: `voice/tests/small.rs`, `brain/tests/outside.rs` (`asked_again_before_the_voice_is_there`).
+
+## Left as it is
+
+- "Jarvis, stop" while JARVIS speaks is not heard: the microphone is closed then (VOICE-006). It needs a measurement on the owner's PC and a
+  change of `voice/wakeWords.py`, which is a protected file.

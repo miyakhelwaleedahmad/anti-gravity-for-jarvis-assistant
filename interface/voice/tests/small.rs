@@ -284,3 +284,21 @@ async fn the_key_stays_here_and_a_stop_is_no_fault() {
     // The owner lets the server keep what it hears, so nothing is asked about that.
     assert!(script.asked.lock().unwrap()[0]["body"]["provider"].is_null());
 }
+
+/// The microphone closes when JARVIS begins to speak: what arrives just then was
+/// asked before. The old brain threw it away.
+#[test]
+fn a_question_asked_just_before_jarvis_spoke_is_heard() {
+    let last = Last {
+        text: "It is 08:09 PM, sir.".into(),
+        ago: std::time::Duration::from_millis(900),
+        began: Some(std::time::Duration::from_millis(200)),
+    };
+    let heard = |text: &str| echo(text, &last, || false);
+    assert_eq!(heard("how tall is the eiffel tower"), None);
+    assert_eq!(heard("tell me about the eiffel tower"), None);
+    assert_eq!(heard("and what about tomorrow"), None);
+    for own in ["it is 08", "sir", "pm sir"] {
+        assert!(heard(own).is_some(), "{own}");
+    }
+}
