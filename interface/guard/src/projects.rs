@@ -60,6 +60,16 @@ pattern!(RUNS_JARVIS, r"\bjarvis\.[cm]?[jt]s\b", "i");
 pattern!(SCRIPT_WORDS, r#"[\s"'`;&|()<>]+"#);
 pattern!(RULE_SIGNS, r"[.*+?^${}()|[\]\\]", "g");
 
+/// Whether JARVIS runs a script of this name and waits for it.
+pub fn is_run(name: &str) -> bool {
+    RUN_SCRIPT.hits(name)
+}
+
+/// Whether JARVIS starts a script of this name as a server.
+pub fn is_server(name: &str) -> bool {
+    SERVER_SCRIPT.hits(name)
+}
+
 /// How many levels of scripts that run other scripts are followed.
 const DEEPEST: usize = 10;
 

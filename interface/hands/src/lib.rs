@@ -2,15 +2,21 @@
 //! (`tools.json`); here is what it does. A tool gets its `Work` from the
 //! registry, which makes it only from the guard's permit.
 
+pub mod command;
 pub mod data;
+pub mod dev;
+pub mod diagnose;
 pub mod files;
 pub mod git;
 pub mod github;
 pub mod history;
+pub mod looks;
 pub mod notes;
+pub mod ports;
 pub mod remember;
 mod report;
 pub mod run;
+pub mod servers;
 pub mod texts;
 pub mod weather;
 pub mod web;
