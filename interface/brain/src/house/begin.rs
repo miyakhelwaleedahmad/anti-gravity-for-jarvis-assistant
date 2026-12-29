@@ -17,6 +17,7 @@ use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_base::time::now_ms;
 use jarvis_core::plan::PlanState;
+use jarvis_core::request::states::State as RequestState;
 use jarvis_core::request::{Parts, Requests};
 use jarvis_door::keys::{layers, owners};
 use jarvis_door::layer::Layer;
@@ -49,7 +50,9 @@ use jarvis_memory::diary::Diary;
 use jarvis_memory::index::Service;
 use jarvis_memory::keeper::Keeper;
 use jarvis_memory::likings::Likings;
+use jarvis_memory::meaning::own::{Facts, OursOrElse, Own as Meanings};
 use jarvis_memory::notes::Notes;
+use jarvis_memory::polarity::are_opposite;
 use jarvis_memory::store::Store;
 use jarvis_models::jev::Jev;
 use jarvis_models::router::Router;
@@ -77,6 +80,7 @@ use super::{Held, House, Rest};
 const ONLINE: &str = "JARVIS version 2 is online, sir.";
 const MEASURES: Duration = Duration::from_secs(10);
 const LOADS: usize = 60;
+const AFTER_THE_VOICE: Duration = Duration::from_secs(20);
 const LOOKS_AT_FILES: Duration = Duration::from_secs(3);
 /// The owner is told when full control mode is about to end.
 const LOOKS_AT_SESSION: Duration = Duration::from_secs(10);
@@ -131,6 +135,17 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
     let broken = |what: &str| {
         let what = what.to_owned();
         move |e: std::io::Error| format!("{what} cannot be read: {e}")
+    };
+    // Such a file stays as it is, and the owner is told where its copies are.
+    let damaged = |what: &str| {
+        let broken = broken(what);
+        move |e| {
+            let why = broken(e);
+            format!(
+                "{why}. The file is not touched. \"jarvis-brain copies\" shows its copies, and \"jarvis-brain back <name>\" \
+                 brings one back"
+            )
+        }
     };
     let wire: Arc<dyn Wire> = Arc::new(Internet::new().map_err(|fault| fault.to_string())?);
     let router = Arc::new(Router::new(settings.clone(), &wire, data));
@@ -205,8 +220,9 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
     };
     let guard = Arc::new(Guard::new(folders, Arc::new(ThisDisk), Arc::new(of()), data, &settings));
 
-    let index = Service::new(data, &settings);
-    let store = Store::open(root, index.clone(), now.clone(), &settings).map_err(broken("the memory"))?;
+    let meaning = Meanings::new(data, &settings);
+    let index = Arc::new(OursOrElse::new(meaning.clone(), Service::new(data, &settings)));
+    let store = Store::open(root, index.clone(), now.clone(), &settings).map_err(damaged("the memory"))?;
     let diary = Arc::new(Diary::new(data, now.clone()));
     let likings = Arc::new(Likings::new(notes.clone(), now.clone()));
     let world = super::knows::world(&house);
@@ -239,7 +255,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
 
     let models: Arc<dyn Models> = router.clone();
     let crew = Crew::new(settings.clone(), models.clone(), data, now.clone());
-    let book = Book::open(root, now.clone(), &settings).map_err(broken("the goals"))?;
+    let book = Book::open(root, now.clone(), &settings).map_err(damaged("the goals"))?;
     let workers = Arc::new(Specialists {
         crew: crew.clone(),
         guard: guard.clone(),
@@ -365,6 +381,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         runner,
         improve,
         propose,
+        meaning,
         first,
         world: World::new(
             now.clone(),
@@ -421,6 +438,10 @@ impl Built {
                 let (problems, ledger, last) = (house.problems.clone(), house.ledger.clone(), last.clone());
                 async move { problems.keep(&ledger, &last).await }
             }),
+            tokio::spawn({
+                let (meaning, last) = (rest.meaning.clone(), last.clone());
+                async move { meaning.keep(&last).await }
+            }),
         ];
 
         rest.guard.gate.has_console(true);
@@ -455,6 +476,9 @@ impl Built {
             &stop,
             |house, stop| async move { keep_copies(&house, &stop).await },
         );
+        spawn(&house, &stop, |house, stop| async move {
+            learn_meanings(&house, &stop).await
+        });
 
         for root in rest.crew.mark_cut_off() {
             tracing::info!("the agents' work {root} was cut off by the end of JARVIS; it does not begin again");
@@ -498,7 +522,7 @@ fn steps(
     goals: tokio::task::JoinHandle<()>,
     door: Option<tokio::task::JoinHandle<()>>,
     voices: Vec<tokio::task::JoinHandle<()>>,
-    keeps: [tokio::task::JoinHandle<()>; 3],
+    keeps: [tokio::task::JoinHandle<()>; 4],
     last: Stop,
 ) -> Vec<Step> {
     let of = |name, work: fn(&Rest)| {
@@ -524,7 +548,9 @@ fn steps(
     let broke = house.clone();
     vec![
         of("the request", |rest| {
-            rest.requests.interrupt("JARVIS is ending");
+            if rest.requests.states.now() != RequestState::Idle {
+                rest.requests.interrupt("JARVIS is ending");
+            }
         }),
         wait("the goals", vec![goals]),
         of("the agents", |rest| {
@@ -686,6 +712,36 @@ async fn look_after(house: &House, stop: &Stop) {
             }
         }
     }
+}
+
+/// Reads the model of the search by meaning, and tells it the facts.
+async fn learn_meanings(house: &House, stop: &Stop) {
+    let Some(rest) = house.rest() else { return };
+    // After the voice programs: they read from the same slow disk, and are waited for.
+    if stop.unless(tokio::time::sleep(AFTER_THE_VOICE)).await.is_err() {
+        return;
+    }
+    rest.meaning.begin(&house.settings).await;
+    if rest.meaning.is_off() {
+        return;
+    }
+    let (mut current, old) = rest.keeper.store.all();
+    current.sort_by(|a, b| {
+        b.importance
+            .total_cmp(&a.importance)
+            .then(b.timestamp.cmp(&a.timestamp))
+    });
+    let most = house.settings.whole("JARVIS_VECTOR_REBUILD_LIMIT", 0, 0, 100_000) as usize;
+    if most > 0 {
+        current.truncate(most);
+    }
+    let facts = Facts {
+        current: current.into_iter().map(|fact| (fact.fact, fact.id)).collect(),
+        old: old.into_iter().map(|fact| fact.fact).collect(),
+    };
+    let count = facts.current.len();
+    let (came, went) = rest.meaning.follow(facts, are_opposite, stop).await;
+    tracing::info!("the search by meaning knows the {count} facts: {came} are new, {went} are gone");
 }
 
 /// A copy of the memory and the goals, now and then.

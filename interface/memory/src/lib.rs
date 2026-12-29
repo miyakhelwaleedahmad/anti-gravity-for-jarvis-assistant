@@ -7,6 +7,7 @@ pub mod diary;
 pub mod index;
 pub mod keeper;
 pub mod likings;
+pub mod meaning;
 pub mod notes;
 pub mod polarity;
 pub mod rules;

@@ -556,8 +556,9 @@ fn which_programs_there_are() {
         let all = jarvis_voice::programs::all(&settings(more));
         all.iter().map(|one| one.name).collect()
     };
-    assert_eq!(names(&[]), ["TTS", "STT", "WakeWord", "Vision"]);
+    assert_eq!(names(&[]), ["TTS", "STT", "WakeWord"]);
     assert_eq!(names(&[("JARVIS_VISION", "off")]), ["TTS", "STT", "WakeWord"]);
+    assert_eq!(names(&[("JARVIS_VISION", "on")]), ["TTS", "STT", "WakeWord", "Vision"]);
 }
 
 #[tokio::test(start_paused = true)]
