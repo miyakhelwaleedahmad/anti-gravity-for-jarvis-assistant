@@ -19,6 +19,8 @@ use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
+use crate::own;
+
 /// A program that broke waits so long, and twice and three times as long after that.
 const PAUSE: Duration = Duration::from_secs(3);
 /// So often within the window it is started again.
@@ -59,6 +61,9 @@ pub fn all(settings: &Settings) -> Vec<Which> {
         which("STT", "voice/stt.py", 0),
         which("WakeWord", "voice/wakeWords.py", 500),
     ];
+    if own::is_wanted(settings) {
+        all.retain(|one| one.name != "TTS");
+    }
     // Nothing ever switches this one on ("vision_start"): it only takes memory. So
     // it is started only for an owner who wants it.
     if settings.is_on("JARVIS_VISION") {

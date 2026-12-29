@@ -13,6 +13,9 @@ serde.workspace = true
 # Windows' own ways to the parts of another program's window and to a PNG, which
 # only exist as objects. The version the camera already uses.
 windows = { version = "=0.62.2", features = [
+    "Media_Core",
+    "Media_SpeechSynthesis",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Graphics_Imaging",
     "Win32_System_Com",
@@ -26,6 +29,7 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_Networking_WinSock",

@@ -20,6 +20,7 @@ use jarvis_models::wire::{Answer, Ask, Wire, WireFault};
 use jarvis_voice::line::{Hears, Line, Role};
 use jarvis_voice::mouth::Mouth;
 use jarvis_voice::online::{Online, with_head};
+use jarvis_voice::own::Sounds;
 use serde_json::{Value, json};
 
 /// The test tells the mouth itself what the program reports.
@@ -281,4 +282,124 @@ async fn a_stop_also_ends_what_is_still_being_made() {
     assert_eq!(tts.next().await["payload"]["text"], "Yes, sir?");
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(tts.all().is_empty());
+}
+
+// ── JARVIS's own mouth ───────────────────────────────────────────────────────
+
+/// A voice that needs a moment for a sentence, and a loudspeaker.
+#[derive(Default)]
+struct Here {
+    did: Mutex<Vec<String>>,
+    is_mute: bool,
+}
+
+impl Sounds for Here {
+    fn make(&self, text: &str) -> Result<Vec<u8>, String> {
+        std::thread::sleep(Duration::from_millis(30));
+        if text.contains("cannot") {
+            return Err("no such voice".into());
+        }
+        self.did.lock().unwrap().push(format!("made {text}"));
+        // A tenth of a second, or a minute.
+        let long = if text.contains("long") { 48_000 * 60 } else { 4_800 };
+        Ok(with_head(&vec![0; long]))
+    }
+
+    fn play(&self, _: Vec<u8>) -> Result<(), String> {
+        if self.is_mute {
+            return Err("no loudspeaker".into());
+        }
+        self.did.lock().unwrap().push("plays".into());
+        Ok(())
+    }
+
+    fn hush(&self) {
+        self.did.lock().unwrap().push("hush".into());
+    }
+}
+
+async fn alone(here: Here) -> (Arc<Mouth>, Arc<Ledger>, Arc<Here>, Stop) {
+    let settings = Settings::of([("JARVIS_BRIDGE_TOKEN", bench::TOKEN), ("JARVIS_TTS_WINDOWS", "on")]);
+    assert!(
+        jarvis_voice::programs::all(&settings)
+            .iter()
+            .all(|one| one.name != "TTS")
+    );
+    let line = Arc::new(Line::new(&settings).unwrap());
+    let ledger = Arc::new(Ledger::default());
+    let mouth = Mouth::new(line.clone(), None, ledger.clone(), &settings, |_| {});
+    let port = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let (at, stop) = (port.local_addr().unwrap(), Stop::new());
+    let (keeps, ends) = (mouth.clone(), stop.clone());
+    tokio::spawn(async move { keeps.keep(&ends).await });
+    tokio::spawn(line.clone().listen(port, Arc::new(Passes(mouth.clone())), stop.clone()));
+    let here = Arc::new(here);
+    let (sounds, ends) = (here.clone(), stop.clone());
+    tokio::spawn(async move { jarvis_voice::own::speak(at, &settings, sounds, ends).await });
+    until(|| line.is_here(Role::Speaking)).await;
+    (mouth, ledger, here, stop)
+}
+
+/// What the program reports goes to the mouth, as in JARVIS.
+struct Passes(Arc<Mouth>);
+
+impl Hears for Passes {
+    fn came(&self, _: Role) {}
+    fn left(&self, _: Role) {}
+    fn told(&self, _: Role, kind: &str, what: &Value) {
+        self.0.told(kind, what);
+    }
+}
+
+#[tokio::test]
+async fn jarvis_speaks_itself_and_a_stop_ends_it() {
+    let (mouth, ledger, here, stop) = alone(Here::default()).await;
+    let did = || std::mem::take(&mut *here.did.lock().unwrap());
+    let history = || format!("{:?}", ledger.history(Part::BrainToTts));
+    mouth.say("One.");
+    mouth.say("Two.");
+    assert!(mouth.is_speaking());
+    until(|| !mouth.is_open() && !mouth.is_speaking()).await;
+    assert_eq!(did(), ["made One.", "plays", "made Two.", "plays"]);
+    assert!(history().contains("windows"), "{}", history());
+
+    // A long one is stopped, what waits behind it goes, and a new one is said.
+    mouth.say("A long story.");
+    mouth.say("And then.");
+    until(|| here.did.lock().unwrap().contains(&"plays".to_owned())).await;
+    mouth.hush();
+    mouth.say("Stopped, sir.");
+    until(|| !mouth.is_open() && !mouth.is_speaking()).await;
+    assert_eq!(
+        did(),
+        ["made A long story.", "plays", "hush", "made Stopped, sir.", "plays"]
+    );
+
+    // One that cannot be made does not hold up the next.
+    mouth.say("This cannot be said.");
+    mouth.say("This can.");
+    until(|| !mouth.is_open() && !mouth.is_speaking()).await;
+    assert_eq!(did(), ["made This can.", "plays"]);
+
+    // The end of JARVIS is silence.
+    mouth.say("A long goodbye.");
+    until(|| here.did.lock().unwrap().contains(&"plays".to_owned())).await;
+    stop.stop("the end");
+    until(|| here.did.lock().unwrap().contains(&"hush".to_owned())).await;
+}
+
+#[tokio::test]
+async fn without_a_loudspeaker_jarvis_goes_on() {
+    let here = Here {
+        is_mute: true,
+        ..Here::default()
+    };
+    let (mouth, ledger, _, _stop) = alone(here).await;
+    mouth.say("One.");
+    until(|| !mouth.is_open() && !mouth.is_speaking()).await;
+    let look = format!("{:?}", ledger.history(Part::BrainToTts));
+    assert!(
+        look.contains("no_audio_device") || look.contains("no loudspeaker"),
+        "{look}"
+    );
 }

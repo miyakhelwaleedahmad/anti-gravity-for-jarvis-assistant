@@ -64,6 +64,7 @@ use jarvis_voice::ear::{self, Ear};
 use jarvis_voice::line::Line as Voices;
 use jarvis_voice::mouth::Mouth;
 use jarvis_voice::online::Online;
+use jarvis_voice::own;
 use jarvis_voice::programs::{self, Programs, Reports};
 use jiff::tz::TimeZone;
 use serde_json::{Map, Value};
@@ -499,6 +500,12 @@ impl Built {
         let which = programs::all(&house.settings);
         let (voices, voice_tasks) = Programs::start(which, &house.jarvis, &house.settings, &of, &stop);
         let _ = rest.programs.set(voices);
+        if own::is_wanted(&house.settings) {
+            tracing::info!("JARVIS speaks itself, with Windows' voice (JARVIS_TTS_WINDOWS)");
+            spawn(&house, &stop, |house, stop| async move {
+                own::speak(house.line.at, &house.settings, Arc::new(own::Windows), stop).await;
+            });
+        }
         spawn(&house, &stop, |house, stop| async move {
             watch_the_files(&house, &stop).await
         });
