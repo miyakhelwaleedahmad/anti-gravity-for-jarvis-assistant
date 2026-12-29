@@ -575,3 +575,25 @@ async fn the_newest_one_waits_and_a_broken_loudspeaker_is_of_the_voice() {
     assert!(!orders.contains(&"resume".to_owned()), "{orders:?}");
     assert_eq!(room.order().await, "resume");
 }
+
+/// Its question says "approve", and the microphone hears it.
+#[tokio::test]
+async fn its_own_voice_approves_nothing() {
+    let mut room = room(&[], 0).await;
+    let mut tts = room.comes(Role::Speaking).await;
+    let asked = room.question(None).await;
+    room.mouth.speak("Say approve or cancel, sir.", false);
+    let id = tts.next().await["payload"]["id"].clone();
+    tts.say("speaking_start", json!({"ids": [id]}));
+    until(|| room.mouth.is_heard()).await;
+    room.wake.say("stt_result", json!({"text": "approve"}));
+    room.orders().await;
+    assert!(room.guard.gate.waiting().is_some() && !asked.is_finished());
+    // It is over: now the owner's yes counts.
+    tts.say("speaking_end", json!({"ids": [id], "outcome": "played"}));
+    until(|| room.guard.gate.hears_answer() && !room.guard.gate.still_asking()).await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    room.wake.say("stt_result", json!({"text": "approve"}));
+    assert!(asked.await.unwrap());
+    assert!(room.asked().is_empty());
+}
