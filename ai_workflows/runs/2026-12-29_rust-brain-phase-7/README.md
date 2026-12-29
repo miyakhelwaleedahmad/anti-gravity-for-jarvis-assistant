@@ -106,7 +106,11 @@ the old brain had no command for that.
   The owner's folder stayed as it was each time. **These tests need `git`, `cargo` and JARVIS's packages; under Wine they are not tried.**
 - 32 tests of the voice, 15 of the repair and of crashes, 19 of the program. All pass on Linux; under Wine all but the ones named above
   and the ones that need Python.
-@@ROUNDS@@- Found by these tests and repaired: the comparison of two versions took the tests of the first for the second, because of how `cargo` sees
+- **Rules broken on purpose.** Voice: 131 rules, 56 noticed at once, 109 with the new tests, 22 not. Repair and crashes: 73 rules, 59 noticed at
+  once, 69 with the new tests, 4 not. Those 4: a second look at a path the first look refuses already; a problem that is marked as waiting twice;
+  where `cargo` puts what it builds; and that the link to the packages goes before the copy does. The last one only matters on Windows; the
+  test that the packages are still there runs on GitHub's Windows, and the rule was not broken there.
+- Found by these tests and repaired: the comparison of two versions took the tests of the first for the second, because of how `cargo` sees
   that a file is new; an old "stop" would have cut off newer words when the voice program came back; with a wrong clock on the PC the
   newest copy of the memory would have been removed as the oldest.
 - Rules broken on purpose: in health 147, 92 noticed at once (one of them only because it could not be built)

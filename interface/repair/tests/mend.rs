@@ -70,7 +70,7 @@ impl Place {
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             std::fs::write(file, text).unwrap();
         };
-        write(".gitignore", "node_modules\ntarget\n");
+        write(".gitignore", "node_modules/\ntarget\n");
         write(".gitattributes", "* -text\n");
         write("node_modules/precious/index.js", "do not lose me");
         write(
