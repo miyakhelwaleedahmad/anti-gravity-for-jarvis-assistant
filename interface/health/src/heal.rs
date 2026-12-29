@@ -490,9 +490,7 @@ impl Runs {
 
     pub fn latest(&self) -> Option<Run> {
         let all = free(&self.all);
-        // Of two that began at the same time, the first.
-        let newest = |a: &&Run, b: &&Run| a.started_at.cmp(&b.started_at);
-        all.iter().rev().max_by(newest).cloned()
+        all.iter().max_by(|a, b| a.started_at.cmp(&b.started_at)).cloned()
     }
 
     pub fn get(&self, id: &str) -> Option<Run> {

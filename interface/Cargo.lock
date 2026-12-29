@@ -1988,8 +1988,10 @@ version = "0.1.0"
 dependencies = [
  "jarvis-base",
  "jarvis-core",
+ "jarvis-guard",
  "jarvis-memory",
  "jarvis-mind",
+ "jarvis-tools",
  "jiff",
  "serde",
  "serde_json",

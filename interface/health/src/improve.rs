@@ -169,6 +169,10 @@ impl Improvements {
         }
     }
 
+    pub fn now(&self) -> i64 {
+        self.problems.now()
+    }
+
     fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }

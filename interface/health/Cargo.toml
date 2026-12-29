@@ -9,8 +9,10 @@ publish = false
 [dependencies]
 jarvis-base = { path = "../base" }
 jarvis-core = { path = "../core" }
+jarvis-guard = { path = "../guard" }
 jarvis-memory = { path = "../memory" }
 jarvis-mind = { path = "../mind" }
+jarvis-tools = { path = "../tools" }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
