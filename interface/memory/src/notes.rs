@@ -980,6 +980,39 @@ impl Notes {
 
     // ── Finding ──────────────────────────────────────────────────────────────
 
+    /// Reads every note once, so that the first question does not wait for a slow
+    /// disk (the owner's PC, 2026-12-30: "the notes took too long").
+    pub fn read_ahead(&self) {
+        let Ok(vault) = self.vault.open() else { return };
+        let paths = self.paths(&mut self.state(), &vault);
+        for path in &paths.2 {
+            // One at a time: who asks something meanwhile has a turn.
+            self.look_at(&mut self.state(), &vault, path);
+        }
+        self.state().list = Some(paths);
+    }
+
+    /// The files of the vault. The list is taken out, and is put back by who used it.
+    fn paths(&self, state: &mut State, vault: &Path) -> (PathBuf, Instant, Vec<String>) {
+        let fresh = |list: &(PathBuf, Instant, Vec<String>)| list.0 == vault && list.1.elapsed() < LIST_IS_FRESH;
+        match state.list.take().filter(fresh) {
+            Some(list) => list,
+            None => (vault.to_owned(), Instant::now(), self.vault.list(vault, "")),
+        }
+    }
+
+    /// Knows a note as it is now. `None`: it cannot be read; the note, when it had to be read.
+    fn look_at(&self, state: &mut State, vault: &Path, path: &str) -> Option<Option<Note>> {
+        let about = std::fs::metadata(vault.join(path)).ok()?;
+        let changed = (about.modified().ok()?, about.len());
+        if state.known.get(path).is_some_and(|known| known.changed == changed) {
+            return Some(None);
+        }
+        let note = self.vault.any(vault, path)?;
+        state.known.insert(path.to_owned(), know(&note, changed));
+        Some(Some(note))
+    }
+
     /// The notes about something, JARVIS's and the owner's, the best first.
     pub fn search(&self, question: &str, most: usize) -> Vec<Found> {
         let asked = once(findable(question));
@@ -990,25 +1023,12 @@ impl Notes {
             return Vec::new();
         }
         let mut state = self.state();
-        let fresh = |list: &(PathBuf, Instant, Vec<String>)| list.0 == vault && list.1.elapsed() < LIST_IS_FRESH;
-        let paths = match state.list.take().filter(fresh) {
-            Some(list) => list,
-            None => (vault.clone(), Instant::now(), self.vault.list(&vault, "")),
-        };
+        let paths = self.paths(&mut state, &vault);
         let mut found = Vec::new();
         for path in &paths.2 {
-            let about = std::fs::metadata(vault.join(path));
-            let Ok(changed) = about.and_then(|about| Ok((about.modified()?, about.len()))) else {
+            let Some(read) = self.look_at(&mut state, &vault, path) else {
                 continue;
             };
-            let mut read = None;
-            if state.known.get(path).is_none_or(|known| known.changed != changed) {
-                let Some(note) = self.vault.any(&vault, path) else {
-                    continue;
-                };
-                state.known.insert(path.clone(), know(&note, changed));
-                read = Some(note);
-            }
             let Some(known) = state.known.get(path) else { continue };
             if known.title.ends_with(" Index") || known.title.ends_with(" Template") || known.is_over {
                 continue;
