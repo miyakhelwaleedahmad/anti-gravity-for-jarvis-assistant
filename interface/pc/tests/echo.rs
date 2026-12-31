@@ -102,13 +102,51 @@ fn orders(sound: &[i16]) -> Vec<f32> {
     all
 }
 
+/// The words of a crash, past the test's own keeping of what is printed.
+fn loud(text: &str) {
+    use std::io::Write as _;
+    let _ = writeln!(std::io::stderr(), "MEASURE {text}");
+}
+
+fn words_of_a_crash() {
+    std::panic::set_hook(Box::new(|info| {
+        loud(&info.to_string().replace('\n', " | "));
+        loud(&std::backtrace::Backtrace::force_capture().to_string());
+    }));
+}
+
+/// One after the other, in one thread, and the recogniser in several threads.
+#[test]
+fn a_the_parts_alone() {
+    words_of_a_crash();
+    let (order, played) = (said("Jarvis, stop.", 1), said(OWN[0], 0));
+    loud("said");
+    for i in 0..3 {
+        let clean = without_echo(&with(&echo(&played, 1.0), &[], 0), &played).unwrap();
+        loud(&format!("one thread {i}: {} orders", orders(&clean).len()));
+    }
+    std::thread::scope(|scope| {
+        for i in 0..6 {
+            let (order, played) = (&order, &played);
+            scope.spawn(move || {
+                let clean = without_echo(&with(&echo(played, 1.0), &[], 0), played).unwrap();
+                loud(&format!("echo in thread {i}: {}", clean.len()));
+                loud(&format!("find in thread {i}: {}", orders(order).len()));
+            });
+        }
+    });
+    loud("the parts are done");
+}
+
 /// One sentence of JARVIS each, at once. The order is said by another voice, as the owner is.
 #[test]
 fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
+    words_of_a_crash();
     let order = said("Jarvis, stop.", 1);
     assert!(!orders(&order).is_empty(), "the order alone");
     let one = |text: &str| {
         let played = said(text, 0);
+        loud(&format!("said {text}"));
         let (mut told, mut understood, mut tries) = (Vec::new(), 0, 0);
         for loud in [0.3, 1.0] {
             let echo = echo(&played, loud);
@@ -117,6 +155,7 @@ fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
             let quieter = loudness(&heard[SECOND..]) / loudness(&clean[SECOND..]);
             let wrong = orders(&clean);
             told.push(format!("x{loud}: {quieter:.1} times quieter, false orders {wrong:?}"));
+            self::loud(&format!("{text}: {told:?}"));
             assert!(quieter > 3.0 && wrong.is_empty(), "{text}: {told:?}");
             // After a moment, in which Windows learns the room.
             for at in [1.8, 3.6] {
@@ -135,7 +174,7 @@ fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
         threads.into_iter().map(|thread| thread.join().unwrap()).collect()
     });
     let (understood, tries) = all.iter().fold((0, 0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
-    println!("understood {understood} of {tries}: {all:#?}");
+    loud(&format!("understood {understood} of {tries}: {all:?}"));
     assert!(
         tries >= 16 && understood * 4 >= tries * 3,
         "understood {understood} of {tries}"
