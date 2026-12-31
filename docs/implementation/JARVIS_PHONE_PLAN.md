@@ -68,7 +68,13 @@ the live state (`/api/live`), the conversation, the goals, "send a message" and 
 
 **An exception the owner approved (2026-12-31):** the decision of 2026-12-27 says the whole interface is in Rust. For the phone, a page is the practical
 way. The same page in Rust (WebAssembly) would be a much larger download and would handle the phone's keyboard, its dictation and large letters
-worse. Everything behind the page is Rust. The small test server of M0 is in Python, is no part of JARVIS, and is deleted when M0 is done.
+worse. Everything behind the page is Rust.
+
+**The owner's rule (2026-12-31): whatever stays in JARVIS is pure Rust.** A tool that is only for a test may be in another language when it is deleted
+afterwards; the test server of M0 is in Python for that reason. **Open again because of this rule:** the page itself. Its logic can be Rust, too
+(WebAssembly that works with the page's real text boxes and buttons, so that the keyboard and dictation work as usual; what was said above
+holds for a page that is drawn as one picture). A browser still needs a small HTML and CSS file and a few lines of JavaScript that load the
+Rust. It needs packages that are not approved yet (`wasm-bindgen`, `web-sys`, `js-sys`). The owner decides before M1.
 
 ## Three locks
 
