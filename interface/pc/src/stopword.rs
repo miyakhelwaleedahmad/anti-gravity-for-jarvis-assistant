@@ -2,8 +2,12 @@
 //! works without internet and understands nothing else. Everything stays on this PC.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
-use crate::Read;
+use crate::{NotRead, Read};
+
+/// It takes a few hundredths of a second for a second of sound.
+const LONGEST: Duration = Duration::from_secs(5);
 
 /// What came while it listened.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +62,41 @@ impl Listener {
     pub fn wait(&self, ms: u32) -> Read<Came> {
         self.0.wait(ms)
     }
+}
+
+/// A phrase that was found in a sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Found {
+    /// For its least sure word: -1, 0 or 1 (low, usual, high).
+    pub weakest: i8,
+    /// From 0 to 1, by the recogniser's own measure.
+    pub engine: f32,
+}
+
+/// Looks for one of the phrases in a short sound: the surest one.
+///
+/// # Errors
+/// Windows has no recogniser for its language, or refuses.
+pub fn find(phrases: &[&str], sound: &[i16]) -> Read<Option<Found>> {
+    // The recogniser judges what stands between two pauses.
+    let quiet = [0; crate::microphone::RATE as usize * 3 / 10];
+    let sound = [&quiet[..], sound, &quiet[..]].concat();
+    let listener = Listener::new(phrases, To::Sound(&sound))?;
+    listener.listen(true)?;
+    let end = Instant::now() + LONGEST;
+    let mut best: Option<Found> = None;
+    while Instant::now() < end {
+        match listener.wait(200)? {
+            Came::Phrase { weakest, engine, .. } => {
+                if best.is_none_or(|best| engine > best.engine) {
+                    best = Some(Found { weakest, engine });
+                }
+            }
+            Came::End => return Ok(best),
+            Came::Nothing => {}
+        }
+    }
+    Err(NotRead::Refused("Windows' recogniser does not come to an end".into()))
 }
 
 #[cfg(not(windows))]

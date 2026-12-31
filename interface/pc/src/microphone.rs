@@ -19,6 +19,13 @@ pub enum Without {
     Echo,
 }
 
+/// For the measurement.
+#[derive(Clone, Copy, Debug)]
+pub enum Set {
+    Yes(bool),
+    Number(i32),
+}
+
 /// Belongs to the thread that made it. The microphone is taken until it is dropped.
 pub struct Microphone(here::Part);
 
@@ -47,7 +54,15 @@ impl Microphone {
 /// # Errors
 /// Windows does not have the part, or refuses.
 pub fn without_echo(heard: &[i16], played: &[i16]) -> Read<Vec<i16>> {
-    here::Part::on_sounds()?.clean(heard, played)
+    here::Part::on_sounds(&[])?.clean(heard, played)
+}
+
+/// For the measurement.
+///
+/// # Errors
+/// As before.
+pub fn with_settings(heard: &[i16], played: &[i16], settings: &[(u32, Set)]) -> Read<Vec<i16>> {
+    here::Part::on_sounds(settings)?.clean(heard, played)
 }
 
 /// How loud a sound is: 0 for silence, 1 for the most there is.
@@ -72,7 +87,7 @@ mod here {
             Err(NotRead::OnlyWindows)
         }
 
-        pub fn on_sounds() -> Read<Self> {
+        pub fn on_sounds(_: &[(u32, super::Set)]) -> Read<Self> {
             Err(NotRead::OnlyWindows)
         }
 
@@ -279,14 +294,14 @@ mod here {
                 Without::Noise => ONLY_NOISE,
                 Without::Echo => ONLY_ECHO,
             };
-            Self::new(mode, true)
+            Self::new(mode, true, &[])
         }
 
-        pub fn on_sounds() -> Read<Self> {
-            Self::new(ONLY_ECHO, false)
+        pub fn on_sounds(more: &[(u32, super::Set)]) -> Read<Self> {
+            Self::new(ONLY_ECHO, false, more)
         }
 
-        fn new(mode: i32, devices: bool) -> Read<Self> {
+        fn new(mode: i32, devices: bool, more: &[(u32, super::Set)]) -> Read<Self> {
             let com = Com::here();
             // SAFETY: COM is ready on this thread. Each setting has the kind that Windows
             // documents for it, and the formats outlive the calls that copy them.
@@ -297,6 +312,13 @@ mod here {
                 settings
                     .SetValue(&SOURCE_MODE, &PROPVARIANT::from(devices))
                     .map_err(no)?;
+                for (pid, value) in more {
+                    let value = match value {
+                        super::Set::Yes(yes) => PROPVARIANT::from(*yes),
+                        super::Set::Number(number) => PROPVARIANT::from(*number),
+                    };
+                    settings.SetValue(&setting(*pid), &value).map_err(no)?;
+                }
                 with_format(|format| {
                     if !devices {
                         // What the microphone heard, and what was played.
@@ -306,7 +328,11 @@ mod here {
                     part.SetOutputType(0, Some(format), 0)
                 })
                 .map_err(no)?;
-                part.AllocateStreamingResources().map_err(no)?;
+                match part.AllocateStreamingResources() {
+                    // It comes in a moment; until then there is no sound to take.
+                    Err(e) if e.code() == NOTHING_PLAYS => {}
+                    done => done.map_err(no)?,
+                }
                 Ok(Self { part, _com: com })
             }
         }

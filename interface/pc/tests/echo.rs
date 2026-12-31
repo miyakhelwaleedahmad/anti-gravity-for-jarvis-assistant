@@ -3,10 +3,13 @@
 #![cfg(windows)]
 
 use std::fmt::Write as _;
-use std::time::{Duration, Instant};
 
-use jarvis_pc::microphone::{RATE, loudness, without_echo};
-use jarvis_pc::stopword::{Came, Listener, To};
+use jarvis_pc::microphone::Set::{Number, Yes};
+use jarvis_pc::microphone::{RATE, Set, loudness, with_settings};
+use jarvis_pc::stopword::{Found, find};
+use windows::Media::SpeechSynthesis::SpeechSynthesizer;
+use windows::Storage::Streams::DataReader;
+use windows::core::HSTRING;
 
 const PHRASES: [&str; 3] = ["Jarvis stop", "stop Jarvis", "Jarvis be quiet"];
 const SECOND: usize = RATE as usize;
@@ -20,8 +23,20 @@ const OWN: [&str; 6] = [
 ];
 
 /// Windows' voice says it: the samples, at our rate.
-fn said(text: &str) -> Vec<i16> {
-    let wav = jarvis_pc::speak::make(text).unwrap();
+fn said(text: &str, voice: usize) -> Vec<i16> {
+    let speaker = SpeechSynthesizer::new().unwrap();
+    let all = SpeechSynthesizer::AllVoices().unwrap();
+    speaker.SetVoice(&all.GetAt(voice as u32).unwrap()).unwrap();
+    let spoken = speaker
+        .SynthesizeTextToStreamAsync(&HSTRING::from(text))
+        .unwrap()
+        .join()
+        .unwrap();
+    let size = spoken.Size().unwrap() as u32;
+    let read = DataReader::CreateDataReader(&spoken.GetInputStreamAt(0).unwrap()).unwrap();
+    read.LoadAsync(size).unwrap().join().unwrap();
+    let mut wav = vec![0; size as usize];
+    read.ReadBytes(&mut wav).unwrap();
     let at = |i: usize| u32::from_le_bytes(wav[i..i + 4].try_into().unwrap()) as usize;
     let (mut i, mut rate) = (12, 0);
     while &wav[i..i + 4] != b"data" {
@@ -78,69 +93,87 @@ fn with(heard: &[f32], order: &[i16], at: usize) -> Vec<i16> {
         .collect()
 }
 
-/// The best orders in it: how sure, its least sure word, and the second it began.
-fn orders(sound: &[i16]) -> Vec<(f32, i8, f32)> {
-    let mut all = Vec::new();
-    let quiet = vec![0; SECOND * 3 / 10];
-    for at in (0..sound.len()).step_by(SECOND * 3 / 10) {
-        let piece = &sound[at..(at + SECOND * 14 / 10).min(sound.len())];
-        let piece = [&quiet[..], piece, &quiet[..]].concat();
-        let begun = Instant::now();
-        let listener = Listener::new(&PHRASES, To::Sound(&piece)).unwrap();
-        listener.listen(true).unwrap();
-        while begun.elapsed() < Duration::from_secs(10) {
-            match listener.wait(500).unwrap() {
-                Came::Phrase { weakest, engine, .. } => all.push((engine, weakest, at as f32 / RATE as f32)),
-                Came::End => break,
-                Came::Nothing => {}
+/// The best order near this place.
+fn order_in(sound: &[i16], at: usize) -> Option<Found> {
+    let step = SECOND * 3 / 10;
+    let mut best: Option<Found> = None;
+    for from in (at.saturating_sub(step * 2)..=at + step).step_by(step / 2) {
+        let piece = &sound[from.min(sound.len())..(from + SECOND * 14 / 10).min(sound.len())];
+        if let Some(found) = find(&PHRASES, piece).unwrap() {
+            let better = |old: Found| (found.weakest, found.engine) > (old.weakest, old.engine);
+            if best.is_none_or(better) {
+                best = Some(found);
             }
         }
     }
-    all.sort_by(|a, b| b.0.total_cmp(&a.0));
-    all.truncate(4);
-    all
+    best
 }
 
 #[test]
 fn measure() {
     let mut table = String::new();
-    let order = said("Jarvis, stop.");
-    let _ = writeln!(table, "MEASURE the order alone: {:.2?}", orders(&order));
-    for text in OWN {
-        let played = said(text);
-        for loud in [0.3, 1.0, 2.0] {
-            let echo = echo(&played, loud);
-            let heard = with(&echo, &[], 0);
-            let begun = Instant::now();
-            let clean = without_echo(&heard, &played);
-            let ms = begun.elapsed().as_millis();
-            let Ok(clean) = clean else {
-                panic!("MEASURE {:?}\n{table}", clean.err());
-            };
-            // After the first second, in which it learns the room.
-            let later = |sound: &[i16]| loudness(&sound[SECOND.min(sound.len())..]);
-            let _ = writeln!(
-                table,
-                "MEASURE {text:.24} x{loud} alone: {} of {} samples in {ms} ms, loud {:.4} -> {:.4}, orders {:.2?}",
-                clean.len(),
-                heard.len(),
-                later(&heard),
-                later(&clean),
-                orders(&clean)
-            );
-            for at in [0.8, 1.6, 4.0] {
-                let at = (at * RATE as f32) as usize;
-                if at + order.len() > played.len() {
-                    continue;
+    let all = SpeechSynthesizer::AllVoices().unwrap();
+    let voices = all.Size().unwrap() as usize;
+    for voice in 0..voices {
+        let _ = writeln!(
+            table,
+            "MEASURE voice {voice}: {}",
+            all.GetAt(voice as u32).unwrap().DisplayName().unwrap()
+        );
+    }
+    // 5 feature mode; 8 noise suppression; 10 echo suppression; 12 center clip; 13 noise fill; 7 length.
+    let plain = [(5, Yes(true)), (12, Yes(false)), (13, Yes(false))];
+    let ways: [(&str, Vec<(u32, Set)>); 6] = [
+        ("usual", vec![]),
+        ("no clip", plain.to_vec()),
+        ("no clip, no NS", [&plain[..], &[(8, Number(0))]].concat()),
+        (
+            "no clip, no NS, AES 1",
+            [&plain[..], &[(8, Number(0)), (10, Number(1))]].concat(),
+        ),
+        (
+            "no clip, no NS, 128 ms",
+            [&plain[..], &[(8, Number(0)), (7, Number(128))]].concat(),
+        ),
+        (
+            "no clip, no NS, 512 ms",
+            [&plain[..], &[(8, Number(0)), (7, Number(512))]].concat(),
+        ),
+    ];
+    for other in 0..voices.min(3) {
+        let order = said("Jarvis, stop.", other);
+        let _ = writeln!(
+            table,
+            "MEASURE == the order in voice {other}, alone: {:?}",
+            order_in(&order, 0)
+        );
+        for (name, settings) in &ways {
+            for loud in [0.3, 1.0, 2.0] {
+                let (mut left, mut good, mut count, mut own, mut seen) = (0.0, 0, 0, 0, String::new());
+                for text in [OWN[1], OWN[2], OWN[5]] {
+                    let played = said(text, 0);
+                    let echo = echo(&played, loud);
+                    let heard = with(&echo, &[], 0);
+                    let clean = with_settings(&heard, &played, settings).unwrap();
+                    left += loudness(&heard[SECOND..]) / loudness(&clean[SECOND..]).max(1e-6) / 3.0;
+                    for at in [1.0, 1.8, 3.6] {
+                        let at = (at * RATE as f32) as usize;
+                        let is = |found: Option<Found>| found.is_some_and(|f| f.weakest >= 0 && f.engine >= 0.8);
+                        own += usize::from(is(order_in(&clean, at)));
+                        let clean = with_settings(&with(&echo, &order, at), &played, settings).unwrap();
+                        let found = order_in(&clean, at);
+                        count += 1;
+                        good += usize::from(is(found));
+                        let _ = write!(
+                            seen,
+                            " {}",
+                            found.map_or("-".into(), |f| format!("{:.2}/{}", f.engine, f.weakest))
+                        );
+                    }
                 }
-                let heard = with(&echo, &order, at);
-                let clean = without_echo(&heard, &played).unwrap();
                 let _ = writeln!(
                     table,
-                    "MEASURE {text:.24} x{loud} order at {:.1}: as heard {:.2?}, clean {:.2?}",
-                    at as f32 / RATE as f32,
-                    orders(&heard),
-                    orders(&clean)
+                    "MEASURE {name:<24} x{loud}: {left:.0} times quieter, understood {good} of {count}, wrong {own}:{seen}"
                 );
             }
         }

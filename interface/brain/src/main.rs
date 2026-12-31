@@ -14,6 +14,7 @@
 //! jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so
 //! ```
 
+mod ear;
 mod engine;
 mod house;
 mod life;
@@ -55,12 +56,13 @@ fn main() -> ExitCode {
     let asks_memory = word == Some("memory") && words.len() > 1;
     let is_one = matches!(
         (word, words.len()),
-        (None, 0) | (Some("check" | "models" | "try" | "copies"), 1) | (Some("back"), 2)
+        (None, 0) | (Some("check" | "models" | "try" | "copies" | "microphone"), 1) | (Some("back"), 2)
     );
     if !asks_memory && !is_one {
         say!("jarvis-brain check   what it finds on this PC, without starting");
         say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
+        say!("jarvis-brain microphone  whether JARVIS hears you while he speaks; keeps no sound");
         say!("jarvis-brain what …  what it would make of a sentence; does nothing with it");
         say!("jarvis-brain memory …  what it finds in the memory about a question; changes nothing");
         say!("jarvis-brain copies  the copies of the memory and the goals that are there");
@@ -89,6 +91,15 @@ fn main() -> ExitCode {
     if word == Some("check") {
         check(&jarvis, &settings);
         return ExitCode::SUCCESS;
+    }
+    if word == Some("microphone") {
+        return match ear::hear(&mut |text| say!("{text}")) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(why) => {
+                say!("It does not work on this PC: {why}");
+                ExitCode::FAILURE
+            }
+        };
     }
     if word == Some("models") {
         return models(&settings, &place::data(&jarvis, &settings));
