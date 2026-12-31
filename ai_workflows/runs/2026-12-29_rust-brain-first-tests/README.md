@@ -34,3 +34,34 @@ The old brain has all three. It is not changed: `bridge/modelRouter.ts` is a pro
 ## Not tested yet on the PC
 
 Files, the browser, sound, screenshots, approvals, goals, the specialists, the window's pages, the camera, and speed against the old brain.
+
+## The second and third day: 2026-12-30 and 31
+
+The program was built from `58388d3`, with the repairs above.
+
+| Test | Result |
+|---|---|
+| Open notepad, maximise it, minimise it | Work; the right window each time, also when Google heard "Notepad jar" |
+| "Minimise the" | "Minimise what, sir?", and nothing was done |
+| The weather in London and Dubai | Both said, right |
+| "Are you listening?" before the voice was there | Answered when the voice came |
+| Google cut the connection (WinError 10054) | Two phrases lost. Repaired in `voice/wakeWords.py` (`2026-12-31_hearing-tries-again`) |
+| "Exit" by voice | A model said "Goodbye, sir!", and **JARVIS went on** (1) |
+| The first question that needs a model | "The notes took too long", twice in three starts: **answered without the notes** (2) |
+| End with Ctrl+C | Clean, both times |
+
+1. "Exit" and "quit" by voice get the true answer now: "I can't close myself by voice, sir." Typed at the console they end JARVIS, as before.
+2. The notes of the vault are read ten seconds after the start, so the first question does not wait for the disk.
+
+"Close the notepad" has not been seen on the PC yet.
+
+### 2026-12-31, the second run (built from `29055e1`)
+
+| Test | Result |
+|---|---|
+| Open and close Notepad | Work |
+| "Create a file called jarvis-test.txt on my desktop with the text hello" (typed) | Done and checked. Not asked, because `JARVIS_LEVEL2_POLICY=trust` |
+| "Delete jarvis-test.txt from my desktop" (typed) | Asked at the console with the right file, level 3; after "yes" it went to JARVIS's trash, checked |
+| The first question | With the notes; they were read ahead |
+| "Exit" by voice | "I can't close myself by voice, sir." |
+| "Close the Notepad Jarvis" | The name at the end: lost. Repaired (`2026-12-31_name-at-the-end`) |

@@ -23,7 +23,9 @@ pattern!(
     THANKS, r"^(?:(?:ok|okay|cool|alright) )?(?:thanks|thank you)(?: (?:jarvis|jar))?$");
 pattern!(
     /// JARVIS has no voice command that closes itself; this is said, nothing is done.
-    CLOSE_JARVIS, r"^close (?:jarvis|jar)$");
+    /// "exit" by voice went to a model, which said "Goodbye, sir!", and JARVIS went on
+    /// (the owner's PC, 2026-12-31). Typed at the console it ends JARVIS before this.
+    CLOSE_JARVIS, r"^(?:(?:close|exit|quit|end) (?:jarvis|jar|yourself)|shut(?: yourself)? down jarvis|exit|quit|(?:exit|quit) (?:the )?(?:program|app))$");
 const CLOSE_JARVIS_REPLY: &str = r"I can't close myself by voice, sir. Close my window or press Ctrl+C.";
 pattern!(
     /// PC run 2026-11-29: "are you listening me" went to the planner and two model

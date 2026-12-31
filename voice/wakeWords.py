@@ -175,7 +175,7 @@ def _looks_unfinished(command: str) -> bool:
 # An answer said before the wake word ("approved Jarvis", owner's PC,
 # 2026-12-05/06): with nothing after the wake word, a single answer word before
 # it is the command (owner-approved, 2026-12-07). Other words before the wake
-# word are not used, so talk nearby is not sent as a command.
+# word are not used, so talk nearby is not sent as a command, but for the rule below.
 ANSWER_BEFORE_WAKE = {
     "approve", "approved", "confirm", "confirmed", "yes",
     "no", "deny", "denied", "cancel", "stop",
@@ -186,6 +186,21 @@ def _answer_before_wake(before: str) -> str:
     """The answer word said just before the wake word, or ""."""
     word = before.strip().strip(",.!? ")
     return word if word.lower() in ANSWER_BEFORE_WAKE else ""
+
+
+# "close the Notepad Jarvis" (owner's PC, 2026-12-31; owner-approved): a command
+# said before the name, when its first word is one of these. "play" is not one
+# of them: "play music Jarvis" is the example of the rule above.
+COMMAND_FIRST_WORDS = {
+    "open", "close", "minimize", "minimise", "maximize", "maximise", "pause",
+    "search", "show", "tell", "what", "create", "delete", "set", "turn", "take", "read", "write",
+}
+
+
+def _command_before_wake(text: str) -> str:
+    """The command said just before the wake word, or ""."""
+    words = text.strip(" ,.!?").split()
+    return " ".join(words) if len(words) >= 2 and words[0].lower() in COMMAND_FIRST_WORDS else ""
 
 # HIGH-6: Detect if pocketsphinx is available for offline fallback
 try:
@@ -631,7 +646,7 @@ class WakeWordDetector:
                     if after_wake:
                         command = after_wake
                     else:
-                        command = _answer_before_wake(text[:wake_idx])
+                        command = _answer_before_wake(text[:wake_idx]) or _command_before_wake(text[:wake_idx])
                     break
 
             log.info(f'  full transcript: "{text}"')

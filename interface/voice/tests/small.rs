@@ -302,3 +302,112 @@ fn a_question_asked_just_before_jarvis_spoke_is_heard() {
         assert!(heard(own).is_some(), "{own}");
     }
 }
+
+// ── "Jarvis, stop" while JARVIS speaks ───────────────────────────────────────
+
+mod stop_word {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    use jarvis_base::settings::Settings;
+    use jarvis_base::stop::Stop;
+    use jarvis_voice::stopword::{Listens, PHRASES, is_wanted, listen};
+
+    #[derive(Default)]
+    struct Room {
+        speaks: AtomicBool,
+        owner_says_it: AtomicBool,
+        breaks: AtomicBool,
+        /// What was done with the microphone, and with JARVIS.
+        did: Mutex<Vec<&'static str>>,
+    }
+
+    impl Room {
+        fn does(&self, what: &'static str) {
+            self.did.lock().unwrap().push(what);
+        }
+        fn until(&self, did: &[&str]) {
+            let end = Instant::now() + Duration::from_secs(10);
+            while *self.did.lock().unwrap() != did {
+                assert!(Instant::now() < end, "{:?}, and not {did:?}", self.did.lock().unwrap());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+
+    struct Ear(Arc<Room>);
+
+    impl Listens for Ear {
+        fn listen(&self, on: bool) -> Result<(), String> {
+            self.0.does(if on { "listens" } else { "closed" });
+            Ok(())
+        }
+        fn hears(&self) -> Result<bool, String> {
+            std::thread::sleep(Duration::from_millis(5));
+            if self.0.breaks.load(SeqCst) {
+                return Err("the microphone is gone".into());
+            }
+            Ok(self.0.owner_says_it.swap(false, SeqCst))
+        }
+    }
+
+    fn room() -> (Arc<Room>, Stop, std::thread::JoinHandle<()>) {
+        let (room, stop) = (Arc::new(Room::default()), Stop::new());
+        let (ear, speaks, stopped) = (room.clone(), room.clone(), room.clone());
+        let thread = listen(
+            Box::new(move || Ok(Box::new(Ear(ear)) as Box<dyn Listens>)),
+            Arc::new(move || speaks.speaks.load(SeqCst)),
+            Arc::new(move || stopped.does("stop")),
+            stop.clone(),
+        );
+        (room, stop, thread.unwrap())
+    }
+
+    #[test]
+    fn it_listens_only_while_jarvis_speaks() {
+        let (room, stop, thread) = room();
+        // Nobody listens in while JARVIS is silent.
+        room.owner_says_it.store(true, SeqCst);
+        std::thread::sleep(Duration::from_millis(250));
+        assert!(room.did.lock().unwrap().is_empty());
+        room.owner_says_it.store(false, SeqCst);
+        // It speaks to its end, and the microphone goes back.
+        room.speaks.store(true, SeqCst);
+        room.until(&["listens"]);
+        room.speaks.store(false, SeqCst);
+        room.until(&["listens", "closed"]);
+        // Now the owner says it: once, and the answer to it is not listened to.
+        room.speaks.store(true, SeqCst);
+        room.until(&["listens", "closed", "listens"]);
+        room.owner_says_it.store(true, SeqCst);
+        room.until(&["listens", "closed", "listens", "closed", "stop"]);
+        std::thread::sleep(Duration::from_millis(250));
+        room.until(&["listens", "closed", "listens", "closed", "stop"]);
+        stop.stop("the end");
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn the_microphone_goes_back_when_it_breaks_or_jarvis_ends() {
+        let (room, _stop, thread) = self::room();
+        room.breaks.store(true, SeqCst);
+        room.speaks.store(true, SeqCst);
+        thread.join().unwrap();
+        room.until(&["listens", "closed"]);
+
+        let (room, stop, thread) = self::room();
+        room.speaks.store(true, SeqCst);
+        room.until(&["listens"]);
+        stop.stop("the end");
+        thread.join().unwrap();
+        room.until(&["listens", "closed"]);
+    }
+
+    #[test]
+    fn it_is_off_and_needs_the_name() {
+        assert!(!is_wanted(&Settings::default()));
+        assert!(is_wanted(&Settings::of([("JARVIS_STOP_WORD", "on")])));
+        assert!(PHRASES.iter().all(|phrase| phrase.contains("Jarvis")));
+    }
+}

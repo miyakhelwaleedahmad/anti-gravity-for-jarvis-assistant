@@ -103,6 +103,19 @@ for said in ["play music Jarvis", "and then Jarvis", "the price was high Jarvis"
     b = heard(said)
     ok(f'2. "{said}": the wake word alone, as before (nothing sent as a command)', b.commands() == [] and len(b.wakes()) == 1, f"commands {b.commands()}")
 
+# 2b. A command said before the name (owner's PC, 2026-12-31: "close the Notepad Jarvis"
+#     was heard as "Jarvis" alone, and the command was lost). Only when it begins like one.
+for said, want in [("close the Notepad Jarvis", "close the Notepad"), ("Open Notepad, Jarvis.", "Open Notepad"),
+                   ("what time is it hey Jarvis", "what time is it"), ("delete the file jarvis", "delete the file")]:
+    b = heard(said)
+    ok(f'2b. "{said}" sends "{want}" as the command', b.commands() == [want] and len(b.wakes()) == 1, f"commands {b.commands()}")
+for said in ["I will close the door Jarvis", "he said open the window Jarvis", "close Jarvis", "the show was good Jarvis",
+             "closed the shop Jarvis"]:
+    b = heard(said)
+    ok(f'2b. "{said}" is talk: nothing is sent as a command', b.commands() == [] and len(b.wakes()) == 1, f"commands {b.commands()}")
+b = heard("close the Notepad Jarvis open the calculator")
+ok('2b. the words after the name still win', b.commands() == ["open the calculator"], str(b.commands()))
+
 # 3. Words after the wake word work as before, even with an answer word before it.
 b = heard("Jarvis, open notepad")
 ok('3. "Jarvis, open notepad" sends "open notepad", as before', b.commands() == ["open notepad"], str(b.commands()))
