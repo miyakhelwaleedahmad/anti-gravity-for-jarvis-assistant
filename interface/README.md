@@ -154,6 +154,11 @@ with Windows' own recogniser. **It does not work well enough: JARVIS stops himse
 with it** (2026-12-31). Leave it off. The old brain
 does not know these two settings.
 
+`JARVIS_PHONE=on` opens a second door for the owner's phone, also on this PC only (port 7791; `JARVIS_PHONE_PORT`
+changes it). `tailscale serve 7791` hands it on to the owner's own devices, never `tailscale funnel`. Typing or saying
+"pair my phone" shows a code for two minutes, and "forget my phone" locks every phone out. The phone sees the state, the
+conversation and the goals, and can stop JARVIS; it can say yes to nothing. Its page is Rust, too (`phone/README.md`).
+
 The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.

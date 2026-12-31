@@ -1,0 +1,28 @@
+[package]
+name = "jarvis-phone"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The page of JARVIS on the owner's phone: Rust, run by the phone's browser as WebAssembly"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "=0.23.1"
+# The three that let Rust speak with a browser. The window brings them already.
+js-sys = "=0.3.108"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+wasm-bindgen = "=0.2.131"
+web-sys = { version = "=0.3.108", features = [
+    "AbortSignal", "Crypto", "CryptoKey", "CryptoKeyPair", "Document", "DomException", "Element", "Event", "Headers", "HtmlButtonElement",
+    "HtmlElement", "HtmlInputElement", "IdbDatabase", "IdbFactory", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest",
+    "IdbTransaction", "IdbTransactionMode", "Location", "Navigator", "Node", "RequestInit", "Response", "StorageManager", "Text",
+    "SubtleCrypto", "Window",
+] }
+
+[lints]
+workspace = true

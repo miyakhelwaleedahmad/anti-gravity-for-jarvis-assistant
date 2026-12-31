@@ -86,6 +86,11 @@ impl House for Jarvis {
                     return Some(Err(format!("goals are still loading{more}")));
                 }
                 "slow one" => json!([1, null]),
+                "conversation" => {
+                    let line = |n| json!({"id": format!("m{n}"), "from": "user", "text": format!("{} gsk_{} {}", "a b ".repeat(496), "x".repeat(30), "c d ".repeat(200))});
+                    json!({"messages": (0..50).map(line).collect::<Vec<_>>()})
+                }
+                "goals" => json!({"goals": vec![json!({"id": "g", "title": "a goal", "tasks": [1]}); 30]}),
                 _ => return None,
             }))
         })

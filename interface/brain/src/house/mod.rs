@@ -7,6 +7,7 @@ mod begin;
 mod console;
 mod errors;
 mod knows;
+mod phone;
 pub mod rounds;
 mod tells;
 mod views;
@@ -85,6 +86,8 @@ struct Rest {
     way: Way,
     layer: Arc<Layer>,
     live: Arc<Live>,
+    /// Set when the door for the phone is open.
+    phones: OnceLock<Arc<jarvis_door::phone::Phones>>,
     programs: OnceLock<Programs>,
     /// The processor, every ten seconds, for the window.
     loads: std::sync::Mutex<std::collections::VecDeque<views::Load>>,
