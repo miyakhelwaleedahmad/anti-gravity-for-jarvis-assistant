@@ -1,12 +1,18 @@
 JARVIS's brain in Rust, for Windows (interface/brain in main).
 This branch only carries the program. The source is in main.
 
-It goes into interface\dist in the JARVIS folder.
+Built from main, commit a6bf2c2 (pull request 180: the phone, step 1).
+SHA-256 of jarvis-brain.exe:
+011966aea890f6a4562e4f01668ea775e0c064ccadcb314645b63d9746729728
+
+It goes into interface\dist in the JARVIS folder. It does not take over by
+itself: the old brain works until JARVIS_BRAIN_ENGINE=rust is set.
 
 jarvis-brain.exe check    what it finds on this PC; starts nothing
 jarvis-brain.exe try      starts, waits a moment, stops
 jarvis-brain.exe models   whether the keys and models are right; costs nothing
 
-It does not take over by itself. The old brain works until
-JARVIS_BRAIN_ENGINE=rust is set in .env.
-Built from commit 9a95d9d (pull request 176).
+The phone is OFF until JARVIS_PHONE=on is set. It is not fully tested: no real
+phone, no iPhone and no real Tailscale were tried with it.
+JARVIS_PHONE_PORT is needed only when port 7791 is taken.
+How it works and what stays open: docs/implementation/JARVIS_PHONE_PLAN.md
