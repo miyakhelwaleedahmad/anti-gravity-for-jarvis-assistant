@@ -105,8 +105,10 @@ fn orders(sound: &[i16]) -> Vec<f32> {
 /// One sentence of JARVIS each, at once. The order is said by another voice, as the owner is.
 #[test]
 fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
-    if std::env::var_os("CHILD").is_none() {
-        return;
+    match std::env::var("CHILD").as_deref() {
+        Err(_) => return,
+        Ok("breaks") => std::process::abort(),
+        Ok(_) => {}
     }
     let order = said("Jarvis, stop.", 1);
     assert!(!orders(&order).is_empty(), "the order alone");
@@ -145,80 +147,285 @@ fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
     );
 }
 
-/// Starts the real check above in a program of its own and ends it after `most`: the
-/// break came within the first second.
-fn once(most: std::time::Duration) -> (String, String) {
-    use std::io::Read as _;
-    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not",
-            "--exact",
-            "--nocapture",
-        ])
-        .env("RUST_BACKTRACE", "1")
-        .env("CHILD", "1")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    let end = std::time::Instant::now() + most;
-    let how = loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            break format!("{:#x}", status.code().unwrap_or_default().cast_unsigned());
-        }
-        if std::time::Instant::now() > end {
-            child.kill().unwrap();
-            child.wait().unwrap();
-            break "still well".into();
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    };
-    let mut words = String::new();
-    child.stderr.take().unwrap().read_to_string(&mut words).unwrap();
-    (how, words.replace(['\r', '\n'], " ").chars().take(1500).collect())
-}
+/// Starts the real check above under a small debugger of our own: it sees with which
+/// words of Windows the program ends, in which part, and what was called before.
+#[allow(unsafe_code, clippy::pedantic, clippy::undocumented_unsafe_blocks)]
+mod watched {
+    use std::collections::{BTreeMap, VecDeque};
+    use std::os::windows::process::CommandExt as _;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
 
-fn count(name: &str, all: Vec<(String, String)>) {
-    let mut ends = std::collections::BTreeMap::<String, usize>::new();
-    for (how, words) in all {
-        if how != "still well" && how != "0x0" {
-            for part in words.as_bytes().chunks(380).take(4) {
-                println!("MEASURE {name} {how}: {}", String::from_utf8_lossy(part));
+    use windows_sys::Win32::Foundation::{CloseHandle, DBG_CONTINUE, DBG_EXCEPTION_NOT_HANDLED, HANDLE};
+    use windows_sys::Win32::Storage::FileSystem::{CREATE_ALWAYS, CreateFileW, GetFinalPathNameByHandleW};
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        CONTEXT, ContinueDebugEvent, DEBUG_EVENT, GetThreadContext, MiniDumpWithFullMemoryInfo, MiniDumpWithThreadInfo,
+        MiniDumpWriteDump, ReadProcessMemory, WaitForDebugEvent,
+    };
+
+    const FULL: u32 = 0x0010_000B; // the whole state of a thread, 64 bit
+    #[repr(C, align(16))]
+    struct State(CONTEXT);
+
+    #[derive(Default)]
+    pub struct Parts(BTreeMap<u64, (u64, String)>);
+    impl Parts {
+        fn add(&mut self, process: HANDLE, base: u64, file: HANDLE) {
+            let mut name = [0u16; 512];
+            let n = unsafe { GetFinalPathNameByHandleW(file, name.as_mut_ptr(), 512, 0) } as usize;
+            let name = String::from_utf16_lossy(&name[..n.min(512)]);
+            // The size stands in the head of the file as it lies in memory.
+            let read = |at: u64| {
+                let mut four = [0u8; 4];
+                unsafe { ReadProcessMemory(process, at as _, four.as_mut_ptr().cast(), 4, std::ptr::null_mut()) };
+                u64::from(u32::from_le_bytes(four))
+            };
+            let size = read(base + read(base + 0x3c) + 0x50);
+            self.0
+                .insert(base, (size, name.rsplit('\\').next().unwrap_or("?").to_owned()));
+        }
+        pub fn place(&self, at: u64) -> Option<String> {
+            let (base, (size, name)) = self.0.range(..=at).next_back()?;
+            (at < base + size).then(|| format!("{name}+{:#x}", at - base))
+        }
+    }
+
+    /// How it ended, and the story when it broke.
+    pub fn once(kind: &str, most: Duration, dump: &std::path::Path) -> (String, Vec<String>) {
+        let begun = Instant::now();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not",
+                "--exact",
+                "--nocapture",
+            ])
+            .env("CHILD", kind)
+            .env("_NO_DEBUG_HEAP", "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(2) // DEBUG_ONLY_THIS_PROCESS
+            .spawn()
+            .unwrap();
+        let (mut parts, mut threads, mut process) =
+            (Parts::default(), BTreeMap::<u32, HANDLE>::new(), std::ptr::null_mut());
+        let mut gone = VecDeque::new();
+        let mut last = VecDeque::new();
+        let mut story = Vec::new();
+        let mut how = "still well".to_owned();
+        let mut is_killed = false;
+        loop {
+            if begun.elapsed() > most && !is_killed {
+                is_killed = true;
+                let _ = child.kill();
+            }
+            let mut event = DEBUG_EVENT::default();
+            if unsafe { WaitForDebugEvent(&raw mut event, 50) } == 0 {
+                continue;
+            }
+            let mut answer = DBG_CONTINUE;
+            let (id, ms) = (event.dwThreadId, begun.elapsed().as_millis());
+            unsafe {
+                match event.dwDebugEventCode {
+                    3 => {
+                        let new = event.u.CreateProcessInfo;
+                        process = new.hProcess;
+                        threads.insert(id, new.hThread);
+                        parts.add(process, new.lpBaseOfImage as u64, new.hFile);
+                        CloseHandle(new.hFile);
+                    }
+                    2 => {
+                        threads.insert(id, event.u.CreateThread.hThread);
+                    }
+                    4 => {
+                        threads.remove(&id);
+                        gone.push_back(format!("{ms} ms thread {id}"));
+                        if gone.len() > 6 {
+                            gone.pop_front();
+                        }
+                    }
+                    6 => {
+                        let new = event.u.LoadDll;
+                        parts.add(process, new.lpBaseOfDll as u64, new.hFile);
+                        CloseHandle(new.hFile);
+                    }
+                    7 => {
+                        let base = event.u.UnloadDll.lpBaseOfDll as u64;
+                        if let Some((_, name)) = parts.0.get(&base) {
+                            last.push_back(format!("{ms} ms thread {id}: {name} is unloaded"));
+                        }
+                    }
+                    1 => {
+                        let what = event.u.Exception;
+                        let one = what.ExceptionRecord;
+                        let code = one.ExceptionCode as u32;
+                        let at = one.ExceptionAddress as u64;
+                        let place = parts.place(at).unwrap_or(format!("{at:#x}, in no part"));
+                        if code != 0x8000_0003 {
+                            answer = DBG_EXCEPTION_NOT_HANDLED;
+                            last.push_back(format!(
+                                "{ms} ms thread {id}: {code:#x} first={} at {place} with {:x?}",
+                                what.dwFirstChance,
+                                &one.ExceptionInformation[..(one.NumberParameters as usize).min(4)]
+                            ));
+                        }
+                        if code == 0xc000_0409 || (what.dwFirstChance == 0 && code != 0x8000_0003) {
+                            how = format!("{code:#x}");
+                            story.push(format!(
+                                "BROKE after {ms} ms, thread {id}, {code:#x} at {place}, words {:x?}",
+                                &one.ExceptionInformation[..4]
+                            ));
+                            for (thread, handle) in &threads {
+                                let mut state = State(std::mem::zeroed());
+                                state.0.ContextFlags = FULL;
+                                if GetThreadContext(*handle, &raw mut state.0) == 0 {
+                                    continue;
+                                }
+                                let mut stack = vec![0u64; if *thread == id { 2048 } else { 512 }];
+                                let mut got = 0;
+                                ReadProcessMemory(
+                                    process,
+                                    state.0.Rsp as _,
+                                    stack.as_mut_ptr().cast(),
+                                    stack.len() * 8,
+                                    &raw mut got,
+                                );
+                                let mut ways: Vec<String> = parts.place(state.0.Rip).into_iter().collect();
+                                ways.extend(stack[..got / 8].iter().filter_map(|at| parts.place(*at)));
+                                ways.dedup();
+                                ways.truncate(if *thread == id { 60 } else { 14 });
+                                story.push(format!(
+                                    "{} {thread}: {}",
+                                    if *thread == id { "BROKEN THREAD" } else { "thread" },
+                                    ways.join(" < ")
+                                ));
+                            }
+                            let name: Vec<u16> = dump.as_os_str().to_string_lossy().encode_utf16().chain([0]).collect();
+                            let file = CreateFileW(
+                                name.as_ptr(),
+                                0x4000_0000,
+                                0,
+                                std::ptr::null(),
+                                CREATE_ALWAYS,
+                                0,
+                                std::ptr::null_mut(),
+                            );
+                            let mut state = State(std::mem::zeroed());
+                            state.0.ContextFlags = FULL;
+                            if let Some(handle) = threads.get(&id) {
+                                GetThreadContext(*handle, &raw mut state.0);
+                            }
+                            let mut record = one;
+                            let pointers = windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS {
+                                ExceptionRecord: &raw mut record,
+                                ContextRecord: &raw mut state.0,
+                            };
+                            let info = windows_sys::Win32::System::Diagnostics::Debug::MINIDUMP_EXCEPTION_INFORMATION {
+                                ThreadId: id,
+                                ExceptionPointers: (&raw const pointers).cast_mut(),
+                                ClientPointers: 0,
+                            };
+                            let done = MiniDumpWriteDump(
+                                process,
+                                event.dwProcessId,
+                                file,
+                                MiniDumpWithFullMemoryInfo | MiniDumpWithThreadInfo,
+                                &raw const info,
+                                std::ptr::null(),
+                                std::ptr::null(),
+                            );
+                            CloseHandle(file);
+                            story.push(format!("dump written: {}", done != 0));
+                            story.push(format!("threads that ended just before: {gone:?}"));
+                            story.push(format!(
+                                "before it: {}",
+                                last.iter().rev().take(12).cloned().collect::<Vec<_>>().join(" | ")
+                            ));
+                        }
+                    }
+                    5 => {
+                        ContinueDebugEvent(event.dwProcessId, id, DBG_CONTINUE);
+                        break;
+                    }
+                    _ => {}
+                }
+                ContinueDebugEvent(event.dwProcessId, id, answer);
             }
         }
-        *ends.entry(how).or_default() += 1;
+        let _ = child.wait();
+        (how, story)
     }
-    println!("MEASURE {name}: {ends:?}");
+}
+
+fn say(text: &str) {
+    let letters: Vec<char> = text.chars().collect();
+    for part in letters.chunks(390).take(9) {
+        println!("MEASURE {}", part.iter().collect::<String>());
+    }
+}
+
+/// Windows' own debugger puts names to the places, when the machine has it.
+fn names(dump: &std::path::Path) {
+    let cdb = r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe";
+    if !std::path::Path::new(cdb).exists() {
+        say("cdb is not here");
+        return;
+    }
+    let away = std::env::temp_dir().join("symbols");
+    let from = format!("srv*{}*https://msdl.microsoft.com/download/symbols", away.display());
+    let out = std::process::Command::new(cdb)
+        .args([
+            "-z",
+            &dump.to_string_lossy(),
+            "-y",
+            &from,
+            "-c",
+            ".ecxr;.exr -1;kc 45;q",
+        ])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let from = text.find("ExceptionAddress").unwrap_or(0);
+    for line in text[from..].lines().filter(|line| !line.trim().is_empty()).take(60) {
+        println!("MEASURE | {}", line.chars().take(200).collect::<String>());
+    }
 }
 
 #[test]
 fn begun_again_and_again() {
-    let most = std::time::Duration::from_millis(3_500);
-    // As on a new PC: Windows' small recogniser makes its settings again. Only ever run on
-    // GitHub's machine, which is thrown away afterwards.
-    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
-        let new = (0..14)
-            .map(|_| {
-                let key = r"HKCU\Software\Microsoft\Speech";
-                let _ = std::process::Command::new("reg").args(["delete", key, "/f"]).output();
-                once(most)
-            })
-            .collect();
-        count("as on a new PC", new);
+    let begun = std::time::Instant::now();
+    let most = std::time::Duration::from_millis(2_500);
+    let folder = std::env::temp_dir();
+    // One that breaks on purpose: is it seen?
+    let (how, story) = watched::once("breaks", most, &folder.join("control.dmp"));
+    say(&format!("control: {how}"));
+    story.iter().take(2).for_each(|line| say(line));
+    for lanes in [3, 1] {
+        let (mut ends, mut dumps) = (std::collections::BTreeMap::<String, usize>::new(), Vec::new());
+        let all: Vec<_> = std::thread::scope(|scope| {
+            let lanes: Vec<_> = (0..lanes)
+                .map(|lane| {
+                    let folder = &folder;
+                    scope.spawn(move || {
+                        let count = if lanes == 1 { 25 } else { 32 };
+                        let one = |i| {
+                            let dump = folder.join(format!("echo-{lanes}-{lane}-{i}.dmp"));
+                            (watched::once("1", most, &dump), dump)
+                        };
+                        (0..count).map(one).collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            lanes.into_iter().flat_map(|lane| lane.join().unwrap()).collect()
+        });
+        for ((how, story), dump) in all {
+            *ends.entry(how).or_default() += 1;
+            if !story.is_empty() && dumps.len() < 3 {
+                story.iter().for_each(|line| say(line));
+                dumps.push(dump);
+            }
+        }
+        say(&format!("{lanes} at once: {ends:?}, {} s", begun.elapsed().as_secs()));
+        dumps.iter().take(2).for_each(|dump| names(dump));
     }
-    let many = std::thread::scope(|scope| {
-        let lanes: Vec<_> = (0..3)
-            .map(|_| scope.spawn(|| (0..18).map(|_| once(most)).collect::<Vec<_>>()))
-            .collect();
-        lanes.into_iter().flat_map(|lane| lane.join().unwrap()).collect()
-    });
-    count("three at once", many);
-    std::thread::sleep(std::time::Duration::from_secs(3));
-    let ask = "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error'} -MaxEvents 4 | ForEach-Object { 'MEASURE event: ' + ($_.Message -replace '\\s+',' ') }";
-    let told = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-Command", ask])
-        .output()
-        .unwrap();
-    println!("{}", String::from_utf8_lossy(&told.stdout));
     panic!("only to be read");
 }
