@@ -83,6 +83,8 @@ not answer itself. `JARVIS_STOP_WORD=on` lets the Rust brain listen then with Wi
 - No new package and no protected file. The old brain does not have it.
 - `jarvis-brain check` tries it without a microphone: Windows says the sentence into a file and listens to that file, and to another sentence
   that is no order.
+- **On GitHub's Windows (2026-12-31):** "Jarvis, stop." was "understood as an order to stop"; "Good evening. The weather in London is fine
+  today." was "not taken for an order to stop". Spoken by Windows' own voice, without noise.
 - **Not tested: a real microphone, and JARVIS's own voice from the loudspeaker beside it.** Only the owner's PC can show whether it hears the owner
   over JARVIS. So it is off.
 
