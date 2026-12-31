@@ -39,10 +39,10 @@ impl Listens for Windows {
     fn hears(&self) -> Result<bool, String> {
         use jarvis_pc::stopword::Came;
         let came = self.0.wait(200).map_err(|why| why.to_string())?;
-        if came == (Came::Phrase { sure: false }) {
+        if matches!(came, Came::Phrase { sure: false, .. }) {
             tracing::debug!("something like \"Jarvis, stop\", and not sure enough");
         }
-        Ok(came == Came::Phrase { sure: true })
+        Ok(matches!(came, Came::Phrase { sure: true, .. }))
     }
 }
 
@@ -51,7 +51,8 @@ impl Listens for Windows {
 /// # Errors
 /// Windows has none for its language, or there is no microphone.
 pub fn here() -> Result<Box<dyn Listens>, String> {
-    let listener = jarvis_pc::stopword::Listener::new(&PHRASES, None).map_err(|why| why.to_string())?;
+    use jarvis_pc::stopword::To;
+    let listener = jarvis_pc::stopword::Listener::new(&PHRASES, To::Microphone).map_err(|why| why.to_string())?;
     Ok(Box::new(Windows(listener)))
 }
 
