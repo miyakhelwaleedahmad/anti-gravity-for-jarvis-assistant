@@ -1,7 +1,7 @@
-//! Requests from another device. There are none: every port of JARVIS listens
-//! on this PC only, and this is the one rule for that. What a request from
-//! elsewhere could do, if that is ever switched on, stands here, too, and with
-//! today's setting it is nothing (`security/remoteAccess.ts`).
+//! Requests from another device: the owner's paired phone, through Tailscale.
+//! Every port of JARVIS listens on this PC only, and this is the one rule for
+//! that. What a request from elsewhere may do stands here, too; without the
+//! owner's setting it is nothing (`security/remoteAccess.ts`).
 //!
 //! Never from elsewhere, whatever a device may do: saying yes, anything above
 //! level 1, and changing permissions, devices or these rules.
@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 
 use jarvis_base::fault::{Fault, Kind};
 use jarvis_base::numbers::trim;
+use jarvis_base::settings::Settings;
 
 /// The highest risk a device could ever be given.
 pub const HIGHEST_RISK: u8 = 1;
@@ -32,8 +33,11 @@ pub fn only_this_pc(host: &str, service: &str) -> Result<(), Fault> {
     ))
 }
 
-/// Off. There is no switch for it.
-pub const SWITCHED_ON: bool = false;
+/// Off, until the owner writes `JARVIS_PHONE=on`.
+#[must_use]
+pub fn is_switched_on(settings: &Settings) -> bool {
+    settings.is_on("JARVIS_PHONE")
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Device {
@@ -50,6 +54,7 @@ pub enum Wants {
     Approve,
     Admin,
     Status,
+    Stop,
 }
 
 #[derive(Clone, Debug)]
@@ -103,6 +108,7 @@ pub fn decide(
         Wants::Approve => return no("Approvals are given at the PC only."),
         Wants::Admin => return no("Permissions, full control and devices are changed at the PC only."),
         Wants::Status => return Ok("Status is read-only."),
+        Wants::Stop => return Ok("Stopping is always allowed."),
         Wants::Tool => {}
     }
     if !request.tool.as_ref().is_some_and(|tool| device.tools.contains(tool)) {

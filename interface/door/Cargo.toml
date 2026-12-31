@@ -8,10 +8,14 @@ publish = false
 
 [dependencies]
 axum.workspace = true
+base64 = "=0.23.1"
 jarvis-base = { path = "../base" }
 jarvis-core = { path = "../core" }
+jarvis-guard = { path = "../guard" }
 jarvis-health = { path = "../health" }
 jarvis-mind = { path = "../mind" }
+# Checks what the phone signed. Already there for the safe lines to the models.
+ring = { version = "=0.17.14", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -20,6 +24,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 jarvis-interface = { path = ".." }
+jarvis-phone = { path = "../phone" }
 tokio = { workspace = true, features = ["io-util", "test-util"] }
 
 [lints]

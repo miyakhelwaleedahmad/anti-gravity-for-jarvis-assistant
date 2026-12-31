@@ -2,7 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use jarvis_guard::remote::{Device, Request, SWITCHED_ON, Wants, decide, only_this_pc};
+use jarvis_base::settings::Settings;
+use jarvis_guard::remote::{Device, Request, Wants, decide, is_switched_on, only_this_pc};
 use serde_json::{Value, json};
 
 fn device(v: &Value) -> Device {
@@ -66,7 +67,7 @@ fn every_request_from_elsewhere_is_answered_as_before() {
             &devices,
             &mut used,
             100_000,
-            !today || SWITCHED_ON,
+            !today || is_switched_on(&Settings::default()),
         );
         let (allowed, why) = match &now {
             Ok(why) => (true, (*why).to_owned()),
@@ -79,6 +80,49 @@ fn every_request_from_elsewhere_is_answered_as_before() {
         );
     }
     assert_eq!(cases, 30);
+}
+
+/// "Stop" passes the same locks as everything else, and only the owner's setting opens the first.
+#[test]
+fn only_the_paired_phone_can_stop_and_only_when_it_is_switched_on() {
+    let phone = device(&json!({"keyFingerprint": "f1", "maxRisk": 0, "tools": []}));
+    let good = Request {
+        encrypted: true,
+        device: Some("phone".into()),
+        signed_by: Some("f1".into()),
+        signature_holds: true,
+        sent_at: 100_000,
+        once: "a".into(),
+        wants: Wants::Stop,
+        tool: None,
+        risk: None,
+    };
+    let ask = |request: &Request, phone: &Device, used: &[&str], on: bool| {
+        let devices = HashMap::from([("phone".to_owned(), phone.clone())]);
+        let mut used = used.iter().map(|once| (*once).to_owned()).collect();
+        decide(request, &devices, &mut used, 100_000, on).is_ok()
+    };
+    assert!(ask(&good, &phone, &[], true));
+    assert!(!ask(&good, &phone, &[], false) && !ask(&good, &phone, &["a"], true));
+    let gone = Device {
+        revoked_at: Some(99_000),
+        ..phone.clone()
+    };
+    assert!(!ask(&good, &gone, &[], true));
+    let wrong: [fn(&mut Request); 5] = [
+        |r| r.encrypted = false,
+        |r| r.device = Some("another".into()),
+        |r| r.signature_holds = false,
+        |r| r.signed_by = Some("f2".into()),
+        |r| r.sent_at = 30_000,
+    ];
+    for change in wrong {
+        let mut request = good.clone();
+        change(&mut request);
+        assert!(!ask(&request, &phone, &[], true), "{request:?}");
+    }
+    let is_on = |value: &str| is_switched_on(&Settings::of([("JARVIS_PHONE", value)]));
+    assert!(is_on("on") && !is_on("") && !is_on("off") && !is_switched_on(&Settings::default()));
 }
 
 /// A link inside an approved folder does not lead out of it.

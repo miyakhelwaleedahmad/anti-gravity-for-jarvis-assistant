@@ -2010,11 +2010,15 @@ name = "jarvis-door"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64",
  "jarvis-base",
  "jarvis-core",
+ "jarvis-guard",
  "jarvis-health",
  "jarvis-interface",
  "jarvis-mind",
+ "jarvis-phone",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
@@ -2160,6 +2164,19 @@ dependencies = [
  "serde",
  "windows",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "jarvis-phone"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "sha2",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
