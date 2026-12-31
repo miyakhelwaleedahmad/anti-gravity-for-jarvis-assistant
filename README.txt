@@ -9,4 +9,4 @@ jarvis-brain.exe models   whether the keys and models are right; costs nothing
 
 It does not take over by itself. The old brain works until
 JARVIS_BRAIN_ENGINE=rust is set in .env.
-Built from main, commit 58388d3.
+Built from commit 29055e1 (pull request 174).
