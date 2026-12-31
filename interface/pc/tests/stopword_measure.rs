@@ -68,55 +68,88 @@ fn mixed(own: &[u8], order: &[u8], loud: f32) -> Vec<u8> {
     all
 }
 
-fn hears(wav: &[u8], against: Against) -> String {
+/// The best "how sure" of an order in this sound, and its least sure word.
+fn best(wav: &[u8], against: Against) -> Option<(f32, i8)> {
     let file = std::env::temp_dir().join(format!("stopword-measure-{}.wav", std::process::id()));
     std::fs::write(&file, wav).unwrap();
     let begun = Instant::now();
-    let listener = match Listener::new(&PHRASES, against, Some(&file)) {
-        Ok(listener) => listener,
-        Err(why) => return format!("NOT MADE: {why}"),
-    };
+    let listener = Listener::new(&PHRASES, against, Some(&file)).unwrap();
     listener.listen(true).unwrap();
-    let mut told = String::new();
-    while begun.elapsed() < Duration::from_secs(20) {
+    let mut best: Option<(f32, i8)> = None;
+    while begun.elapsed() < Duration::from_secs(10) {
         match listener.wait(500).unwrap() {
-            Came::Phrase { sure, weakest, engine } => {
-                let _ = write!(told, "ORDER(sure {sure}, weakest {weakest}, {engine:.2}) ");
-            }
-            Came::Other => told.push_str("other "),
+            Came::Phrase {
+                sure: true,
+                weakest,
+                engine,
+            } if best.is_none_or(|(old, _)| engine > old) => best = Some((engine, weakest)),
             Came::End => break,
-            Came::Nothing => {}
+            _ => {}
         }
     }
-    let _ = write!(told, "[{} ms]", begun.elapsed().as_millis());
     drop(listener);
     let _ = std::fs::remove_file(&file);
-    told
+    best
+}
+
+/// The sound in pieces of `long` ms, one each 300 ms, with silence around each.
+fn pieces(wav: &[u8], long: usize) -> Vec<Vec<u8>> {
+    let (a, second) = sound(wav);
+    let bytes = |ms: usize| second * ms / 1_000 / 4 * 4;
+    let end = wav.len();
+    let mut all = Vec::new();
+    let mut at = a;
+    while at < end {
+        let part = &wav[at..(at + bytes(long)).min(end)];
+        let quiet = vec![0; bytes(300)];
+        let data = [&quiet[..], part, &quiet[..]].concat();
+        let mut head = wav[..a].to_vec();
+        let large = (data.len() as u32).to_le_bytes();
+        head[a - 4..a].copy_from_slice(&large);
+        head[4..8].copy_from_slice(&((a + data.len() - 8) as u32).to_le_bytes());
+        all.push([head, data].concat());
+        at += bytes(300);
+    }
+    all
 }
 
 #[test]
 fn measure() {
     let mut table = String::new();
     let make = |text: &str| jarvis_pc::speak::make(text).unwrap();
-    let orders: Vec<_> = PHRASES.iter().map(|text| make(text)).collect();
+    let order = make(PHRASES[0]);
     let own: Vec<_> = OWN.iter().map(|text| make(text)).collect();
     for (name, against) in [
         ("nothing", Against::Nothing),
         ("others", Against::Phrases(&OTHERS)),
         ("everything", Against::Everything),
     ] {
-        let _ = writeln!(table, "MEASURE == against {name}");
-        for (text, wav) in PHRASES.iter().zip(&orders) {
-            let _ = writeln!(table, "MEASURE order  {text}: {}", hears(wav, against));
-        }
-        for (text, wav) in OWN.iter().zip(&own) {
-            let _ = writeln!(table, "MEASURE own    {:.40}: {}", text, hears(wav, against));
-        }
-        for loud in [0.1, 0.3, 0.6, 1.0] {
-            for i in [1, 2] {
-                let both = mixed(&own[i], &orders[0], loud);
-                let _ = writeln!(table, "MEASURE mixed  own {i} at {loud}: {}", hears(&both, against));
+        for long in [1_200, 1_600] {
+            let begun = Instant::now();
+            let mut count = 0;
+            let mut found = |wav: &[u8]| {
+                let pieces = pieces(wav, long);
+                count += pieces.len();
+                let mut hits: Vec<_> = pieces.iter().filter_map(|piece| best(piece, against)).collect();
+                hits.sort_by(|a, b| b.0.total_cmp(&a.0));
+                hits.truncate(4);
+                format!("{hits:.2?}")
+            };
+            let _ = writeln!(table, "MEASURE == against {name}, pieces of {long} ms");
+            for (text, wav) in OWN.iter().zip(&own) {
+                let _ = writeln!(table, "MEASURE own    {text:.30}: {}", found(wav));
             }
+            for loud in [0.0, 0.1, 0.3, 0.6, 1.0] {
+                for i in [1, 2, 7] {
+                    let _ = writeln!(
+                        table,
+                        "MEASURE mixed  own {i} at {loud}: {}",
+                        found(&mixed(&own[i], &order, loud))
+                    );
+                }
+            }
+            let ms = begun.elapsed().as_millis() / count.max(1) as u128;
+            let _ = writeln!(table, "MEASURE {count} pieces, {ms} ms each");
         }
     }
     panic!("the measurement:\n{table}");
