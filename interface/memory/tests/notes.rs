@@ -284,6 +284,28 @@ fn written_once(text: &Value) -> Value {
     json!(if again { format!("{updated}{text}") } else { text })
 }
 
+/// The first question on a slow disk was answered without the notes.
+#[test]
+fn notes_read_ahead_are_known_without_the_disk() {
+    let life = Life::new("ahead");
+    life.put("Mine/Garden.md", "The roses need water");
+    let swap = || {
+        // The same size and time: who knows the note already does not read it again.
+        let file = life.file("Mine/Garden.md");
+        let time = std::fs::metadata(&file).unwrap().modified().unwrap();
+        std::fs::write(&file, "The xxxxx need water").unwrap();
+        let file = std::fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(time).unwrap();
+    };
+    life.notes.read_ahead();
+    swap();
+    assert_eq!(life.notes.search("what do the roses need", 5).len(), 1);
+    // A note that has changed since is read again.
+    life.put("Mine/Garden.md", "The tulips are in the cellar now");
+    assert!(life.notes.search("roses", 5).is_empty());
+    assert_eq!(life.notes.search("tulips", 5).len(), 1);
+}
+
 #[test]
 fn a_short_word_finds_its_note() {
     let life = Life::new("short");

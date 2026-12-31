@@ -21,6 +21,9 @@ use crate::store::{New, Store};
 /// An answer waits this long for the notes. The search goes on, and is quicker
 /// the next time.
 const NOTES_TAKE: Duration = Duration::from_secs(2);
+/// So long after the start the notes are read for the first question. The voice
+/// programs need the slow disk first.
+const READ_AHEAD: Duration = Duration::from_secs(10);
 /// How often what waits for the vault is tried again.
 const TRY_AGAIN: Duration = Duration::from_secs(15 * 60);
 
@@ -92,12 +95,19 @@ impl Keeper {
             return;
         };
         let mut again = tokio::time::interval(TRY_AGAIN);
+        let ahead = tokio::time::sleep(READ_AHEAD);
+        tokio::pin!(ahead);
+        let mut is_ahead = false;
         loop {
             let notes = self.notes.clone();
             let work = tokio::select! {
                 () = stop.stopped() => break,
                 Some(job) = todo.recv() => tokio::task::spawn_blocking(move || do_job(&notes, job)),
                 _ = again.tick() => tokio::task::spawn_blocking(move || look_after(&notes)),
+                () = &mut ahead, if !is_ahead => {
+                    is_ahead = true;
+                    tokio::task::spawn_blocking(move || notes.read_ahead())
+                }
             };
             if work.await.is_err() {
                 tracing::error!("the notes: a job broke off");

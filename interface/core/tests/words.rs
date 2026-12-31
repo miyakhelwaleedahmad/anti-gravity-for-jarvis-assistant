@@ -138,6 +138,10 @@ fn every_sentence_is_understood_as_before() {
     let mut wrong = Vec::new();
     for case in &lines {
         let sentence = case["in"].as_str().unwrap();
+        // On purpose: a model said "Goodbye, sir!", and JARVIS went on.
+        if ["exit", "quit"].contains(&sentence) {
+            continue;
+        }
         let (now, before) = (judge(sentence, &me), plain(case["out"].clone()));
         let before = before.as_object().unwrap();
         for field in now.keys().chain(before.keys()).collect::<BTreeSet<_>>() {
@@ -188,5 +192,40 @@ fn a_command_without_its_thing_is_asked_about() {
             ("close_app", Some("notepad")),
             "{close}"
         );
+    }
+}
+
+/// Typed at the console it ends JARVIS before it comes here; by voice nothing does.
+#[test]
+fn a_spoken_exit_gets_a_true_answer() {
+    let me = Then {
+        can_do: String::new(),
+        who: String::new(),
+        tools: String::new(),
+    };
+    let routed = |text: &str| route::route(&input::normal(text), false, &clock(), &me);
+    for leave in [
+        "exit",
+        "quit",
+        "Exit.",
+        "close Jarvis",
+        "exit Jarvis",
+        "shut down Jarvis",
+        "quit the program",
+    ] {
+        let found = routed(leave).unwrap();
+        assert!(
+            found.reply.starts_with("I can't close myself by voice, sir."),
+            "{leave}: {found:?}"
+        );
+    }
+    for other in [
+        "exit notepad",
+        "quit chrome",
+        "shut down the computer",
+        "how do I exit vim",
+    ] {
+        let said = routed(other).map(|found| found.reply).unwrap_or_default();
+        assert!(!said.contains("close myself"), "{other}: {said}");
     }
 }
