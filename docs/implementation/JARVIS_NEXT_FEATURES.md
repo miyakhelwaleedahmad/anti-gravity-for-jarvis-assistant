@@ -68,6 +68,7 @@ brain, then the phone).
 | 7 | Home control | Lights, fan and TV by voice, with smart plugs | open |
 | 8 | Knowing who speaks | The owner's voice is obeyed; care with other people | open |
 | 9 | Plugins, as in Claude (owner, 2026-12-28): Gmail, Notion and more, added by the owner | A Plugins screen in the JARVIS window: click Connect beside Notion, or say "add Notion"; sign in once, then say "put this in my Notion" | open; proposed directly after the phone, before feature 2, which then uses it |
+| 10 | Selling on Amazon (owner, 2026-12-31): JARVIS prepares the products and their texts, the owner checks and uploads. **When the work before it is finished, remind the owner: this is what they want next** | "Which products are ready to upload?" | open, after the Rust brain, the phone, its camera and the plugins ([plan](JARVIS_AMAZON_PLAN.md)) |
 
 ### Plugins (feature 9)
 
