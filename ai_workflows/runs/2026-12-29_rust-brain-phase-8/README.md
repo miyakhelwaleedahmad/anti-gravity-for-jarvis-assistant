@@ -71,6 +71,21 @@ The first of the three ways is built (`voice/src/own.rs`, `pc/src/speak.rs`), so
   the end of JARVIS. **Not tested: a real Windows voice, a real loudspeaker.** Wine has no such voice.
 - The second way, the Gemini voice, is in the Rust brain already (`JARVIS_TTS_GEMINI`), and needs credit.
 
+## "Jarvis, stop" while JARVIS speaks: built, and off
+
+The owner missed it on the PC on 2026-12-29 (VOICE-006). The wake word program closes its microphone while JARVIS speaks, so that JARVIS does
+not answer itself. `JARVIS_STOP_WORD=on` lets the Rust brain listen then with Windows' own small recogniser (`pc/src/stopword.rs`,
+`voice/src/stopword.rs`):
+
+- It knows only "Jarvis stop", "stop Jarvis" and "Jarvis be quiet", works without internet, and sends nothing anywhere.
+- It has the microphone only while JARVIS is heard, and gives it back when that ends, when it breaks, and when JARVIS ends.
+- What Windows is not sure of does nothing. After a stop it does not listen to JARVIS's own answer.
+- No new package and no protected file. The old brain does not have it.
+- `jarvis-brain check` tries it without a microphone: Windows says the sentence into a file and listens to that file, and to another sentence
+  that is no order.
+- **Not tested: a real microphone, and JARVIS's own voice from the loudspeaker beside it.** Only the owner's PC can show whether it hears the owner
+  over JARVIS. So it is off.
+
 ## Gate
 
 "Python is no longer needed": **not reached.** The memory and the screen do not need it any more; the voice does.

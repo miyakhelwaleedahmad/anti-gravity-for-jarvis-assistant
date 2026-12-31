@@ -230,4 +230,41 @@ fn check(jarvis: &std::path::Path, settings: &Settings) {
             Err(why) => format!("not there ({why})"),
         }
     );
+    #[cfg(windows)]
+    {
+        let of = |text| understands(text).unwrap_or_else(|why| format!("cannot be heard ({why})"));
+        say!("\"Jarvis, stop\":      {}", of("Jarvis, stop."));
+        say!(
+            "Something else:      {}",
+            of("Good evening. The weather in London is fine today.")
+        );
+    }
+}
+
+/// Windows says it into a file and listens to that file: no microphone, no loudspeaker.
+#[cfg(windows)]
+fn understands(text: &str) -> Result<String, String> {
+    use jarvis_pc::stopword::{Came, Listener};
+    use jarvis_voice::stopword::PHRASES;
+    let told = |why: jarvis_pc::NotRead| why.to_string();
+    let file = std::env::temp_dir().join(format!("jarvis-stop-word-{}.wav", std::process::id()));
+    let sound = jarvis_pc::speak::make(text).map_err(told)?;
+    std::fs::write(&file, sound).map_err(|e| e.to_string())?;
+    let listened = || {
+        let listener = Listener::new(&PHRASES, Some(&file)).map_err(told)?;
+        listener.listen(true).map_err(told)?;
+        let end = std::time::Instant::now() + Duration::from_secs(15);
+        while std::time::Instant::now() < end {
+            match listener.wait(500).map_err(told)? {
+                Came::Phrase { sure: true } => return Ok("understood as an order to stop".to_owned()),
+                Came::Phrase { sure: false } => return Ok("understood, but not sure enough".to_owned()),
+                Came::End => return Ok("not taken for an order to stop".to_owned()),
+                Came::Nothing => {}
+            }
+        }
+        Ok("no answer within 15 s".to_owned())
+    };
+    let heard = listened();
+    let _ = std::fs::remove_file(&file);
+    heard
 }

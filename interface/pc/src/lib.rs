@@ -15,6 +15,7 @@ pub mod parts;
 pub mod picture;
 pub mod programs;
 pub mod speak;
+pub mod stopword;
 #[cfg(windows)]
 mod win;
 
