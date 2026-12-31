@@ -1,6 +1,6 @@
 # JARVIS on the phone: the design
 
-**State: approved by the owner on 2026-12-31. Step M0 is prepared; nothing in JARVIS is changed yet.**
+**State: approved by the owner on 2026-12-31. Step M0 worked with the owner's Android phone in the browser; nothing in JARVIS is changed yet.**
 It is feature 3 of `JARVIS_NEXT_FEATURES.md`.
 
 **Decided by the owner (2026-12-31):** Tailscale is the way in. Android **and** iPhone. One shared interface wherever practical. Private, never
@@ -151,6 +151,21 @@ Tailscale's name, two phones at once, the PC asleep, and JARVIS starting anew. T
 The exact lines of a safety file are still shown before they are changed.
 
 ## M0: the test page
+
+**Tried by the owner on 2026-12-31, Android phone, Chrome, through `tailscale serve`:**
+
+| Question | Answer |
+|---|---|
+| Does the page open on the phone through Tailscale, with a safe address? | yes |
+| How does Serve hand the address on? | With the PC's Tailscale name, so the door must know that name |
+| Is the owner's name there (`Tailscale-User-Login`)? | yes; and it is missing when the page is opened on the PC itself |
+| A pairing key that cannot be copied out | made |
+| Fingerprint or face | made **and** used once |
+| The phone's voice | spoke to its end |
+| Messages | possible; none was sent yet |
+
+Not tried yet: from the home screen, away from home, dictation (the report does not tell), an iPhone. The report says "Android 10" for the phone;
+Chrome is known to say that for newer ones too, so the true version is not known.
 
 `scripts/phoneTest/phone_test.py` answers on `127.0.0.1:7795` and is not JARVIS. What a phone reports is printed without any name.
 Tried in Chromium set up like a Pixel and an iPhone, with a made-up fingerprint reader. **Not tried: a real phone, Safari, Tailscale.**
