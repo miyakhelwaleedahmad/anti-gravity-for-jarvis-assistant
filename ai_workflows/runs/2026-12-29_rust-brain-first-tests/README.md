@@ -54,3 +54,14 @@ The program was built from `58388d3`, with the repairs above.
 2. The notes of the vault are read ten seconds after the start, so the first question does not wait for the disk.
 
 "Close the notepad" has not been seen on the PC yet.
+
+### 2026-12-31, the second run (built from `29055e1`)
+
+| Test | Result |
+|---|---|
+| Open and close Notepad | Work |
+| "Create a file called jarvis-test.txt on my desktop with the text hello" (typed) | Done and checked. Not asked, because `JARVIS_LEVEL2_POLICY=trust` |
+| "Delete jarvis-test.txt from my desktop" (typed) | Asked at the console with the right file, level 3; after "yes" it went to JARVIS's trash, checked |
+| The first question | With the notes; they were read ahead |
+| "Exit" by voice | "I can't close myself by voice, sir." |
+| "Close the Notepad Jarvis" | The name at the end: lost. Repaired (`2026-12-31_name-at-the-end`) |
