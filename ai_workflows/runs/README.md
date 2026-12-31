@@ -195,3 +195,4 @@ runs/
 | 2026-12-29 | `2026-12-29_rust-brain-repairs/` | Owner-approved: the mistakes of the old brain that the Rust brain had copied, repaired step by step | LINUX-VERIFIED; the owner's PC open |
 | 2026-12-31 | `2026-12-31_hearing-tries-again/` | Owner-approved (protected `voice/wakeWords.py`): a phrase whose connection to Google was cut is sent once more instead of being lost | IMPLEMENTED, LINUX-VERIFIED (PC check pending) |
 | 2026-12-31 | `2026-12-31_name-at-the-end/` | Owner-approved (protected `voice/wakeWords.py`): "close the Notepad, Jarvis" is a command; words before the name count only when they begin like one | IMPLEMENTED, LINUX-VERIFIED (PC check pending) |
+| 2026-12-31 | `2026-12-31_report-without-redis/` | Owner-approved: the Rust brain's own report said "Redis is not connected" of the search by meaning, though it has no Redis; now it says how that search stands | IMPLEMENTED, LINUX-VERIFIED |
