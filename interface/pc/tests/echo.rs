@@ -1,9 +1,8 @@
 //! JARVIS's own voice is taken out of the sound of the microphone. The echo is
 //! calculated here: no loudspeaker, no microphone.
 #![cfg(windows)]
-#![allow(dead_code, dropping_copy_types)]
 
-use jarvis_pc::microphone::{RATE, without_echo};
+use jarvis_pc::microphone::{RATE, loudness, without_echo};
 use jarvis_pc::stopword::find;
 use windows::Media::SpeechSynthesis::SpeechSynthesizer;
 use windows::Storage::Streams::DataReader;
@@ -103,112 +102,123 @@ fn orders(sound: &[i16]) -> Vec<f32> {
     all
 }
 
-/// One part, begun by `which_part_breaks` in a program of its own.
+/// One sentence of JARVIS each, at once. The order is said by another voice, as the owner is.
 #[test]
-#[ignore = "only as a child"]
-fn child() {
-    let many = |work: &(dyn Fn(usize) + Sync)| {
-        std::thread::scope(|scope| {
-            for i in 0..6 {
-                scope.spawn(move || work(i));
-            }
-        });
-    };
-    let short: Vec<i16> = (0..SECOND * 2)
-        .map(|i| ((i as f32 * 0.2).sin() * 6_000.0) as i16)
-        .collect();
-    let speak = |i: usize| drop(said(OWN[i], 0));
-    let clean = |_: usize| drop(without_echo(&short, &short).unwrap());
-    let look = |_: usize| drop(find(&PHRASES, &short).unwrap());
-    match std::env::var("PART").unwrap().as_str() {
-        "speak" => many(&speak),
-        "main spoke, then speak" => {
-            speak(0);
-            many(&speak);
-        }
-        "clean" => many(&clean),
-        "look" => many(&look),
-        "speak, then clean" => many(&|i| {
-            speak(i);
-            clean(i);
-        }),
-        "speak, then look" => many(&|i| {
-            speak(i);
-            look(i);
-        }),
-        "as the test" => {
-            speak(0);
-            look(0);
-            many(&|i| {
-                speak(i);
-                clean(i);
-                look(i);
-            });
-        }
-        // As in JARVIS: one thread speaks, another one listens.
-        "as jarvis" => std::thread::scope(|scope| {
-            scope.spawn(|| (0..6).for_each(speak));
-            scope.spawn(|| {
-                for i in 0..4 {
-                    clean(i);
-                    look(i);
-                }
-            });
-        }),
-        other => panic!("{other}"),
+fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
+    if std::env::var_os("CHILD").is_none() {
+        return;
     }
+    let order = said("Jarvis, stop.", 1);
+    assert!(!orders(&order).is_empty(), "the order alone");
+    let one = |text: &str| {
+        let played = said(text, 0);
+        let (mut told, mut understood, mut tries) = (Vec::new(), 0, 0);
+        for loud in [0.3, 1.0] {
+            let echo = echo(&played, loud);
+            let heard = with(&echo, &[], 0);
+            let clean = without_echo(&heard, &played).unwrap();
+            let quieter = loudness(&heard[SECOND..]) / loudness(&clean[SECOND..]);
+            let wrong = orders(&clean);
+            told.push(format!("x{loud}: {quieter:.1} times quieter, false orders {wrong:?}"));
+            assert!(quieter > 3.0 && wrong.is_empty(), "{text}: {told:?}");
+            // After a moment, in which Windows learns the room.
+            for at in [1.8, 3.6] {
+                let at = (at * RATE as f32) as usize;
+                if at + order.len() < played.len() {
+                    let clean = without_echo(&with(&echo, &order, at), &played).unwrap();
+                    tries += 1;
+                    understood += usize::from(!orders(&clean).is_empty());
+                }
+            }
+        }
+        (understood, tries, told)
+    };
+    let all: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = OWN.iter().map(|text| scope.spawn(|| one(text))).collect();
+        threads.into_iter().map(|thread| thread.join().unwrap()).collect()
+    });
+    let (understood, tries) = all.iter().fold((0, 0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
+    println!("understood {understood} of {tries}: {all:#?}");
+    assert!(
+        tries >= 16 && understood * 4 >= tries * 3,
+        "understood {understood} of {tries}"
+    );
+}
+
+/// Starts the real check above in a program of its own and ends it after `most`: the
+/// break came within the first second.
+fn once(most: std::time::Duration) -> (String, String) {
+    use std::io::Read as _;
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not",
+            "--exact",
+            "--nocapture",
+        ])
+        .env("RUST_BACKTRACE", "1")
+        .env("CHILD", "1")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let end = std::time::Instant::now() + most;
+    let how = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break format!("{:#x}", status.code().unwrap_or_default().cast_unsigned());
+        }
+        if std::time::Instant::now() > end {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            break "still well".into();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let mut words = String::new();
+    child.stderr.take().unwrap().read_to_string(&mut words).unwrap();
+    (how, words.replace(['\r', '\n'], " ").chars().take(1500).collect())
+}
+
+fn count(name: &str, all: Vec<(String, String)>) {
+    let mut ends = std::collections::BTreeMap::<String, usize>::new();
+    for (how, words) in all {
+        if how != "still well" && how != "0x0" {
+            for part in words.as_bytes().chunks(380).take(4) {
+                println!("MEASURE {name} {how}: {}", String::from_utf8_lossy(part));
+            }
+        }
+        *ends.entry(how).or_default() += 1;
+    }
+    println!("MEASURE {name}: {ends:?}");
 }
 
 #[test]
-fn which_part_breaks() {
-    let me = std::env::current_exe().unwrap();
-    let parts = [
-        "speak",
-        "main spoke, then speak",
-        "clean",
-        "look",
-        "speak, then clean",
-        "speak, then look",
-        "as the test",
-        "as jarvis",
-    ];
-    std::thread::scope(|scope| {
-        for some in parts.chunks(4) {
-            let me = &me;
-            scope.spawn(move || {
-                for part in some {
-                    let mut ends = std::collections::BTreeMap::<String, usize>::new();
-                    let mut words = String::new();
-                    for _ in 0..30 {
-                        let out = std::process::Command::new(me)
-                            .args(["child", "--exact", "--ignored", "--nocapture"])
-                            .env("PART", part)
-                            .output()
-                            .unwrap();
-                        let end = out.status.code().unwrap_or_default().cast_unsigned();
-                        *ends.entry(format!("{end:#x}")).or_default() += 1;
-                        if end != 0 && words.is_empty() {
-                            words = String::from_utf8_lossy(&out.stderr).replace(['\r', '\n'], " ");
-                        }
-                    }
-                    println!(
-                        "MEASURE {part}: {ends:?} {}",
-                        words.chars().take(500).collect::<String>()
-                    );
-                }
-            });
-        }
+fn begun_again_and_again() {
+    let most = std::time::Duration::from_millis(3_500);
+    // As on a new PC: Windows' small recogniser makes its settings again. Only ever run on
+    // GitHub's machine, which is thrown away afterwards.
+    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+        let new = (0..14)
+            .map(|_| {
+                let key = r"HKCU\Software\Microsoft\Speech";
+                let _ = std::process::Command::new("reg").args(["delete", key, "/f"]).output();
+                once(most)
+            })
+            .collect();
+        count("as on a new PC", new);
+    }
+    let many = std::thread::scope(|scope| {
+        let lanes: Vec<_> = (0..3)
+            .map(|_| scope.spawn(|| (0..18).map(|_| once(most)).collect::<Vec<_>>()))
+            .collect();
+        lanes.into_iter().flat_map(|lane| lane.join().unwrap()).collect()
     });
+    count("three at once", many);
     std::thread::sleep(std::time::Duration::from_secs(3));
-    let ask = "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error'} -MaxEvents 8 | ForEach-Object { 'MEASURE event: ' + ($_.Message -replace '\\s+',' ') }";
+    let ask = "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error'} -MaxEvents 4 | ForEach-Object { 'MEASURE event: ' + ($_.Message -replace '\\s+',' ') }";
     let told = std::process::Command::new("powershell")
         .args(["-NoProfile", "-Command", ask])
         .output()
         .unwrap();
-    println!(
-        "{}{}",
-        String::from_utf8_lossy(&told.stdout),
-        String::from_utf8_lossy(&told.stderr)
-    );
+    println!("{}", String::from_utf8_lossy(&told.stdout));
     panic!("only to be read");
 }
