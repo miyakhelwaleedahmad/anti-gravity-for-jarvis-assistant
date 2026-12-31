@@ -1,70 +1,163 @@
-# JARVIS on the phone: the plan
+# JARVIS on the phone: the design
 
-**State: nothing is built. The owner chose the way on 2026-12-31: Tailscale. The other decisions below are open.** It is feature 3 of `JARVIS_NEXT_FEATURES.md`; the owner put it
-directly after the Rust brain (2026-12-28). It is built into the Rust brain only.
+**State: a design. Nothing is built, and nothing in JARVIS is changed by it.** Building starts only after the owner's approval, step by step.
+It is feature 3 of `JARVIS_NEXT_FEATURES.md`.
 
-## What it is
+**Decided by the owner (2026-12-31):** Tailscale is the way in. Android **and** iPhone. One shared interface wherever practical. Private, never
+through Funnel. One JARVIS: no second backend and none per phone. The architecture stays as it is unless a change is approved.
 
-A JARVIS page that the phone opens and keeps on its home screen like an app. No app shop. The owner writes or speaks to JARVIS, sees what it
-does, and later uses the phone as a moving camera (step 5.6). The PC does the work: when it is off, the phone cannot reach JARVIS.
+## The design in short
 
-## How the phone reaches the PC
+One web page, served by the JARVIS that runs on the PC, opened through Tailscale, and put on the home screen of either phone. No app shop, no
+Android project and no iPhone project. The phones are only screens: the thinking, the memory, the tools and the safety rules stay on the PC.
 
-Today every port of JARVIS listens on this PC only (`interface/guard/src/remote.rs`, `security/remoteAccess.ts`). A phone's browser gives the
-microphone and the camera only to a page with a safe address (https). So one of these is needed:
+```text
+ Android phone ─┐                                     the PC
+ (Chrome)       │   Tailscale: private,     ┌──────────────────────────────────────┐
+                ├── encrypted, only the ──► │ Tailscale Serve (https, real cert)   │
+ iPhone ────────┘   owner's own devices     │        │ 127.0.0.1 only              │
+ (Safari)                                   │        ▼                             │
+                                            │ phone door (new, off by default)     │
+                                            │        │ the same calls as below     │
+                                            │        ▼                             │
+ JARVIS window ─── 127.0.0.1:7790 ────────► │ window door ─► THE ONE JARVIS        │
+ (as today)                                 │ (as today)     brain, memory, tools, │
+                                            │                guard, approvals      │
+                                            └──────────────────────────────────────┘
+ Funnel (the open internet): never used, and refused
+```
 
-| Way | Good | Bad |
+When the PC is off or asleep, there is no JARVIS on the phone; the page says so. The phone door is part of the **Rust brain** only. The old brain
+gets nothing new, so the phone works only while JARVIS runs with the Rust brain.
+
+## What is the same on both phones, and what is not
+
+| | Android | iPhone |
 |---|---|---|
-| **A. Tailscale** (chosen by the owner, 2026-12-31) | A private network of the owner's own devices, at home and away. It gives the page a real certificate and hands it on to `127.0.0.1`, so **JARVIS keeps listening on this PC only**. Its Personal plan is free (looked up 2026-12-31) | A program and an account of another company on the PC and the phone |
-| B. Home network, with a certificate of our own | Nobody else is part of it | Works at home only. The phone warns about the certificate, or it must be installed there. Needs new Rust packages. JARVIS listens on the network |
-| C. A server on the internet | Works everywhere | Costs money, and JARVIS would hang on the open internet. Not proposed |
+| The page, its look, its code | the same | the same |
+| Needs | Android 8 or later (Tailscale), Chrome | iOS 16.0 or later (Tailscale), 16.4 for messages; Safari |
+| Put on the home screen | Chrome's menu | Safari's share menu. **First put it on the home screen, then pair**: the page there keeps its own storage, apart from Safari |
+| Speaking to it | the keyboard's microphone | the keyboard's microphone |
+| JARVIS's voice on the phone | the phone's own voice | the same, after one tap |
+| Messages when JARVIS needs the owner | yes | only from the home screen, and only after a tap on "allow" |
+| Fingerprint or face, before a yes (step M4) | passkey | passkey. There are reports of trouble from the home screen: tried first |
 
-Not checked yet: whether Tailscale's current version runs on this Windows 10 PC without AVX. That is the first thing to try.
+The differences are about four small places in one page. Not one of them is on the PC's side.
 
-## Rules
+## The page
 
-- **A door of its own.** What comes through Tailscale looks to JARVIS as if it came from this PC. So the phone gets a port of its own with its own
-  rules, and the door of the window (7790) is never handed on.
-- **Only a paired phone.** The PC shows a code, the phone types it once, and then has a key of its own. "Forget my phone" at the PC ends it at once.
-- **Less than at the PC.** `remote.rs` allows level 1 at most, no approvals, no full control and no change of permissions. Its rules are written
-  and tested, and switched off. They stay the base.
-- **Off until the owner switches it on**, and the window shows plainly while a phone is connected.
-- What JARVIS says on the phone holds no key and no password, as in its logs.
+```text
+ ┌─────────────────────────┐
+ │ JARVIS        ● ready   │  what he does now; "the PC cannot be reached"
+ ├─────────────────────────┤
+ │ you: weather in London? │  the one conversation, the same as on the PC
+ │ JARVIS: 8 degrees, …    │
+ │                         │
+ │ ┌─ needs your yes ────┐ │  only when there is one (step M4)
+ │ │ Close Notepad       │ │
+ │ │ [ No ]  [ Yes ☝ ]   │ │
+ │ └─────────────────────┘ │
+ ├─────────────────────────┤
+ │ [ write or dictate   ➤] │
+ │ [■ STOP]  goals  more   │  Stop is always there
+ └─────────────────────────┘
+```
+
+Plain HTML, CSS and a little JavaScript, kept in the program itself, with nothing loaded from other servers. It uses what the window uses today:
+the live state (`/api/live`), the conversation, the goals, "send a message" and "stop".
+
+**This needs a word from the owner:** the decision of 2026-12-27 says the whole interface is in Rust. For the phone, a page is the practical
+way. The same page in Rust (WebAssembly) would be a much larger download and would handle the phone's keyboard, its dictation and large letters
+worse. Everything behind the page is Rust.
+
+## Three locks
+
+1. **Tailscale.** Only devices in the owner's own network can reach the address at all.
+2. **Pairing.** The PC shows a code for two minutes. The phone types it once and makes a key that cannot be copied out of its browser. The PC keeps
+   only the public half and the device's name. "Forget my phone" at the PC ends it at once, for one phone or for all.
+3. **The rules of `interface/guard/src/remote.rs`.** They are written and tested already, and used nowhere yet: each order signed by the
+   paired key, not older than a minute, used once, and limited to the tools and the risk that the device may have.
+
+**Never through Funnel:** no command of ours switches it on. Tailscale adds the owner's name to each request of the private network and does not add it
+to one that came through Funnel; the phone door refuses a request without it. JARVIS also looks at Tailscale's settings at its start, and keeps
+the phone door shut when Funnel is on for it. The name alone opens nothing, because a program on the PC could write it, too.
+
+## What the phone may do
+
+"Level" is JARVIS's own risk level.
+
+| | On the phone |
+|---|---|
+| See the state, the conversation, the goals | yes |
+| **Stop** | always, at once |
+| Ask questions; things of level 0 and 1 | yes |
+| Level 2 (create a file, close a program) | decision 1 below |
+| Level 3 and more (delete, send, pay) | no; the question stands at the PC |
+| End JARVIS, full control, permissions, settings, pairing a phone | never |
+| Pictures of the screen, the PC's camera | no; to be decided later, on its own |
+
+**Found while reading the code, and important:** the message box of the window tells JARVIS "typed at the PC". With the owner's setting
+`JARVIS_LEVEL2_POLICY=trust`, such words create files and close programs without a question. If the phone used the same way in, it would get that
+right silently. So words from the phone need a mark of their own ("phone"), for which the trust rule never holds.
+
+## What would be changed, once approved
+
+| Where | What | Kind |
+|---|---|---|
+| `interface/door/src/phone.rs`, new | The phone door: 127.0.0.1, a port of its own, the three locks | new |
+| `interface/door/phone/`, new | The page | new |
+| `interface/door/src/server.rs` | Nothing. The window's door is never handed on by Tailscale | none |
+| `interface/brain/src/house/` | Opens the phone door when it is switched on; two orders at the PC: "pair my phone", "forget my phone" | small |
+| `interface/guard/src/question.rs`, `trust.rs` | The mark "phone", without the trust rule | **safety: the exact lines are shown first** |
+| `interface/guard/src/remote.rs` | `SWITCHED_ON` becomes the owner's setting; M4 would change its rule on approvals | **safety: the exact lines are shown first** |
+| The old brain, the protected files, the database | Nothing | none |
+
+Settings, all off or empty at first: `JARVIS_PHONE=on`, `JARVIS_PHONE_PORT`, `JARVIS_PHONE_NAME` (the PC's name in Tailscale). New packages:
+none expected; `ring`, already there for safe connections, checks the signatures.
 
 ## Steps
 
-| Step | What the owner can do then | Needs |
-|---|---|---|
-| P0 | Nothing yet: Tailscale is tried on the PC and the phone | the owner, about 15 minutes |
-| P1 | Pair the phone; see whether JARVIS runs, what it does, and its last answers. Nothing can be changed | P0 |
-| P2 | Write to JARVIS and read the answer | P1 |
-| P3 | Speak to it, and hear the answer from the phone | P2, and the choice of the hearing below |
-| P4 | Approve or refuse something from the phone | **a decision of the owner, below** |
-| P5 | Get a message when JARVIS needs an answer or a long goal is done | P2 |
-| P6 | The phone as a moving camera (step 5.6) | P3 |
+Each is one pull request, off by default, and done when it has worked on a real phone.
 
-Each step is one pull request, off by default, and done only when it has worked on the owner's phone.
-
-## What the owner decides
-
-1. **The way:** decided, A (Tailscale).
-2. **Which phone:** Android or iPhone. On an iPhone, messages (P5) come only to a page that was put on the home screen, from iOS 16.4 on.
-3. **Approvals from the phone (P4).** Today's rule is "approvals are given at the PC only", and the wish in the list of features is "ask or
-   approve something away from the PC". Both cannot hold. Proposed: only levels 1 and 2, one at a time, with the whole question on the screen and the
-   phone unlocked again. Deleting, sending and paying stay at the PC.
-4. **Hearing on the phone:** the phone's own keyboard microphone costs nothing and works at once. An online recogniser with the owner's key is
-   nicer and costs money.
-
-## What could go wrong
-
-| Risk | What protects against it |
+| Step | What the owner can do then |
 |---|---|
-| The phone is lost or stolen | "Forget my phone" at the PC; the key is only good for the small set of rules above |
-| Somebody else gets into the Tailscale account | JARVIS still wants its own pairing key |
-| A web page makes the phone send orders | Only JARVIS's own page is answered, each order has a token of its own, as with the window |
-| The PC sleeps | The page says that the PC cannot be reached, and not that JARVIS is broken |
+| M0 | Nothing new in JARVIS. Tailscale is tried on the PC and the phones with a harmless test page: does the old PC run it, does the page open at home and away, do pairing keys, the home screen and passkeys work on both phones |
+| M1 | Pair a phone; see the state, the conversation and the goals; press Stop |
+| M2 | Write or dictate, and read the answer; hear it from the phone |
+| M3 | Get a message when JARVIS needs the owner or a long goal is done. It says only "JARVIS needs you": it travels through Google's or Apple's service |
+| M4 | Say yes to level 2 from the phone, if the owner wants that (decision 1) |
+| M5 | The phone as a moving camera (step 5.6 of the features) |
 
-Sources, 2026-12-31: [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve),
-[its command](https://tailscale.com/docs/reference/tailscale-cli/serve), [its free plans](https://tailscale.com/docs/account/manage-plans/free-plans-discounts),
-[the microphone and the camera need a safe address](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia),
-[messages on an iPhone](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/). Read in search results only.
+Checked in each step: a phone that was never paired, a forgotten one, an old or repeated order, a wrong signature, a request without
+Tailscale's name, two phones at once, the PC asleep, and JARVIS starting anew. The tests that the window's door has today must pass unchanged.
+
+## Decisions for the owner
+
+1. **Level 2 from the phone.** Today's rule is "approvals are given at the PC only".
+   **A (proposed to begin with):** it stays so; the phone can look, ask and stop. **B:** the phone may say yes to level 2, each time with the
+   fingerprint or the face. B changes a safety rule, so it is a step of its own (M4) and can come later.
+2. **The page in HTML and JavaScript**, as an exception to "the whole interface in Rust"?
+3. **When a question comes from the phone, does the PC speak the answer, too?** Proposed: no, only the phone answers.
+
+## What stays true whatever we do
+
+- Tailscale is another company: its program must run on the PC and on each phone, and whoever gets into that account gets through the first lock
+  (not through the second). So: two-step verification.
+- The safe address puts the PC's name in Tailscale into a public list of certificates. The name should say nothing about the owner. The list
+  shows the name only; nobody gets in by it.
+- A phone that is lost while unlocked can do what the table above allows, until "forget my phone".
+- Tailscale works as a VPN on the phone. Another VPN app may not run at the same time.
+
+## Not known yet
+
+Whether Tailscale runs on this PC, which has no AVX. Whether the pairing key stays in the iPhone's home screen page for good. Whether passkeys work
+there. How the address is handed on by Serve (the door checks it). M0 answers all four before anything is built.
+
+Sources, 2026-12-31, read in search results: [Serve](https://tailscale.com/docs/features/tailscale-serve),
+[its command](https://tailscale.com/docs/reference/tailscale-cli/serve), [names in the public list](https://tailscale.com/docs/how-to/set-up-https-certificates),
+[Tailscale on the iPhone](https://tailscale.com/docs/install/ios), [on Android](https://tailscale.com/kb/1079/install-android),
+[microphone and camera](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia),
+[messages on the iPhone](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/),
+[messages in Chrome](https://web.dev/push-notifications-subscribing-a-user/), [passkeys](https://developers.google.com/identity/passkeys/faq),
+[a report on passkeys from the home screen](https://developer.apple.com/forums/thread/815784). The rows on speech and on two VPNs are from
+general knowledge and are tried in M0.
