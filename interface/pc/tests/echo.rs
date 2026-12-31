@@ -390,42 +390,127 @@ fn names(dump: &std::path::Path) {
     }
 }
 
+/// One start without a debugger, as in the runs that broke. Windows itself writes the dump.
+fn plain(kind: &str, most: std::time::Duration) -> String {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not",
+            "--exact",
+            "--nocapture",
+        ])
+        .env("CHILD", kind)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let end = std::time::Instant::now() + most;
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return format!("{:#x}", status.code().unwrap_or_default().cast_unsigned());
+        }
+        if std::time::Instant::now() > end {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            return "still well".into();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+fn reg(args: &[&str]) {
+    let _ = std::process::Command::new("reg").args(args).output();
+}
+
+fn dumps_in(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let all = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    all.map(|one| one.path())
+        .filter(|one| one.extension().is_some_and(|end| end == "dmp"))
+        .collect()
+}
+
+/// Do three programs that begin together break when Windows' settings for speech are
+/// not there yet, and never when they are? In turn, so that nothing else differs.
 #[test]
 fn begun_again_and_again() {
-    let begun = std::time::Instant::now();
-    let most = std::time::Duration::from_millis(2_500);
-    let folder = std::env::temp_dir();
-    // One that breaks on purpose: is it seen?
-    let (how, story) = watched::once("breaks", most, &folder.join("control.dmp"));
-    say(&format!("control: {how}"));
-    story.iter().take(2).for_each(|line| say(line));
-    for lanes in [3, 1] {
-        let (mut ends, mut dumps) = (std::collections::BTreeMap::<String, usize>::new(), Vec::new());
-        let all: Vec<_> = std::thread::scope(|scope| {
-            let lanes: Vec<_> = (0..lanes)
-                .map(|lane| {
-                    let folder = &folder;
-                    scope.spawn(move || {
-                        let count = if lanes == 1 { 25 } else { 32 };
-                        let one = |i| {
-                            let dump = folder.join(format!("echo-{lanes}-{lane}-{i}.dmp"));
-                            (watched::once("1", most, &dump), dump)
-                        };
-                        (0..count).map(one).collect::<Vec<_>>()
+    // It deletes settings of Windows: only on GitHub's machine, which is thrown away.
+    if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+        return;
+    }
+    let most = std::time::Duration::from_millis(3_500);
+    let folder = std::env::temp_dir().join("echo-dumps");
+    std::fs::create_dir_all(&folder).unwrap();
+    let wer = r"HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting";
+    let local = format!(r"{wer}\LocalDumps");
+    reg(&["add", wer, "/v", "Disabled", "/t", "REG_DWORD", "/d", "0", "/f"]);
+    reg(&[
+        "add",
+        &local,
+        "/v",
+        "DumpFolder",
+        "/t",
+        "REG_EXPAND_SZ",
+        "/d",
+        &folder.to_string_lossy(),
+        "/f",
+    ]);
+    reg(&["add", &local, "/v", "DumpType", "/t", "REG_DWORD", "/d", "2", "/f"]);
+    reg(&["add", &local, "/v", "DumpCount", "/t", "REG_DWORD", "/d", "20", "/f"]);
+    let control = plain("breaks", most);
+    std::thread::sleep(std::time::Duration::from_secs(4));
+    let seen = dumps_in(&folder);
+    say(&format!("control: {control}, dumps of Windows: {}", seen.len()));
+
+    let mut ends = std::collections::BTreeMap::<String, usize>::new();
+    let mut found: Vec<std::path::PathBuf> = Vec::new();
+    for round in 0..22 {
+        for (name, is_new, is_watched) in [
+            ("settings gone", true, false),
+            ("settings there", false, false),
+            ("settings gone, watched", true, true),
+        ] {
+            if is_new {
+                reg(&["delete", r"HKCU\Software\Microsoft\Speech", "/f"]);
+            }
+            let folder = &folder;
+            let all: Vec<(String, Vec<String>, std::path::PathBuf)> = std::thread::scope(|scope| {
+                let lanes: Vec<_> = (0..3)
+                    .map(|lane| {
+                        scope.spawn(move || {
+                            let dump = folder.join(format!("watched-{round}-{lane}.dump"));
+                            if is_watched {
+                                let (how, story) = watched::once("1", most, &dump);
+                                (how, story, dump)
+                            } else {
+                                (plain("1", most), Vec::new(), dump)
+                            }
+                        })
                     })
-                })
-                .collect();
-            lanes.into_iter().flat_map(|lane| lane.join().unwrap()).collect()
-        });
-        for ((how, story), dump) in all {
-            *ends.entry(how).or_default() += 1;
-            if !story.is_empty() && dumps.len() < 3 {
-                story.iter().for_each(|line| say(line));
-                dumps.push(dump);
+                    .collect();
+                lanes.into_iter().map(|lane| lane.join().unwrap()).collect()
+            });
+            for (how, story, dump) in all {
+                if how != "still well" {
+                    say(&format!("round {round}, {name}: {how}"));
+                }
+                if !story.is_empty() && found.len() < 3 {
+                    story.iter().for_each(|line| say(line));
+                    found.push(dump);
+                }
+                *ends.entry(format!("{name}: {how}")).or_default() += 1;
             }
         }
-        say(&format!("{lanes} at once: {ends:?}, {} s", begun.elapsed().as_secs()));
-        dumps.iter().take(2).for_each(|dump| names(dump));
     }
+    say(&format!("{ends:?}"));
+    std::thread::sleep(std::time::Duration::from_secs(4));
+    let new: Vec<_> = dumps_in(&folder)
+        .into_iter()
+        .filter(|one| !seen.contains(one))
+        .collect();
+    say(&format!("dumps of Windows after it: {}", new.len()));
+    new.iter()
+        .take(2)
+        .chain(found.iter().take(1))
+        .for_each(|dump| names(dump));
     panic!("only to be read");
 }
