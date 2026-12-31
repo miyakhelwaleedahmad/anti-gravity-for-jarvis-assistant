@@ -19,6 +19,8 @@ deleted (section 14).**
 
 ---
 
+What is not Rust, why, and how it goes: [NOT_RUST.md](NOT_RUST.md) (the owner's rule of 2026-12-31).
+
 ## 1. When this starts
 
 Not before all of these are true:
