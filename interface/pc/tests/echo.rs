@@ -102,12 +102,38 @@ fn orders(sound: &[i16]) -> Vec<f32> {
     all
 }
 
+/// Only Windows' voice: no microphone, no recogniser, no part against the echo.
+fn voices(kind: &str) {
+    let gate = std::sync::Barrier::new(6);
+    let one_at_a_time = std::sync::Mutex::new(());
+    if kind == "voices, after a first one" {
+        said("Good evening, sir.", 0);
+    }
+    if kind == "voices, one thread" {
+        (0..12).for_each(|_| drop(said("Good evening, sir.", 0)));
+        return;
+    }
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                for _ in 0..2 {
+                    gate.wait();
+                    let turn = (kind == "voices, in turn").then(|| one_at_a_time.lock());
+                    drop(said("Good evening, sir.", 0));
+                    drop(turn);
+                }
+            });
+        }
+    });
+}
+
 /// One sentence of JARVIS each, at once. The order is said by another voice, as the owner is.
 #[test]
 fn the_owner_is_heard_while_jarvis_speaks_and_jarvis_is_not() {
     match std::env::var("CHILD").as_deref() {
         Err(_) => return,
         Ok("breaks") => std::process::abort(),
+        Ok(kind) if kind.starts_with("voices") => return voices(kind),
         Ok(_) => {}
     }
     let order = said("Jarvis, stop.", 1);
@@ -379,13 +405,13 @@ fn names(dump: &std::path::Path) {
             "-y",
             &from,
             "-c",
-            ".ecxr;.exr -1;kc 45;q",
+            ".ecxr;.exr -1;kc 45;~*kc 12;q",
         ])
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let from = text.find("ExceptionAddress").unwrap_or(0);
-    for line in text[from..].lines().filter(|line| !line.trim().is_empty()).take(60) {
+    for line in text[from..].lines().filter(|line| !line.trim().is_empty()).take(150) {
         println!("MEASURE | {}", line.chars().take(200).collect::<String>());
     }
 }
@@ -418,99 +444,45 @@ fn plain(kind: &str, most: std::time::Duration) -> String {
     }
 }
 
-fn reg(args: &[&str]) {
-    let _ = std::process::Command::new("reg").args(args).output();
-}
-
-fn dumps_in(folder: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let all = std::fs::read_dir(folder).into_iter().flatten().flatten();
-    all.map(|one| one.path())
-        .filter(|one| one.extension().is_some_and(|end| end == "dmp"))
-        .collect()
-}
-
-/// Do three programs that begin together break when Windows' settings for speech are
-/// not there yet, and never when they are? In turn, so that nothing else differs.
+/// Does Windows' voice alone break, when several threads of one program let it speak at
+/// once, and never when they take turns? In turn, one program at a time.
 #[test]
 fn begun_again_and_again() {
-    // It deletes settings of Windows: only on GitHub's machine, which is thrown away.
     if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
         return;
     }
-    let most = std::time::Duration::from_millis(3_500);
-    let folder = std::env::temp_dir().join("echo-dumps");
-    std::fs::create_dir_all(&folder).unwrap();
-    let wer = r"HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting";
-    let local = format!(r"{wer}\LocalDumps");
-    reg(&["add", wer, "/v", "Disabled", "/t", "REG_DWORD", "/d", "0", "/f"]);
-    reg(&[
-        "add",
-        &local,
-        "/v",
-        "DumpFolder",
-        "/t",
-        "REG_EXPAND_SZ",
-        "/d",
-        &folder.to_string_lossy(),
-        "/f",
-    ]);
-    reg(&["add", &local, "/v", "DumpType", "/t", "REG_DWORD", "/d", "2", "/f"]);
-    reg(&["add", &local, "/v", "DumpCount", "/t", "REG_DWORD", "/d", "20", "/f"]);
-    let control = plain("breaks", most);
-    std::thread::sleep(std::time::Duration::from_secs(4));
-    let seen = dumps_in(&folder);
-    say(&format!("control: {control}, dumps of Windows: {}", seen.len()));
-
+    let most = std::time::Duration::from_secs(20);
+    let begun = std::time::Instant::now();
+    let folder = std::env::temp_dir();
     let mut ends = std::collections::BTreeMap::<String, usize>::new();
-    let mut found: Vec<std::path::PathBuf> = Vec::new();
-    for round in 0..22 {
-        for (name, is_new, is_watched) in [
-            ("settings gone", true, false),
-            ("settings there", false, false),
-            ("settings gone, watched", true, true),
+    let mut dumps = Vec::new();
+    let mut rounds = 0;
+    while rounds < 90 && begun.elapsed().as_secs() < 420 {
+        for kind in [
+            "voices, at once",
+            "voices, after a first one",
+            "voices, in turn",
+            "voices, one thread",
         ] {
-            if is_new {
-                reg(&["delete", r"HKCU\Software\Microsoft\Speech", "/f"]);
-            }
-            let folder = &folder;
-            let all: Vec<(String, Vec<String>, std::path::PathBuf)> = std::thread::scope(|scope| {
-                let lanes: Vec<_> = (0..3)
-                    .map(|lane| {
-                        scope.spawn(move || {
-                            let dump = folder.join(format!("watched-{round}-{lane}.dump"));
-                            if is_watched {
-                                let (how, story) = watched::once("1", most, &dump);
-                                (how, story, dump)
-                            } else {
-                                (plain("1", most), Vec::new(), dump)
-                            }
-                        })
-                    })
-                    .collect();
-                lanes.into_iter().map(|lane| lane.join().unwrap()).collect()
-            });
-            for (how, story, dump) in all {
-                if how != "still well" {
-                    say(&format!("round {round}, {name}: {how}"));
-                }
-                if !story.is_empty() && found.len() < 3 {
-                    story.iter().for_each(|line| say(line));
-                    found.push(dump);
-                }
-                *ends.entry(format!("{name}: {how}")).or_default() += 1;
-            }
+            let how = plain(kind, most);
+            *ends.entry(format!("{kind}: {how}")).or_default() += 1;
         }
+        let dump = folder.join(format!("voices-{rounds}.dmp"));
+        let (how, story) = watched::once("voices, at once", most, &dump);
+        *ends.entry(format!("voices, at once, watched: {how}")).or_default() += 1;
+        if !story.is_empty() && dumps.len() < 2 {
+            story
+                .iter()
+                .filter(|line| line.contains("BROKE"))
+                .for_each(|line| say(line));
+            dumps.push(dump);
+        }
+        rounds += 1;
     }
-    say(&format!("{ends:?}"));
-    std::thread::sleep(std::time::Duration::from_secs(4));
-    let new: Vec<_> = dumps_in(&folder)
-        .into_iter()
-        .filter(|one| !seen.contains(one))
-        .collect();
-    say(&format!("dumps of Windows after it: {}", new.len()));
-    new.iter()
-        .take(2)
-        .chain(found.iter().take(1))
-        .for_each(|dump| names(dump));
+    say(&format!("{rounds} rounds in {} s", begun.elapsed().as_secs()));
+    for (what, count) in &ends {
+        say(&format!("{what}: {count}"));
+    }
+    dumps.iter().for_each(|dump| names(dump));
     panic!("only to be read");
 }
