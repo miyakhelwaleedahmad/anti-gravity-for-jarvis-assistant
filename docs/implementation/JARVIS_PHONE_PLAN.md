@@ -76,6 +76,10 @@ compressed. **What is not Rust:** a small HTML and CSS file, and a loader in Jav
 itself and which holds nothing of ours. The page's rules must allow WebAssembly (`'wasm-unsafe-eval'`). To be settled in M1: the page must be
 built before the brain that carries it, also on GitHub.
 
+**The owner's rules for it (2026-12-31):** all logic is Rust, compiled to WebAssembly. HTML and CSS are only the frame. JavaScript is only written by
+the tool, loads the WebAssembly and hands on what a browser offers (keys, messages, the voice); no logic, no server. What is not Rust stands in
+`NOT_RUST.md` with its size.
+
 ## Three locks
 
 1. **Tailscale.** Only devices in the owner's own network can reach the address at all.
