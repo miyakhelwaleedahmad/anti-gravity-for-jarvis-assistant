@@ -1,6 +1,6 @@
 # JARVIS on the phone: the design
 
-**State: a design. Nothing is built, and nothing in JARVIS is changed by it.** Building starts only after the owner's approval, step by step.
+**State: approved by the owner on 2026-12-31. Step M0 is prepared; nothing in JARVIS is changed yet.**
 It is feature 3 of `JARVIS_NEXT_FEATURES.md`.
 
 **Decided by the owner (2026-12-31):** Tailscale is the way in. Android **and** iPhone. One shared interface wherever practical. Private, never
@@ -66,9 +66,9 @@ The differences are about four small places in one page. Not one of them is on t
 Plain HTML, CSS and a little JavaScript, kept in the program itself, with nothing loaded from other servers. It uses what the window uses today:
 the live state (`/api/live`), the conversation, the goals, "send a message" and "stop".
 
-**This needs a word from the owner:** the decision of 2026-12-27 says the whole interface is in Rust. For the phone, a page is the practical
+**An exception the owner approved (2026-12-31):** the decision of 2026-12-27 says the whole interface is in Rust. For the phone, a page is the practical
 way. The same page in Rust (WebAssembly) would be a much larger download and would handle the phone's keyboard, its dictation and large letters
-worse. Everything behind the page is Rust.
+worse. Everything behind the page is Rust. The small test server of M0 is in Python, is no part of JARVIS, and is deleted when M0 is done.
 
 ## Three locks
 
@@ -91,7 +91,7 @@ the phone door shut when Funnel is on for it. The name alone opens nothing, beca
 | See the state, the conversation, the goals | yes |
 | **Stop** | always, at once |
 | Ask questions; things of level 0 and 1 | yes |
-| Level 2 (create a file, close a program) | decision 1 below |
+| Level 2 (create a file, close a program) | no; the question stands at the PC (decision 1 below) |
 | Level 3 and more (delete, send, pay) | no; the question stands at the PC |
 | End JARVIS, full control, permissions, settings, pairing a phone | never |
 | Pictures of the screen, the PC's camera | no; to be decided later, on its own |
@@ -125,19 +125,26 @@ Each is one pull request, off by default, and done when it has worked on a real 
 | M1 | Pair a phone; see the state, the conversation and the goals; press Stop |
 | M2 | Write or dictate, and read the answer; hear it from the phone |
 | M3 | Get a message when JARVIS needs the owner or a long goal is done. It says only "JARVIS needs you": it travels through Google's or Apple's service |
-| M4 | Say yes to level 2 from the phone, if the owner wants that (decision 1) |
+| M4 | Say yes to level 2 from the phone, only if the owner decides so later (decision 1) |
 | M5 | The phone as a moving camera (step 5.6 of the features) |
 
 Checked in each step: a phone that was never paired, a forgotten one, an old or repeated order, a wrong signature, a request without
 Tailscale's name, two phones at once, the PC asleep, and JARVIS starting anew. The tests that the window's door has today must pass unchanged.
 
-## Decisions for the owner
+## Decided by the owner (2026-12-31)
 
-1. **Level 2 from the phone.** Today's rule is "approvals are given at the PC only".
-   **A (proposed to begin with):** it stays so; the phone can look, ask and stop. **B:** the phone may say yes to level 2, each time with the
-   fingerprint or the face. B changes a safety rule, so it is a step of its own (M4) and can come later.
-2. **The page in HTML and JavaScript**, as an exception to "the whole interface in Rust"?
-3. **When a question comes from the phone, does the PC speak the answer, too?** Proposed: no, only the phone answers.
+1. **Approvals stay at the PC.** The phone can look, ask, do what is harmless, and stop. A yes to level 2 from the phone, with the fingerprint or
+   the face, would change a safety rule: it is a step of its own (M4) and a new decision.
+2. **The page is HTML and JavaScript**, as an exception to "the whole interface in Rust".
+3. **Only the phone answers** what was asked from the phone; the PC stays silent.
+
+The exact lines of a safety file are still shown before they are changed.
+
+## M0: the test page
+
+`scripts/phoneTest/phone_test.py` answers on `127.0.0.1:7795` and is not JARVIS. What a phone reports is printed without any name.
+Tried in Chromium set up like a Pixel and an iPhone, with a made-up fingerprint reader. **Not tried: a real phone, Safari, Tailscale.**
+When M0 is done, the entry made by "fingerprint or face" can be removed from the phone's passwords ("JARVIS phone test"), and the folder goes.
 
 ## What stays true whatever we do
 

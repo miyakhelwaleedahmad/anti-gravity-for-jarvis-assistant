@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS phone test</title>
+<link rel="manifest" href="/app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Phone test">
+<meta name="theme-color" content="#071019">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #071019; color: #e4f1f8; font: 17px/1.45 system-ui, sans-serif;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); }
+  main { max-width: 34rem; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  p { margin: 0 0 1rem; color: #a9c1cf; }
+  dl { margin: 0 0 1.25rem; border-top: 1px solid #1f3a4a; }
+  dl div { padding: .6rem 0; border-bottom: 1px solid #1f3a4a; }
+  dt { font-size: .9rem; color: #a9c1cf; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  button, textarea { width: 100%; font: inherit; border-radius: 10px; border: 1px solid #3d7e9c; margin: 0 0 .75rem; padding: .8rem; }
+  button { background: #12384b; color: #fff; min-height: 48px; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid #8bdcff; outline-offset: 2px; }
+  textarea { background: #0b1a26; color: inherit; }
+  label { display: block; margin: .5rem 0 .35rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>JARVIS phone test</h1>
+  <p>This is not JARVIS. It only shows what this phone can do.</p>
+  <dl id="list" aria-live="polite"></dl>
+  <button id="speak">1. Let the phone speak</button>
+  <button id="passkey">2. Try fingerprint or face</button>
+  <label for="words">3. Tap here and use the keyboard's microphone</label>
+  <textarea id="words" rows="2"></textarea>
+  <button id="send">4. Send the result to the PC</button>
+  <p id="sent" role="status"></p>
+</main>
+<script>
+const names = { phone: "This phone", opened: "Opened from", address: "Address", owner: "Name from Tailscale", safe: "Safe address (https)",
+  key: "Pairing key", worker: "Helper for messages", push: "Messages", speech: "Voice of the phone", passkey: "Fingerprint or face" };
+const found = {};
+const $ = (id) => document.getElementById(id);
+function tell(key, value) {
+  found[key] = value;
+  $("list").replaceChildren(...Object.keys(names).filter((k) => k in found).map((k) => {
+    const row = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = names[k]; dd.textContent = found[k]; row.append(dt, dd); return row;
+  }));
+}
+const why = (e) => "NO: " + (e && e.name || "error");
+
+function store() {
+  return new Promise((yes, no) => {
+    const open = indexedDB.open("phone-test", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("keys");
+    open.onsuccess = () => yes(open.result);
+    open.onerror = () => no(open.error);
+  });
+}
+const asked = (request) => new Promise((yes, no) => { request.onsuccess = () => yes(request.result); request.onerror = () => no(request.error); });
+
+// The key that pairs a phone later: it can sign, and cannot be copied out.
+async function pairingKey() {
+  const db = await store(), kind = { name: "ECDSA", namedCurve: "P-256" };
+  let kept = await asked(db.transaction("keys").objectStore("keys").get("one"));
+  const old = Boolean(kept);
+  if (!kept) {
+    kept = { pair: await crypto.subtle.generateKey(kind, false, ["sign", "verify"]), at: Date.now() };
+    await asked(db.transaction("keys", "readwrite").objectStore("keys").put(kept, "one"));
+  }
+  const words = new TextEncoder().encode("test"), how = { name: "ECDSA", hash: "SHA-256" };
+  const signature = await crypto.subtle.sign(how, kept.pair.privateKey, words);
+  if (!await crypto.subtle.verify(how, kept.pair.publicKey, signature, words)) return "NO: wrong signature";
+  let copied = true;
+  try { await crypto.subtle.exportKey("jwk", kept.pair.privateKey); } catch { copied = false; }
+  if (copied) return "NO: it can be copied";
+  const minutes = Math.round((Date.now() - kept.at) / 60000);
+  return old ? `yes, the one made ${minutes} minutes ago is still here` : "yes, a new one was made";
+}
+
+async function look() {
+  const agent = navigator.userAgent;
+  const system = agent.match(/Android [\d.]+/) || agent.match(/iPhone OS [\d_]+/);
+  tell("phone", system ? system[0].replaceAll("_", ".") : "not an Android phone or iPhone");
+  tell("opened", navigator.standalone || matchMedia("(display-mode: standalone)").matches ? "the home screen" : "the browser");
+  tell("safe", isSecureContext ? "yes" : "NO");
+  tell("speech", "speechSynthesis" in window ? "there, not tried yet" : "NO");
+  tell("passkey", "PublicKeyCredential" in window ? "there, not tried yet" : "NO");
+  tell("push", "PushManager" in window && "Notification" in window ? "possible" : "not here");
+  try { const way = await (await fetch("/arrived")).json(); tell("address", way.address); tell("owner", way.owner); } catch (e) { tell("address", why(e)); }
+  try { tell("key", await pairingKey()); } catch (e) { tell("key", why(e)); }
+  try { await navigator.serviceWorker.register("/worker.js"); tell("worker", "yes"); } catch (e) { tell("worker", why(e)); }
+}
+
+$("speak").onclick = () => {
+  if (!("speechSynthesis" in window)) return;
+  const words = new SpeechSynthesisUtterance("Hello. This is a test.");
+  words.lang = "en-US";
+  tell("speech", "started, no end heard yet");
+  words.onend = () => tell("speech", "yes");
+  words.onerror = (e) => tell("speech", "NO: " + e.error);
+  speechSynthesis.cancel();
+  speechSynthesis.speak(words);
+};
+
+$("passkey").onclick = async () => {
+  const some = (n) => crypto.getRandomValues(new Uint8Array(n));
+  try {
+    const made = await navigator.credentials.create({ publicKey: {
+      challenge: some(32), rp: { name: "JARVIS phone test" }, user: { id: some(16), name: "phone test", displayName: "phone test" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" } } });
+    tell("passkey", "made; now it is used once");
+    await navigator.credentials.get({ publicKey: { challenge: some(32), userVerification: "required",
+      allowCredentials: [{ type: "public-key", id: made.rawId }] } });
+    tell("passkey", "yes");
+  } catch (e) { tell("passkey", why(e)); }
+};
+
+$("send").onclick = async () => {
+  try {
+    const answer = await fetch("/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(found) });
+    $("sent").textContent = answer.ok ? "Sent. The PC shows it now." : "The PC refused it.";
+  } catch { $("sent").textContent = "The PC cannot be reached."; }
+};
+look();
+</script>
+</body>
+</html>

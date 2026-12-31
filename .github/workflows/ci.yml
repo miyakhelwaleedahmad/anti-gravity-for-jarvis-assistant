@@ -186,6 +186,9 @@ jobs:
       - name: Vector service refuses callers without the token (SEC-18)
         run: python tests/python/test_vector_access.py
 
+      - name: The phone test page listens on this PC only and prints no names
+        run: python tests/python/test_phone_test_page.py
+
       - name: Vector service log names levels, no health-poll access lines (BUG-16)
         run: python tests/python/test_vector_logs.py
 
