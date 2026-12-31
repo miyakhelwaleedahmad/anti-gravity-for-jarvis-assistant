@@ -6,15 +6,29 @@ use std::path::Path;
 use crate::Read;
 
 /// What came while it listened.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Came {
     Nothing,
     /// One of the phrases, and whether Windows is sure of it.
     Phrase {
         sure: bool,
+        /// The same for its least sure word: -1, 0 or 1.
+        weakest: i8,
+        engine: f32,
     },
+    /// Something else than the phrases.
+    Other,
     /// The file has no more sound.
     End,
+}
+
+/// What the phrases are held against, so that not everything becomes one of them.
+#[derive(Clone, Copy, Debug)]
+pub enum Against<'a> {
+    Nothing,
+    Phrases(&'a [&'a str]),
+    /// Every word of the language.
+    Everything,
 }
 
 /// Belongs to the thread that made it.
@@ -25,8 +39,8 @@ impl Listener {
     ///
     /// # Errors
     /// Windows has no recogniser for its language, or there is no microphone.
-    pub fn new(phrases: &[&str], file: Option<&Path>) -> Read<Self> {
-        here::Listener::new(phrases, file).map(Self)
+    pub fn new(phrases: &[&str], against: Against, file: Option<&Path>) -> Read<Self> {
+        here::Listener::new(phrases, against, file).map(Self)
     }
 
     /// Takes the microphone, or gives it back.
@@ -50,13 +64,13 @@ impl Listener {
 mod here {
     use std::path::Path;
 
-    use super::Came;
+    use super::{Against, Came};
     use crate::{NotRead, Read};
 
     pub struct Listener;
 
     impl Listener {
-        pub fn new(_: &[&str], _: Option<&Path>) -> Read<Self> {
+        pub fn new(_: &[&str], _: Against, _: Option<&Path>) -> Read<Self> {
             Err(NotRead::OnlyWindows)
         }
 
@@ -78,23 +92,25 @@ mod here {
 
     use windows::Win32::Media::Speech::{
         ISpObjectToken, ISpObjectTokenCategory, ISpRecoContext, ISpRecoGrammar, ISpRecoResult, ISpRecognizer,
-        ISpStream, SPCAT_AUDIOIN, SPEI_END_SR_STREAM, SPEI_RECOGNITION, SPEVENT, SPFM_OPEN_READONLY, SPRAF_Active,
-        SPRAF_TopLevel, SPRS_ACTIVE, SPRST_ACTIVE, SPRST_INACTIVE, SPSTATEHANDLE, SPWT_LEXICAL, SpInprocRecognizer,
-        SpObjectToken, SpObjectTokenCategory, SpStream,
+        ISpStream, SPCAT_AUDIOIN, SPEI_END_SR_STREAM, SPEI_RECOGNITION, SPEVENT, SPFM_OPEN_READONLY, SPLO_STATIC,
+        SPRAF_Active, SPRAF_TopLevel, SPRS_ACTIVE, SPRST_ACTIVE, SPRST_INACTIVE, SPSTATEHANDLE, SPWT_LEXICAL,
+        SpInprocRecognizer, SpObjectToken, SpObjectTokenCategory, SpStream,
     };
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
     use windows::core::{GUID, HSTRING, Interface, PCWSTR, w};
 
-    use super::Came;
+    use super::{Against, Came};
     use crate::win::Com;
     use crate::{NotRead, Read};
 
-    /// The number of the only rule.
+    /// The numbers of the rules, and of the grammar that holds them.
     const PHRASES: u32 = 1;
+    const OTHERS: u32 = 2;
+    const OURS: u64 = 1;
 
     pub struct Listener {
         // Let go in this order, and Windows' objects as the last.
-        _grammar: ISpRecoGrammar,
+        _grammars: [Option<ISpRecoGrammar>; 2],
         context: ISpRecoContext,
         recognizer: ISpRecognizer,
         _com: Com,
@@ -115,7 +131,7 @@ mod here {
     }
 
     impl Listener {
-        pub fn new(phrases: &[&str], file: Option<&Path>) -> Read<Self> {
+        pub fn new(phrases: &[&str], against: Against, file: Option<&Path>) -> Read<Self> {
             let com = Com::here();
             let recognizer: ISpRecognizer = made(&SpInprocRecognizer)?;
             // SAFETY: every object lives on this thread and is held while it is used; each
@@ -143,30 +159,51 @@ mod here {
                 context.SetNotifyWin32Event().map_err(no)?;
                 let wanted = bit(SPEI_RECOGNITION.0) | bit(SPEI_END_SR_STREAM.0);
                 context.SetInterest(wanted, wanted).map_err(no)?;
-                let grammar = context.CreateGrammar(1).map_err(no)?;
-                let mut begin = SPSTATEHANDLE::default();
+                let grammar = context.CreateGrammar(OURS).map_err(no)?;
+                let others = if let Against::Phrases(others) = against {
+                    others
+                } else {
+                    &[]
+                };
                 let attributes = (SPRAF_TopLevel.0 | SPRAF_Active.0) as u32;
-                grammar
-                    .GetRule(w!("phrases"), PHRASES, attributes, true, &raw mut begin)
-                    .map_err(no)?;
-                for phrase in phrases {
-                    // To the state without a number: the end of the phrase.
+                for (name, rule, phrases) in [(w!("phrases"), PHRASES, phrases), (w!("others"), OTHERS, others)] {
+                    if phrases.is_empty() {
+                        continue;
+                    }
+                    let mut begin = SPSTATEHANDLE::default();
                     grammar
-                        .AddWordTransition(
-                            begin,
-                            SPSTATEHANDLE::default(),
-                            &HSTRING::from(*phrase),
-                            w!(" "),
-                            SPWT_LEXICAL,
-                            1.0,
-                            null(),
-                        )
+                        .GetRule(name, rule, attributes, true, &raw mut begin)
                         .map_err(no)?;
+                    for phrase in phrases {
+                        // To the state without a number: the end of the phrase.
+                        grammar
+                            .AddWordTransition(
+                                begin,
+                                SPSTATEHANDLE::default(),
+                                &HSTRING::from(*phrase),
+                                w!(" "),
+                                SPWT_LEXICAL,
+                                1.0,
+                                null(),
+                            )
+                            .map_err(no)?;
+                    }
                 }
                 grammar.Commit(0).map_err(no)?;
                 grammar.SetRuleIdState(PHRASES, SPRS_ACTIVE).map_err(no)?;
+                if !others.is_empty() {
+                    grammar.SetRuleIdState(OTHERS, SPRS_ACTIVE).map_err(no)?;
+                }
+                let every = if matches!(against, Against::Everything) {
+                    let every = context.CreateGrammar(OURS + 1).map_err(no)?;
+                    every.LoadDictation(PCWSTR::null(), SPLO_STATIC).map_err(no)?;
+                    every.SetDictationState(SPRS_ACTIVE).map_err(no)?;
+                    Some(every)
+                } else {
+                    None
+                };
                 Ok(Self {
-                    _grammar: grammar,
+                    _grammars: [Some(grammar), every],
                     context,
                     recognizer,
                     _com: com,
@@ -215,9 +252,25 @@ mod here {
                 let result = ISpRecoResult::from_raw(event.lParam.0 as *mut _);
                 let phrase = result.GetPhrase().map_err(no)?;
                 // -1, 0 or 1: low, usual, high.
-                let sure = (*phrase).Base.Rule.Confidence;
+                let what = &(*phrase).Base;
+                let words = what.Rule.ulCountOfElements as usize;
+                let weakest = if what.pElements.is_null() {
+                    -1
+                } else {
+                    let words = std::slice::from_raw_parts(what.pElements, words);
+                    words.iter().map(|word| word.ActualConfidence).min().unwrap_or(-1)
+                };
+                let came = if what.ullGrammarID == OURS && what.Rule.ulId == PHRASES {
+                    Came::Phrase {
+                        sure: what.Rule.Confidence >= 0,
+                        weakest,
+                        engine: what.Rule.SREngineConfidence,
+                    }
+                } else {
+                    Came::Other
+                };
                 CoTaskMemFree(Some(phrase.cast()));
-                Ok(Came::Phrase { sure: sure >= 0 })
+                Ok(came)
             }
         }
     }
