@@ -515,7 +515,11 @@ class WakeWordDetector:
 
         # Primary: Google STT (online)
         try:
-            text = await asyncio.to_thread(recognizer.recognize_google, audio)
+            try:
+                text = await asyncio.to_thread(recognizer.recognize_google, audio)
+            except ConnectionError as exc:
+                log.warning(f"Google STT dropped the connection ({exc}); trying once more.")
+                text = await asyncio.to_thread(recognizer.recognize_google, audio)
             log.info(f"🎤 Google STT: \"{text}\"")
         except sr.UnknownValueError:
             # Audio not understood — normal, skip silently

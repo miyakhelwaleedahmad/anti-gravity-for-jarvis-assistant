@@ -193,3 +193,4 @@ runs/
 | 2026-12-29 | `2026-12-29_rust-brain-first-tests/` | Owner-approved: the Rust brain for the first time on the owner's PC; a command without its end is asked about, and a backup without credit leaves the slow model to answer | FIRST TESTS ON THE PC; the repairs LINUX-VERIFIED |
 | 2026-12-29 | `2026-12-29_no-secret-leaves/` | Owner-approved: `git commit` finds a key file or password inside a new folder, after the first hundred changes and in the first commit; `explain_code` does not read key files | IMPLEMENTED, LINUX-VERIFIED |
 | 2026-12-29 | `2026-12-29_rust-brain-repairs/` | Owner-approved: the mistakes of the old brain that the Rust brain had copied, repaired step by step | LINUX-VERIFIED; the owner's PC open |
+| 2026-12-31 | `2026-12-31_hearing-tries-again/` | Owner-approved (protected `voice/wakeWords.py`): a phrase whose connection to Google was cut is sent once more instead of being lost | IMPLEMENTED, LINUX-VERIFIED (PC check pending) |
