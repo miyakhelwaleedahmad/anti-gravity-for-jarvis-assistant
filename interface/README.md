@@ -150,7 +150,8 @@ finds on this PC, `jarvis-brain try` starts and stops it.
 `JARVIS_TTS_WINDOWS=on` lets the Rust brain speak itself, with Windows' own voices, and
 without `voice/tts.py`. They work without internet and sound worse than the usual
 voice, so it is off. `JARVIS_STOP_WORD=on` lets it hear "Jarvis, stop" while it speaks,
-with Windows' own recogniser; it is off until the owner has tried it. The old brain
+with Windows' own recogniser. **It does not work well enough: JARVIS stops himself
+with it** (2026-12-31). Leave it off. The old brain
 does not know these two settings.
 
 The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
