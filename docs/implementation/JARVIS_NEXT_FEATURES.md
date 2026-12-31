@@ -61,7 +61,7 @@ brain, then the phone).
 |---|---|---|---|
 | 1 | Fast, natural talk | An answer almost at once; the owner can interrupt in the middle of a sentence; no need to say the name each time | open |
 | 2 | The owner's day: calendar, mail, reminders | "Good morning, sir. You have a class at 10, and two mails need an answer." | open |
-| 3 | JARVIS on the phone | Ask or approve something away from the PC | [plan](JARVIS_PHONE_PLAN.md) written, waits for the owner |
+| 3 | JARVIS on the phone | Ask or approve something away from the PC | [plan](JARVIS_PHONE_PLAN.md); the way is chosen (Tailscale), nothing is built |
 | 4 | Eyes on the screen, only when asked | "What is this error?" | open |
 | 5 | Camera eyes, like the view in the suit (steps below; 5.1 to 5.5 come first, see above) | A live picture with a box and a name around each thing; JARVIS knows where the owner stands; "there it is, sir" | open |
 | 6 | Long missions | "Research this and make me a report by tonight": work, check, report | open |

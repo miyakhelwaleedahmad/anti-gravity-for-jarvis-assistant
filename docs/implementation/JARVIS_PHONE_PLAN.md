@@ -1,6 +1,6 @@
 # JARVIS on the phone: the plan
 
-**State: a proposal. Nothing is built, and the owner has not approved it yet.** It is feature 3 of `JARVIS_NEXT_FEATURES.md`; the owner put it
+**State: nothing is built. The owner chose the way on 2026-12-31: Tailscale. The other decisions below are open.** It is feature 3 of `JARVIS_NEXT_FEATURES.md`; the owner put it
 directly after the Rust brain (2026-12-28). It is built into the Rust brain only.
 
 ## What it is
@@ -15,7 +15,7 @@ microphone and the camera only to a page with a safe address (https). So one of 
 
 | Way | Good | Bad |
 |---|---|---|
-| **A. Tailscale** (proposed) | A private network of the owner's own devices, at home and away. It gives the page a real certificate and hands it on to `127.0.0.1`, so **JARVIS keeps listening on this PC only**. Its Personal plan is free (looked up 2026-12-31) | A program and an account of another company on the PC and the phone |
+| **A. Tailscale** (chosen by the owner, 2026-12-31) | A private network of the owner's own devices, at home and away. It gives the page a real certificate and hands it on to `127.0.0.1`, so **JARVIS keeps listening on this PC only**. Its Personal plan is free (looked up 2026-12-31) | A program and an account of another company on the PC and the phone |
 | B. Home network, with a certificate of our own | Nobody else is part of it | Works at home only. The phone warns about the certificate, or it must be installed there. Needs new Rust packages. JARVIS listens on the network |
 | C. A server on the internet | Works everywhere | Costs money, and JARVIS would hang on the open internet. Not proposed |
 
@@ -47,7 +47,7 @@ Each step is one pull request, off by default, and done only when it has worked 
 
 ## What the owner decides
 
-1. **The way:** A (Tailscale), or B (at home only).
+1. **The way:** decided, A (Tailscale).
 2. **Which phone:** Android or iPhone. On an iPhone, messages (P5) come only to a page that was put on the home screen, from iOS 16.4 on.
 3. **Approvals from the phone (P4).** Today's rule is "approvals are given at the PC only", and the wish in the list of features is "ask or
    approve something away from the PC". Both cannot hold. Proposed: only levels 1 and 2, one at a time, with the whole question on the screen and the
