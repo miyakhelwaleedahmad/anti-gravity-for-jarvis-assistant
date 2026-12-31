@@ -363,6 +363,7 @@ pub const KNOWN: &[Known] = &[
     plain("JARVIS_SERVICES_STARTUP_POLL_MS", Part::Own),
     plain("JARVIS_SERVICES_STARTUP_WINDOW_MS", Part::Own),
     plain("JARVIS_SPEAKING_WATCHDOG_MS", Part::Voice),
+    plain("JARVIS_STOP_WORD", Part::Voice),
     plain("JARVIS_STT_CALIBRATION_DURATION", Part::Python),
     plain("JARVIS_STT_LISTEN_TIMEOUT", Part::Python),
     plain("JARVIS_STT_MAX_FLOOR_RISE", Part::Python),

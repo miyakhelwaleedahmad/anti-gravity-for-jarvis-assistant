@@ -66,6 +66,7 @@ use jarvis_voice::mouth::Mouth;
 use jarvis_voice::online::Online;
 use jarvis_voice::own;
 use jarvis_voice::programs::{self, Programs, Reports};
+use jarvis_voice::stopword;
 use jiff::tz::TimeZone;
 use serde_json::{Map, Value};
 use tokio::net::TcpListener;
@@ -506,6 +507,9 @@ impl Built {
                 own::speak(house.line.at, &house.settings, Arc::new(own::Windows), stop).await;
             });
         }
+        if stopword::is_wanted(&house.settings) {
+            listen_for_stop(&house, &stop);
+        }
         spawn(&house, &stop, |house, stop| async move {
             watch_the_files(&house, &stop).await
         });
@@ -521,6 +525,24 @@ fn spawn<F: Future<Output = ()> + Send + 'static>(
     work: impl FnOnce(Arc<House>, Stop) -> F,
 ) {
     tokio::spawn(work(house.clone(), stop.clone()));
+}
+
+/// "Jarvis, stop" while JARVIS speaks, with Windows' own recogniser.
+fn listen_for_stop(house: &Arc<House>, stop: &Stop) {
+    let (speaks, stopped) = (house.clone(), house.clone());
+    let done = stopword::listen(
+        Box::new(stopword::here),
+        Arc::new(move || speaks.mouth.is_heard()),
+        Arc::new(move || {
+            if let Some(rest) = stopped.rest() {
+                rest.way.ask("stop", Source::Voice);
+            }
+        }),
+        stop.clone(),
+    );
+    if let Err(e) = done {
+        tracing::warn!("\"Jarvis, stop\" is not heard while JARVIS speaks: {e}");
+    }
 }
 
 /// The end, one part after the other: first what works, then what keeps.
