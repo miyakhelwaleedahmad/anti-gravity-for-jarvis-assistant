@@ -120,6 +120,10 @@ mod here {
     const WAVE: GUID = GUID::from_u128(0x05589f81_c356_11ce_bf01_00aa0055595a);
     const SYSTEM_MODE: PROPERTYKEY = setting(2);
     const SOURCE_MODE: PROPERTYKEY = setting(3);
+    const OWN_CHOICE: PROPERTYKEY = setting(5);
+    const NOISE_AWAY: PROPERTYKEY = setting(8);
+    const CENTER_CLIP: PROPERTYKEY = setting(12);
+    const NOISE_FILL: PROPERTYKEY = setting(13);
     const ONLY_NOISE: i32 = 5;
     const ONLY_ECHO: i32 = 0;
     /// Nothing plays now, so there is no echo to take out.
@@ -297,6 +301,20 @@ mod here {
                 settings
                     .SetValue(&SOURCE_MODE, &PROPVARIANT::from(devices))
                     .map_err(no)?;
+                if mode == ONLY_ECHO {
+                    // Windows' usual way takes the owner's words away with the echo while
+                    // both speak: measured, "Jarvis, stop" was found in 2 of 81 tries, and
+                    // without these steps in most of them (`tests/echo.rs`).
+                    let steps = [
+                        (OWN_CHOICE, PROPVARIANT::from(true)),
+                        (CENTER_CLIP, PROPVARIANT::from(false)),
+                        (NOISE_FILL, PROPVARIANT::from(false)),
+                        (NOISE_AWAY, PROPVARIANT::from(0)),
+                    ];
+                    for (step, value) in &steps {
+                        settings.SetValue(step, value).map_err(no)?;
+                    }
+                }
                 with_format(|format| {
                     if !devices {
                         // What the microphone heard, and what was played.

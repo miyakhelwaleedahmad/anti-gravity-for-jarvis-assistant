@@ -23,7 +23,7 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 | Step | What | State |
 |---|---|---|
 | V1 | Speaking: Windows' own voice, or a paid online voice; both are in Rust | built; the owner tries and chooses |
-| V2 | The microphone in Rust, with Windows' own part for calls, which takes JARVIS's voice out of the sound. No new package. "Jarvis, stop" needs the same part | not begun |
+| V2 | The microphone in Rust, with Windows' own part for calls, which takes JARVIS's voice out of the sound. No new package. "Jarvis, stop" uses it | built, checked with a calculated echo; the owner has not tried it |
 | V3 | "Jarvis" and the words, from that sound. To be measured on the owner's PC: Windows' own recogniser (free, offline), Whisper run by `tract`, which the camera uses already (free, offline, perhaps too slow here), or an online model with the owner's key (costs) | not begun; the owner chooses after the measurement |
 | V4 | The three files, `.venv` and `requirements.txt` are not needed any more | after V3 and the owner's yes |
 

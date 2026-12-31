@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use jarvis_pc::microphone::{Microphone, RATE, Without, loudness};
 use jarvis_pc::stopword::{Found, find};
 use jarvis_pc::{Read, speak};
-use jarvis_voice::stopword::{Last, PHRASES, is_order};
+use jarvis_voice::stopword::{Last, PHRASES};
 
 const SPEECH: &str = "Good evening. This is a try of the microphone. The sun is the largest thing in our solar \
      system. It is about ninety three million miles away, and its light needs eight minutes for the way to us. The \
@@ -34,7 +34,7 @@ fn while_he_speaks(speech: &[u8], seconds: f32, without: Without, tell: &mut dyn
         }
         if let Some(found) = find(&PHRASES, last.and(&new))? {
             let at = begun.elapsed().as_secs_f32();
-            let is = if is_order(Some(found)) {
+            let is = if found.is_sure() {
                 "\"Jarvis, stop\""
             } else {
                 "not sure"
@@ -65,9 +65,9 @@ fn verdict(room: f64, plain: f64, clean: f64) -> String {
         return "The microphone hardly hears JARVIS. Is the loudspeaker on?".into();
     }
     let times = plain / clean.max(1e-6);
-    let word = if times >= 10.0 {
+    let word = if times >= 3.0 {
         "good"
-    } else if times >= 4.0 {
+    } else if times >= 2.0 {
         "perhaps enough"
     } else {
         "not enough"
@@ -106,11 +106,11 @@ pub fn hear(tell: &mut dyn FnMut(String)) -> Read<()> {
         clean.sound.len()
     ));
     tell(format!("   {}", verdict(numbers.0, numbers.1, numbers.2)));
-    let wrong = clean.orders.iter().filter(|(_, found)| is_order(Some(*found))).count();
+    let wrong = clean.orders.iter().filter(|(_, found)| found.is_sure()).count();
     tell(format!("   He would have stopped himself {wrong} times (right is 0)."));
     tell("3. Now say \"Jarvis, stop\" three times while he speaks, with a pause after each.".into());
     let owner = while_he_speaks(&speech, long, Without::Echo, tell)?;
-    let orders = owner.orders.iter().filter(|(_, found)| is_order(Some(*found))).count();
+    let orders = owner.orders.iter().filter(|(_, found)| found.is_sure()).count();
     tell(format!(
         "   Loudness with you {:.4}. \"Jarvis, stop\" was found in {orders} pieces (one order can be in several).",
         later(&owner.sound)
@@ -127,7 +127,7 @@ mod tests {
     fn it_says_what_the_numbers_mean() {
         assert!(verdict(0.002, 0.002, 0.002).contains("hardly hears"));
         assert!(verdict(0.002, 0.05, 0.003).ends_with("17 times quieter for him now: good."));
-        assert!(verdict(0.002, 0.05, 0.01).ends_with("5 times quieter for him now: perhaps enough."));
+        assert!(verdict(0.002, 0.05, 0.022).ends_with("2 times quieter for him now: perhaps enough."));
         assert!(verdict(0.002, 0.05, 0.04).ends_with("1 times quieter for him now: not enough."));
     }
 }

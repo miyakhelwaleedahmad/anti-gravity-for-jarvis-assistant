@@ -414,15 +414,14 @@ mod stop_word {
 
 mod order {
     use jarvis_pc::stopword::Found;
-    use jarvis_voice::stopword::{Last, is_order};
+    use jarvis_voice::stopword::Last;
 
     #[test]
     fn it_is_an_order_only_when_every_word_is_sure() {
-        let found = |weakest, engine| Some(Found { weakest, engine });
-        assert!(is_order(found(1, 0.95)) && is_order(found(0, 0.85)));
+        let is_sure = |weakest, engine| Found { weakest, engine }.is_sure();
+        assert!(is_sure(1, 0.95) && is_sure(0, 0.78));
         // Measured in JARVIS's own words ("JARVIS version 2 is online").
-        assert!(!is_order(found(-1, 0.69)) && !is_order(found(-1, 0.98)));
-        assert!(!is_order(found(1, 0.64)) && !is_order(None));
+        assert!(!is_sure(-1, 0.69) && !is_sure(-1, 0.98) && !is_sure(1, 0.64));
     }
 
     #[test]

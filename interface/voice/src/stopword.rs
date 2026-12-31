@@ -11,7 +11,7 @@ use std::time::Duration;
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_pc::microphone::{Microphone, RATE, Without};
-use jarvis_pc::stopword::{Found, find};
+use jarvis_pc::stopword::find;
 
 /// JARVIS never says one of them itself.
 pub const PHRASES: [&str; 3] = ["Jarvis stop", "stop Jarvis", "Jarvis be quiet"];
@@ -36,13 +36,6 @@ pub trait Listens {
 /// about a second, and must be whole in one of them.
 const PIECE: usize = RATE as usize * 14 / 10;
 const STEP: Duration = Duration::from_millis(300);
-
-/// Whether it was the order. The recogniser knows nothing else, so it finds the order
-/// now and then in JARVIS's own words too, but then it is not sure of every word.
-#[must_use]
-pub fn is_order(found: Option<Found>) -> bool {
-    found.is_some_and(|found| found.weakest >= 0 && found.engine >= 0.8)
-}
 
 /// The last moments of a sound that goes on.
 #[derive(Default)]
@@ -82,10 +75,11 @@ impl Listens for Windows {
             return Ok(false);
         }
         let found = find(&PHRASES, self.last.borrow_mut().and(&new)).map_err(|why| why.to_string())?;
-        if let (Some(found), false) = (found, is_order(found)) {
+        let is_order = found.is_some_and(|found| found.is_sure());
+        if let (Some(found), false) = (found, is_order) {
             tracing::debug!("something like \"Jarvis, stop\", and not sure enough: {found:?}");
         }
-        Ok(is_order(found))
+        Ok(is_order)
     }
 }
 

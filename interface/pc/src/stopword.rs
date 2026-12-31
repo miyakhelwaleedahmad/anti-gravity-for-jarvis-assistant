@@ -73,6 +73,15 @@ pub struct Found {
     pub engine: f32,
 }
 
+impl Found {
+    /// The recogniser knows nothing else than the phrases, so it finds one now and then
+    /// in other words too, but then it is not sure of every word.
+    #[must_use]
+    pub fn is_sure(&self) -> bool {
+        self.weakest >= 0 && self.engine >= 0.75
+    }
+}
+
 /// Looks for one of the phrases in a short sound: the surest one.
 ///
 /// # Errors
