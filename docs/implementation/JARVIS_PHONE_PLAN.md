@@ -164,7 +164,9 @@ The exact lines of a safety file are still shown before they are changed.
 | The phone's voice | spoke to its end |
 | Messages | possible; none was sent yet |
 
-Not tried yet: from the home screen, away from home, dictation (the report does not tell), an iPhone. The report says "Android 10" for the phone;
+A second time the same, with Wi-Fi on; text could be entered, and the report was sent.
+
+Not tried yet: from the home screen, away from home (without Wi-Fi), an iPhone. Whether the text was dictated or typed was not said. The report says "Android 10" for the phone;
 Chrome is known to say that for newer ones too, so the true version is not known.
 
 `scripts/phoneTest/phone_test.py` answers on `127.0.0.1:7795` and is not JARVIS. What a phone reports is printed without any name.
