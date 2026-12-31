@@ -88,6 +88,23 @@ not answer itself. `JARVIS_STOP_WORD=on` lets the Rust brain listen then with Wi
 - **Not tested: a real microphone, and JARVIS's own voice from the loudspeaker beside it.** Only the owner's PC can show whether it hears the owner
   over JARVIS. So it is off.
 
+### Tried on the owner's PC on 2026-12-31: it does not work, and stays off
+
+JARVIS stopped himself twice, in "JARVIS version 2 is online, sir" and in a sentence about the sun; the owner had said nothing. Whether it hears
+the owner was not tried. The check above (one other sentence) was too little. Measured afterwards on GitHub's Windows, all with Windows' own voice, from files
+(branch `claude/stop-word-measure`, never merged). "Loud" is JARVIS's voice beside the order:
+
+| | The whole speech, as built | Pieces of 1.2 s, one each 0.3 s |
+|---|---|---|
+| Nine sentences of JARVIS alone | no false stop | three weak ones, never with every word sure |
+| The order, JARVIS silent | understood (three of three) | understood (three of three) |
+| JARVIS at 0.1 | 1 of 2 | 2 of 3 with every word sure |
+| JARVIS at 0.3, 0.6 and 1.0 | 0 of 6 | 0 of 9 |
+
+So the listening must be in short pieces and want every word sure, **and JARVIS's own voice must be taken out of the microphone's sound first**, to
+about a tenth. Windows has such a part (its voice capture with echo cancellation); it needs no new package. It can be tried only on a PC with a
+loudspeaker and a microphone. Not begun: the owner decides.
+
 ## Gate
 
 "Python is no longer needed": **not reached.** The memory and the screen do not need it any more; the voice does.
