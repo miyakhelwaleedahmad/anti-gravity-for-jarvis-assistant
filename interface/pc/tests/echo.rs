@@ -113,10 +113,25 @@ fn voices(kind: &str) {
         (0..12).for_each(|_| drop(said("Good evening, sir.", 0)));
         return;
     }
-    std::thread::scope(|scope| {
+    // As JARVIS does it when it is interrupted: the first sentence is still made, and
+    // nobody waits for it, when the next one begins.
+    if let Some(later) = kind.strip_prefix("voices, interrupted ") {
+        let later = std::time::Duration::from_millis(later.parse().unwrap());
         for _ in 0..6 {
+            std::thread::scope(|scope| {
+                scope.spawn(|| drop(said(OWN[1], 0)));
+                std::thread::sleep(later);
+                scope.spawn(|| drop(said("Good evening, sir.", 0)));
+            });
+        }
+        return;
+    }
+    let pair = kind == "voices, two at once";
+    let gate = if pair { std::sync::Barrier::new(2) } else { gate };
+    std::thread::scope(|scope| {
+        for _ in 0..if pair { 2 } else { 6 } {
             scope.spawn(|| {
-                for _ in 0..2 {
+                for _ in 0..if pair { 6 } else { 2 } {
                     gate.wait();
                     let turn = (kind == "voices, in turn").then(|| one_at_a_time.lock());
                     drop(said("Good evening, sir.", 0));
@@ -453,28 +468,25 @@ fn begun_again_and_again() {
     }
     let most = std::time::Duration::from_secs(20);
     let begun = std::time::Instant::now();
-    let folder = std::env::temp_dir();
     let mut ends = std::collections::BTreeMap::<String, usize>::new();
     let mut dumps = Vec::new();
     let mut rounds = 0;
     while rounds < 90 && begun.elapsed().as_secs() < 420 {
         for kind in [
+            "voices, two at once",
+            "voices, interrupted 10",
+            "voices, interrupted 40",
+            "voices, interrupted 150",
             "voices, at once",
-            "voices, after a first one",
             "voices, in turn",
-            "voices, one thread",
         ] {
             let how = plain(kind, most);
             *ends.entry(format!("{kind}: {how}")).or_default() += 1;
         }
-        let dump = folder.join(format!("voices-{rounds}.dmp"));
-        let (how, story) = watched::once("voices, at once", most, &dump);
-        *ends.entry(format!("voices, at once, watched: {how}")).or_default() += 1;
-        if !story.is_empty() && dumps.len() < 2 {
-            story
-                .iter()
-                .filter(|line| line.contains("BROKE"))
-                .for_each(|line| say(line));
+        let dump = std::env::temp_dir().join(format!("voices-{rounds}.dmp"));
+        let (how, story) = watched::once("voices, two at once", most, &dump);
+        *ends.entry(format!("voices, two at once, watched: {how}")).or_default() += 1;
+        if !story.is_empty() && dumps.is_empty() {
             dumps.push(dump);
         }
         rounds += 1;
