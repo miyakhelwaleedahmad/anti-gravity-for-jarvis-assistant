@@ -63,18 +63,18 @@ The differences are about four small places in one page. Not one of them is on t
  └─────────────────────────┘
 ```
 
-Plain HTML, CSS and a little JavaScript, kept in the program itself, with nothing loaded from other servers. It uses what the window uses today:
+Small, and kept in the program itself, with nothing loaded from other servers. It uses what the window uses today:
 the live state (`/api/live`), the conversation, the goals, "send a message" and "stop".
 
-**An exception the owner approved (2026-12-31):** the decision of 2026-12-27 says the whole interface is in Rust. For the phone, a page is the practical
-way. The same page in Rust (WebAssembly) would be a much larger download and would handle the phone's keyboard, its dictation and large letters
-worse. Everything behind the page is Rust.
-
 **The owner's rule (2026-12-31): whatever stays in JARVIS is pure Rust.** A tool that is only for a test may be in another language when it is deleted
-afterwards; the test server of M0 is in Python for that reason. **Open again because of this rule:** the page itself. Its logic can be Rust, too
-(WebAssembly that works with the page's real text boxes and buttons, so that the keyboard and dictation work as usual; what was said above
-holds for a page that is drawn as one picture). A browser still needs a small HTML and CSS file and a few lines of JavaScript that load the
-Rust. It needs packages that are not approved yet (`wasm-bindgen`, `web-sys`, `js-sys`). The owner decides before M1.
+afterwards; the test server of M0 is in Python for that reason.
+
+**So the logic of the page is Rust, too (owner, 2026-12-31), and not JavaScript as first proposed.** It is WebAssembly that works with the
+page's real text boxes and buttons, so the keyboard and dictation work as usual. Approved for it: `wasm-bindgen`, `web-sys`, `js-sys`; they stand in
+`interface/Cargo.lock` already, because the window brings them. Tried with a tiny page in Chromium set up like a Pixel: it runs; 24 KB, 10 KB
+compressed. **What is not Rust:** a small HTML and CSS file, and a loader in JavaScript, 376 lines there, which the tool `wasm-bindgen` writes by
+itself and which holds nothing of ours. The page's rules must allow WebAssembly (`'wasm-unsafe-eval'`). To be settled in M1: the page must be
+built before the brain that carries it, also on GitHub.
 
 ## Three locks
 
@@ -111,15 +111,15 @@ right silently. So words from the phone need a mark of their own ("phone"), for 
 | Where | What | Kind |
 |---|---|---|
 | `interface/door/src/phone.rs`, new | The phone door: 127.0.0.1, a port of its own, the three locks | new |
-| `interface/door/phone/`, new | The page | new |
+| `interface/phone/`, new | The page, in Rust | new |
 | `interface/door/src/server.rs` | Nothing. The window's door is never handed on by Tailscale | none |
 | `interface/brain/src/house/` | Opens the phone door when it is switched on; two orders at the PC: "pair my phone", "forget my phone" | small |
 | `interface/guard/src/question.rs`, `trust.rs` | The mark "phone", without the trust rule | **safety: the exact lines are shown first** |
 | `interface/guard/src/remote.rs` | `SWITCHED_ON` becomes the owner's setting; M4 would change its rule on approvals | **safety: the exact lines are shown first** |
 | The old brain, the protected files, the database | Nothing | none |
 
-Settings, all off or empty at first: `JARVIS_PHONE=on`, `JARVIS_PHONE_PORT`, `JARVIS_PHONE_NAME` (the PC's name in Tailscale). New packages:
-none expected; `ring`, already there for safe connections, checks the signatures.
+Settings, all off or empty at first: `JARVIS_PHONE=on`, `JARVIS_PHONE_PORT`, `JARVIS_PHONE_NAME` (the PC's name in Tailscale). New packages
+on the PC: none expected; `ring`, already there for safe connections, checks the signatures.
 
 ## Steps
 
@@ -141,7 +141,7 @@ Tailscale's name, two phones at once, the PC asleep, and JARVIS starting anew. T
 
 1. **Approvals stay at the PC.** The phone can look, ask, do what is harmless, and stop. A yes to level 2 from the phone, with the fingerprint or
    the face, would change a safety rule: it is a step of its own (M4) and a new decision.
-2. **The page is HTML and JavaScript**, as an exception to "the whole interface in Rust".
+2. **The page's logic is Rust** (WebAssembly), with a small HTML and CSS file and a loader that a tool writes.
 3. **Only the phone answers** what was asked from the phone; the PC stays silent.
 
 The exact lines of a safety file are still shown before they are changed.
