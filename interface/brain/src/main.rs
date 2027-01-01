@@ -14,6 +14,7 @@
 //! jarvis-brain         starts, when JARVIS_BRAIN_ENGINE says so
 //! ```
 
+mod ear;
 mod engine;
 mod house;
 mod life;
@@ -55,12 +56,13 @@ fn main() -> ExitCode {
     let asks_memory = word == Some("memory") && words.len() > 1;
     let is_one = matches!(
         (word, words.len()),
-        (None, 0) | (Some("check" | "models" | "try" | "copies"), 1) | (Some("back"), 2)
+        (None, 0) | (Some("check" | "models" | "try" | "copies" | "microphone"), 1) | (Some("back"), 2)
     );
     if !asks_memory && !is_one {
         say!("jarvis-brain check   what it finds on this PC, without starting");
         say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
+        say!("jarvis-brain microphone  whether JARVIS hears you while he speaks; keeps no sound");
         say!("jarvis-brain what …  what it would make of a sentence; does nothing with it");
         say!("jarvis-brain memory …  what it finds in the memory about a question; changes nothing");
         say!("jarvis-brain copies  the copies of the memory and the goals that are there");
@@ -89,6 +91,15 @@ fn main() -> ExitCode {
     if word == Some("check") {
         check(&jarvis, &settings);
         return ExitCode::SUCCESS;
+    }
+    if word == Some("microphone") {
+        return match ear::hear(&mut |text| say!("{text}")) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(why) => {
+                say!("It does not work on this PC: {why}");
+                ExitCode::FAILURE
+            }
+        };
     }
     if word == Some("models") {
         return models(&settings, &place::data(&jarvis, &settings));
@@ -244,20 +255,20 @@ fn check(jarvis: &std::path::Path, settings: &Settings) {
 /// Windows says it into a file and listens to that file: no microphone, no loudspeaker.
 #[cfg(windows)]
 fn understands(text: &str) -> Result<String, String> {
-    use jarvis_pc::stopword::{Came, Listener};
+    use jarvis_pc::stopword::{Came, Listener, To};
     use jarvis_voice::stopword::PHRASES;
     let told = |why: jarvis_pc::NotRead| why.to_string();
     let file = std::env::temp_dir().join(format!("jarvis-stop-word-{}.wav", std::process::id()));
     let sound = jarvis_pc::speak::make(text).map_err(told)?;
     std::fs::write(&file, sound).map_err(|e| e.to_string())?;
     let listened = || {
-        let listener = Listener::new(&PHRASES, Some(&file)).map_err(told)?;
+        let listener = Listener::new(&PHRASES, To::File(&file)).map_err(told)?;
         listener.listen(true).map_err(told)?;
         let end = std::time::Instant::now() + Duration::from_secs(15);
         while std::time::Instant::now() < end {
             match listener.wait(500).map_err(told)? {
-                Came::Phrase { sure: true } => return Ok("understood as an order to stop".to_owned()),
-                Came::Phrase { sure: false } => return Ok("understood, but not sure enough".to_owned()),
+                Came::Phrase { sure: true, .. } => return Ok("understood as an order to stop".to_owned()),
+                Came::Phrase { sure: false, .. } => return Ok("understood, but not sure enough".to_owned()),
                 Came::End => return Ok("not taken for an order to stop".to_owned()),
                 Came::Nothing => {}
             }
