@@ -20,3 +20,7 @@ How it works and what stays open: docs/implementation/JARVIS_PHONE_PLAN.md
 The phone with writing and approving (branch claude/phone-power, not in main)
 is a test of its own, in the folder phone-test. Begin with its README.md.
 It replaces nothing here.
+
+The new hearing without Python (branch claude/rust-ears, not in main) can be
+tried with the program in the folder hearing-test. Begin with its README.md.
+It only writes what it hears, and replaces nothing here.
