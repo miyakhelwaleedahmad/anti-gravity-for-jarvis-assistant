@@ -6,10 +6,13 @@
 //! list and goes through the registry, with the same limits and questions as a
 //! spoken wish. A click never answers a question of the guard. Every answer goes
 //! through the redactor.
+//!
+//! The owner's phone has a door of its own (`phone`), and nothing of this one.
 
 pub mod keys;
 pub mod layer;
 pub mod live;
+pub mod phone;
 mod server;
 
 pub use server::{Done, Door, House, Locks};

@@ -396,6 +396,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         way,
         layer: Arc::new(Layer::new(Arc::new(of()), now.clone())),
         live: Arc::new(Live::new(Arc::new(of()), now)),
+        phones: OnceLock::new(),
         programs: OnceLock::new(),
         loads: Mutex::new(VecDeque::new()),
     };
@@ -495,7 +496,8 @@ impl Built {
             );
         }
         let goals = tokio::spawn(rest.runner.clone().run());
-        let door = open_the_door(&house, &stop).await;
+        let (door, phone) = tokio::join!(open_the_door(&house, &stop), super::phone::open(&house, &stop));
+        let doors = door.into_iter().chain(phone).collect();
 
         let of: Arc<dyn Reports> = Arc::new(Of(house.clone()));
         let which = programs::all(&house.settings);
@@ -515,7 +517,7 @@ impl Built {
         });
         house.mouth.speak(ONLINE, false);
         house.read_the_console();
-        steps(&house, goals, door, voice_tasks, keeps, last)
+        steps(&house, goals, doors, voice_tasks, keeps, last)
     }
 }
 
@@ -549,7 +551,7 @@ fn listen_for_stop(house: &Arc<House>, stop: &Stop) {
 fn steps(
     house: &Arc<House>,
     goals: tokio::task::JoinHandle<()>,
-    door: Option<tokio::task::JoinHandle<()>>,
+    doors: Vec<tokio::task::JoinHandle<()>>,
     voices: Vec<tokio::task::JoinHandle<()>>,
     keeps: [tokio::task::JoinHandle<()>; 4],
     last: Stop,
@@ -598,7 +600,7 @@ fn steps(
             Ok(())
         }),
         wait("the voice programs", voices),
-        wait("the door for the window", door.into_iter().collect()),
+        wait("the doors for the window and the phone", doors),
         Step::new("the tools", async move {
             if let Some(rest) = finish.rest() {
                 rest.registry.finish().await;
@@ -1001,7 +1003,10 @@ impl Behind for Of {
     }
 
     fn hear(&self, text: String) {
-        if let Some(rest) = self.0.rest() {
+        if let Some(reply) = self.0.phone_order(&text) {
+            print(&format!("[JARVIS] {}", reply.text));
+            self.0.mouth.speak(&reply.spoken, false);
+        } else if let Some(rest) = self.0.rest() {
             rest.way.ask(&text, Source::Cli);
         }
     }

@@ -221,7 +221,9 @@ impl House {
                 print(&rest.book.all().told(which, now));
             }
             _ => {
-                if let Some(reply) = rest.own.answer(input, Said::Typed) {
+                if let Some(reply) = self.phone_order(input) {
+                    print(&format!("[JARVIS] {}", reply.text));
+                } else if let Some(reply) = rest.own.answer(input, Said::Typed) {
                     print(&format!("[JARVIS] {}", reply.text));
                     if let Some(later) = reply.later {
                         tokio::spawn(async move {

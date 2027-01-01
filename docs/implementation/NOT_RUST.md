@@ -32,8 +32,9 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 | Part | Purpose | Size | Why not Rust |
 |---|---|---|---|
 | `interface/hands/src/browser/page/`: `changes.js`, `element.js`, `file_names.js`, `focus.js`, `helpers.js`, `page_state.js`, `page_structure.js`, `page_text.js`, `resolve.js`, `scroll.js`, `select.js`, `selected.js`, `tab_health.js`, `value_is.js`, `video_pause.js`, `video_play.js`, `video_state.js`, `visibility.js`, `watch.js`, `youtube_results.js` | Look at a page in the owner's Chrome and act on it. What to do is decided in Rust | 20 files, 323 lines, 17 KB | A page of another site can be read and used from inside only with JavaScript |
-| The phone page (planned, `docs/implementation/JARVIS_PHONE_PLAN.md`): HTML and CSS | The frame that the Rust draws into | aim: under 10 KB | A browser begins with HTML |
-| The phone page (planned): the loader | Loads the WebAssembly and hands on the browser's functions. **Written by the tool `wasm-bindgen`, never by hand** | 376 lines, 13 KB in a small trial | A browser cannot start WebAssembly by itself |
+| The phone page, its frame: `interface/phone/page/index.html`, `phone.css` | What the Rust draws into, and how it looks | 1.5 KB and 2.0 KB | A browser begins with HTML |
+| The phone page, its loader: `interface/phone/built/jarvis_phone.js` | Loads the WebAssembly and hands on the browser's functions. **Written by the tool `wasm-bindgen`, never by hand**, and nothing of JARVIS is decided in it | 734 lines, 29 KB | A browser cannot start WebAssembly by itself |
+| The phone page, its program: `interface/phone/built/jarvis_phone_bg.wasm`, and `made_from.txt` | Our Rust from `interface/phone/src`, compiled. A test compares the number in `made_from.txt` with the source, so that it is never older | 216 KB, about 86 KB compressed | It is Rust; it is carried here so that nobody needs the tool to build JARVIS |
 
 ## 3. Not needed: to be removed
 
@@ -50,6 +51,7 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 | `interface/camera/model/yunet.onnx` | Finds a face | 0.2 MB | MIT (`YUNET-LICENSE`) |
 | `interface/camera/model/sface.onnx` | Compares faces | 38.7 MB | Apache 2.0 (`SFACE-LICENSE`) |
 | `interface/fonts/`: `Michroma-Regular.ttf`, `SairaSemiCondensed-Regular.ttf`, `SairaSemiCondensed-SemiBold.ttf` | The letters of the window | 0.3 MB | OFL 1.1 (`Michroma-OFL.txt`, `SairaSemiCondensed-OFL.txt`) |
+| `interface/phone/page/icon.png` | JARVIS's sign on the phone's home screen | 8 KB | ours |
 | `interface/tools/tools.json` | The names and descriptions of the tools, for the model | 93 KB | ours |
 | `interface/core/src/request/system_prompt.txt` | What the model is told about JARVIS | 3 KB | ours |
 | `interface/memory/src/meaning/letters.txt` | A table of letters | 29 KB | made from Unicode's data |

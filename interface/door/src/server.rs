@@ -26,7 +26,7 @@ use crate::live::{self, Live};
 
 /// Without a sign the owner must log in again after so long, in milliseconds.
 const IDLE: i64 = 30 * 60_000;
-const LARGE: usize = 16 * 1_024;
+pub(crate) const LARGE: usize = 16 * 1_024;
 /// A picture names every tool.
 const LARGE_PICTURE: usize = 64 * 1_024;
 const LONG_MESSAGE: usize = 4_000;
@@ -146,7 +146,12 @@ const SCRIPT: &str = include_str!("../../../system/controlCenter/app.js");
 const STYLE: &str = include_str!("../../../system/controlCenter/app.css");
 
 fn answer(status: StatusCode, kind: &'static str, body: String) -> Response {
-    let mut answer = Response::new(Body::from(body));
+    sent(status, kind, POLICY, Body::from(body))
+}
+
+/// With what a browser is told to be careful about.
+pub(crate) fn sent(status: StatusCode, kind: &'static str, policy: &'static str, body: Body) -> Response {
+    let mut answer = Response::new(body);
     *answer.status_mut() = status;
     let headers = answer.headers_mut();
     for (name, value) in [
@@ -155,7 +160,7 @@ fn answer(status: StatusCode, kind: &'static str, body: String) -> Response {
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::X_FRAME_OPTIONS, "DENY"),
         (header::REFERRER_POLICY, "no-referrer"),
-        (header::CONTENT_SECURITY_POLICY, POLICY),
+        (header::CONTENT_SECURITY_POLICY, policy),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
@@ -163,12 +168,12 @@ fn answer(status: StatusCode, kind: &'static str, body: String) -> Response {
 }
 
 /// Nothing goes out with a key in it.
-fn told(status: StatusCode, body: Value) -> Response {
+pub(crate) fn told(status: StatusCode, body: Value) -> Response {
     let body = redact_value(body).to_string();
     answer(status, "application/json; charset=utf-8", body)
 }
 
-fn no(status: StatusCode, why: impl Into<String>) -> Response {
+pub(crate) fn no(status: StatusCode, why: impl Into<String>) -> Response {
     told(status, json!({"error": why.into()}))
 }
 
@@ -179,7 +184,7 @@ fn with_cookie(mut answer: Response, cookie: &str) -> Response {
     answer
 }
 
-fn line<'h>(headers: &'h HeaderMap, name: &str) -> &'h str {
+pub(crate) fn line<'h>(headers: &'h HeaderMap, name: &str) -> &'h str {
     headers
         .get(name)
         .and_then(|value| value.to_str().ok())
@@ -187,7 +192,7 @@ fn line<'h>(headers: &'h HeaderMap, name: &str) -> &'h str {
 }
 
 /// The body, when it is an object of JSON and not too large. Nothing at all is an empty one.
-async fn read(body: Body, most: usize) -> Value {
+pub(crate) async fn read(body: Body, most: usize) -> Value {
     let bytes = to_bytes(body, most).await.ok();
     let value = bytes.and_then(|bytes| match &bytes[..] {
         [] => Some(json!({})),

@@ -1,7 +1,7 @@
 [workspace]
-members = ["agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "link", "memory", "mind", "models", "pc", "repair", "tools", "voice"]
+members = ["agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "link", "memory", "mind", "models", "pc", "phone", "repair", "tools", "voice"]
 # So that plain "cargo test", "clippy" and "build" take all of them.
-default-members = [".", "agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "link", "memory", "mind", "models", "pc", "repair", "tools", "voice"]
+default-members = [".", "agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "link", "memory", "mind", "models", "pc", "phone", "repair", "tools", "voice"]
 
 [workspace.package]
 edition = "2024"
@@ -85,3 +85,12 @@ opt-level = 2
 [profile.brain]
 inherits = "release"
 panic = "unwind"
+
+# The phone's page (phone/README.md): small, because it goes over the air.
+[profile.page]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+# wasm-bindgen reads the names, and takes them out itself.
+strip = "debuginfo"
