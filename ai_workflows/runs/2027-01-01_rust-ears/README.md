@@ -3,16 +3,19 @@
 **Asked for:** the owner, 2027-01-01: finish the half of phase 8 that is open, when it makes no problems. Before: all of it in Rust, and sound
 packages are the owner's choice first.
 
-**Built, and off:** with `JARVIS_STT_RUST=on` the Rust brain hears by itself. `voice/wakeWords.py` and `voice/stt.py` are then not started. No new
-package, no protected file changed, the old brain does not know the setting. When the model is not there, the Python programs hear as before.
+**State: a library that nothing uses.** On 2027-01-01 the owner allowed the upload for testing only: the brain, the router, the memory, the gate and the
+security stay as they are, and Google stays the hearing. So everything that had been built into the brain before (the setting `JARVIS_STT_RUST`, `jarvis-brain listen`) was taken out
+again, and also the older microphone experiment of `claude/rust-microphone`. Compared with `main` only `interface/voice` and `interface/pc` differ, by new
+files and three lines that name them. Switching it on will be a change of its own, and needs the owner's approval.
 
 | Part | Where |
 |---|---|
 | Whisper: reads the model that the Python programs already downloaded, and writes down what was said | `interface/voice/src/whisper/` |
 | Where a phrase begins and ends | `interface/voice/src/phrases.rs` |
 | The name, the command beside it, sentences that go on. The word lists are those of `voice/wakeWords.py`, compared word by word | `interface/voice/src/name.rs` |
-| The microphone, the waiting times, the follow-up without the name, the messages to the brain | `interface/voice/src/ears.rs` |
-| `jarvis-brain listen`: 90 seconds to try it. It only writes what it hears; nothing is done with it | `interface/brain/src/listen.rs` |
+| The waiting times, the follow-up without the name, the messages to the brain. Not connected | `interface/voice/src/ears.rs` |
+| The microphone, unchanged from `claude/rust-microphone` | `interface/pc/src/microphone.rs` |
+| The listening test, a program of its own | branch `claude/rust-ears-test` |
 
 ## How today's JARVIS hears
 
@@ -59,6 +62,46 @@ sentences that were not used for choosing anything.
 - Of the 56 commands every word was right in 26 (`tiny`), 29 (`tiny.en`) and 30 (`base.en`); the first version 19. "Screen shot" counts as wrong here.
 - **In this noise a small Whisper is not good enough to take over.** Nearer to the microphone it is better; how much, only the next try shows.
 
+## The owner's second try, 2027-01-01
+
+The room had a loudness of 18 this time (looked at without the hum) and the owner's voice 850 to 1,140: nearer, or a quieter day.
+
+| What | Result |
+|---|---|
+| Phrases | 11, as far as can be seen one for each sentence, none cut and none lost |
+| The name | understood in 3 of 6 sentences that seem to begin with it: twice it became "There is", and the name alone was "nothing that is speech" |
+| Wrong calls | none |
+| Time | 1.0 to 2.0 s for a sentence |
+
+What was really said in two of the lines (6 and 8) is not known.
+
+## The name, tried with real people
+
+Until here every number came from computer voices. Now: recordings of real people, 16 kHz, published for such tests.
+
+- Picovoice `wake-word-benchmark` (Apache 2.0): 384 times "jarvis", and "alexa", "computer", "smart mirror", "snowboy", "view glass"; more than 50 speakers.
+- Picovoice `speech-to-intent-benchmark` (Apache 2.0): 619 sentences such as "can I get a small latte"; more than 50 speakers.
+- Google Speech Commands v0.02, test set (CC BY 4.0): single words.
+
+Used: 605 pieces with the name (alone; before one of the sentences; before "stop") and 810 without it. For the longer ones two recordings were joined, often of two people. The sounds
+are not in the project.
+
+| Rule | Real people call | Real people do not | Similar names, computer voices | Command words early in a sentence, computer voices |
+|---|---|---|---|---|
+| Only what Whisper writes | 350 of 605 | 0 of 810 | 3 of 264 | 0 of 264 |
+| The second version | 566 of 605 | 0 of 810 | 31 of 264 | 0 of 264 |
+| Easier when a command follows (never uploaded) | 573 of 605 | 0 of 810 | **52 of 264** | 0 of 264 |
+| **This version: one limit for all** (-7, and -1.5 beside the similar names) | **576 of 605** | **0 of 810** | 31 of 264 | 0 of 264 |
+
+- **The easier limit for commands is gone,** and its list of words with it: "Javascript can open files" woke him in 18 of 22 voices.
+- The limit was chosen with one half of the recordings and is as good with the other: 95.4 % and 95.0 %.
+- The 31: "Jervis" 17 of 22, "Javascript can open files" 7, "Java is a programming language" 4, "Chavez was the president" 3, "Travis" 0 of 66, and "Charles", "Javier", "Jasmine", "Service" 0 of 88.
+  No real person saying these names was found, so this is only known for computer voices.
+- **"Cannot wake him" is not proven and cannot be.** 0 of 810 means: with 95 % certainty less than about 1 in 270 such pieces. The closest of them was far from the limit
+  (-13.4; the limit is -7). A whole day with a TV is a harder test: `jarvis-hearing-test listen`.
+- With the computer voices of before it is a little worse than the dropped rule: 29 of 30 and 23 of 28 calls in a little noise, 29 of 30 and 26 of 28 in a room like the owner's; wrongly 5 of 74, 0 of 50, 3 of 66, 0 of 50.
+- **None of this is the owner's voice.** With it the second version understood 3 of 6.
+
 ### Before the owner's try: a quiet room
 
 On the test machine, with **computer voices**, no real microphone and no room. The small Whisper (`tiny`), the same file for both.
@@ -81,17 +124,16 @@ On the test machine, with **computer voices**, no real microphone and no room. T
 
 ## Tests
 
-- The whole workspace on Linux: 758 passed, 0 failed, in 134 groups. 8 tests of `voice/tests/ears.rs` are the rules with a clock of their own; one goes
+- The whole workspace on Linux: 756 passed, 0 failed, in 133 groups. The tests of `voice/tests/ears.rs` are the rules with a clock of their own; one goes
   the whole way from the thread of the microphone to the line, with a made-up microphone and a made-up Whisper.
 - `cargo clippy -- -D warnings` for Windows, and `cargo fmt`: clean.
 - The two tests with real speech need a model and sounds, which are not in the project. Without them they try nothing and say so.
-- The Windows program in Wine (not a real Windows, and without a microphone): switched on, JARVIS starts, is on the line in both places, and says that
-  there is no microphone. Without the model, or switched off, he starts the Python programs as before.
-- GitHub's checks on real Windows: for the first version they were still running when this was written; this version is not uploaded yet.
+- GitHub's checks on real Windows: passed for the first two versions (`73b249a`, `bb281fb`). For this one: see the branch.
 
 ## Not done
 
-- The changed version is not tried on the owner's PC.
+- This version is not tried on the owner's PC.
+- `microphone.rs` can take JARVIS's own voice out, too; nothing here uses that, and its test stays on `claude/rust-microphone`.
 - A small Whisper probably gets more words wrong than Google; how many is not measured. Larger models are read, too, after a download:
   `base.en` (145 MB) took about twice as long here. `small.en` (480 MB) was only prepared, not measured.
 - "Jarvis, stop" while JARVIS speaks stays the other part (`JARVIS_STOP_WORD`).
@@ -99,6 +141,5 @@ On the test machine, with **computer voices**, no real microphone and no room. T
 
 ## For the owner
 
-1. `jarvis-brain listen`, and say the same ten sentences as always.
-2. If it hears well and quickly: `JARVIS_STT_RUST=on` for a day.
-3. Then the choice: this one, a larger model, or Google as today.
+1. The listening test with your own voice.
+2. Then the decision how to go on: this one, a larger model, or Google as today. Nothing is switched before.

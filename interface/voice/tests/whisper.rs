@@ -32,15 +32,17 @@ fn real_speech() {
     for file in files {
         let sound = samples(&file);
         let begin = Instant::now();
-        let said = whisper.understand(&sound);
+        let (said, why) = whisper.understand_and_say_why(&sound);
+        let (name, like_it) = why.fits.unwrap_or((0.0, 0.0));
         println!(
-            "{}\t{}\t{}\t{:.2}\t{:.2}\t{}",
+            "{}\t{}\t{}\t{:.2}\t{:.2}\t{}\t{}\t{name:.2}\t{like_it:.2}",
             file.file_name().unwrap().to_string_lossy(),
             sound.len() * 1_000 / RATE,
             begin.elapsed().as_millis(),
             said.sure,
             said.no_speech,
-            said.text
+            said.text,
+            why.plain.trim(),
         );
     }
 }

@@ -1,17 +1,14 @@
 //! "Jarvis, stop" while JARVIS speaks (VOICE-006). The program for the wake word
 //! closes its microphone then, so that JARVIS does not answer itself. Here Windows'
 //! own small recogniser listens instead, only while JARVIS is heard, and only for
-//! these few phrases; JARVIS's own voice is taken out of the sound before. `JARVIS_STOP_WORD=on`; it is off until the owner has tried it.
+//! these few phrases. `JARVIS_STOP_WORD=on`; it is off until the owner has tried it.
 
-use std::cell::RefCell;
 use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
 
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
-use jarvis_pc::microphone::{Microphone, RATE, Without};
-use jarvis_pc::stopword::find;
 
 /// JARVIS never says one of them itself.
 pub const PHRASES: [&str; 3] = ["Jarvis stop", "stop Jarvis", "Jarvis be quiet"];
@@ -32,64 +29,30 @@ pub trait Listens {
     fn hears(&self) -> Result<bool, String>;
 }
 
-/// So long a piece is looked at, a new one each time after `STEP`: the order takes
-/// about a second, and must be whole in one of them.
-const PIECE: usize = RATE as usize * 14 / 10;
-const STEP: Duration = Duration::from_millis(300);
-
-/// The last moments of a sound that goes on.
-#[derive(Default)]
-pub struct Last(Vec<i16>);
-
-impl Last {
-    /// Puts more to it, and gives the piece to look at.
-    pub fn and(&mut self, more: &[i16]) -> &[i16] {
-        self.0.extend_from_slice(more);
-        let old = self.0.len().saturating_sub(PIECE);
-        self.0.drain(..old);
-        &self.0
-    }
-}
-
-/// The microphone without JARVIS's own voice, and Windows' recogniser.
-#[derive(Default)]
-struct Windows {
-    microphone: RefCell<Option<Microphone>>,
-    last: RefCell<Last>,
-}
+struct Windows(jarvis_pc::stopword::Listener);
 
 impl Listens for Windows {
     fn listen(&self, on: bool) -> Result<(), String> {
-        // What was heard at the end belongs to a speech that is over.
-        self.last.take();
-        let microphone = on.then(|| Microphone::open(Without::Echo)).transpose();
-        *self.microphone.borrow_mut() = microphone.map_err(|why| why.to_string())?;
-        Ok(())
+        self.0.listen(on).map_err(|why| why.to_string())
     }
 
     fn hears(&self) -> Result<bool, String> {
-        let microphone = self.microphone.borrow();
-        let microphone = microphone.as_ref().ok_or("the microphone is closed")?;
-        let new = microphone.hear(STEP).map_err(|why| why.to_string())?;
-        if new.is_empty() {
-            return Ok(false);
+        use jarvis_pc::stopword::Came;
+        let came = self.0.wait(200).map_err(|why| why.to_string())?;
+        if came == (Came::Phrase { sure: false }) {
+            tracing::debug!("something like \"Jarvis, stop\", and not sure enough");
         }
-        let found = find(&PHRASES, self.last.borrow_mut().and(&new)).map_err(|why| why.to_string())?;
-        let is_order = found.is_some_and(|found| found.is_sure());
-        if let (Some(found), false) = (found, is_order) {
-            tracing::debug!("something like \"Jarvis, stop\", and not sure enough: {found:?}");
-        }
-        Ok(is_order)
+        Ok(came == Came::Phrase { sure: true })
     }
 }
 
-/// The microphone and the recogniser of this PC.
+/// The recogniser of this PC.
 ///
 /// # Errors
-/// Windows has none for its language.
+/// Windows has none for its language, or there is no microphone.
 pub fn here() -> Result<Box<dyn Listens>, String> {
-    find(&PHRASES, &[0; PIECE]).map_err(|why| why.to_string())?;
-    Ok(Box::new(Windows::default()))
+    let listener = jarvis_pc::stopword::Listener::new(&PHRASES, None).map_err(|why| why.to_string())?;
+    Ok(Box::new(Windows(listener)))
 }
 
 pub fn is_wanted(settings: &Settings) -> bool {

@@ -321,7 +321,7 @@ impl Sounds for Here {
 async fn alone(here: Here) -> (Arc<Mouth>, Arc<Ledger>, Arc<Here>, Stop) {
     let settings = Settings::of([("JARVIS_BRIDGE_TOKEN", bench::TOKEN), ("JARVIS_TTS_WINDOWS", "on")]);
     assert!(
-        jarvis_voice::programs::all(&settings, false)
+        jarvis_voice::programs::all(&settings)
             .iter()
             .all(|one| one.name != "TTS")
     );

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::io::Read as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use jarvis_base::settings::Settings;
 use serde_json::Value;
@@ -316,6 +316,46 @@ impl Meaning for MiniLm {
     }
 }
 
+/// Where Python's programs keep the model on this PC (`huggingface_hub`).
+fn folder(settings: &Settings) -> Result<PathBuf, String> {
+    let set = |name: &str| {
+        let own = settings.text(name).map(str::to_owned);
+        own.or_else(|| std::env::var(name).ok())
+            .filter(|text| !text.trim().is_empty())
+    };
+    let home = || set(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let whole = |path: String| match path.strip_prefix('~') {
+        Some(rest) => home().map(|home| home.join(rest.trim_start_matches(['/', '\\']))),
+        None => Some(PathBuf::from(path)),
+    };
+    let hub = ["SENTENCE_TRANSFORMERS_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"]
+        .into_iter()
+        .find_map(set);
+    let hub = match hub {
+        Some(hub) => whole(hub),
+        None => {
+            let own = set("HF_HOME").and_then(whole);
+            let cache = || {
+                set("XDG_CACHE_HOME")
+                    .and_then(whole)
+                    .or_else(|| Some(home()?.join(".cache")))
+            };
+            own.or_else(|| Some(cache()?.join("huggingface")))
+                .map(|home| home.join("hub"))
+        }
+    };
+    let own = hub
+        .ok_or("nobody knows where the models are")?
+        .join("models--sentence-transformers--all-MiniLM-L6-v2");
+    let version = std::fs::read_to_string(own.join("refs").join("main"));
+    let version = version.map_err(|_| "the model is not on this PC")?;
+    let version = version.trim();
+    if version.is_empty() || !version.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err("the model's version has no usable name".into());
+    }
+    Ok(own.join("snapshots").join(version))
+}
+
 /// A `.safetensors` file: the length of the head, the head as JSON, the numbers.
 ///
 /// # Errors
@@ -391,11 +431,7 @@ impl MiniLm {
         if !NAMES.contains(&name) {
             return Err(format!("JARVIS runs only {} itself, and not {name}", NAMES[0]));
         }
-        let folder = jarvis_base::hub::folder(
-            settings,
-            &["SENTENCE_TRANSFORMERS_HOME"],
-            "models--sentence-transformers--all-MiniLM-L6-v2",
-        )?;
+        let folder = folder(settings)?;
         let words = std::fs::read_to_string(folder.join("tokenizer.json"));
         let words = words.map_err(|e| format!("tokenizer.json of the model: {e}"))?;
         let model = Self {

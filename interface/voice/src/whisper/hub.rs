@@ -1,15 +1,16 @@
-//! Where Python's programs keep their models on this PC (`huggingface_hub`).
+//! Where Python's programs keep their models on this PC (`huggingface_hub`). The memory
+//! finds its own model in the same way (`memory/src/meaning/model.rs`, left as it is).
 
 use std::path::PathBuf;
 
-use crate::settings::Settings;
+use jarvis_base::settings::Settings;
 
 /// The folder of a model in the version that is used. `first`: settings with a folder
 /// that count before the usual ones.
 ///
 /// # Errors
 /// It is not on this PC.
-pub fn folder(settings: &Settings, first: &[&str], model: &str) -> Result<PathBuf, String> {
+pub(super) fn folder(settings: &Settings, first: &[&str], model: &str) -> Result<PathBuf, String> {
     let set = |name: &str| {
         let own = settings.text(name).map(str::to_owned);
         own.or_else(|| std::env::var(name).ok())

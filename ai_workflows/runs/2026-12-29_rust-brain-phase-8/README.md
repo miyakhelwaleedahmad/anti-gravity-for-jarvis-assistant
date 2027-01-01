@@ -102,24 +102,8 @@ the owner was not tried. The check above (one other sentence) was too little. Me
 | JARVIS at 0.3, 0.6 and 1.0 | 0 of 6 | 0 of 9 |
 
 So the listening must be in short pieces and want every word sure, **and JARVIS's own voice must be taken out of the microphone's sound first**, to
-about a tenth. Windows has such a part (its voice capture with echo cancellation); it needs no new package. The owner decided to build it.
-
-### The microphone in Rust, without JARVIS's own voice (`interface/pc/src/microphone.rs`)
-
-Built on Windows' "Voice Capture DSP". "Jarvis, stop" uses it now, in pieces of 1.4 s, and wants every word sure. No sound is kept or sent.
-Measured on GitHub's Windows with a calculated echo (delay, walls, a loudspeaker that bends the sound, noise), three voices for the order,
-nine tries for each number (branch `claude/echo-measure`, never merged):
-
-| | JARVIS quieter by | False stops | Order found, JARVIS at 0.3 | at 1.0 | at 2.0 |
-|---|---|---|---|---|---|
-| Windows' usual settings | 63, 41 and 5 times | none | 0, 1, 1 of 9 | 0, 0, 0 of 9 | 0, 0, 0 of 9 |
-| Without center clipping and noise steps (**built**) | 5, 5 and 4 times | none | 7, 9, 8 of 9 | 6, 6, 6 of 9 | 2, 4, 3 of 9 |
-
-The first number of three is for an order in JARVIS's own voice, the hardest case. Most orders that were missed came in his first two seconds, before
-Windows has learned the room. `interface/pc/tests/echo.rs` keeps this true.
-
-**Not tested: a real loudspeaker, a real microphone, a real owner.** `jarvis-brain microphone` tries exactly that on the owner's PC.
-`JARVIS_STOP_WORD` stays off until then. The words "Jarvis" and what follows are still heard by Python.
+about a tenth. Windows has such a part (its voice capture with echo cancellation); it needs no new package. It can be tried only on a PC with a
+loudspeaker and a microphone. Not begun: the owner decides.
 
 ## Gate
 

@@ -411,25 +411,3 @@ mod stop_word {
         assert!(PHRASES.iter().all(|phrase| phrase.contains("Jarvis")));
     }
 }
-
-mod order {
-    use jarvis_pc::stopword::Found;
-    use jarvis_voice::stopword::Last;
-
-    #[test]
-    fn it_is_an_order_only_when_every_word_is_sure() {
-        let is_sure = |weakest, engine| Found { weakest, engine }.is_sure();
-        assert!(is_sure(1, 0.95) && is_sure(0, 0.78));
-        // Measured in JARVIS's own words ("JARVIS version 2 is online").
-        assert!(!is_sure(-1, 0.69) && !is_sure(-1, 0.98) && !is_sure(1, 0.64));
-    }
-
-    #[test]
-    fn a_sound_that_goes_on_is_looked_at_in_pieces() {
-        let mut last = Last::default();
-        assert_eq!(last.and(&[1; 100]).len(), 100);
-        let piece = last.and(&vec![2; 30_000]);
-        assert_eq!((piece.len(), piece[0]), (22_400, 2));
-        assert_eq!(last.and(&[3; 4_800])[22_399 - 4_800..][..2], [2, 3]);
-    }
-}

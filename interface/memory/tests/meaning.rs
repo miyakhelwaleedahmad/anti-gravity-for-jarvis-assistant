@@ -400,18 +400,9 @@ async fn the_old_program_is_the_second_way() {
     let server = tokio::spawn(async move {
         loop {
             let (mut line, _) = port.accept().await.unwrap();
-            // All of it: Windows cuts a line that is closed with something unread.
-            let (mut asked, mut whole) = (Vec::new(), None);
-            while whole.is_none_or(|whole| asked.len() < whole) {
-                assert_ne!(line.read_buf(&mut asked).await.unwrap(), 0, "the request has an end");
-                let text = String::from_utf8_lossy(&asked).to_lowercase();
-                whole = text.find("\r\n\r\n").map(|head| {
-                    let long = text[..head].split("content-length:").nth(1);
-                    let long = long.and_then(|rest| rest.lines().next()?.trim().parse::<usize>().ok());
-                    head + 4 + long.unwrap_or(0)
-                });
-            }
-            let is_search = asked.starts_with(b"POST /search");
+            let mut asked = vec![0; 4_096];
+            let count = line.read(&mut asked).await.unwrap();
+            let is_search = String::from_utf8_lossy(&asked[..count]).starts_with("POST /search");
             let body = if is_search {
                 r#"{"results": [{"text": "from the old one", "fact_id": "x", "score": 0.5}]}"#
             } else {

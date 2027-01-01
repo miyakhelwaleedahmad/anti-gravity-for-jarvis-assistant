@@ -205,7 +205,7 @@ pub fn folder(settings: &Settings) -> Result<PathBuf, String> {
     if let Some(own) = settings.text("JARVIS_STT_MODEL_DIR") {
         return Ok(PathBuf::from(own));
     }
-    jarvis_base::hub::folder(settings, &[], "models--Systran--faster-whisper-tiny")
+    super::hub::folder(settings, &[], "models--Systran--faster-whisper-tiny")
 }
 
 /// # Errors

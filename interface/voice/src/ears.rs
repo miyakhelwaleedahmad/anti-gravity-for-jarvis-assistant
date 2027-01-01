@@ -1,8 +1,9 @@
-//! JARVIS hears by himself, with Whisper in Rust and no Python program, when the owner
-//! wants that (`JARVIS_STT_RUST=on`). On the line he is both programs at once: the one for
-//! the wake word and the one that listens after it, and says and hears there what
-//! `voice/wakeWords.py` and `voice/stt.py` do. What counts as an answer, an echo or a
-//! command is decided where it always was (`ear.rs`, the guard).
+//! The rules for hearing without the two Python programs, with Whisper in Rust. **Nothing in
+//! JARVIS uses this yet**: he hears with Google, through Python, as before. Only the tests and
+//! the listening test (branch `claude/rust-ears-test`) run it. On the line it would be both
+//! programs at once, and say and hear there what `voice/wakeWords.py` and `voice/stt.py` do.
+//! What counts as an answer, an echo or a command is decided where it always was (`ear.rs`,
+//! the guard).
 
 use std::collections::VecDeque;
 use std::net::SocketAddr;
@@ -76,27 +77,6 @@ impl Opens for Windows {
     fn open(&self) -> Result<Box<dyn Sound>, String> {
         let microphone = Microphone::open(Without::Noise).map_err(|why| why.to_string())?;
         Ok(Box::new(microphone))
-    }
-}
-
-pub fn is_wanted(settings: &Settings) -> bool {
-    settings.is_on("JARVIS_STT_RUST")
-}
-
-/// Whisper, when the owner wants it and the model is there. Without it the Python programs
-/// hear as before, and the log says why.
-pub async fn ready(settings: &Settings) -> Option<Whisper> {
-    if !is_wanted(settings) {
-        return None;
-    }
-    let of = settings.clone();
-    let whisper = tokio::task::spawn_blocking(move || Whisper::load(&of)).await;
-    match whisper.unwrap_or_else(|why| Err(why.to_string())) {
-        Ok(whisper) => Some(whisper),
-        Err(why) => {
-            tracing::error!("JARVIS cannot hear without Python (JARVIS_STT_RUST): {why}. The Python programs hear");
-            None
-        }
     }
 }
 

@@ -2,6 +2,7 @@
 //! internet. It reads the model that Python's hearing program uses today.
 
 mod file;
+mod hub;
 mod net;
 mod sound;
 
@@ -23,6 +24,16 @@ pub struct Said {
     pub sure: f32,
     /// How likely it was no speech at all, from 0 to 1.
     pub no_speech: f32,
+}
+
+/// Why the name was found in a sound, or not.
+#[derive(Clone, Debug)]
+pub struct Why {
+    /// What Whisper wrote by itself.
+    pub plain: String,
+    /// How well the name fits the beginning, and how well what sounds like it. Nothing when
+    /// the name was in the text at once.
+    pub fits: Option<(f32, f32)>,
 }
 
 impl Said {
@@ -57,8 +68,10 @@ const CALLS: [&str; 4] = [" Jarvis", " Hey Jarvis", " Hello Jarvis", " Hey, Jarv
 const LIKE_IT: [&str; 4] = [" Travis", " Chavez", " Java", " Service"];
 /// The logarithm of its share: so well the name must fit, and so much worse than one of the
 /// others it may be. Chosen and tried in `ai_workflows/runs/2027-01-01_rust-ears`.
-const FITS: f32 = -6.0;
-const FITS_BESIDE: f32 = -2.0;
+/// An easier limit for what goes on as a command ("There is open YouTube") was tried and taken
+/// out again: "Javascript can open files" woke him.
+const FITS: f32 = -7.0;
+const FITS_BESIDE: f32 = -1.5;
 
 /// Whisper writes them for what is no speech.
 const NO_WORDS: [&str; 53] = [
@@ -116,6 +129,11 @@ const NO_WORDS: [&str; 53] = [
     "♭",
     "♮",
 ];
+
+/// Whether the name was said, by how well it fits and how well what sounds like it does.
+fn is_the_name(name: f32, like_it: f32) -> bool {
+    name > FITS && name - like_it > FITS_BESIDE
+}
 
 impl Signs {
     fn of(words: &Words) -> Result<Self, String> {
@@ -212,26 +230,36 @@ impl Whisper {
 
     /// What was said in a sound with [`RATE`]. The longest it takes is half a minute.
     pub fn understand(&self, sound: &[i16]) -> Said {
+        self.understand_and_say_why(sound).0
+    }
+
+    /// The same, for a try: with what led to it.
+    pub fn understand_and_say_why(&self, sound: &[i16]) -> (Said, Why) {
         let sound: Vec<f32> = sound.iter().map(|x| f32::from(*x) / 32_768.0).collect();
         let (mut heard, mut written) = self.listen(&sound, SILENCE);
         if !written.is_right {
             tracing::debug!("Whisper did not come to an end; once more with more silence");
             (heard, written) = self.listen(&sound, MORE_SILENCE);
         }
-        // Not where nobody speaks: there any name would do.
-        if has_name(&self.text(&written.pieces)).is_none()
-            && let Some(call) = self.call(&heard)
-        {
-            written = Written {
-                no_speech: written.no_speech,
-                ..self.write_down(&heard, call, seconds(&sound))
-            };
+        let plain = self.text(&written.pieces);
+        let mut why = Why { plain, fits: None };
+        if has_name(&why.plain).is_none() {
+            let (call, name, like_it) = self.call(&heard);
+            why.fits = Some((name, like_it));
+            tracing::debug!("the name fits by {name:.1}, and what sounds like it by {like_it:.1}");
+            if is_the_name(name, like_it) {
+                written = Written {
+                    no_speech: written.no_speech,
+                    ..self.write_down(&heard, call, seconds(&sound))
+                };
+            }
         }
-        Said {
+        let said = Said {
             text: self.text(&written.pieces).trim().to_owned(),
             sure: written.sure,
             no_speech: written.no_speech,
-        }
+        };
+        (said, why)
     }
 
     fn listen(&self, sound: &[f32], silence: usize) -> (Heard, Written) {
@@ -248,21 +276,14 @@ impl Whisper {
         String::from_utf8_lossy(&bytes.collect::<Vec<u8>>()).into_owned()
     }
 
-    /// The call that the sound begins with, when it fits well enough.
-    fn call(&self, heard: &Heard) -> Option<&[usize]> {
-        let (call, fits) = self
-            .signs
-            .calls
-            .iter()
-            .map(|call| (call, self.fits(heard, call)))
-            .max_by(|a, b| a.1.total_cmp(&b.1))?;
-        if fits <= FITS {
-            return None;
-        }
-        let like_it = self.signs.like_it.iter().map(|name| self.fits(heard, name));
-        let like_it = like_it.fold(f32::MIN, f32::max);
-        tracing::debug!("the name fits by {fits:.1}, and what sounds like it by {like_it:.1}");
-        (fits - like_it > FITS_BESIDE).then_some(call)
+    /// The call that fits the beginning best, how well, and how well what sounds like it does.
+    fn call(&self, heard: &Heard) -> (&[usize], f32, f32) {
+        let best = |names: &'_ [Vec<usize>]| {
+            let fits = names.iter().enumerate().map(|(i, name)| (i, self.fits(heard, name)));
+            fits.max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, f32::MIN))
+        };
+        let (call, fits) = best(&self.signs.calls);
+        (&self.signs.calls[call], fits, best(&self.signs.like_it).1)
     }
 
     /// How well a text fits the beginning of the sound (the logarithm of its share).
@@ -388,6 +409,16 @@ mod tests {
         ] {
             assert_eq!(repeats(text), keep, "{text:?}");
         }
+    }
+
+    /// The numbers are of real recordings, and "Javascript can open files" of a computer voice.
+    #[test]
+    fn what_is_taken_for_the_name() {
+        assert!(is_the_name(-3.7, -3.5), "a call that was written as \"Chavez\"");
+        assert!(is_the_name(-6.4, -7.5), "a call like nothing else");
+        assert!(!is_the_name(-13.4, -11.6), "the closest of 810 ordinary recordings");
+        assert!(!is_the_name(-4.0, -0.7), "\"Travis\" fits much better");
+        assert!(!is_the_name(-7.5, -9.0), "nothing fits");
     }
 
     /// A time counts when all of them together are likelier than the best word.

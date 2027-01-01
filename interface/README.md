@@ -150,16 +150,9 @@ finds on this PC, `jarvis-brain try` starts and stops it.
 `JARVIS_TTS_WINDOWS=on` lets the Rust brain speak itself, with Windows' own voices, and
 without `voice/tts.py`. They work without internet and sound worse than the usual
 voice, so it is off. `JARVIS_STOP_WORD=on` lets it hear "Jarvis, stop" while it speaks,
-with Windows' own recogniser. **On the PC JARVIS stopped himself with
-it** (2026-12-31). Since then his own voice is taken out of the sound first; leave it off until
-`jarvis-brain microphone` has shown on the PC that this works. The old brain
+with Windows' own recogniser. **It does not work well enough: JARVIS stops himself
+with it** (2026-12-31). Leave it off. The old brain
 does not know these two settings.
-
-`JARVIS_STT_RUST=on` lets the Rust brain hear by itself: the microphone, the name and the words, with Whisper in Rust
-(`voice/src/whisper`), and without `voice/wakeWords.py` and `voice/stt.py`. No sound leaves the PC; today's way sends it to
-Google. It reads the small model that the Python programs have downloaded, or the one in `JARVIS_STT_MODEL_DIR`. When the
-model is not there, the Python programs hear as before, and the log says so. It is off until `jarvis-brain listen` has
-shown on the owner's PC how well and how fast it hears.
 
 `JARVIS_PHONE=on` opens a second door for the owner's phone, also on this PC only (port 7791; `JARVIS_PHONE_PORT`
 changes it). `tailscale serve 7791` hands it on to the owner's own devices, never `tailscale funnel`. Typing or saying
