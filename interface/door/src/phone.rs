@@ -63,6 +63,8 @@ const PHONES: usize = 5;
 const LINES: usize = 40;
 const LONG: usize = 2_000;
 const GOALS: usize = 20;
+/// Of a warning, or of what JARVIS works on.
+const NOTE: usize = 300;
 /// The longest request, in signs.
 const WORDS: usize = 2_000;
 /// A session of the page ends when nothing was asked in it for so many milliseconds.
@@ -342,6 +344,45 @@ fn cut(value: &mut Value, name: &str, most: usize) {
     }
 }
 
+/// How the PC and JARVIS are, out of the view of the window. Each field is named here, so what is
+/// added to that view later does not reach the phone by itself. What is not known stays null.
+fn overview(data: &Value) -> Value {
+    let (meters, task) = (&data["meters"], &data["task"]);
+    let steps = task["steps"].as_array();
+    let done = steps.map(|all| all.iter().filter(|step| step["status"] == "done").count());
+    let mut task = match task {
+        Value::Null => Value::Null,
+        task => json!({
+            "title": task["goal"], "status": task["status"], "startedAt": task["startedAt"], "endedAt": task["endedAt"],
+            "done": done, "steps": steps.map(Vec::len),
+        }),
+    };
+    let mut model = json!({
+        "status": data["model"]["status"], "name": data["model"]["name"], "detail": data["model"]["detail"],
+    });
+    let services = data["system"]["services"].as_array().into_iter().flatten();
+    let services: Vec<Value> = services
+        .map(|one| json!({"name": one["name"], "status": one["status"]}))
+        .collect();
+    let alerts = data["alerts"].as_array().into_iter().flatten();
+    let alerts: Vec<Value> = alerts
+        .map(|one| {
+            let mut one = json!({"at": one["at"], "severity": one["severity"], "message": one["message"]});
+            cut(&mut one, "message", NOTE);
+            one
+        })
+        .collect();
+    if !task.is_null() {
+        cut(&mut task, "title", NOTE);
+    }
+    cut(&mut model, "detail", NOTE);
+    json!({
+        "at": data["system"]["at"], "cpu": meters["cpu"], "memory": meters["pc"], "disks": meters["disks"],
+        "upSeconds": data["uptimeSeconds"], "status": data["system"]["status"], "services": services, "model": model,
+        "task": task, "goals": data["goals"], "agents": data["agents"], "alerts": alerts,
+    })
+}
+
 impl PhoneDoor {
     /// Opens the door on this PC and answers until `stop`. Port 0 is any free one.
     ///
@@ -431,7 +472,7 @@ impl PhoneDoor {
         }
         // What there is; anything else is no address here, signed or not.
         let wants = match path {
-            "/api/state" | "/api/talk" | "/api/goals" => Wants::Status,
+            "/api/state" | "/api/talk" | "/api/goals" | "/api/overview" => Wants::Status,
             "/api/stop" => Wants::Stop,
             "/api/session" | "/api/ask" => Wants::Ask,
             // A no is a way to stop, and as free as that.
@@ -745,6 +786,10 @@ impl PhoneDoor {
                         .collect();
                     told(StatusCode::OK, json!({"goals": goals}))
                 }
+                Err(answer) => answer,
+            },
+            "/api/overview" => match view("overview").await {
+                Ok(data) => told(StatusCode::OK, overview(&data)),
                 Err(answer) => answer,
             },
             // Also while the guard asks: the question is then withdrawn, which counts as "no".

@@ -22,13 +22,18 @@ use web_sys::{
 };
 
 use browser::{Done, Paired, block, mark, on_click, part, show, sleep, write};
-use words::{Goals, Question, Status, Talk, Trouble, doing, elsewhere, how, left, mood, pause};
+use words::{
+    Goals, Meter, Overview, Question, Row, Status, Talk, Trouble, at_work, doing, elsewhere, himself, how, lately,
+    left, meters, mood, pause,
+};
 
 /// A question to the PC may be held open for ten seconds.
 const HOLD: u32 = 10_000;
 const LIMIT: u32 = 25_000;
 /// Nobody waits long for "stop".
 const STOP_LIMIT: u32 = 8_000;
+/// The PC measures every ten seconds, so nobody asks more often than this.
+const FRESH: f64 = 5_000.0;
 /// A question may come up just where the thumb is. Its yes wakes up after this.
 const WAKES: i32 = 900;
 
@@ -37,6 +42,7 @@ enum Screen {
     Home,
     Talk,
     Goals,
+    Pc,
 }
 
 impl Screen {
@@ -45,6 +51,7 @@ impl Screen {
             Self::Home => "home",
             Self::Talk => "talk",
             Self::Goals => "goals",
+            Self::Pc => "pc",
         }
     }
 }
@@ -56,6 +63,9 @@ struct Page {
     /// The last line of the talk that is on the page.
     last: RefCell<Value>,
     screen: Cell<Screen>,
+    /// How the PC was, and when this phone asked last, by its own clock.
+    overview: RefCell<Option<Overview>>,
+    looked: Cell<f64>,
     /// This page, as the PC knows it. A question is for it alone.
     session: RefCell<String>,
     /// The number of the key behind the owner's finger.
@@ -154,6 +164,69 @@ impl Page {
         };
         let _ = draw();
         Ok(())
+    }
+
+    /// How the PC is, for the first screen and its own one.
+    async fn load_overview(&self) -> Result<(), Trouble> {
+        if Date::now() - self.looked.get() < FRESH {
+            return Ok(());
+        }
+        let now: Overview = self.ask("/api/overview", &json!({}), LIMIT).await?;
+        self.looked.set(Date::now());
+        *self.overview.borrow_mut() = Some(now);
+        let _ = self.draw_overview(true);
+        Ok(())
+    }
+
+    /// `is_now`: the PC said so just now. Otherwise it is the last that is known, and says so.
+    fn draw_overview(&self, is_now: bool) -> Done<()> {
+        let known = self.overview.borrow();
+        let Some(now) = known.as_ref() else {
+            return Ok(());
+        };
+        mark("numbers", if is_now { "now" } else { "old" })?;
+        let when = now.at.map(browser::clock);
+        let when = match (when, is_now) {
+            (None, true) => "The PC has measured nothing yet.".to_owned(),
+            (None, false) => "Not connected.".to_owned(),
+            (Some(at), true) => format!("Measured at {at}"),
+            (Some(at), false) => format!("Not connected. This is how it was at {at}."),
+        };
+        write("measured", &when)?;
+        write("glance-when", if is_now { "" } else { &when })?;
+        let all = meters(now);
+        let glance: HtmlElement = part("glance-numbers")?;
+        glance.set_text_content(None);
+        // The first disk is the one Windows lives on.
+        for one in all.iter().take(3) {
+            glance.append_child(&small(one)?)?;
+        }
+        let place: HtmlElement = part("meters")?;
+        place.set_text_content(None);
+        for one in &all {
+            place.append_child(&large(one)?)?;
+        }
+        for (id, rows) in [("himself", himself(now)), ("at-work", at_work(now))] {
+            let place: HtmlElement = part(id)?;
+            place.set_text_content(None);
+            for row in &rows {
+                place.append_child(&line(row)?)?;
+            }
+        }
+        let place: HtmlElement = part("warnings")?;
+        place.set_text_content(None);
+        for one in &now.alerts {
+            place.append_child(&block(
+                "warning",
+                ("how", &browser::clock(one.at)),
+                &one.message,
+                false,
+            )?)?;
+        }
+        #[allow(clippy::cast_precision_loss, reason = "exact for the next 200,000 years")]
+        let fresh = lately(now, self.now() as f64).filter(|_| is_now);
+        show("glance-warning", fresh.is_some())?;
+        write("glance-warning", fresh.map_or("", |one| &one.message))
     }
 
     fn see(&self, screen: Screen) -> Done<()> {
@@ -308,8 +381,10 @@ impl Page {
                     self.open_session().await?;
                 }
                 self.load_talk().await?;
-                if self.screen.get() == Screen::Goals {
-                    self.load_goals().await?;
+                match self.screen.get() {
+                    Screen::Goals => self.load_goals().await?,
+                    Screen::Home | Screen::Pc => self.load_overview().await?,
+                    Screen::Talk => {}
                 }
                 Ok(now)
             };
@@ -335,8 +410,10 @@ impl Page {
                 Err(why) => {
                     failed += 1;
                     seen.1 = 0;
+                    self.looked.set(0.0);
                     write("state", "Not connected")?;
                     mark("now", "away")?;
+                    self.draw_overview(false)?;
                     tell(&why.told())?;
                     noted = Some(String::new());
                     sleep(pause(failed)).await;
@@ -344,6 +421,41 @@ impl Page {
             }
         }
     }
+}
+
+/// A number of the PC on the first screen.
+fn small(one: &Meter) -> Done<web_sys::Node> {
+    let name = match (one.full, one.name.split_once(' ')) {
+        (Some(_), _) if one.name == "Processor" => one.name.clone(),
+        (Some(_), _) => format!("{} free", one.name),
+        (None, _) => one.name.clone(),
+    };
+    block("number", ("how", &name), &one.number, false)
+}
+
+/// The same with how full it is.
+fn large(one: &Meter) -> Done<web_sys::Node> {
+    let number = block("number", ("how", &one.more), &one.number, false)?;
+    let all = block("meter", ("name-of", &one.name), "", true)?;
+    all.append_child(&number)?;
+    if let Some(full) = one.full {
+        let bar = browser::document()?.create_element("progress")?;
+        bar.set_attribute("max", "100")?;
+        bar.set_attribute("value", &format!("{full:.0}"))?;
+        bar.set_attribute("aria-label", &format!("{}: {full:.0} percent full", one.name))?;
+        bar.set_attribute("data-full", if full >= 90.0 { "much" } else { "some" })?;
+        all.append_child(&bar)?;
+    }
+    Ok(all)
+}
+
+fn line(row: &Row) -> Done<web_sys::Node> {
+    let class = match row.good {
+        Some(true) => "row good",
+        Some(false) => "row bad",
+        None => "row",
+    };
+    block(class, ("name-of", &row.name), &row.is, true)
 }
 
 fn tell(text: &str) -> Done<()> {
@@ -460,6 +572,7 @@ fn hear_the_buttons(page: &Rc<Page>) -> Done<()> {
         ("to-home", Screen::Home),
         ("to-talk", Screen::Talk),
         ("to-goals", Screen::Goals),
+        ("glance", Screen::Pc),
     ] {
         let page = page.clone();
         on_click(id, move || {
@@ -469,9 +582,12 @@ fn hear_the_buttons(page: &Rc<Page>) -> Done<()> {
             let _ = page.see(screen);
             let page = page.clone();
             spawn_local(async move {
-                if screen == Screen::Goals
-                    && let Err(why) = page.load_goals().await
-                {
+                let done = match screen {
+                    Screen::Goals => page.load_goals().await,
+                    Screen::Home | Screen::Pc => page.load_overview().await,
+                    Screen::Talk => Ok(()),
+                };
+                if let Err(why) = done {
                     let _ = tell(&why.told());
                 }
             });
@@ -589,6 +705,21 @@ async fn run(page: Rc<Page>) -> Done<()> {
         *page.phone.borrow_mut() = None;
         *page.question.borrow_mut() = None;
         *page.last.borrow_mut() = Value::Null;
+        // Nothing of the PC stays on a phone it does not know any more.
+        *page.overview.borrow_mut() = None;
+        page.looked.set(0.0);
+        for id in [
+            "talk",
+            "goals",
+            "glance-numbers",
+            "meters",
+            "himself",
+            "at-work",
+            "warnings",
+            "glance-warning",
+        ] {
+            write(id, "")?;
+        }
         page.session.borrow_mut().clear();
         mark("power", "look")?;
         mark("now", "ready")?;
@@ -604,6 +735,8 @@ pub fn begin() {
         ahead: Cell::new(0.0),
         last: RefCell::default(),
         screen: Cell::new(Screen::Home),
+        overview: RefCell::default(),
+        looked: Cell::new(0.0),
         session: RefCell::default(),
         finger: RefCell::default(),
         question: RefCell::default(),

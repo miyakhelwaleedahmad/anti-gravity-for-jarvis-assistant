@@ -180,6 +180,235 @@ pub struct Goals {
     pub goals: Vec<Goal>,
 }
 
+/// How the PC and JARVIS are. What the PC does not know is `None`, and is said so.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Overview {
+    /// When it was measured.
+    pub at: Option<f64>,
+    pub cpu: Option<f64>,
+    pub memory: Option<Memory>,
+    pub disks: Option<Vec<Disk>>,
+    pub up_seconds: Option<u64>,
+    pub services: Vec<Service>,
+    pub model: Model,
+    pub task: Option<Task>,
+    pub goals: Goes,
+    pub agents: Goes,
+    pub alerts: Vec<Alert>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Memory {
+    pub free_mb: f64,
+    pub total_mb: f64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Disk {
+    pub name: String,
+    pub free_gb: f64,
+    pub total_gb: f64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Service {
+    pub name: String,
+    pub status: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Model {
+    pub status: Option<String>,
+    pub name: Option<String>,
+    pub detail: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Task {
+    pub title: String,
+    pub status: String,
+    pub done: Option<u64>,
+    pub steps: Option<u64>,
+}
+
+/// Goals, or agents.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Goes {
+    #[serde(alias = "active")]
+    pub open: Option<u64>,
+    pub waiting: Option<u64>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Alert {
+    pub at: f64,
+    pub severity: String,
+    pub message: String,
+}
+
+pub const NOT_KNOWN: &str = "not known";
+
+/// One number of the PC.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Meter {
+    pub name: String,
+    pub number: String,
+    /// Under the number.
+    pub more: String,
+    /// How full it is, in percent.
+    pub full: Option<f64>,
+}
+
+fn meter(name: &str, known: Option<(String, String, f64)>) -> Meter {
+    let (number, more, full) = known.map_or((None, String::new(), None), |(a, b, c)| (Some(a), b, Some(c)));
+    Meter {
+        name: name.to_owned(),
+        number: number.unwrap_or_else(|| NOT_KNOWN.to_owned()),
+        more,
+        full: full.map(|full| full.clamp(0.0, 100.0)),
+    }
+}
+
+/// "5.1 GB", "118 GB"
+fn gb(gb: f64) -> String {
+    if gb < 10.0 {
+        format!("{gb:.1} GB")
+    } else {
+        format!("{gb:.0} GB")
+    }
+}
+
+fn room(name: &str, free: f64, total: f64) -> Meter {
+    let is_known = total > 0.0;
+    let full = 100.0 * (1.0 - free / total);
+    meter(
+        name,
+        is_known.then(|| (gb(free), format!("free of {}", gb(total)), full)),
+    )
+}
+
+/// The processor, the memory and each disk.
+pub fn meters(now: &Overview) -> Vec<Meter> {
+    let cpu = now.cpu.map(|cpu| (format!("{cpu:.0} %"), "in use".to_owned(), cpu));
+    let memory = now.memory.unwrap_or_default();
+    let mut all = vec![
+        meter("Processor", cpu),
+        room("Memory", memory.free_mb / 1_024.0, memory.total_mb / 1_024.0),
+    ];
+    let disks = now.disks.iter().flatten();
+    all.extend(disks.map(|disk| room(&format!("Disk {}", disk.name), disk.free_gb, disk.total_gb)));
+    if all.len() == 2 {
+        all.push(meter("Disk", None));
+    }
+    all
+}
+
+/// "3 h 12 min"
+fn how_long(seconds: u64) -> String {
+    match (seconds / 86_400, seconds / 3_600 % 24, seconds / 60 % 60) {
+        (0, 0, 0) => "less than a minute".into(),
+        (0, 0, minutes) => format!("{minutes} min"),
+        (0, hours, minutes) => format!("{hours} h {minutes} min"),
+        (days, hours, _) => format!("{days} d {hours} h"),
+    }
+}
+
+/// One line: what it is, how it is, and whether that is good. `None`: nobody knows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    pub name: String,
+    pub is: String,
+    pub good: Option<bool>,
+}
+
+fn row(name: &str, is: impl Into<String>, good: Option<bool>) -> Row {
+    Row {
+        name: name.to_owned(),
+        is: is.into(),
+        good,
+    }
+}
+
+/// How JARVIS himself is.
+pub fn himself(now: &Overview) -> Vec<Row> {
+    let up = now
+        .up_seconds
+        .map_or_else(|| NOT_KNOWN.into(), |seconds| format!("for {}", how_long(seconds)));
+    let mut all = vec![row("Running", up, now.up_seconds.map(|_| true))];
+    let (status, good) = match now.model.status.as_deref() {
+        Some("online") => ("answers", Some(true)),
+        Some("degraded") => ("answers badly", Some(false)),
+        Some("offline") => ("does not answer", Some(false)),
+        // Nobody asked it since the start.
+        _ => ("not asked yet", None),
+    };
+    let detail = now
+        .model
+        .detail
+        .as_ref()
+        .filter(|text| good == Some(false) && !text.is_empty());
+    let model = [Some(&status.to_owned()), now.model.name.as_ref(), detail];
+    let model: Vec<&str> = model.into_iter().flatten().map(String::as_str).collect();
+    all.push(row("Language model", model.join(" · "), good));
+    for (name, label) in [("wakeword", "Wake word"), ("stt", "Hearing"), ("tts", "Speaking")] {
+        let known = now.services.iter().find(|one| one.name == name);
+        let (is, good) = match known.map(|one| one.status.as_str()) {
+            Some("online") => ("running", Some(true)),
+            Some("offline") => ("not running", Some(false)),
+            _ => (NOT_KNOWN, None),
+        };
+        all.push(row(label, is, good));
+    }
+    all
+}
+
+/// What he works on.
+pub fn at_work(now: &Overview) -> Vec<Row> {
+    let task = now.task.as_ref().map_or_else(
+        || "none since his start".to_owned(),
+        |task| {
+            let steps = task.done.zip(task.steps).filter(|(_, steps)| *steps > 0);
+            let steps = steps.map(|(done, steps)| format!("{done} of {steps} steps"));
+            let status = Some(task.status.clone()).filter(|status| !status.is_empty());
+            let all: Vec<String> = [Some(task.title.clone()), status, steps]
+                .into_iter()
+                .flatten()
+                .collect();
+            all.join(" · ")
+        },
+    );
+    let is_open = now
+        .task
+        .as_ref()
+        .is_some_and(|task| ["building", "running"].contains(&task.status.as_str()));
+    let count = |of: Goes, word: &str| match (of.open, of.waiting.unwrap_or_default()) {
+        (None, _) => NOT_KNOWN.to_owned(),
+        (Some(0), _) => "none".to_owned(),
+        (Some(open), 0) => format!("{open} {word}"),
+        (Some(open), waiting) => format!("{open} {word}, {waiting} waiting"),
+    };
+    vec![
+        row(if is_open { "Now" } else { "Last task" }, task, None),
+        row("Agents", count(now.agents, "at work"), None),
+        row("Goals", count(now.goals, "open"), None),
+    ]
+}
+
+/// A warning of the last hour, for the first screen. `at`: now, by the clock of the PC.
+pub fn lately(now: &Overview, at: f64) -> Option<&Alert> {
+    const HOUR: f64 = 3_600_000.0;
+    let newest = now.alerts.iter().max_by(|a, b| a.at.total_cmp(&b.at))?;
+    (at - newest.at < HOUR).then_some(newest)
+}
+
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         let _ = write!(text, "{byte:02x}");

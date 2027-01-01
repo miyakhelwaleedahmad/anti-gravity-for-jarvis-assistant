@@ -97,6 +97,17 @@ impl House for Jarvis {
                     let inner = json!({"id": "m50", "from": "jarvis", "text": "[Planning] Using tools: files"});
                     json!({"messages": (0..50).map(line).chain([inner]).collect::<Vec<_>>()})
                 }
+                "overview" => json!({
+                    "meters": {"cpu": 12.5, "pc": {"freeMb": 5_000, "totalMb": 12_000}, "zoneMinutes": 300,
+                        "disks": [{"name": "C:", "freeGb": 80.5, "totalGb": 465.0}]},
+                    "now": {"facts": [{"about": "you", "value": "a fact about the owner"}]}, "uptimeSeconds": 60,
+                    "system": {"status": "online", "at": NOON, "services": [{"name": "stt", "status": "online", "detail": "C:/Users/owner"}]},
+                    "model": {"status": "offline", "name": "m", "detail": format!("wrong key gsk_{}", "x".repeat(30)), "provider": "groq"},
+                    "task": {"goal": format!("say gsk_{}", "x".repeat(30)), "status": "running", "startedAt": 1, "endedAt": null,
+                        "steps": [{"tool": "files", "status": "done", "error": "C:/Users/owner"}, {"tool": "files", "status": "running"}]},
+                    "goals": {"open": 2, "waiting": 1}, "agents": {"active": 1, "running": 1, "waiting": 0},
+                    "alerts": [{"id": "a", "at": NOON, "severity": "warning", "from": "pc", "message": "b ".repeat(300)}],
+                }),
                 "goals" => json!({"goals": vec![json!({"id": "g", "title": "a goal", "tasks": [1]}); 30]}),
                 _ => return None,
             }))

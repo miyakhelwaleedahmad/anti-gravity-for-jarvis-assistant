@@ -403,6 +403,7 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         phones: OnceLock::new(),
         programs: OnceLock::new(),
         loads: Mutex::new(VecDeque::new()),
+        disks: Mutex::default(),
     };
     if house.rest.set(rest).is_err() {
         return Err("JARVIS was put together twice".into());
@@ -699,9 +700,10 @@ async fn look_after(house: &House, stop: &Stop) {
                 let measured = tokio::task::spawn_blocking(move || {
                     let now = pc.counted().ok()?;
                     let cpu = before.map_or(0.0, |before| now.since(before));
-                    Some((now, cpu, pc.machine(cpu).ok()?.memory))
+                    let machine = pc.machine(cpu).ok()?;
+                    Some((now, cpu, machine.memory, machine.disks))
                 });
-                let Ok(Some((now, cpu, memory))) = measured.await else { continue };
+                let Ok(Some((now, cpu, memory, disks))) = measured.await else { continue };
                 let is_first = before.replace(now).is_none();
                 if is_first {
                     continue;
@@ -717,6 +719,7 @@ async fn look_after(house: &House, stop: &Stop) {
                 for (how, from, text) in watch.look(strain) {
                     house.alert(how, from, &text, true);
                 }
+                *rest.disks.lock().unwrap_or_else(PoisonError::into_inner) = disks;
                 let mb = |gb: f64| (gb * 1_024.0).round();
                 let mut loads = rest.loads.lock().unwrap_or_else(PoisonError::into_inner);
                 if loads.len() == LOADS {

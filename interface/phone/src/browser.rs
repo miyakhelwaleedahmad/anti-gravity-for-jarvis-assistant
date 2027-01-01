@@ -7,7 +7,7 @@ use std::fmt::Debug;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use js_sys::futures::JsFuture;
-use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
+use js_sys::{Array, Date, Function, Object, Promise, Reflect, Uint8Array};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     AbortSignal, CryptoKey, CryptoKeyPair, Document, Element, HtmlElement, IdbDatabase, IdbOpenDbRequest, IdbRequest,
@@ -70,6 +70,17 @@ pub fn block(class: &str, small: (&str, &str), text: &str, small_first: bool) ->
         outer.append_child(&line)?;
     }
     Ok(outer.into())
+}
+
+/// A time of the PC as this phone writes it: "13:04", and with the day when it is not today.
+pub fn clock(at: f64) -> String {
+    let (then, now) = (Date::new(&at.into()), Date::new_0());
+    let time = format!("{:02}:{:02}", then.get_hours(), then.get_minutes());
+    let day = |one: &Date| (one.get_date(), one.get_month(), one.get_full_year());
+    if day(&then) == day(&now) {
+        return time;
+    }
+    format!("{} on {}.{}.", time, then.get_date(), then.get_month() + 1)
 }
 
 /// Does something at each click, for as long as the page is there.

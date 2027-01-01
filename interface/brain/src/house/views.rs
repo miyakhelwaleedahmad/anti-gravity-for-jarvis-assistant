@@ -382,11 +382,21 @@ impl House {
             self.zone.to_offset(now).seconds() / 60
         };
         let [(running, _, waits), _] = rest.crew.places();
-        let (_, overall) = self.services();
+        let (services, overall) = self.services();
+        let disks: Vec<Value> = {
+            let disks = rest.disks.lock().unwrap_or_else(PoisonError::into_inner);
+            let disk = |one: &jarvis_pc::machine::Disk| {
+                json!({
+                    "name": one.mount.trim_end_matches('\\'), "freeGb": one.room.free_gb, "totalGb": one.room.total_gb,
+                })
+            };
+            disks.iter().map(disk).collect()
+        };
         json!({
             "meters": {
                 "cpu": load.map(|load| load.cpu),
                 "pc": load.map(|load| json!({"freeMb": load.free_mb, "totalMb": load.total_mb})),
+                "disks": disks,
                 "tools": (!mind.is_null()).then(|| json!({
                     "total": mind["total"], "worked": mind["worked"],
                     "failing": mind["failing"].as_array().map_or(0, Vec::len),
@@ -399,7 +409,7 @@ impl House {
             "task": rest.requests.plans().last().map(|(one, at)| plan(one, *at)),
             "goals": {"open": open, "waiting": waiting},
             "agents": {"active": self.at_work().len(), "running": running, "waiting": waits},
-            "system": {"status": overall, "at": load.map(|load| load.at)},
+            "system": {"status": overall, "at": load.map(|load| load.at), "services": services},
             "model": self.model_view(),
             "alerts": self.told_alerts(3),
         })

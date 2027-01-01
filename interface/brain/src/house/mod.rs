@@ -91,6 +91,8 @@ struct Rest {
     programs: OnceLock<Programs>,
     /// The processor, every ten seconds, for the window.
     loads: std::sync::Mutex<std::collections::VecDeque<views::Load>>,
+    /// As they were measured with the last of these.
+    disks: std::sync::Mutex<Vec<jarvis_pc::machine::Disk>>,
 }
 
 /// What is left of the hands when the registry has its place.

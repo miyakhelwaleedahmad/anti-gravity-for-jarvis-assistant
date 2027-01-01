@@ -31,6 +31,15 @@ async fn a_paired_phone_sees_and_stops_and_nothing_else() {
     assert_eq!(goals["goals"].as_array().unwrap().len(), 20);
     assert!(goals["goals"][0]["title"] == "a goal" && goals["goals"][0].get("tasks").is_none());
 
+    let all = phone.asks(&pc, "/api/overview", &once(), json!({})).await.json();
+    assert_eq!((&all["cpu"], &all["disks"][0]["freeGb"]), (&json!(12.5), &json!(80.5)));
+    assert_eq!((&all["task"]["done"], &all["task"]["steps"]), (&json!(1), &json!(2)));
+    assert_eq!(all["alerts"][0]["message"].as_str().unwrap().chars().count(), 301);
+    // What stands in the window and was not meant for the phone: facts, paths, keys.
+    for hidden in ["fact", "Users", "xxx", "files"] {
+        assert!(!all.to_string().contains(hidden), "{hidden}: {all}");
+    }
+
     assert_eq!(phone.asks(&pc, "/api/stop", &once(), json!({})).await.status, 202);
     assert_eq!(*pc.jarvis.said.lock().unwrap(), ["stop"]);
 
