@@ -1,8 +1,9 @@
 # Trying JARVIS's new hearing
 
-**Not tested yet on the owner's PC, with a real microphone or a real voice.** So far only computer voices were used.
+**The first version was tried on the owner's PC on 2027-01-01 and failed:** noise of the room counted as speech, and one of five calls was understood.
+This is the second version. **It is not tested there yet.**
 
-`jarvis-brain-ears.exe` is JARVIS's Rust brain with the new hearing, from branch `claude/rust-ears`, commit `73b249a`.
+`jarvis-brain-ears.exe` is JARVIS's Rust brain with the new hearing, from branch `claude/rust-ears`, commit `bb281fb`.
 With the word `listen` it does one thing: for 90 seconds it writes on the screen what it hears.
 
 - It does nothing with your words. It opens nothing and starts nothing.
@@ -21,7 +22,7 @@ cd /d "W:\anti gravity for jarvis assistant" && git fetch origin claude/brain-pr
 
 The long number must be:
 
-`282fa94b4db4bc50c7c9e5979aa4573d443c1c3850330e87fc5463d180858373`
+`62834d6826cb6286138f16b6737549bb7cb379346945be0be2095ff61e6a88de`
 
 **2. Listen**
 
@@ -29,7 +30,8 @@ The long number must be:
 interface\dist\jarvis-brain-ears.exe listen
 ```
 
-First it says that Whisper is ready, and what it heard from Windows' own voice. When it says "Now you.", say these, with a short pause after each:
+First it says that Whisper is ready, and what it heard from Windows' own voice. Be quiet when it asks for it: it listens to the room.
+When it says "Now you.", say these, with a short pause after each:
 
 1. Jarvis, what time is it?
 2. Jarvis, open YouTube.
@@ -54,10 +56,10 @@ Each line ends with two times, like "2.1 s of sound in 0.9 s". The second one sa
 
 | | |
 |---|---|
-| Computer voices, one sentence after another | 28 of 30 calls heard; 4 of 74 other sentences taken for a call, all "Travis" or "Java" |
-| Tests | 756 passed, 0 failed, on Linux. Windows was only imitated, without a microphone |
-| The model file | Read here from a copy converted in the same way. The very file on the owner's PC was not at hand |
+| Computer voices in a quiet room | 28 of 30 calls heard; 4 of 74 other sentences taken for a call |
+| Computer voices, quiet and in noise like the owner's | 44 of 56 calls heard (the first version 35); 0 of 100 wrongly |
+| Tests | 758 passed, 0 failed, on Linux. Windows was only imitated, without a microphone |
 | Better or worse than Google, which hears today | not known |
-| The speed on the owner's PC | not known |
+| The speed on the owner's PC | measured with the first version: about 1 second for a sentence of 3 seconds |
 
 Afterwards you may delete `interface\dist\jarvis-brain-ears.exe`.
