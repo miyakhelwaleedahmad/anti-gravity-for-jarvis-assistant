@@ -56,6 +56,10 @@
     <div id="himself"></div>
     <h2>At work</h2>
     <div id="at-work"></div>
+    <h2>Phones</h2>
+    <p id="is-off" hidden>The power of your phones is switched off: they may only look and stop. To give it back, type at the PC: <b>phone power on</b>.</p>
+    <div id="phones"></div>
+    <button id="power-off" class="wide plain" hidden>Switch the phones' power off</button>
     <p id="measured"></p>
   </section>
   <section id="ask" aria-labelledby="ask-what">
@@ -90,6 +94,12 @@
   <button data-to="chat">Chat<small>Like a messenger</small></button>
   <button data-to="day">Daylight<small>White, easy to read in the sun</small></button>
   <button id="looks-close" class="wide plain">Close</button>
+</dialog>
+<dialog id="sure" aria-labelledby="sure-title">
+  <h2 id="sure-title"></h2>
+  <p id="sure-text"></p>
+  <button id="sure-yes" class="wide"></button>
+  <button id="sure-no" class="wide plain">Cancel</button>
 </dialog>
 </body>
 </html>

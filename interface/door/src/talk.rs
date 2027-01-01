@@ -52,6 +52,12 @@ impl Lines {
         self.add(phone, false, text, at);
     }
 
+    /// What was said on this phone.
+    pub fn forget_of(&self, phone: &str) {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.1.retain(|line| line.phone != phone);
+    }
+
     pub fn forget(&self) {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).1.clear();
     }

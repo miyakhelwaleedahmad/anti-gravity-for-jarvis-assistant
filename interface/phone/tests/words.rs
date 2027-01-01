@@ -174,3 +174,34 @@ fn only_a_warning_of_the_last_hour_stands_on_the_first_screen() {
     assert_eq!(lately(&now, 9_100_000.0).unwrap().message, "new");
     assert!(lately(&now, 12_600_000.0).is_none());
 }
+
+#[test]
+fn a_phone_is_told_in_one_line() {
+    let now = 1_798_459_200_000.0;
+    let one = |body: serde_json::Value| serde_json::from_value::<jarvis_phone::words::Known>(body).unwrap();
+    let clock = |at: f64| format!("<{at}>");
+    let mine = one(json!({"phone": "a", "name": "Pixel", "mine": true, "finger": true, "pairedAt": 5, "seenAt": now}));
+    assert_eq!(
+        jarvis_phone::words::about(&mine, now, clock),
+        "this phone · with fingerprint or face · paired <5>"
+    );
+    assert!(jarvis_phone::words::sure(&mine).starts_with("This phone is locked out"));
+    let other = one(json!({"phone": "b", "name": "Old", "pairedAt": 5, "seenAt": null}));
+    assert_eq!(
+        jarvis_phone::words::about(&other, now, clock),
+        "not here since JARVIS started · without fingerprint · paired <5>"
+    );
+    assert!(jarvis_phone::words::sure(&other).contains("\"Old\""));
+    let seen = |at: f64| {
+        jarvis_phone::words::about(
+            &jarvis_phone::words::Known {
+                seen_at: Some(at),
+                ..other.clone()
+            },
+            now,
+            clock,
+        )
+    };
+    assert!(seen(now - 1_000.0).starts_with("open now"));
+    assert!(seen(now - 61_000.0).starts_with("last here at"));
+}

@@ -230,7 +230,7 @@ second place where its question can be answered.
   (not through the second). So: two-step verification.
 - The safe address puts the PC's name in Tailscale into a public list of certificates. The name should say nothing about the owner. The list
   shows the name only; nobody gets in by it.
-- A phone that is lost while unlocked can do what the table above allows, until "forget my phone". With full power that is: talk with JARVIS, read, and the everyday changes of `trust`. From
+- A phone that is lost while unlocked can do what the table above allows, until "forget my phone", at the PC or from another paired phone. With full power that is: talk with JARVIS, read, and the everyday changes of `trust`. From
   level 3 on it needs the phone's lock.
 - Tailscale works as a VPN on the phone. Another VPN app may not run at the same time.
 

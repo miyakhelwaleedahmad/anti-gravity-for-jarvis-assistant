@@ -66,6 +66,8 @@ struct Page {
     /// How the PC was, and when this phone asked last, by its own clock.
     overview: RefCell<Option<Overview>>,
     looked: Cell<f64>,
+    /// What the owner is asked to be sure of: a phone to forget, or `None` for the power of all.
+    sure: RefCell<Option<words::Known>>,
     /// This page, as the PC knows it. A question is for it alone.
     session: RefCell<String>,
     /// The number of the key behind the owner's finger.
@@ -176,6 +178,67 @@ impl Page {
         *self.overview.borrow_mut() = Some(now);
         let _ = self.draw_overview(true);
         Ok(())
+    }
+
+    /// The phones, for the screen of the PC.
+    async fn load_phones(self: &Rc<Self>) -> Result<(), Trouble> {
+        let phones: words::Phones = self.ask("/api/phones", &json!({}), LIMIT).await?;
+        let draw = || -> Done<()> {
+            let place: HtmlElement = part("phones")?;
+            place.set_text_content(None);
+            #[allow(clippy::cast_precision_loss, reason = "exact for the next 200,000 years")]
+            let now = self.now() as f64;
+            for one in phones.phones {
+                let about = words::about(&one, now, browser::clock);
+                let all = block("phone", ("how", &about), &one.name, false)?;
+                let button: HtmlElement = browser::document()?.create_element("button")?.dyn_into()?;
+                button.set_text_content(Some("Forget"));
+                button.set_attribute("aria-label", &format!("Forget {}", one.name))?;
+                all.append_child(&button)?;
+                place.append_child(&all)?;
+                let page = self.clone();
+                browser::when_clicked(&button, move || {
+                    let _ = page.make_sure(Some(one.clone()));
+                });
+            }
+            Ok(())
+        };
+        let _ = draw();
+        Ok(())
+    }
+
+    /// Asks before something is taken away. `None`: the power of every phone.
+    fn make_sure(&self, which: Option<words::Known>) -> Done<()> {
+        let (title, text, yes) = match &which {
+            Some(phone) => ("Forget this phone?", words::sure(phone), "Forget it"),
+            None => (
+                "Switch the phones' power off?",
+                "Every phone may then only look and stop. An open question is answered with no. What JARVIS works on now \
+                 goes on; STOP ends that. Back on goes at the PC only: type \"phone power on\"."
+                    .to_owned(),
+                "Switch it off",
+            ),
+        };
+        write("sure-title", title)?;
+        write("sure-text", &text)?;
+        write("sure-yes", yes)?;
+        *self.sure.borrow_mut() = which;
+        part::<HtmlDialogElement>("sure")?.show_modal()
+    }
+
+    /// The owner is sure.
+    async fn take_away(self: &Rc<Self>) -> Result<(), Trouble> {
+        let which = self.sure.borrow().clone();
+        let (path, body) = match &which {
+            Some(phone) => ("/api/forget", json!({"phone": phone.phone})),
+            None => ("/api/power-off", json!({})),
+        };
+        let _: Value = self.ask(path, &body, STOP_LIMIT).await?;
+        match which {
+            // The PC does not know it any more, and the next question finds that out.
+            Some(phone) if phone.mine => Ok(()),
+            _ => self.load_phones().await,
+        }
     }
 
     /// `is_now`: the PC said so just now. Otherwise it is the last that is known, and says so.
@@ -383,7 +446,11 @@ impl Page {
                 self.load_talk().await?;
                 match self.screen.get() {
                     Screen::Goals => self.load_goals().await?,
-                    Screen::Home | Screen::Pc => self.load_overview().await?,
+                    Screen::Home => self.load_overview().await?,
+                    Screen::Pc => {
+                        self.load_overview().await?;
+                        self.load_phones().await?;
+                    }
                     Screen::Talk => {}
                 }
                 Ok(now)
@@ -394,6 +461,8 @@ impl Page {
                     write("state", &doing(&now))?;
                     mark("now", mood(&now))?;
                     mark("power", if now.phone.full { "full" } else { "look" })?;
+                    show("power-off", now.phone.full)?;
+                    show("is-off", now.phone.off)?;
                     let note = elsewhere(&now);
                     if note != noted {
                         show("note", false)?;
@@ -584,7 +653,11 @@ fn hear_the_buttons(page: &Rc<Page>) -> Done<()> {
             spawn_local(async move {
                 let done = match screen {
                     Screen::Goals => page.load_goals().await,
-                    Screen::Home | Screen::Pc => page.load_overview().await,
+                    Screen::Home => page.load_overview().await,
+                    Screen::Pc => match page.load_overview().await {
+                        Ok(()) => page.load_phones().await,
+                        Err(why) => Err(why),
+                    },
                     Screen::Talk => Ok(()),
                 };
                 if let Err(why) = done {
@@ -638,6 +711,29 @@ fn hear_the_buttons(page: &Rc<Page>) -> Done<()> {
                 let _ = show("note", false);
                 if let Err(why) = page.answer(yes).await {
                     let _ = tell(&why);
+                }
+            }
+        })?;
+    }
+    {
+        let page = page.clone();
+        on_click("power-off", move || {
+            let _ = page.make_sure(None);
+        })?;
+    }
+    on_click("sure-no", || {
+        let _ = part::<HtmlDialogElement>("sure").map(|sure| sure.close());
+    })?;
+    {
+        let page = page.clone();
+        on_press("sure-yes", move || {
+            let page = page.clone();
+            async move {
+                let _ = show("note", false);
+                let done = page.take_away().await;
+                let _ = part::<HtmlDialogElement>("sure").map(|sure| sure.close());
+                if let Err(why) = done {
+                    let _ = tell(&why.told());
                 }
             }
         })?;
@@ -717,6 +813,7 @@ async fn run(page: Rc<Page>) -> Done<()> {
             "at-work",
             "warnings",
             "glance-warning",
+            "phones",
         ] {
             write(id, "")?;
         }
@@ -737,6 +834,7 @@ pub fn begin() {
         screen: Cell::new(Screen::Home),
         overview: RefCell::default(),
         looked: Cell::new(0.0),
+        sure: RefCell::default(),
         session: RefCell::default(),
         finger: RefCell::default(),
         question: RefCell::default(),

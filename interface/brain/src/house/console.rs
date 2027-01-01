@@ -221,7 +221,7 @@ impl House {
                 print(&rest.book.all().told(which, now));
             }
             _ => {
-                if let Some(reply) = self.phone_order(input) {
+                if let Some(reply) = self.phone_order(input, true) {
                     print(&format!("[JARVIS] {}", reply.text));
                 } else if let Some(reply) = rest.own.answer(input, Said::Typed) {
                     print(&format!("[JARVIS] {}", reply.text));

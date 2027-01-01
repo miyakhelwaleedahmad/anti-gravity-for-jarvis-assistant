@@ -135,6 +135,12 @@ impl House for Jarvis {
         guard.as_ref().ok_or("no guard")?.gate.phoned(reply)
     }
 
+    fn phone_power(&self, on: bool) {
+        if let Some(guard) = self.guard.lock().unwrap().as_ref() {
+            guard.gate.has_phone(on);
+        }
+    }
+
     fn shut_down(&self) {
         self.said.lock().unwrap().push("shut down".into());
     }

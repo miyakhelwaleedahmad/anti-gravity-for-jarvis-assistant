@@ -7,7 +7,8 @@
 //! `JARVIS_PHONE_POWER=full`: it may ask for anything and say yes, and every
 //! action still passes the same guard. Without it the phone looks and stops.
 //!
-//! Never from elsewhere, whatever a device may do: changing devices or these rules.
+//! Never from elsewhere, whatever a device may do: adding a device, giving one more power, or changing
+//! these rules. Taking power away is open to every paired phone, so that a lost one is locked out at once.
 
 use std::collections::{HashMap, HashSet};
 
@@ -70,6 +71,8 @@ pub enum Wants {
     Admin,
     Status,
     Stop,
+    /// Forgets a phone, or switches the power of all phones off. It never gives anything.
+    Less,
 }
 
 #[derive(Clone, Debug)]
@@ -145,6 +148,7 @@ pub fn allowed(request: &Request, device: &Device) -> Result<&'static str, Strin
         Wants::Admin => return no("Permissions, full control and devices are changed at the PC only."),
         Wants::Status => return Ok("Status is read-only."),
         Wants::Stop => return Ok("Stopping is always allowed."),
+        Wants::Less => return Ok("Taking power away is always allowed."),
         Wants::Tool => {}
     }
     if !request.tool.as_ref().is_some_and(|tool| device.tools.contains(tool)) {

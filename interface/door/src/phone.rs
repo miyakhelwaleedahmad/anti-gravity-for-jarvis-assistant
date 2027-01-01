@@ -12,6 +12,9 @@
 //! questions that are asked for it. Whatever it asks goes the way of a line typed
 //! at the PC, through the same guard; no address here leads to a tool.
 //!
+//! Every paired phone can forget a phone and switch the power of all phones off: a lost one is then locked
+//! out at once. Back on goes at the PC only.
+//!
 //! An answer counts for one question: the phone sends its seal back, and from
 //! risk 3 on the owner's finger over that seal (`crate::finger`).
 
@@ -19,6 +22,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -161,6 +165,9 @@ pub struct Phones {
     file: PathBuf,
     now: Time,
     all: Mutex<Vec<Phone>>,
+    /// This file is there while the power of the phones is switched off. It holds over a new start.
+    off: PathBuf,
+    is_off: AtomicBool,
     code: Mutex<Option<Code>>,
     /// What was asked and answered on them.
     pub lines: Lines,
@@ -180,7 +187,11 @@ impl Phones {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(e) => return Err(e),
         };
+        let off = data.join("security").join("phone-power-off.txt");
         Ok(Self {
+            // When nobody can say, it is off.
+            is_off: AtomicBool::new(off.try_exists().unwrap_or(true)),
+            off,
             file,
             now,
             all: Mutex::new(all),
@@ -220,6 +231,47 @@ impl Phones {
         let mut all = lock(&self.all);
         let count = std::mem::take(&mut *all).len();
         self.keep(&all).map(|()| count)
+    }
+
+    /// Forgets one. `None`: there is none of this handle any more.
+    ///
+    /// # Errors
+    /// The disk refuses. It is forgotten until the next start all the same.
+    fn forget_one(&self, which: &str) -> std::io::Result<Option<String>> {
+        let mut all = lock(&self.all);
+        let Some(at) = all.iter().position(|phone| handle(&phone.id) == which) else {
+            return Ok(None);
+        };
+        let gone = all.remove(at);
+        self.lines.forget_of(&gone.id);
+        self.keep(&all).map(|()| Some(gone.name))
+    }
+
+    /// The owner took the power of the PC from every phone.
+    pub fn is_off(&self) -> bool {
+        self.is_off.load(Ordering::SeqCst)
+    }
+
+    /// # Errors
+    /// The disk refuses. It is off until the next start all the same.
+    pub fn power_off(&self) -> std::io::Result<()> {
+        self.is_off.store(true, Ordering::SeqCst);
+        replace(
+            &self.off,
+            "The owner switched the power of the phones off. At the PC, type: phone power on\n",
+        )
+    }
+
+    /// Only for the owner at the PC.
+    ///
+    /// # Errors
+    /// The disk refuses. It stays off then.
+    pub fn power_on(&self) -> std::io::Result<()> {
+        match std::fs::remove_file(&self.off) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => self.is_off.store(false, Ordering::SeqCst),
+        }
+        Ok(())
     }
 
     /// Whether the code is the right one. It opens once.
@@ -266,6 +318,11 @@ impl Phones {
     }
 }
 
+/// How one phone names another. The id itself is part of its orders and stays with it.
+fn handle(id: &str) -> String {
+    fingerprint(id)[..16].to_owned()
+}
+
 fn fingerprint(text: &str) -> String {
     hex(&Sha256::digest(text.as_bytes()))
 }
@@ -299,8 +356,10 @@ pub struct PhoneDoor {
     now: Time,
     /// The owner's setting. Without it every order is refused, whoever opened the door.
     is_on: bool,
-    /// The owner gave the phone the power of the PC.
-    is_full: bool,
+    /// The owner's setting gives the phones the power of the PC.
+    may_be_full: bool,
+    /// When each phone was here last, since JARVIS started.
+    seen: Mutex<HashMap<String, i64>>,
     sessions: Mutex<Vec<Session>>,
     port: u16,
     opened: u64,
@@ -407,7 +466,8 @@ impl PhoneDoor {
             phones,
             now,
             is_on: is_switched_on(settings),
-            is_full: is_switched_on(settings) && has_full_power(settings),
+            may_be_full: is_switched_on(settings) && has_full_power(settings),
+            seen: Mutex::default(),
             sessions: Mutex::default(),
             port,
             opened,
@@ -430,6 +490,10 @@ impl PhoneDoor {
 
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    fn is_full(&self) -> bool {
+        self.may_be_full && !self.phones.is_off()
     }
 
     fn at(&self) -> u64 {
@@ -472,8 +536,9 @@ impl PhoneDoor {
         }
         // What there is; anything else is no address here, signed or not.
         let wants = match path {
-            "/api/state" | "/api/talk" | "/api/goals" | "/api/overview" => Wants::Status,
+            "/api/state" | "/api/talk" | "/api/goals" | "/api/overview" | "/api/phones" => Wants::Status,
             "/api/stop" => Wants::Stop,
+            "/api/forget" | "/api/power-off" => Wants::Less,
             "/api/session" | "/api/ask" => Wants::Ask,
             // A no is a way to stop, and as free as that.
             "/api/answer" if asked["yes"] == true => Wants::Approve,
@@ -487,6 +552,7 @@ impl PhoneDoor {
                 return told(StatusCode::UNAUTHORIZED, why);
             }
         };
+        lock(&self.seen).insert(phone.id.clone(), (self.now)());
         let caller = self.caller(&phone, asked["session"].as_str().unwrap_or_default());
         let question = caller.as_ref().and_then(|caller| self.house.asked_of(caller));
         if wants == Wants::Approve {
@@ -502,19 +568,21 @@ impl PhoneDoor {
         if let Err(why) = allowed(&order, &self.device(&phone)) {
             tracing::warn!("the door for the phone refused {path}: {why}");
             let why = match wants {
-                Wants::Approve if self.is_full && order.risk.is_none() => {
+                Wants::Approve if self.is_full() && order.risk.is_none() => {
                     "This question is not open any more, or it was asked somewhere else."
                 }
-                Wants::Approve if self.is_full && phone.finger.is_none() => {
+                Wants::Approve if self.is_full() && phone.finger.is_none() => {
                     "This needs your fingerprint or face, and this phone was paired without it. Answer at the PC, or \
                      forget this phone at the PC and pair it again."
                 }
-                Wants::Approve if self.is_full => "Your fingerprint or face was not confirmed. Nothing was approved.",
+                Wants::Approve if self.is_full() => "Your fingerprint or face was not confirmed. Nothing was approved.",
                 _ => &why,
             };
             return no(StatusCode::FORBIDDEN, why);
         }
         match (path, caller) {
+            ("/api/forget", _) => self.forget(trim(asked["phone"].as_str().unwrap_or_default())),
+            ("/api/power-off", _) => self.power_off(),
             ("/api/session", _) => told(StatusCode::OK, json!({"session": self.begin(&phone)})),
             ("/api/ask" | "/api/answer", None) => told(
                 StatusCode::CONFLICT,
@@ -529,8 +597,93 @@ impl PhoneDoor {
     fn device(&self, phone: &Phone) -> Device {
         Device {
             fingerprint: fingerprint(&phone.key),
-            full: self.is_full,
+            full: self.is_full(),
             ..Device::default()
+        }
+    }
+
+    /// Every phone, this one first.
+    fn list(&self, mine: &Phone) -> Value {
+        let seen = lock(&self.seen).clone();
+        let mut all = self.phones.known();
+        all.sort_by_key(|phone| (phone.id != mine.id, std::cmp::Reverse(phone.paired_at)));
+        let all: Vec<Value> = all
+            .iter()
+            .map(|phone| {
+                json!({
+                    "phone": handle(&phone.id), "name": phone.name, "mine": phone.id == mine.id,
+                    "finger": phone.finger.is_some(), "pairedAt": phone.paired_at, "seenAt": seen.get(&phone.id),
+                })
+            })
+            .collect();
+        json!({"phones": all})
+    }
+
+    /// Ends the pages of these phones. A question that waits for one of them is answered with no.
+    fn end(&self, whose: impl Fn(&str) -> bool) {
+        let phones = self.phones.known();
+        let (gone, stay): (Vec<Session>, Vec<Session>) = {
+            let mut all = lock(&self.sessions);
+            let (gone, stay) = all.drain(..).partition(|one| whose(&one.phone));
+            (gone, stay)
+        };
+        lock(&self.sessions).extend(stay);
+        for one in gone {
+            let Some(phone) = phones.iter().find(|phone| phone.id == one.phone) else {
+                continue;
+            };
+            let caller = Caller {
+                phone: one.phone,
+                session: one.id,
+                user: phone.owner.clone(),
+            };
+            if let Some((question, _)) = self.house.asked_of(&caller) {
+                let _ = self.house.phoned(&Phoned {
+                    question: &question.id,
+                    seal: &question.seal(),
+                    from: &caller,
+                    words: "no",
+                    finger: false,
+                });
+            }
+        }
+    }
+
+    fn forget(&self, which: &str) -> Response {
+        self.end(|id| handle(id) == which);
+        let done = self.phones.forget_one(which);
+        // Every page that waits for news hears it now.
+        self.live.changed();
+        match done {
+            Ok(Some(name)) => {
+                tracing::warn!("a phone was forgotten, from a phone: {name}");
+                told(StatusCode::OK, json!({"forgotten": true}))
+            }
+            Ok(None) => no(StatusCode::NOT_FOUND, "This phone is not paired any more."),
+            Err(e) => {
+                tracing::error!("forgetting a phone could not be written down: {e}");
+                let why = "This phone is locked out now, but the PC could not write it down. Say \"forget my phone\" at the PC.";
+                no(StatusCode::INTERNAL_SERVER_ERROR, why)
+            }
+        }
+    }
+
+    fn power_off(&self) -> Response {
+        // Off first: nothing new begins while what is open ends.
+        let kept = self.phones.power_off();
+        self.end(|_| true);
+        self.house.phone_power(false);
+        self.live.changed();
+        tracing::warn!(
+            "the power of the phones was switched off, from a phone; at the PC, \"phone power on\" gives it back"
+        );
+        match kept {
+            Ok(()) => told(StatusCode::OK, json!({"off": true})),
+            Err(e) => {
+                tracing::error!("it could not be written down: {e}");
+                let why = "The power is off until JARVIS starts again. The PC could not write it down.";
+                no(StatusCode::INTERNAL_SERVER_ERROR, why)
+            }
         }
     }
 
@@ -740,11 +893,16 @@ impl PhoneDoor {
                 let after = asked["after"].as_u64().unwrap_or_default();
                 let wait = Duration::from_millis(asked["wait"].as_u64().unwrap_or_default()).min(live::HOLD);
                 match self.live.ask(after, wait).await {
+                    // It was forgotten while it waited.
+                    _ if !self.phones.known().iter().any(|one| one.id == phone.id) => told(
+                        StatusCode::UNAUTHORIZED,
+                        json!({"error": "Unknown device.", "known": false}),
+                    ),
                     Some(status) => {
                         let mut status = json!(status);
                         status["phone"] = json!({
-                            "full": self.is_full, "finger": phone.finger.as_ref().map(Finger::id),
-                            "session": caller.is_some(),
+                            "full": self.is_full(), "finger": phone.finger.as_ref().map(Finger::id),
+                            "session": caller.is_some(), "off": self.may_be_full && self.phones.is_off(),
                             "asked": caller.and_then(|caller| self.house.asked_of(caller)).map(shown),
                         });
                         told(StatusCode::OK, status)
@@ -788,6 +946,7 @@ impl PhoneDoor {
                 }
                 Err(answer) => answer,
             },
+            "/api/phones" => told(StatusCode::OK, self.list(phone)),
             "/api/overview" => match view("overview").await {
                 Ok(data) => told(StatusCode::OK, overview(&data)),
                 Err(answer) => answer,

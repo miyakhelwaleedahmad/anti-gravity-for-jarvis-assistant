@@ -27,6 +27,8 @@ pub(super) struct Reply {
 enum Order {
     Pair,
     Forget,
+    PowerOff,
+    PowerOn,
 }
 
 fn order(text: &str) -> Option<Order> {
@@ -38,6 +40,8 @@ fn order(text: &str) -> Option<Order> {
     match words.join(" ").as_str() {
         "pair my phone" | "pair a phone" | "pair a new phone" => Some(Order::Pair),
         "forget my phone" | "forget my phones" | "forget all phones" => Some(Order::Forget),
+        "phone power off" | "switch phone power off" | "switch the phone power off" => Some(Order::PowerOff),
+        "phone power on" | "switch phone power on" | "switch the phone power on" => Some(Order::PowerOn),
         _ => None,
     }
 }
@@ -82,8 +86,17 @@ impl House {
         }
     }
 
+    /// Whether the guard asks the phone that a request came from.
+    pub(super) fn may_phones_answer(&self, yes: bool) {
+        if let Some(rest) = self.rest() {
+            rest.guard.gate.has_phone(yes);
+            rest.live.changed();
+        }
+    }
+
     /// An order about the phone, from the owner at the PC. `None`: it is none.
-    pub(super) fn phone_order(&self, text: &str) -> Option<Reply> {
+    /// `typed`: in JARVIS's own window. A voice may be that of anybody in the room.
+    pub(super) fn phone_order(&self, text: &str, typed: bool) -> Option<Reply> {
         let order = order(text)?;
         let both = |text: &str| Reply {
             text: text.to_owned(),
@@ -101,15 +114,46 @@ impl House {
                 text: format!("Type this code on the phone within two minutes: {}", phones.code()),
                 spoken: "The code for your phone stands in my own window, sir. It holds for two minutes.".into(),
             },
-            Order::Forget => match phones.forget() {
-                Ok(0) => both("No phone was paired, sir."),
-                Ok(count) => {
-                    let s = if count == 1 { "" } else { "s" };
-                    both(&format!("Done, sir. {count} phone{s} forgotten."))
+            Order::Forget => {
+                let done = phones.forget();
+                if let Some(rest) = self.rest() {
+                    rest.live.changed();
+                }
+                match done {
+                    Ok(0) => both("No phone was paired, sir."),
+                    Ok(count) => {
+                        let s = if count == 1 { "" } else { "s" };
+                        both(&format!("Done, sir. {count} phone{s} forgotten."))
+                    }
+                    Err(e) => {
+                        tracing::error!("forgetting the phones could not be written down: {e}");
+                        both("The phones are locked out now, sir, but I could not write it down. Please say it again.")
+                    }
+                }
+            }
+            Order::PowerOff => {
+                let kept = phones.power_off();
+                self.may_phones_answer(false);
+                match kept {
+                    Ok(()) => both("Done, sir. Your phones may only look and stop now."),
+                    Err(e) => {
+                        tracing::error!("the power of the phones: it could not be written down: {e}");
+                        both("The power of your phones is off until my next start, sir. I could not write it down.")
+                    }
+                }
+            }
+            Order::PowerOn if !typed => both("Please type that in my own window, sir: phone power on."),
+            Order::PowerOn if !has_full_power(&self.settings) => {
+                both("Your setting does not give the phones this power, sir. That is JARVIS_PHONE_POWER=full.")
+            }
+            Order::PowerOn => match phones.power_on() {
+                Ok(()) => {
+                    self.may_phones_answer(true);
+                    both("Done, sir. Your phones have the power of this PC again.")
                 }
                 Err(e) => {
-                    tracing::error!("forgetting the phones could not be written down: {e}");
-                    both("The phones are locked out now, sir, but I could not write it down. Please say it again.")
+                    tracing::error!("the power of the phones could not be given back: {e}");
+                    both("I could not do that, sir. The power of your phones stays off.")
                 }
             },
         })
@@ -155,8 +199,14 @@ pub(super) async fn open(house: &Arc<House>, stop: &Stop) -> Option<tokio::task:
                 "the door for the phone is open on this PC only; \"tailscale serve {port}\" hands it on to your own \
                  devices; {paired}"
             );
+            let is_off = phones.is_off();
             let _ = rest.phones.set(phones);
-            if has_full_power(settings) {
+            if has_full_power(settings) && is_off {
+                tracing::warn!(
+                    "the power of the phones was switched off, so they may only look and stop; type \"phone power on\" \
+                     to give it back"
+                );
+            } else if has_full_power(settings) {
                 rest.guard.gate.has_phone(true);
                 tracing::info!(
                     "the phone has the power of this PC (JARVIS_PHONE_POWER=full): it may ask for anything and answer \
@@ -194,7 +244,10 @@ mod tests {
         for text in ["forget my phone", "JARVIS forget all phones"] {
             assert_eq!(order(text), Some(Order::Forget), "{text}");
         }
+        assert_eq!(order("Jarvis, phone power off!"), Some(Order::PowerOff));
+        assert_eq!(order("switch the phone power on"), Some(Order::PowerOn));
         for text in [
+            "is the phone power on",
             "do not pair my phone",
             "did you forget my phone number",
             "pair",

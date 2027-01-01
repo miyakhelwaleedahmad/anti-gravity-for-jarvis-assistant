@@ -1010,7 +1010,7 @@ impl Behind for Of {
     }
 
     fn hear(&self, text: String) {
-        if let Some(reply) = self.0.phone_order(&text) {
+        if let Some(reply) = self.0.phone_order(&text, true) {
             print(&format!("[JARVIS] {}", reply.text));
             self.0.mouth.speak(&reply.spoken, false);
         } else if let Some(rest) = self.0.rest() {
@@ -1021,7 +1021,7 @@ impl Behind for Of {
     fn hear_from(&self, text: String, caller: Caller) {
         if super::phone::is_order(&text) {
             self.0
-                .tell_phone(&caller, "Phones are paired and forgotten at the PC only, sir.");
+                .tell_phone(&caller, "That counts at the PC only, sir. You can forget a phone and switch the power off on the screen of the PC.");
         } else if let Some(rest) = self.0.rest() {
             rest.way.ask_from(&text, caller);
         }
@@ -1034,6 +1034,10 @@ impl Behind for Of {
     fn phoned(&self, reply: &Phoned<'_>) -> Result<(), &'static str> {
         let rest = self.0.rest().ok_or("JARVIS is still starting.")?;
         rest.guard.gate.phoned(reply)
+    }
+
+    fn phone_power(&self, on: bool) {
+        self.0.may_phones_answer(on);
     }
 
     fn shut_down(&self) {

@@ -164,6 +164,10 @@ asked on the phone. From level 3 on a yes needs the phone's fingerprint or face,
 level 4 needs the letters shown, too. Without this word the phone looks and stops and nothing else. Not yet tried on a
 real phone (`../docs/implementation/JARVIS_PHONE_PLAN.md`).
 
+The phone's Home shows processor, memory, disks, the model, the voice and what JARVIS works on, as he measured them. Any
+paired phone can forget a phone and switch the power of all phones off; "phone power off" does it at the PC. It stays off
+over a new start (`data/security/phone-power-off.txt`). Only "phone power on", typed in JARVIS's own window, gives it back.
+
 The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 
 `cargo run --release --example orb_sheet -- main` shows all looks side by side.

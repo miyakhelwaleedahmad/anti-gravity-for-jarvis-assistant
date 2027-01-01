@@ -745,3 +745,39 @@ async fn damaged_files() {
     }
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// A voice may be that of anybody in the room: it can take the power from the phones, and not give it back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_voice_takes_the_power_from_the_phones_and_does_not_give_it_back() {
+    let folder = Outside::folder("phones");
+    let port = free_port().await.to_string();
+    let settings = [
+        ("JARVIS_PHONE", "on"),
+        ("JARVIS_PHONE_POWER", "full"),
+        ("JARVIS_PHONE_PORT", &port),
+    ];
+    let mut jarvis = online(&folder, &settings).await;
+    let off = folder.join("jarvis/data/security/phone-power-off.txt");
+    assert!(!off.exists());
+    for (spoken, answer) in [
+        ("phone power off", "may only look and stop now"),
+        ("phone power on", "Please type that in my own window"),
+    ] {
+        jarvis.send("wakeword", "wake_word", json!({"detected": true, "has_command": true}));
+        jarvis.send("wakeword", "stt_result", json!({"text": spoken}));
+        jarvis
+            .until(answer, |me| me.was_told("tts", |one| one.contains(answer)))
+            .await;
+        jarvis.quiet().await;
+        assert!(off.exists(), "{spoken}");
+    }
+    jarvis.types("phone power on").await;
+    jarvis
+        .until("the power again", |me| {
+            me.output.lock().unwrap().contains("have the power of this PC again")
+        })
+        .await;
+    assert!(!off.exists());
+    ends(jarvis).await;
+    let _ = std::fs::remove_dir_all(folder);
+}

@@ -64,6 +64,8 @@ pub trait House: Send + Sync {
     /// # Errors
     /// Why it does not count.
     fn phoned(&self, reply: &Phoned<'_>) -> Result<(), &'static str>;
+    /// Whether phones have the power of the PC from now on: the guard then asks them, or not.
+    fn phone_power(&self, on: bool);
     /// As Ctrl+C in JARVIS's own window.
     fn shut_down(&self);
 }

@@ -23,6 +23,8 @@ pub struct Status {
 pub struct Phone {
     /// The power of the PC.
     pub full: bool,
+    /// The owner switched it off, on a phone or at the PC.
+    pub off: bool,
     /// The number of the key behind the owner's finger. `None`: it was paired without.
     pub finger: Option<String>,
     /// The PC knows this page.
@@ -252,6 +254,55 @@ pub struct Alert {
     pub at: f64,
     pub severity: String,
     pub message: String,
+}
+
+/// The phones that are paired.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Phones {
+    pub phones: Vec<Known>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Known {
+    /// How the PC calls it here. It is not its id.
+    pub phone: String,
+    pub name: String,
+    pub mine: bool,
+    pub finger: bool,
+    pub paired_at: f64,
+    /// Since JARVIS started.
+    pub seen_at: Option<f64>,
+}
+
+/// "This phone · with fingerprint or face". `clock` writes a time.
+pub fn about(phone: &Known, now: f64, clock: impl Fn(f64) -> String) -> String {
+    const HERE: f64 = 60_000.0;
+    let seen = match phone.seen_at {
+        _ if phone.mine => "this phone".to_owned(),
+        Some(at) if now - at < HERE => "open now".to_owned(),
+        Some(at) => format!("last here at {}", clock(at)),
+        None => "not here since JARVIS started".to_owned(),
+    };
+    let finger = if phone.finger {
+        "with fingerprint or face"
+    } else {
+        "without fingerprint"
+    };
+    format!("{seen} · {finger} · paired {}", clock(phone.paired_at))
+}
+
+/// What is asked before a phone is forgotten.
+pub fn sure(phone: &Known) -> String {
+    if phone.mine {
+        "This phone is locked out at once. To use it again, pair it at the PC.".into()
+    } else {
+        format!(
+            "\"{}\" is locked out at once. To use it again, pair it at the PC.",
+            phone.name
+        )
+    }
 }
 
 pub const NOT_KNOWN: &str = "not known";

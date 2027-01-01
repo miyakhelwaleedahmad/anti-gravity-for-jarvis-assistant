@@ -198,7 +198,7 @@ impl goals::run::Home for Of {
 /// The voice's own orders: everything about self-healing.
 impl Orders for Of {
     fn heard(&self, text: &str, woken: bool) -> Option<String> {
-        if let Some(reply) = self.0.phone_order(text) {
+        if let Some(reply) = self.0.phone_order(text, false) {
             print(&format!("[JARVIS] {}", reply.text));
             return Some(reply.spoken);
         }

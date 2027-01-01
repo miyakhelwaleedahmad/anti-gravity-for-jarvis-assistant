@@ -619,3 +619,180 @@ fn the_page_and_the_pc_mean_the_same_pairing() {
         jarvis_door::finger::to_pair(of.0, of.1, of.2)
     );
 }
+
+/// How the PC names each phone for this one.
+async fn names(pc: &Pc, from: &Paired) -> Vec<Value> {
+    let got = from.phone.asks(pc, "/api/phones", &once(), json!({})).await;
+    assert_eq!(got.status, 200, "{got:?}");
+    got.json()["phones"].as_array().unwrap().clone()
+}
+
+/// A lost phone is locked out from another one, at once, and its open question ends with no.
+#[tokio::test]
+async fn a_phone_forgets_another_one() {
+    let (pc, guard) = full(FULL).await;
+    let (mine, lost) = (Paired::new(&pc).await, Paired::new(&pc).await);
+    let all = names(&pc, &mine).await;
+    assert_eq!(
+        (all.len(), &all[0]["mine"], &all[1]["mine"]),
+        (2, &json!(true), &json!(false))
+    );
+    assert_eq!((&all[1]["name"], &all[1]["finger"]), (&json!("My phone"), &json!(true)));
+    let text = json!(all).to_string();
+    for hidden in [&lost.phone.id, &mine.phone.id, &lost.session, "example.com"] {
+        assert!(!text.contains(hidden), "{text}");
+    }
+    for wrong in [
+        json!({}),
+        json!({"phone": ""}),
+        json!({"phone": "0123456789abcdef"}),
+        json!({"phone": lost.phone.id}),
+    ] {
+        assert_eq!(mine.phone.asks(&pc, "/api/forget", &once(), wrong).await.status, 404);
+    }
+    let asked = lost.wants(&pc, json!({"action": "delete"}), 3, async |question| {
+        let body = json!({"phone": all[1]["phone"]});
+        assert_eq!(mine.phone.asks(&pc, "/api/forget", &once(), body).await.status, 200);
+        assert_eq!(lost.says(&pc, lost.yes(&question)).await.status, 401, "too late");
+    });
+    assert_eq!(asked.await.unwrap_err().code(), "APPROVAL_DENIED");
+    assert_eq!(guard.gate.decisions(1)[0].by, Decider::Phone);
+    for path in [
+        "/api/state",
+        "/api/session",
+        "/api/phones",
+        "/api/stop",
+        "/api/power-off",
+    ] {
+        assert_eq!(
+            lost.phone.asks(&pc, path, &once(), json!({})).await.status,
+            401,
+            "{path}"
+        );
+    }
+    assert!(mine.sees(&pc).await["session"].as_bool().unwrap(), "this one goes on");
+    // It is written down: a new start does not know it either.
+    let kept = std::fs::read_to_string(pc.data.join("security/phones.json")).unwrap();
+    assert!(kept.contains(&mine.phone.id) && !kept.contains(&lost.phone.id));
+    // And this phone itself.
+    let body = json!({"phone": names(&pc, &mine).await[0]["phone"]});
+    assert_eq!(mine.phone.asks(&pc, "/api/forget", &once(), body).await.status, 200);
+    assert_eq!(mine.phone.asks(&pc, "/api/state", &once(), json!({})).await.status, 401);
+}
+
+/// Off from any phone, for every phone, over a new start; on again only at the PC.
+#[tokio::test]
+async fn a_phone_switches_the_power_of_all_phones_off() {
+    let (pc, guard) = full(FULL).await;
+    let (mine, other) = (Paired::new(&pc).await, Paired::new(&pc).await);
+    let asked = other.wants(&pc, json!({"action": "delete"}), 3, async |question| {
+        assert_eq!(
+            mine.phone.asks(&pc, "/api/power-off", &once(), json!({})).await.status,
+            200
+        );
+        assert_eq!(other.says(&pc, other.yes(&question)).await.status, 403, "too late");
+    });
+    assert_eq!(asked.await.unwrap_err().code(), "APPROVAL_DENIED");
+    for phone in [&mine, &other] {
+        let sees = phone.sees(&pc).await;
+        assert_eq!(
+            (&sees["full"], &sees["off"], &sees["session"], &sees["asked"]),
+            (&json!(false), &json!(true), &json!(false), &Value::Null)
+        );
+        for (path, body) in [
+            ("/api/session", json!({})),
+            ("/api/ask", json!({"text": "phone power on", "session": phone.session})),
+            ("/api/answer", json!({"yes": true, "session": phone.session})),
+        ] {
+            let got = phone.phone.asks(&pc, path, &once(), body).await;
+            assert_eq!(got.status, 403, "{path}: {got:?}");
+        }
+        assert_eq!(
+            phone.phone.asks(&pc, "/api/power-on", &once(), json!({})).await.status,
+            404
+        );
+        assert_eq!(phone.phone.asks(&pc, "/api/stop", &once(), json!({})).await.status, 202);
+    }
+    // The guard itself does not ask a phone any more: what still runs for one gets no yes.
+    let caller = Caller {
+        phone: mine.phone.id.clone(),
+        session: mine.session.clone(),
+        user: "owner@example.com".into(),
+    };
+    let late = runs(&guard, caller, json!({"action": "delete"}), 3).await;
+    assert!(late.is_err());
+    let again = jarvis_door::phone::Phones::open(&pc.data, pc.now.clone()).unwrap();
+    assert!(again.is_off(), "over a new start");
+    pc.phones.power_on().unwrap();
+    assert!(mine.sees(&pc).await["full"].as_bool().unwrap());
+    assert!(
+        !jarvis_door::phone::Phones::open(&pc.data, pc.now.clone())
+            .unwrap()
+            .is_off()
+    );
+}
+
+/// A page that waits for news hears it at once, and not when its ten seconds are over.
+#[tokio::test]
+async fn the_waiting_pages_hear_it_at_once() {
+    let (pc, _guard) = full(FULL).await;
+    let (mine, other) = (Paired::new(&pc).await, Paired::new(&pc).await);
+    let waits = async || {
+        let rev = other.phone.asks(&pc, "/api/state", &once(), json!({})).await.json()["rev"].clone();
+        let body = json!({"after": rev, "wait": 10_000, "session": other.session});
+        let from = std::time::Instant::now();
+        let got = other.phone.asks(&pc, "/api/state", &once(), body).await;
+        assert!(from.elapsed() < Duration::from_secs(5));
+        got
+    };
+    let does = async |path: &str, body: Value| {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(mine.phone.asks(&pc, path, &once(), body).await.status, 200);
+    };
+    let (got, ()) = tokio::join!(waits(), does("/api/power-off", json!({})));
+    assert_eq!(got.json()["phone"]["full"], json!(false));
+    let which = names(&pc, &mine).await[1]["phone"].clone();
+    let (got, ()) = tokio::join!(waits(), does("/api/forget", json!({"phone": which})));
+    assert_eq!((got.status, &got.json()["known"]), (401, &json!(false)));
+}
+
+/// Taking away passes the same locks as everything else.
+#[tokio::test]
+async fn only_a_paired_phone_takes_away() {
+    let (pc, _guard) = full(FULL).await;
+    let mine = Paired::new(&pc).await;
+    let body = json!({"phone": names(&pc, &mine).await[0]["phone"]});
+    for path in ["/api/forget", "/api/power-off"] {
+        assert_eq!(
+            pc.post(path, &through_tailscale(), &body).await.status,
+            401,
+            "nobody signed"
+        );
+        let stranger = Phone {
+            id: mine.phone.id.clone(),
+            key: new_key(),
+        };
+        assert_eq!(
+            stranger.asks(&pc, path, &once(), body.clone()).await.status,
+            401,
+            "another key"
+        );
+        let old = mine.phone.signs(path, pc.at() - 120_000, &once(), &body);
+        assert_ne!(pc.post(path, &old, &body).await.status, 200, "an old order");
+        let used = once();
+        assert_eq!(mine.phone.asks(&pc, "/api/state", &used, json!({})).await.status, 200);
+        assert_ne!(
+            mine.phone.asks(&pc, path, &used, body.clone()).await.status,
+            200,
+            "a used one"
+        );
+        let guest = with(
+            mine.phone.signs(path, pc.at(), &once(), &body),
+            "tailscale-user-login",
+            "guest@example.com",
+        );
+        assert_eq!(pc.post(path, &guest, &body).await.status, 401, "another person");
+    }
+    assert!(!pc.phones.is_off());
+    assert_eq!(names(&pc, &mine).await.len(), 1);
+}
