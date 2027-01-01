@@ -16,3 +16,7 @@ The phone is OFF until JARVIS_PHONE=on is set. It is not fully tested: no real
 phone, no iPhone and no real Tailscale were tried with it.
 JARVIS_PHONE_PORT is needed only when port 7791 is taken.
 How it works and what stays open: docs/implementation/JARVIS_PHONE_PLAN.md
+
+The phone with writing and approving (branch claude/phone-power, not in main)
+is a test of its own, in the folder phone-test. Begin with its README.md.
+It replaces nothing here.

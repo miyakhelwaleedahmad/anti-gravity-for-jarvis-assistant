@@ -1,0 +1,26 @@
+# A testing tool of its own. It is no part of JARVIS: nothing in JARVIS starts it or needs it.
+[workspace]
+
+[package]
+name = "jarvis-phone-test"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Guides the owner through the test of JARVIS's phone door, and writes down what was proved and how"
+publish = false
+
+# The same versions as in JARVIS (interface/Cargo.lock), and nothing JARVIS does not have already.
+[dependencies]
+base64 = "=0.23.1"
+ring = { version = "=0.17.14", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = { version = "=0.11.3", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+strip = true
+panic = "abort"
