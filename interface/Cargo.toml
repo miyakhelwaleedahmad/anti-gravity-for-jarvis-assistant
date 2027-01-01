@@ -1,7 +1,7 @@
 [workspace]
-members = ["agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "link", "memory", "mind", "models", "pc", "phone", "repair", "tools", "voice"]
+members = ["agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "hearing-test", "link", "memory", "mind", "models", "pc", "phone", "repair", "tools", "voice"]
 # So that plain "cargo test", "clippy" and "build" take all of them.
-default-members = [".", "agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "link", "memory", "mind", "models", "pc", "phone", "repair", "tools", "voice"]
+default-members = [".", "agents", "base", "brain", "camera", "core", "door", "goals", "guard", "hands", "health", "hearing-test", "link", "memory", "mind", "models", "pc", "phone", "repair", "tools", "voice"]
 
 [workspace.package]
 edition = "2024"

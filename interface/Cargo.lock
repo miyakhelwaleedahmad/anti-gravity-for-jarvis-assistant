@@ -2094,6 +2094,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-hearing-test"
+version = "0.1.0"
+dependencies = [
+ "jarvis-base",
+ "jarvis-voice",
+]
+
+[[package]]
 name = "jarvis-interface"
 version = "0.12.0"
 dependencies = [
