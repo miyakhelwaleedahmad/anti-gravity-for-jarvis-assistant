@@ -1,6 +1,7 @@
 //! JARVIS's own voice is taken out of the sound of the microphone. The echo is
 //! calculated here: no loudspeaker, no microphone.
 #![cfg(windows)]
+#![allow(dead_code)]
 
 use jarvis_pc::microphone::{RATE, loudness, without_echo};
 use jarvis_pc::stopword::find;
@@ -459,42 +460,36 @@ fn plain(kind: &str, most: std::time::Duration) -> String {
     }
 }
 
-/// Does Windows' voice alone break, when several threads of one program let it speak at
-/// once, and never when they take turns? In turn, one program at a time.
+/// How much later is a sentence made because it waits for the one before it?
 #[test]
 fn begun_again_and_again() {
     if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
         return;
     }
-    let most = std::time::Duration::from_secs(20);
-    let begun = std::time::Instant::now();
-    let mut ends = std::collections::BTreeMap::<String, usize>::new();
-    let mut dumps = Vec::new();
-    let mut rounds = 0;
-    while rounds < 90 && begun.elapsed().as_secs() < 420 {
-        for kind in [
-            "voices, two at once",
-            "voices, interrupted 10",
-            "voices, interrupted 40",
-            "voices, interrupted 150",
-            "voices, at once",
-            "voices, in turn",
-        ] {
-            let how = plain(kind, most);
-            *ends.entry(format!("{kind}: {how}")).or_default() += 1;
-        }
-        let dump = std::env::temp_dir().join(format!("voices-{rounds}.dmp"));
-        let (how, story) = watched::once("voices, two at once", most, &dump);
-        *ends.entry(format!("voices, two at once, watched: {how}")).or_default() += 1;
-        if !story.is_empty() && dumps.is_empty() {
-            dumps.push(dump);
-        }
-        rounds += 1;
+    let make = |text: &str| {
+        let begun = std::time::Instant::now();
+        jarvis_pc::speak::make(text).unwrap();
+        begun.elapsed().as_secs_f64() * 1_000.0
+    };
+    let short = "Good evening, sir.";
+    make(short);
+    let (mut long_alone, mut alone, mut after) = (Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..60 {
+        long_alone.push(make(OWN[1]));
+        alone.push(make(short));
+        std::thread::scope(|scope| {
+            scope.spawn(|| make(OWN[1]));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            after.push(make(short));
+        });
     }
-    say(&format!("{rounds} rounds in {} s", begun.elapsed().as_secs()));
-    for (what, count) in &ends {
-        say(&format!("{what}: {count}"));
+    for (what, mut all) in [
+        ("a long sentence alone", long_alone),
+        ("a short one alone", alone),
+        ("a short one, 5 ms after a long one began", after),
+    ] {
+        all.sort_by(f64::total_cmp);
+        say(&format!("{what}: middle {:.0} ms, longest {:.0} ms", all[30], all[59]));
     }
-    dumps.iter().for_each(|dump| names(dump));
     panic!("only to be read");
 }
