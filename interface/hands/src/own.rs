@@ -128,6 +128,7 @@ impl Tool for ModelSettings {
 fn came_by(work: &Work) -> &'static str {
     match work.who.source {
         Some(Source::Voice) => "voice",
+        Some(Source::Phone) => "phone",
         _ => "cli",
     }
 }

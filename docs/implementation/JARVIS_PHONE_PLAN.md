@@ -1,6 +1,7 @@
 # JARVIS on the phone: the design
 
-**State: approved by the owner on 2026-12-31. M0 worked with the owner's Android phone at home. M1 is built and off; the owner has not tried it on the phone.**
+**State: approved by the owner on 2026-12-31. M0 worked with the owner's Android phone at home. M1 is built and off; the owner has not tried it on the phone.
+The text and the yes on the phone (M2 in part, M4) are built since 2027-01-01, off, on a branch of their own, and not yet tried on a real phone.**
 It is feature 3 of `JARVIS_NEXT_FEATURES.md`.
 
 **Decided by the owner (2026-12-31):** Tailscale is the way in. Android **and** iPhone. One shared interface wherever practical. Private, never
@@ -100,15 +101,19 @@ the phone door shut when Funnel is on for it. The name alone opens nothing, beca
 |---|---|
 | See the state, the conversation, the goals | yes |
 | **Stop** | always, at once |
-| Ask questions; things of level 0 and 1 | yes |
-| Level 2 (create a file, close a program) | no; the question stands at the PC (decision 1 below) |
-| Level 3 and more (delete, send, pay) | no; the question stands at the PC |
-| End JARVIS, full control, permissions, settings, pairing a phone | never |
+| Ask for anything JARVIS can do | only with `JARVIS_PHONE_POWER=full` (2027-01-01), and under the same rules as at the PC |
+| Level 2 (create a file, close a program) | as at the PC: with `trust` the everyday ones run, the rest is asked **on the phone**; with `ask` each is asked there |
+| Level 3 (delete, send, pay) | asked on the phone; a yes needs fingerprint or face |
+| Level 4 | the same, and the letters shown with the question have to be typed |
+| Full control mode, pairing and forgetting a phone | at the PC only. Full control mode of the PC does not count for the phone |
 | Pictures of the screen, the PC's camera | no; to be decided later, on its own |
 
 **Found while reading the code, and important:** the message box of the window tells JARVIS "typed at the PC". With the owner's setting
 `JARVIS_LEVEL2_POLICY=trust`, such words create files and close programs without a question. If the phone used the same way in, it would get that
-right silently. So words from the phone need a mark of their own ("phone"), for which the trust rule never holds.
+right silently. So words from the phone need a mark of their own ("phone").
+
+**Changed by the owner on 2027-01-01:** the phone has the power of the PC once the owner has switched it on, so the trust rule holds there as it does at the PC. The mark
+stays: it decides where the question is asked and where the answer goes.
 
 ## What would be changed, once approved
 
@@ -141,9 +146,9 @@ Each is one pull request, off by default, and done when it has worked on a real 
 Checked in each step: a phone that was never paired, a forgotten one, an old or repeated order, a wrong signature, a request without
 Tailscale's name, two phones at once, the PC asleep, and JARVIS starting anew. The tests that the window's door has today must pass unchanged.
 
-## Decided by the owner (2026-12-31)
+## Decided by the owner (2026-12-31; number 1 changed on 2027-01-01)
 
-1. **Approvals stay at the PC.** The phone can look, ask, do what is harmless, and stop. A yes to level 2 from the phone, with the fingerprint or
+1. **Changed: the phone gives the yes itself,** see "The yes on the phone" below. Until then it was: **Approvals stay at the PC.** The phone can look, ask, do what is harmless, and stop. A yes to level 2 from the phone, with the fingerprint or
    the face, would change a safety rule: it is a step of its own (M4) and a new decision.
 2. **The page's logic is Rust** (WebAssembly), with a small HTML and CSS file and a loader that a tool writes.
 3. **Only the phone answers** what was asked from the phone; the PC stays silent.
@@ -182,13 +187,51 @@ among the phone's passwords can be removed.
   and `Tailscale-Funnel-Request` for a visitor from the open internet. The door refuses the second kind, and does not open at all when Funnel is on at the start.
 - The safety file `guard/src/remote.rs`: the owner approved the lines on 2026-12-31. `question.rs` and `trust.rs` are not changed; M2 needs them.
 
+## The yes on the phone (2027-01-01)
+
+The owner asked for the power of the PC on the phone, and set eight conditions. There is still **one** gate: the one of the PC (`interface/guard`). The phone is a
+second place where its question can be answered.
+
+```text
+ phone: "delete my old notes" ─► door: signed by this phone, new, for this PC, from the owner's network, an open session
+        ─► JARVIS ─► guard: risk, paths, commands, rates: the same rules as for the PC
+                       │ needs a yes
+                       ▼
+        one question, sealed over: its number, 26 random letters, the tool, all arguments, the text shown,
+        the risk, the time, and the phone, session and user who asked
+        ◄── only this phone and this session see it, for 120 seconds
+ phone: the owner reads it and taps Yes ─► the phone's own lock (fingerprint or face) signs the seal
+        ─► door checks that signature ─► guard compares the seal, who answers, the time, the finger, the letters of level 4
+        ─► the permit opens this one call with these arguments once
+```
+
+- `JARVIS_PHONE_POWER=full` switches it on. Without it, or with any other word, the phone looks and stops, as in M1.
+- **Fingerprint or face** is WebAuthn of the phone. JARVIS gets a public key at pairing and a signature with each yes, never a picture or a template. It can be set at pairing
+  only, and pairing needs a code from the PC. Nothing falls back to something easier: a phone without it can be paired by a button of its own, and then cannot say yes from level 3 on.
+- A no needs no finger. A question that the PC asks is not shown to the phone as its own; the PC's console may answer a question of the phone.
+- What the phone asked is answered on the phone, and not spoken at the PC.
+- `JARVIS_LEVEL2_POLICY=session`: changes need full control mode, which counts at the PC only. So they are refused from the phone; `ask` lets it ask for each.
+
+**What it cannot do, and what is open**
+
+- The phone decides what it accepts as its lock. Many phones let the PIN of the screen stand in for the finger, and the PC cannot tell the two apart.
+- The letters of level 4 stand on the same screen. They make the owner stop and read; they are no second lock.
+- An iPhone may copy the passkey to the owner's other Apple devices. It is worth nothing there without the phone's own pairing key, which cannot be copied.
+- A goal that works on in the background asks its later questions at the PC, also when it was begun on the phone.
+- Voice messages, documents and the live talk are **not built**. The page shows nothing of them.
+- The page has four looks (Core, Film, Chat, Daylight), which the owner chose to have all; the choice stays on the phone.
+
+**For a server and for other customers** (later, a plan of its own): who the user is comes from Tailscale's login today. One place decides it (`Caller` in
+`interface/guard/src/question.rs`), and each question carries it already.
+
 ## What stays true whatever we do
 
 - Tailscale is another company: its program must run on the PC and on each phone, and whoever gets into that account gets through the first lock
   (not through the second). So: two-step verification.
 - The safe address puts the PC's name in Tailscale into a public list of certificates. The name should say nothing about the owner. The list
   shows the name only; nobody gets in by it.
-- A phone that is lost while unlocked can do what the table above allows, until "forget my phone".
+- A phone that is lost while unlocked can do what the table above allows, until "forget my phone". With full power that is: talk with JARVIS, read, and the everyday changes of `trust`. From
+  level 3 on it needs the phone's lock.
 - Tailscale works as a VPN on the phone. Another VPN app may not run at the same time.
 
 ## Not known yet

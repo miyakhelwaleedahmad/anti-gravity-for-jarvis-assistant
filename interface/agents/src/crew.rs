@@ -15,7 +15,7 @@ use jarvis_base::stop::Stop;
 use jarvis_core::tool::Outcome;
 use jarvis_core::words::alike::alike;
 use jarvis_guard::Who;
-use jarvis_guard::question::{AgentIds, Goal, Source as Asked};
+use jarvis_guard::question::{AgentIds, Caller, Goal, Source as Asked};
 use jarvis_guard::risk::Args;
 use jarvis_models::fault::ModelFault;
 use jarvis_models::providers::Providers;
@@ -113,6 +113,8 @@ pub struct Run {
     pub id: String,
     pub request: String,
     pub source: Asked,
+    /// The phone it was asked from.
+    pub caller: Option<Caller>,
     pub goal: Option<Goal>,
     pub started: i64,
     pub ended: Option<i64>,
@@ -484,6 +486,7 @@ impl Crew {
             id: id.clone(),
             request: order.request.clone(),
             source: order.source,
+            caller: order.caller,
             goal: order.goal,
             started: at,
             ended: None,
@@ -1264,6 +1267,7 @@ impl Crew {
             let who = Who {
                 request: Some(run.request.clone()),
                 source: Some(run.source),
+                caller: run.caller.clone(),
                 agent: Some(run.path(&agent.agent_id)),
                 agent_ids: Some(AgentIds {
                     agent: agent.agent_id.clone(),

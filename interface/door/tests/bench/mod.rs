@@ -10,6 +10,9 @@ use jarvis_base::stop::Stop;
 use jarvis_door::layer::{GoalFacts, Known, Layer, Tool};
 use jarvis_door::live::{Asked, Live, Now};
 use jarvis_door::{Done, Door, House, Locks};
+use jarvis_guard::Guard;
+use jarvis_guard::gate::Phoned;
+use jarvis_guard::question::{Caller, Question};
 use jarvis_health::Time;
 use jarvis_health::first::{Answer, Kind};
 use jarvis_health::heal::Later;
@@ -37,6 +40,9 @@ pub struct Jarvis {
     pub long: AtomicUsize,
     /// So many goals are open.
     pub goals: AtomicUsize,
+    /// The real one, where a test needs it.
+    pub guard: Mutex<Option<Arc<Guard>>>,
+    pub heard: Mutex<Vec<(String, Caller)>>,
 }
 
 pub fn asked(id: &str) -> Asked {
@@ -88,7 +94,8 @@ impl House for Jarvis {
                 "slow one" => json!([1, null]),
                 "conversation" => {
                     let line = |n| json!({"id": format!("m{n}"), "from": "user", "text": format!("{} gsk_{} {}", "a b ".repeat(496), "x".repeat(30), "c d ".repeat(200))});
-                    json!({"messages": (0..50).map(line).collect::<Vec<_>>()})
+                    let inner = json!({"id": "m50", "from": "jarvis", "text": "[Planning] Using tools: files"});
+                    json!({"messages": (0..50).map(line).chain([inner]).collect::<Vec<_>>()})
                 }
                 "goals" => json!({"goals": vec![json!({"id": "g", "title": "a goal", "tasks": [1]}); 30]}),
                 _ => return None,
@@ -102,6 +109,19 @@ impl House for Jarvis {
 
     fn hear(&self, text: String) {
         self.said.lock().unwrap().push(text);
+    }
+
+    fn hear_from(&self, text: String, caller: Caller) {
+        self.heard.lock().unwrap().push((text, caller));
+    }
+
+    fn asked_of(&self, caller: &Caller) -> Option<(Question, u64)> {
+        self.guard.lock().unwrap().as_ref()?.gate.asked_of(caller)
+    }
+
+    fn phoned(&self, reply: &Phoned<'_>) -> Result<(), &'static str> {
+        let guard = self.guard.lock().unwrap();
+        guard.as_ref().ok_or("no guard")?.gate.phoned(reply)
     }
 
     fn shut_down(&self) {

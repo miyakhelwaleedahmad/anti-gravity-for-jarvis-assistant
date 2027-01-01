@@ -35,7 +35,7 @@ use jarvis_base::pattern;
 use jarvis_base::text::length;
 use serde_json::Value;
 
-use crate::question::{Question, shown_parts};
+use crate::question::{Caller, Question, shown_parts};
 use crate::risk::Args;
 
 /// Why the call may run.
@@ -62,6 +62,8 @@ pub struct Permit {
     /// The session level it stands for, for this call only.
     stands_for: u8,
     by: By,
+    /// The phone it was asked from.
+    pub(crate) caller: Option<Caller>,
 }
 
 impl Permit {
@@ -82,6 +84,7 @@ impl Permit {
             level,
             stands_for,
             by,
+            caller: None,
         }
     }
 
@@ -130,6 +133,10 @@ impl Running {
 
     pub fn by(&self) -> &By {
         &self.permit.by
+    }
+
+    pub(crate) fn caller(&self) -> Option<&Caller> {
+        self.permit.caller.as_ref()
     }
 
     /// Whether the owner's yes to this call answers `question`, too. Uses it up.

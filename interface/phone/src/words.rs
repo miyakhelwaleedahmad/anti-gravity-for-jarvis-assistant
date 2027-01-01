@@ -14,8 +14,126 @@ pub struct Status {
     pub state: String,
     pub speaking: bool,
     pub approval: Option<Asked>,
+    pub phone: Phone,
 }
 
+/// What this phone may do.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Phone {
+    /// The power of the PC.
+    pub full: bool,
+    /// The number of the key behind the owner's finger. `None`: it was paired without.
+    pub finger: Option<String>,
+    /// The PC knows this page.
+    pub session: bool,
+    /// Waits for an answer from this page, and from nobody else.
+    pub asked: Option<Question>,
+}
+
+/// A question of JARVIS. All of it comes from the guard at the PC.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Question {
+    pub id: String,
+    pub seal: String,
+    pub action: String,
+    pub target: String,
+    pub details: Option<String>,
+    pub why: String,
+    pub effect: String,
+    pub risk: u8,
+    pub risk_name: String,
+    pub detail: Option<String>,
+    pub undo: String,
+    pub agent: Option<String>,
+    pub code: Option<String>,
+    pub finger: bool,
+    /// Milliseconds to answer.
+    pub left: u64,
+}
+
+impl Question {
+    /// "Risk 3 of 4, high. It cannot be undone."
+    pub fn risk(&self) -> String {
+        let detail = self
+            .detail
+            .as_ref()
+            .map_or_else(String::new, |detail| format!(" ({detail})"));
+        let undo = match self.undo.as_str() {
+            "yes" => "It can be undone.",
+            "partial" => "It can only partly be undone.",
+            "no" => "It cannot be undone.",
+            _ => "Whether it can be undone is not known.",
+        };
+        format!("Risk {} of 4, {}{detail}. {undo}", self.risk, self.risk_name)
+    }
+
+    pub fn why(&self) -> String {
+        let agent = self.agent.as_ref().map(|agent| format!("Asked by {agent}. "));
+        format!("{}{}", agent.unwrap_or_default(), self.why)
+    }
+
+    /// Why this phone cannot say yes to it.
+    pub fn cannot(&self, has_finger: bool) -> Option<&'static str> {
+        (self.finger && !has_finger).then_some(
+            "This needs your fingerprint or face, and this phone was paired without it. Answer at the PC. To change \
+             it, say \"forget my phone\" at the PC and pair this phone again.",
+        )
+    }
+}
+
+/// "1:05 left to answer"
+pub fn left(ms: u64) -> String {
+    let seconds = ms / 1_000;
+    format!("{}:{:02} left to answer", seconds / 60, seconds % 60)
+}
+
+/// For this hour of the phone.
+pub fn hello(hour: u32) -> &'static str {
+    match hour {
+        5..12 => "Good morning, sir.",
+        12..18 => "Good afternoon, sir.",
+        _ => "Good evening, sir.",
+    }
+}
+
+/// What the finger signs when the phone is paired. The PC has the same (`jarvis_door::finger::to_pair`).
+pub fn to_pair(host: &str, code: &str, key: &str) -> Vec<u8> {
+    Sha256::digest(format!("jarvis-finger-1\n{host}\n{code}\n{key}")).to_vec()
+}
+
+pub fn unhex(text: &str) -> Vec<u8> {
+    let byte = |pair: &[u8]| {
+        std::str::from_utf8(pair)
+            .ok()
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+    };
+    text.as_bytes().chunks(2).filter_map(byte).collect()
+}
+
+/// A question that this page cannot answer: one of the PC or of another phone.
+pub fn elsewhere(now: &Status) -> Option<String> {
+    let asked = now.approval.as_ref().filter(|_| now.phone.asked.is_none())?;
+    let what = format!("{} {}", asked.action, asked.target);
+    Some(format!(
+        "JARVIS waits for an answer, at the PC or on the phone that asked: {}",
+        what.trim()
+    ))
+}
+
+/// How the page shows it: nothing to do, at work, a question, or no line to the PC.
+pub fn mood(now: &Status) -> &'static str {
+    if now.approval.is_some() {
+        "yes"
+    } else if doing(now) == "Ready" {
+        "ready"
+    } else {
+        "busy"
+    }
+}
+
+/// A question that is open, here or at the PC.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Asked {
@@ -77,20 +195,20 @@ pub fn signed(host: &str, path: &str, sent_at: u64, once: &str, body: &[u8]) -> 
 
 /// What JARVIS does, in a few words.
 pub fn doing(now: &Status) -> String {
-    if let Some(asked) = &now.approval {
-        return format!("needs your yes at the PC: {} {}", asked.action, asked.target)
-            .trim()
-            .to_owned();
+    if now.phone.asked.is_some() {
+        return "Needs your yes".into();
+    }
+    if now.approval.is_some() {
+        return "Waiting".into();
     }
     let word = match now.state.as_str() {
-        _ if now.speaking => "speaking",
-        "IDLE" => "ready",
-        "LISTENING" | "PROCESSING_STT" => "listening",
-        "SPEAKING" => "speaking",
-        "INTERRUPTED" => "stopped",
-        "PLANNING" => "thinking",
-        "REPAIRING" => "repairing himself",
-        _ => "working",
+        _ if now.speaking => "Speaking",
+        "IDLE" | "INTERRUPTED" => "Ready",
+        "LISTENING" | "PROCESSING_STT" => "Listening",
+        "SPEAKING" => "Speaking",
+        "PLANNING" => "Thinking",
+        "REPAIRING" => "Repairing himself",
+        _ => "Working",
     };
     word.to_owned()
 }
@@ -122,6 +240,8 @@ pub enum Trouble {
     Unknown,
     /// The clocks differ; the time of the PC.
     Clock(u64),
+    /// The PC does not know this page any more; a new session is needed.
+    Session,
     Refused(String),
 }
 
@@ -137,6 +257,7 @@ impl Trouble {
             }
             Self::Unknown => "The PC does not know this phone. Pair it.".into(),
             Self::Clock(_) => "The clocks of the phone and the PC differ too much.".into(),
+            Self::Session => "This page was open for too long without a word. Try again.".into(),
             Self::Refused(why) => why.clone(),
         }
     }
@@ -146,6 +267,7 @@ impl Trouble {
         let body: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
         match (status, body["known"].as_bool(), body["now"].as_u64()) {
             (502..=504, _, _) => Self::NoJarvis,
+            (409, ..) if body["session"] == false => Self::Session,
             (401, Some(false), _) => Self::Unknown,
             (401, Some(true), Some(now)) => Self::Clock(now),
             _ => Self::Refused(body["error"].as_str().unwrap_or("The PC refused it.").to_owned()),

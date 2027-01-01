@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_guard::question::{Goal, Source as Asked};
+use jarvis_guard::question::{Caller, Goal, Source as Asked};
 use jarvis_models::fault::ModelFault;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -355,6 +355,8 @@ pub struct Order {
     /// The owner's words. A question about an action shows them.
     pub request: String,
     pub source: Asked,
+    /// The phone it was asked from: it is asked and told, and not the PC.
+    pub caller: Option<Caller>,
     pub specialist: String,
     /// The task, when it is said otherwise than the request.
     pub task: Option<String>,

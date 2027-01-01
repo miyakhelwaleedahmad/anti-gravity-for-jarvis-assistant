@@ -6,8 +6,8 @@
 //!   finished asking, and never above the owner's limit for the voice.
 //!
 //! Anything else, silence, or no way to answer is a no. One question is on
-//! display at a time. Answers come in through `typed` and `heard` and no other
-//! way: nothing that a page, a tool or a model says can reach them.
+//! display at a time. Answers come in through `typed`, `heard` and `phoned` and
+//! no other way: nothing that a page, a tool or a model says can reach them.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -24,10 +24,13 @@ use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 use crate::audit::Audit;
-use crate::question::{Heard, Question, Source, VoiceLimit, heard};
+use crate::question::{Caller, Heard, Question, Source, VoiceLimit, heard};
+use crate::remote::FINGER_FROM;
 
 /// From when JARVIS has finished asking.
 const VOICE_ANSWER: Duration = Duration::from_secs(20);
+/// The phone may have to be taken out of a pocket first.
+const PHONE_ANSWER: Duration = Duration::from_secs(120);
 /// JARVIS's own voice can still reach the microphone just after it stops.
 const ECHO: Duration = Duration::from_millis(300);
 /// Nothing said the question by then: no loudspeaker is connected.
@@ -57,6 +60,8 @@ pub trait Front: Send + Sync {
 pub enum Decider {
     Console,
     Voice,
+    /// The owner's paired phone.
+    Phone,
     /// The owner's yes to the call this belongs to.
     Scope,
     Timeout,
@@ -69,6 +74,7 @@ impl Decider {
         match self {
             Self::Console => "console",
             Self::Voice => "voice",
+            Self::Phone => "phone",
             Self::Scope => "scope",
             Self::Timeout => "timeout",
             Self::Unavailable => "unavailable",
@@ -96,9 +102,23 @@ pub struct Decided {
     pub at: u64,
 }
 
+/// An answer from the owner's paired phone, after the door has checked the phone
+/// and its signature (`crate::remote`).
+#[derive(Clone, Copy, Debug)]
+pub struct Phoned<'a> {
+    pub question: &'a str,
+    /// `Question::seal`, as the phone was given it.
+    pub seal: &'a [u8],
+    pub from: &'a Caller,
+    pub words: &'a str,
+    /// The owner's fingerprint or face was asked for this very seal, and it holds.
+    pub finger: bool,
+}
+
 enum Answer {
     Typed(String),
     Spoken(String),
+    Phoned(String),
 }
 
 struct Pending {
@@ -110,6 +130,15 @@ struct Pending {
     typed_from: Instant,
     told_voice_cannot: bool,
     answer: Option<oneshot::Sender<Answer>>,
+}
+
+impl Pending {
+    /// Until when this phone may answer. `None`: it was not asked from there, or it is too late.
+    fn may_answer(&self, caller: &Caller, now: Instant) -> Option<Instant> {
+        let (_, until) = self.listening?;
+        let is_open = self.answer.is_some() && now < until;
+        (is_open && self.question.caller.as_ref() == Some(caller)).then_some(until)
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -131,6 +160,7 @@ struct Inner {
     speech: Speech,
     decisions: VecDeque<Decided>,
     console: bool,
+    phone: bool,
 }
 
 pub struct Gate {
@@ -189,6 +219,47 @@ impl Gate {
     /// There is a console that hands its lines to `typed`.
     pub fn has_console(&self, yes: bool) {
         self.lock().console = yes;
+    }
+
+    /// The owner's paired phone may answer: `phoned`.
+    pub fn has_phone(&self, yes: bool) {
+        self.lock().phone = yes;
+    }
+
+    /// The question that waits for an answer from this phone, and for how many milliseconds.
+    pub fn asked_of(&self, caller: &Caller) -> Option<(Question, u64)> {
+        let now = Instant::now();
+        let inner = self.lock();
+        let p = inner.pending.as_ref().filter(|_| inner.phone)?;
+        let until = p.may_answer(caller, now)?;
+        Some((p.question.clone(), (until - now).as_millis() as u64))
+    }
+
+    /// An answer from the owner's paired phone. It counts for the one question it
+    /// was given for, from the phone, the session and the user that asked, in
+    /// time and once. The words are those of the console; level 4 needs its code
+    /// here, too.
+    ///
+    /// # Errors
+    /// Why it does not count. The question stays open then.
+    pub fn phoned(&self, reply: &Phoned<'_>) -> Result<(), &'static str> {
+        const GONE: &str = "This question is not open any more, or it was asked somewhere else.";
+        let now = Instant::now();
+        let mut inner = self.lock();
+        let may = inner.phone;
+        let p = inner
+            .pending
+            .as_mut()
+            .filter(|p| may && p.question.id == reply.question);
+        let p = p.filter(|p| p.may_answer(reply.from, now).is_some()).ok_or(GONE)?;
+        if p.question.seal() != *reply.seal {
+            return Err("This answer was given for something else.");
+        }
+        if p.question.risk >= FINGER_FROM && !reply.finger && p.question.is_approved_by(reply.words) {
+            return Err("This needs your fingerprint or face.");
+        }
+        let answer = p.answer.take().ok_or(GONE)?;
+        answer.send(Answer::Phoned(reply.words.to_owned())).map_err(|_| GONE)
     }
 
     /// JARVIS's voice started or stopped speaking.
@@ -358,8 +429,11 @@ impl Gate {
     async fn ask_now(&self, question: Question) -> (bool, Decider, Option<String>) {
         let asked = question.clone();
         let aloud = question.source == Source::Voice;
+        let from_phone = question.caller.is_some();
         let limit = if aloud && !question.is_strong() {
             VOICE_ANSWER
+        } else if from_phone {
+            PHONE_ANSWER
         } else {
             self.typed_answer
         };
@@ -368,15 +442,16 @@ impl Gate {
 
         let start = Instant::now();
         let (send, mut answer) = oneshot::channel();
-        let (after_withdrawal, console, queued) = {
+        let (after_withdrawal, can_answer, queued) = {
             let mut inner = self.lock();
             // A "yes" typed for a question that was just withdrawn must not
             // approve the next one, and the time to answer grows by as much.
             let after = inner
                 .withdrawn
                 .map_or(Duration::ZERO, |w| (w + self.grace).saturating_duration_since(start));
-            // A question from background work can turn up while the owner types something else.
-            let grace = if question.goal.is_some() {
+            // A question from background work, or from the phone, can turn up while
+            // somebody types something else at the PC.
+            let grace = if question.goal.is_some() || question.source == Source::Phone {
                 self.grace.max(after)
             } else {
                 after
@@ -391,11 +466,12 @@ impl Gate {
                 told_voice_cannot: false,
                 answer: Some(send),
             });
-            (after, console, inner.speech.is_on())
+            (after, console || inner.phone && from_phone, inner.speech.is_on())
         };
         let display = Display(self);
-        if !aloud && !console {
-            self.front.show("  No console or voice to answer on: the answer is no.");
+        if !aloud && !can_answer {
+            self.front
+                .show("  No console, phone or voice to answer on: the answer is no.");
             self.lock().pending.take();
             return (false, Decider::Unavailable, None);
         }
@@ -442,6 +518,7 @@ impl Gate {
                 (false, Decider::Timeout, None)
             }
             Some(Answer::Typed(line)) => (asked.is_approved_by(&line), Decider::Console, Some(line)),
+            Some(Answer::Phoned(words)) => (asked.is_approved_by(&words), Decider::Phone, Some(words)),
             Some(Answer::Spoken(text)) => {
                 let yes = self.voice.may_approve(&asked) && heard(&text) == Heard::Yes;
                 (yes, Decider::Voice, Some(text))

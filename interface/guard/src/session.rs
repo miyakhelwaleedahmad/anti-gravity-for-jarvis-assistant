@@ -100,6 +100,11 @@ impl Session {
         self.lock().0.level
     }
 
+    /// The level while full control mode is off.
+    pub fn without_mode(&self) -> u8 {
+        self.base
+    }
+
     pub fn is_on(&self) -> bool {
         self.level() == 2
     }

@@ -9,10 +9,12 @@
 //!
 //! The owner's phone has a door of its own (`phone`), and nothing of this one.
 
+pub mod finger;
 pub mod keys;
 pub mod layer;
 pub mod live;
 pub mod phone;
 mod server;
+pub mod talk;
 
 pub use server::{Done, Door, House, Locks};

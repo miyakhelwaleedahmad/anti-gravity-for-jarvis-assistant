@@ -3,8 +3,11 @@
 //! that. What a request from elsewhere may do stands here, too; without the
 //! owner's setting it is nothing (`security/remoteAccess.ts`).
 //!
-//! Never from elsewhere, whatever a device may do: saying yes, anything above
-//! level 1, and changing permissions, devices or these rules.
+//! The owner, 2027-01-01: my own phone has the power of my PC. That is
+//! `JARVIS_PHONE_POWER=full`: it may ask for anything and say yes, and every
+//! action still passes the same guard. Without it the phone looks and stops.
+//!
+//! Never from elsewhere, whatever a device may do: changing devices or these rules.
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +17,8 @@ use jarvis_base::settings::Settings;
 
 /// The highest risk a device could ever be given.
 pub const HIGHEST_RISK: u8 = 1;
+/// From this risk on, a yes from a phone needs the owner's fingerprint or face.
+pub const FINGER_FROM: u8 = 3;
 /// How old a signed request may be, in milliseconds.
 pub const OLDEST: u64 = 60_000;
 
@@ -39,6 +44,12 @@ pub fn is_switched_on(settings: &Settings) -> bool {
     settings.is_on("JARVIS_PHONE")
 }
 
+/// Nothing but the whole word gives it.
+#[must_use]
+pub fn has_full_power(settings: &Settings) -> bool {
+    settings.text("JARVIS_PHONE_POWER") == Some("full")
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Device {
     /// Of its key, written down when it was paired at the PC.
@@ -46,11 +57,15 @@ pub struct Device {
     pub revoked_at: Option<u64>,
     pub highest_risk: u8,
     pub tools: Vec<String>,
+    /// The owner gave it the power of the PC.
+    pub full: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wants {
     Tool,
+    /// The owner's own words, which the guard judges like those typed at the PC.
+    Ask,
     Approve,
     Admin,
     Status,
@@ -68,20 +83,23 @@ pub struct Request {
     pub once: String,
     pub wants: Wants,
     pub tool: Option<String>,
+    /// Of the tool, or of the question that is answered: as the guard knows it, never as the phone says.
     pub risk: Option<u8>,
+    /// The owner's fingerprint or face was asked for this very request, and it holds.
+    pub finger: bool,
 }
 
-/// What a request from elsewhere may do.
+/// Whether the request comes from a device the owner paired, now and for the first time.
 ///
 /// # Errors
 /// Why not.
-pub fn decide(
+pub fn known<'d>(
     request: &Request,
-    devices: &HashMap<String, Device>,
+    devices: &'d HashMap<String, Device>,
     used: &mut HashSet<String>,
     now: u64,
     switched_on: bool,
-) -> Result<&'static str, String> {
+) -> Result<&'d Device, String> {
     let no = |why: &str| Err(why.to_owned());
     if !switched_on {
         return no("Remote access is not available.");
@@ -104,7 +122,25 @@ pub fn decide(
     if request.once.is_empty() || !used.insert(request.once.clone()) {
         return no("The request was already used.");
     }
+    Ok(device)
+}
+
+/// What a device that is known may do.
+///
+/// # Errors
+/// Why not.
+pub fn allowed(request: &Request, device: &Device) -> Result<&'static str, String> {
+    let no = |why: &str| Err(why.to_owned());
     match request.wants {
+        Wants::Ask if device.full => return Ok("The owner asks from the phone."),
+        Wants::Approve if device.full => {
+            return if request.finger || request.risk.is_some_and(|risk| risk < FINGER_FROM) {
+                Ok("The owner answers from the phone.")
+            } else {
+                no("This needs your fingerprint or face.")
+            };
+        }
+        Wants::Ask => return no("This phone may only look and stop."),
         Wants::Approve => return no("Approvals are given at the PC only."),
         Wants::Admin => return no("Permissions, full control and devices are changed at the PC only."),
         Wants::Status => return Ok("Status is read-only."),
@@ -119,4 +155,18 @@ pub fn decide(
         return Err(format!("Remote calls are limited to risk level {most}."));
     }
     Ok("Within this device's tools and risk cap.")
+}
+
+/// What a request from elsewhere may do: both of them.
+///
+/// # Errors
+/// Why not.
+pub fn decide(
+    request: &Request,
+    devices: &HashMap<String, Device>,
+    used: &mut HashSet<String>,
+    now: u64,
+    switched_on: bool,
+) -> Result<&'static str, String> {
+    known(request, devices, used, now, switched_on).and_then(|device| allowed(request, device))
 }

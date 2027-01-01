@@ -35,11 +35,11 @@ fn no(why: &str) -> String {
 }
 
 impl Propose {
-    /// The last word on this tool was a yes, typed at the console.
+    /// The last word on this tool was a yes, typed at the console or given on the owner's phone: never a spoken one.
     fn is_typed(&self) -> bool {
         let all = self.guard.gate.decisions(50);
         let last = all.iter().rev().find(|one| one.tool.as_deref() == Some(NAME));
-        last.is_some_and(|one| one.approved && one.by == Decider::Console)
+        last.is_some_and(|one| one.approved && matches!(one.by, Decider::Console | Decider::Phone))
     }
 
     /// What fails most and was not helped yet, or the newest mistake in the code.

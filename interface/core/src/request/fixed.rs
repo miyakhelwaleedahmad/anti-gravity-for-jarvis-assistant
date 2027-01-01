@@ -172,6 +172,9 @@ impl Errand<'_> {
                 let outcome = self.use_tool(route.kind, json!({ "source": self.source() })).await;
                 if outcome.success {
                     "Full control mode enabled, sir.".into()
+                } else if outcome.code() == "PERMISSION_DENIED" {
+                    // It says where the mode can be switched on.
+                    outcome.output
                 } else {
                     failed(&outcome, "I did not turn on full control mode, sir.")
                 }

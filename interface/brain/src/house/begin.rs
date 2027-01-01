@@ -28,7 +28,8 @@ use jarvis_goals::hand::{Ask as AskGoals, Control, Create};
 use jarvis_goals::work::Specialists;
 use jarvis_goals::{Book, Runner};
 use jarvis_guard::files::{Folders, ThisDisk};
-use jarvis_guard::question::Source;
+use jarvis_guard::gate::Phoned;
+use jarvis_guard::question::{Caller, Question, Source};
 use jarvis_guard::session::News;
 use jarvis_guard::{Guard, Who};
 use jarvis_hands::all::{Around, Hands};
@@ -358,7 +359,10 @@ pub async fn build(jarvis: &Path, data: &Path, own: Settings, stop: &Stop) -> Re
         tools: registry.clone(),
         memory: keeper.clone(),
         world,
-        voice: mouth.clone(),
+        voice: Arc::new(super::tells::Speaks {
+            mouth: mouth.clone(),
+            house: of(),
+        }),
         goals: book.clone(),
         me: Arc::new(of()),
     };
@@ -1009,6 +1013,24 @@ impl Behind for Of {
         } else if let Some(rest) = self.0.rest() {
             rest.way.ask(&text, Source::Cli);
         }
+    }
+
+    fn hear_from(&self, text: String, caller: Caller) {
+        if super::phone::is_order(&text) {
+            self.0
+                .tell_phone(&caller, "Phones are paired and forgotten at the PC only, sir.");
+        } else if let Some(rest) = self.0.rest() {
+            rest.way.ask_from(&text, caller);
+        }
+    }
+
+    fn asked_of(&self, caller: &Caller) -> Option<(Question, u64)> {
+        self.0.rest()?.guard.gate.asked_of(caller)
+    }
+
+    fn phoned(&self, reply: &Phoned<'_>) -> Result<(), &'static str> {
+        let rest = self.0.rest().ok_or("JARVIS is still starting.")?;
+        rest.guard.gate.phoned(reply)
     }
 
     fn shut_down(&self) {

@@ -347,6 +347,7 @@ pub const KNOWN: &[Known] = &[
     plain("JARVIS_PAGE_LOAD_MS", Part::Tools),
     plain("JARVIS_PHONE", Part::Door),
     plain("JARVIS_PHONE_PORT", Part::Door),
+    plain("JARVIS_PHONE_POWER", Part::Door),
     plain("JARVIS_PLANNING_STILL_WORKING_MS", Part::Models),
     plain("JARVIS_PLANNING_WATCHDOG_MS", Part::Models),
     plain("JARVIS_PROJECT_DIRS", Part::Tools),

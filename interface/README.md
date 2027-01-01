@@ -157,7 +157,12 @@ does not know these two settings.
 `JARVIS_PHONE=on` opens a second door for the owner's phone, also on this PC only (port 7791; `JARVIS_PHONE_PORT`
 changes it). `tailscale serve 7791` hands it on to the owner's own devices, never `tailscale funnel`. Typing or saying
 "pair my phone" shows a code for two minutes, and "forget my phone" locks every phone out. The phone sees the state, the
-conversation and the goals, and can stop JARVIS; it can say yes to nothing. Its page is Rust, too (`phone/README.md`).
+conversation and the goals, and can stop JARVIS. Its page is Rust, too (`phone/README.md`).
+
+`JARVIS_PHONE_POWER=full` gives the phone the power of this PC: it can ask for anything, and the questions about it are
+asked on the phone. From level 3 on a yes needs the phone's fingerprint or face, which is set up when the phone is paired;
+level 4 needs the letters shown, too. Without this word the phone looks and stops and nothing else. Not yet tried on a
+real phone (`../docs/implementation/JARVIS_PHONE_PLAN.md`).
 
 The other programs are then `jarvis-interface.exe`, `jarvis-mind.exe` and `jarvis-camera.exe` in `interface/dist/release`.
 

@@ -2051,6 +2051,7 @@ dependencies = [
  "jarvis-base",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tracing",
 ]

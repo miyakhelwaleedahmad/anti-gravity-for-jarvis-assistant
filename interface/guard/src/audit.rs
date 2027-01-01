@@ -8,6 +8,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use jarvis_base::secrets::redact_value;
+use jarvis_base::text::first;
 use jarvis_base::time::{iso, now_ms};
 use serde_json::{Map, Value, json};
 
@@ -19,8 +20,17 @@ pub struct Audit {
     file: PathBuf,
 }
 
-/// The agent that asked, when one did.
+/// The agent or the phone that asked, when one did. Of a phone only the start of its names.
 fn asked_by(line: &mut Map<String, Value>, question: &Question) {
+    if let Some(caller) = &question.caller {
+        for (name, id) in [
+            ("phone", &caller.phone),
+            ("phoneSession", &caller.session),
+            ("phoneUser", &caller.user),
+        ] {
+            line.insert(name.into(), first(id, 8).into());
+        }
+    }
     if let Some(agent) = &question.agent {
         line.insert("agent".into(), agent.as_str().into());
     }

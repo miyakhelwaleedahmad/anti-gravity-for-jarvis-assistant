@@ -1,6 +1,7 @@
 //! What a request needs from the rest of JARVIS. Each part is a small promise,
 //! so that a request can be tested without a PC, a voice or a memory.
 
+use jarvis_guard::question::Caller;
 use jarvis_models::talk::{Later, Role};
 
 use crate::plan::recover::Server;
@@ -98,6 +99,8 @@ pub trait Voice: Send + Sync {
     fn say(&self, text: &str);
     /// The whole of it, for the eyes.
     fn show(&self, _text: &str) {}
+    /// For the phone this was asked from, and nobody else.
+    fn tell(&self, _to: &Caller, _text: &str) {}
     /// Silence now, and nothing of what was waiting.
     fn hush(&self) {}
     /// Something is still being said.

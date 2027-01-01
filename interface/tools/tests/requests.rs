@@ -50,6 +50,7 @@ struct Script {
     tools: HashMap<String, VecDeque<Value>>,
     checks: HashMap<String, Value>,
     happened: Vec<Value>,
+    told: Vec<(jarvis_guard::question::Caller, String)>,
     said: Vec<String>,
     /// The voice needs time for what was said.
     still_speaking: bool,
@@ -397,6 +398,9 @@ struct Speaker(Shared);
 impl Voice for Speaker {
     fn say(&self, text: &str) {
         look(&self.0).said.push(text.to_owned());
+    }
+    fn tell(&self, to: &jarvis_guard::question::Caller, text: &str) {
+        look(&self.0).told.push((to.clone(), text.to_owned()));
     }
     fn hush(&self) {
         look(&self.0).happened.push("hush".into());
@@ -1124,4 +1128,38 @@ async fn nonsense_from_a_tool_is_not_read_out() {
             assert_eq!(jarvis.requests.states.now(), State::Idle);
         }
     }
+}
+
+/// Who asked from a phone is answered there, whole and at once, and the PC stays silent.
+#[tokio::test(start_paused = true)]
+async fn what_the_phone_asked_is_told_to_the_phone_and_not_said_aloud() {
+    let jarvis = Jarvis::new("phone");
+    jarvis.script(&json!({}));
+    let caller = jarvis_guard::question::Caller {
+        phone: "phone".into(),
+        session: "session".into(),
+        user: "owner".into(),
+    };
+    for words in ["what is the date", "hello"] {
+        jarvis
+            .requests
+            .ask_for(words, Source::Phone, Some(caller.clone()))
+            .await;
+        let script = look(&jarvis.script);
+        assert!(script.said.is_empty(), "{:?}", script.said);
+        let (to, text) = script.told.last().unwrap();
+        assert!(*to == caller && !text.is_empty(), "{text}");
+        drop(script);
+        assert_eq!(jarvis.requests.states.now(), State::Idle);
+    }
+    // No circle of "say 'enable full control mode'" for somebody who just said it.
+    let mode = "enable full control mode";
+    jarvis.requests.ask_for(mode, Source::Phone, Some(caller.clone())).await;
+    let text = look(&jarvis.script).told.last().unwrap().1.clone();
+    assert!(text.contains("switched on at the PC only"), "{text}");
+    // The next one is from the PC, and nobody else hears of it.
+    let told = look(&jarvis.script).told.len();
+    jarvis.requests.ask("what is the date", Source::Cli).await;
+    assert_eq!(look(&jarvis.script).told.len(), told);
+    assert!(!look(&jarvis.script).said.is_empty());
 }

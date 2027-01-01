@@ -330,7 +330,13 @@ impl Errand<'_> {
         let mut whole = String::new();
         let result = {
             let most = self.creative.as_ref().map_or(MOST_SENTENCES, |c| c.most_spoken);
-            let mut speaker = Speaker::new(most, |text: &str| self.say(text), |_: &str| {});
+            // A phone gets the whole reply at its end, and no single sentences.
+            let say = |text: &str| {
+                if self.who.caller.is_none() {
+                    self.say(text);
+                }
+            };
+            let mut speaker = Speaker::new(most, say, |_: &str| {});
             let mut tell = |piece: &str| {
                 let piece = piece.replace('\u{fffd}', "'");
                 whole.push_str(&piece);

@@ -25,6 +25,8 @@ fn question(input: &Value) -> Question {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         risk: input["risk"].as_f64().unwrap().round().clamp(0.0, 4.0) as u8,
         risk_detail: text(input, "riskDetail"),
+        args: None,
+        caller: None,
         effect: text(input, "effect"),
         undo: match text(input, "reversible") {
             "yes" => Undo::Yes,

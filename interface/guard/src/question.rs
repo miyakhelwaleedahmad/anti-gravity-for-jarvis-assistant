@@ -13,6 +13,10 @@ use jarvis_base::settings::Settings;
 use jarvis_base::text::{first, last, length};
 use jarvis_base::time::now_ms;
 use serde::Serialize;
+use serde_json::Value;
+use sha2::{Digest as _, Sha256};
+
+use crate::risk::Args;
 
 /// Where the request came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -23,6 +27,8 @@ pub enum Source {
     Voice,
     Text,
     Llm,
+    /// The owner's paired phone.
+    Phone,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -80,6 +86,16 @@ pub struct Goal {
     pub title: String,
 }
 
+/// Who asked from a phone. Only they may answer what is asked for it: the same
+/// phone, in the same session of its page, with the same name in Tailscale.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Caller {
+    pub phone: String,
+    pub session: String,
+    /// A fingerprint of the name.
+    pub user: String,
+}
+
 /// What a question is made of.
 #[derive(Clone, Debug, Default)]
 pub struct About<'a> {
@@ -88,6 +104,8 @@ pub struct About<'a> {
     /// Shown when the call has no title of its own.
     pub title: Option<&'a str>,
     pub target: &'a str,
+    /// Every argument of the call, as it will run.
+    pub args: Option<&'a Args>,
     /// The owner's words. Shown as WHY.
     pub request: &'a str,
     /// Why a yes is needed. WHY when there are no words of the owner.
@@ -100,6 +118,7 @@ pub struct About<'a> {
     pub agent: Option<&'a str>,
     pub agent_ids: Option<AgentIds>,
     pub goal: Option<Goal>,
+    pub caller: Option<Caller>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,6 +129,10 @@ pub struct Question {
     pub action: String,
     pub why: String,
     pub target: String,
+    /// The arguments of the call, for the phone.
+    pub details: Option<String>,
+    /// The sum of the whole arguments, also of what is too long to show.
+    exact: [u8; 32],
     pub effect: String,
     /// 0 to 4
     pub risk: u8,
@@ -119,10 +142,14 @@ pub struct Question {
     pub agent: Option<String>,
     pub agent_ids: Option<AgentIds>,
     pub goal: Option<Goal>,
+    /// `None`: it is asked at the PC, and no phone may answer it.
+    pub caller: Option<Caller>,
     /// Level 4: only `APPROVE <code>`, typed.
     code: Option<String>,
     /// Milliseconds since 1970.
     pub asked_at: u64,
+    /// So that no two questions have the same seal.
+    salt: String,
 }
 
 /// Titles for the calls that can need a yes.
@@ -260,7 +287,12 @@ impl Question {
         let request = trim(about.request);
         let risk = about.risk.min(4);
         let made = now_ms();
+        let args = about.args.map(|args| Value::Object(args.clone()).to_string());
         Self {
+            exact: Sha256::digest(args.as_deref().unwrap_or(about.target).as_bytes()).into(),
+            details: args.map(|args| whole_target(&args)),
+            salt: letters(CODE_LETTERS, 26),
+            caller: about.caller,
             id: format!(
                 "apr_{}_{}",
                 in_36(made),
@@ -290,6 +322,47 @@ impl Question {
             code: (risk >= 4).then(|| letters(CODE_LETTERS, 4)),
             asked_at: made,
         }
+    }
+
+    /// A sum of everything that is approved: this question, the action with its
+    /// exact arguments, and who may answer from where. The phone signs this and
+    /// nothing else, so its yes fits no other question.
+    pub fn seal(&self) -> [u8; 32] {
+        let caller = self.caller.as_ref();
+        let of = |part: fn(&Caller) -> &String| caller.map_or("", |caller| part(caller));
+        let (risk, asked_at) = (self.risk.to_string(), self.asked_at.to_string());
+        let mut sum = Sha256::new();
+        for part in [
+            "jarvis-yes-1",
+            &self.id,
+            &self.salt,
+            self.tool.as_deref().unwrap_or(""),
+            &self.action,
+            &self.target,
+            self.details.as_deref().unwrap_or(""),
+            &self.why,
+            &self.effect,
+            &risk,
+            self.undo.word(),
+            self.agent.as_deref().unwrap_or(""),
+            self.code.as_deref().unwrap_or(""),
+            &asked_at,
+            if caller.is_some() { "phone" } else { "pc" },
+            of(|caller| &caller.phone),
+            of(|caller| &caller.session),
+            of(|caller| &caller.user),
+        ] {
+            // With its length, so that no part can reach into the next one.
+            sum.update((part.len() as u64).to_le_bytes());
+            sum.update(part.as_bytes());
+        }
+        sum.update(self.exact);
+        sum.finalize().into()
+    }
+
+    /// For the owner's paired phone, which shows it as the console does.
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
     }
 
     /// Only the typed code answers it.
@@ -478,5 +551,34 @@ pub fn heard(text: &str) -> Heard {
         Heard::No
     } else {
         Heard::Other
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is not shown, or only shortened, is sealed as well.
+    #[test]
+    fn two_questions_that_look_the_same_have_two_seals() {
+        let of = |args: &str| {
+            let args: Value = serde_json::from_str(args).unwrap();
+            let mut question = Question::new(About {
+                tool: Some("files"),
+                target: "a.txt",
+                args: args.as_object(),
+                risk: 3,
+                ..About::default()
+            });
+            (question.id, question.salt) = ("one".into(), "salt".into());
+            question.asked_at = 0;
+            question
+        };
+        let long = "x".repeat(10_000);
+        let text = |middle: &str| format!(r#"{{"path": "a.txt", "text": "{long}{middle}{long}"}}"#);
+        let (one, two) = (of(&text("1")), of(&text("2")));
+        assert_eq!(one.details, two.details, "the middle is not shown");
+        assert_eq!(one.seal(), of(&text("1")).seal());
+        assert_ne!(one.seal(), two.seal());
     }
 }

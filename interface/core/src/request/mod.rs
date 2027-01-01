@@ -21,7 +21,7 @@ use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_base::time::now_ms;
 use jarvis_guard::Who;
-use jarvis_guard::question::Source;
+use jarvis_guard::question::{Caller, Source};
 use tokio::time::Instant;
 
 use crate::plan::judge::Thinks;
@@ -238,7 +238,8 @@ impl Requests {
         let state = self.states.now();
         if was_running || state == State::Listening {
             self.states.reset();
-        } else if source == Source::Cli && !matches!(state, State::Idle | State::ProcessingStt) {
+        } else if matches!(source, Source::Cli | Source::Phone) && !matches!(state, State::Idle | State::ProcessingStt)
+        {
             tracing::warn!("{} was left over with no request", state.name());
             self.parts.voice.hush();
             self.states.reset();
@@ -249,13 +250,19 @@ impl Requests {
     /// Everything a request goes through. It returns when the answer is given,
     /// which may still be spoken then.
     pub async fn ask(&self, input: &str, source: Source) {
+        self.ask_for(input, source, None).await;
+    }
+
+    /// The same for somebody on a phone: they alone are asked and answered, and
+    /// nothing is said aloud at the PC.
+    pub async fn ask_for(&self, input: &str, source: Source, caller: Option<Caller>) {
         let mut next = Some(input.to_owned());
         while let Some(input) = next {
-            next = self.one(&input, source).await;
+            next = self.one(&input, source, caller.clone()).await;
         }
     }
 
-    async fn one(&self, input: &str, source: Source) -> Option<String> {
+    async fn one(&self, input: &str, source: Source, caller: Option<Caller>) -> Option<String> {
         let (number, stop) = self.take_over(input, source);
         let route = self.route(input);
         let is_talk = route.is_some();
@@ -266,6 +273,7 @@ impl Requests {
                 request: Some(input.to_owned()),
                 source: Some(source),
                 trace: Some(format!("tr_{}_{:04x}", in_36(now_ms()), bits() >> 48)),
+                caller,
                 ..Who::default()
             },
             stop,
@@ -352,8 +360,20 @@ impl Errand<'_> {
         Some(spoken(text, most)).filter(|text| !text.is_empty())
     }
 
+    /// For who asked from a phone: the whole of it, written. True when there is such a one.
+    fn tells(&self, text: &str) -> bool {
+        let Some(caller) = &self.who.caller else { return false };
+        if !self.is_over() && !text.trim().is_empty() {
+            self.parts().voice.tell(caller, text);
+        }
+        true
+    }
+
     /// The answer. The request ends with it.
     fn say(&self, text: &str) {
+        if self.tells(text) {
+            return;
+        }
         if let Some(text) = self.aloud(text) {
             self.all.states.speak();
             self.parts().voice.say(&text);
@@ -362,12 +382,16 @@ impl Errand<'_> {
 
     /// A word in between, while the work goes on.
     fn mention(&self, text: &str) {
+        if self.tells(text) {
+            return;
+        }
         if let Some(text) = self.aloud(text) {
             self.parts().voice.say(&text);
         }
     }
 
     fn show(&self, text: &str) {
+        self.tells(text);
         self.parts().voice.show(text);
     }
 }

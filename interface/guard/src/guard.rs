@@ -12,10 +12,10 @@ use crate::files::{Disk, Files, Folders};
 use crate::gate::{Decided, Front, Gate};
 use crate::permit::{By, Permit, Running};
 use crate::projects::{Projects, roots};
-use crate::question::{About, AgentIds, Goal, Question, Source, Undo};
+use crate::question::{About, AgentIds, Caller, Goal, Question, Source, Undo};
 use crate::rate::Rates;
-use crate::risk::{Args, Asker, Decision, Policy, Risk, Seen, assess, call_name, decide};
-use crate::session::Session;
+use crate::risk::{Args, Asker, Decision, Policy, Risk, Seen, assess, call_name, decide, word};
+use crate::session::{self, Session};
 use crate::trust::{said_to_remember, without_asking};
 
 /// One call of a tool, with what the tool says about itself.
@@ -46,9 +46,16 @@ pub struct Who {
     pub repairs: Option<String>,
     /// The same in every line that is written about one request.
     pub trace: Option<String>,
+    /// The phone it was asked from, which then gets the question.
+    pub caller: Option<Caller>,
 }
 
 impl Who {
+    /// Asked from the phone, or on behalf of somebody who did.
+    fn is_elsewhere(&self) -> bool {
+        self.caller.is_some() || self.source == Some(Source::Phone)
+    }
+
     /// The owner asked for it, in this request.
     fn is_direct(&self) -> bool {
         self.source.is_some() && self.agent.is_none() && self.goal.is_none() && self.repairs.is_none()
@@ -199,13 +206,31 @@ impl Guard {
     /// Why not.
     pub async fn permit(&self, call: Call<'_>, who: &Who, seen: &dyn Seen, stop: &Stop) -> Result<Permit, No> {
         self.level_fits(call.tool, call.floor)?;
-        let session = self.session.level();
+        let session = if who.is_elsewhere() {
+            // Full control mode is one yes for many calls. It is given at the PC and counts there.
+            if call.tool == session::TOOL
+                && !["status", "disable"].contains(&&*word(call.args, "action").to_lowercase())
+            {
+                let why = match self.policy {
+                    Policy::Session => {
+                        "Full control mode is switched on at the PC only, sir, and counts there. To let your phone \
+                         ask for each change, set JARVIS_LEVEL2_POLICY=ask at the PC."
+                    }
+                    Policy::Ask | Policy::Trust => "Full control mode is switched on at the PC only, sir.",
+                };
+                self.audit.denied(call.tool, "HIGH_RISK", why, call.tool);
+                return Err(No::Permission(why.into()));
+            }
+            self.session.without_mode()
+        } else {
+            self.session.level()
+        };
         let below = session < call.floor;
 
         let (risk, trusted) = self.judge(call, who, seen);
         let decision = decide(&risk, session, self.policy, if below { call.floor } else { 0 }, trusted);
         let permit = |stands_for, by| {
-            Permit::new(
+            let mut permit = Permit::new(
                 call.tool,
                 call.args,
                 risk.action.clone(),
@@ -213,7 +238,9 @@ impl Guard {
                 risk.level,
                 stands_for,
                 by,
-            )
+            );
+            permit.caller.clone_from(&who.caller);
+            permit
         };
         let denied = |why: &str| {
             tracing::warn!("{why}");
@@ -258,6 +285,7 @@ impl Guard {
             action: risk.action.as_deref(),
             title: None,
             target: risk.target.as_deref().unwrap_or(&args),
+            args: Some(call.args),
             // A repair shows the failure it repairs as WHY.
             request: if who.repairs.is_some() {
                 ""
@@ -277,6 +305,7 @@ impl Guard {
             agent: who.agent.as_deref(),
             agent_ids: who.agent_ids.clone(),
             goal: who.goal.clone(),
+            caller: who.caller.clone(),
         });
         let decided = self.gate.ask(question, stop).await;
         if !decided.approved {
@@ -293,7 +322,9 @@ impl Guard {
     /// A question asked inside a running call ("Kill process: notepad.exe"). The
     /// owner's yes to the call answers it once, when it is about the same thing;
     /// anything else is asked like every question.
-    pub async fn ask_within(&self, call: &mut Running, question: Question, stop: &Stop) -> Decided {
+    pub async fn ask_within(&self, call: &mut Running, mut question: Question, stop: &Stop) -> Decided {
+        // Who asked for the call is asked about its parts, and nobody else.
+        question.caller = call.caller().cloned();
         if !stop.is_stopped() && call.answers(&question) {
             tracing::info!(
                 "\"{}\" is part of the approved {} call: not asked again.",

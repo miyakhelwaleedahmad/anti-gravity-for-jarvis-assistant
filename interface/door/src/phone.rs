@@ -7,8 +7,13 @@
 //! code that holds for two minutes. Every order is signed with the phone's key,
 //! is not older than a minute and counts once (`jarvis_guard::remote`).
 //!
-//! The phone sees JARVIS's state, the talk and the goals, and can stop him.
-//! It can do nothing else here: no other address leads to a tool.
+//! The phone sees JARVIS's state, the talk and the goals, and can stop him. With
+//! `JARVIS_PHONE_POWER=full` it can also ask for anything, and answer the
+//! questions that are asked for it. Whatever it asks goes the way of a line typed
+//! at the PC, through the same guard; no address here leads to a tool.
+//!
+//! An answer counts for one question: the phone sends its seal back, and from
+//! risk 3 on the owner's finger over that seal (`crate::finger`).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::Write as _;
@@ -31,7 +36,11 @@ use jarvis_base::secrets::redact;
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
 use jarvis_base::text::{first, length};
-use jarvis_guard::remote::{Device, OLDEST, Request as Order, Wants, decide, is_switched_on};
+use jarvis_guard::gate::Phoned;
+use jarvis_guard::question::{Caller, Question, risk_name};
+use jarvis_guard::remote::{
+    Device, FINGER_FROM, OLDEST, Request as Order, Wants, allowed, has_full_power, is_switched_on, known,
+};
 use jarvis_health::Time;
 use ring::signature::{ECDSA_P256_SHA256_FIXED, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
@@ -39,9 +48,11 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use crate::House;
+use crate::finger::{self, Finger};
 use crate::keys::{is_same, secret};
 use crate::live::{self, Live};
 use crate::server::{LARGE, line, no, read, sent, told};
+use crate::talk::Lines;
 
 /// A code for pairing holds so long, in milliseconds.
 pub const CODE_HOLDS: i64 = 2 * 60_000;
@@ -52,13 +63,52 @@ const PHONES: usize = 5;
 const LINES: usize = 40;
 const LONG: usize = 2_000;
 const GOALS: usize = 20;
+/// The longest request, in signs.
+const WORDS: usize = 2_000;
+/// A session of the page ends when nothing was asked in it for so many milliseconds.
+pub const SESSION_HOLDS: i64 = 30 * 60_000;
+/// Pages that are open on one phone.
+const SESSIONS: usize = 3;
 
 /// WebAssembly may run; nothing comes from anywhere else.
 const POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; \
-                      img-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
+                      img-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 const PAGE: &str = include_str!("../../phone/page/index.html");
 const STYLE: &str = include_str!("../../phone/page/phone.css");
 const ICON: &[u8] = include_bytes!("../../phone/page/icon.png");
+const PICTURES: [(&str, &str, &[u8]); 6] = [
+    (
+        "/orb-ready.webp",
+        "image/webp",
+        include_bytes!("../../phone/page/orb-ready.webp"),
+    ),
+    (
+        "/orb-thinking.webp",
+        "image/webp",
+        include_bytes!("../../phone/page/orb-thinking.webp"),
+    ),
+    (
+        "/orb-yes.webp",
+        "image/webp",
+        include_bytes!("../../phone/page/orb-yes.webp"),
+    ),
+    // The letters of the window on the PC.
+    (
+        "/michroma.ttf",
+        "font/ttf",
+        include_bytes!("../../fonts/Michroma-Regular.ttf"),
+    ),
+    (
+        "/saira.ttf",
+        "font/ttf",
+        include_bytes!("../../fonts/SairaSemiCondensed-Regular.ttf"),
+    ),
+    (
+        "/saira-semibold.ttf",
+        "font/ttf",
+        include_bytes!("../../fonts/SairaSemiCondensed-SemiBold.ttf"),
+    ),
+];
 /// Written by `wasm-bindgen` from `interface/phone`; it is told to begin in `file`.
 const LOADER: &str = include_str!("../../phone/built/jarvis_phone.js");
 const PROGRAM: &[u8] = include_bytes!("../../phone/built/jarvis_phone_bg.wasm");
@@ -86,6 +136,16 @@ struct Phone {
     key: String,
     owner: String,
     paired_at: i64,
+    /// Without it this phone gives no dangerous yes. It is set while pairing and never later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    finger: Option<Finger>,
+}
+
+/// A page that is open on a phone.
+struct Session {
+    id: String,
+    phone: String,
+    seen: i64,
 }
 
 struct Code {
@@ -100,6 +160,8 @@ pub struct Phones {
     now: Time,
     all: Mutex<Vec<Phone>>,
     code: Mutex<Option<Code>>,
+    /// What was asked and answered on them.
+    pub lines: Lines,
 }
 
 fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -121,6 +183,7 @@ impl Phones {
             now,
             all: Mutex::new(all),
             code: Mutex::default(),
+            lines: Lines::default(),
         })
     }
 
@@ -151,6 +214,7 @@ impl Phones {
     /// The disk refuses. They are forgotten until the next start all the same.
     pub fn forget(&self) -> std::io::Result<usize> {
         *lock(&self.code) = None;
+        self.lines.forget();
         let mut all = lock(&self.all);
         let count = std::mem::take(&mut *all).len();
         self.keep(&all).map(|()| count)
@@ -174,7 +238,7 @@ impl Phones {
         false
     }
 
-    fn pair(&self, name: &str, key: &str, owner: &str) -> std::io::Result<String> {
+    fn pair(&self, name: &str, key: &str, owner: &str, finger: Option<Finger>) -> std::io::Result<String> {
         let mut all = lock(&self.all);
         let phone = Phone {
             id: secret(),
@@ -182,6 +246,7 @@ impl Phones {
             key: key.to_owned(),
             owner: fingerprint(owner),
             paired_at: (self.now)(),
+            finger,
         };
         let mut new = all.clone();
         // The same key again is the same phone; the oldest makes room.
@@ -232,9 +297,33 @@ pub struct PhoneDoor {
     now: Time,
     /// The owner's setting. Without it every order is refused, whoever opened the door.
     is_on: bool,
+    /// The owner gave the phone the power of the PC.
+    is_full: bool,
+    sessions: Mutex<Vec<Session>>,
     port: u16,
     opened: u64,
     used: Mutex<Used>,
+}
+
+/// A question of the guard as the phone shows it, with its seal. The code stands
+/// in it, as in the console: it makes the owner stop and read, and is no secret.
+fn shown((question, left): (Question, u64)) -> Value {
+    json!({
+        "id": question.id, "seal": hex(&question.seal()), "action": question.action, "target": question.target,
+        "details": question.details, "why": question.why, "effect": question.effect, "risk": question.risk,
+        "riskName": risk_name(question.risk), "detail": question.risk_detail, "undo": question.undo.word(),
+        "agent": question.agent, "code": question.code(), "finger": question.risk >= FINGER_FROM, "left": left,
+    })
+}
+
+fn unhex(text: &str) -> Vec<u8> {
+    let pairs = text.as_bytes().chunks(2);
+    let byte = |pair: &[u8]| {
+        std::str::from_utf8(pair)
+            .ok()
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+    };
+    pairs.map(byte).collect::<Option<_>>().unwrap_or_default()
 }
 
 /// A name inside a Tailscale network, as the phone called it.
@@ -277,6 +366,8 @@ impl PhoneDoor {
             phones,
             now,
             is_on: is_switched_on(settings),
+            is_full: is_switched_on(settings) && has_full_power(settings),
+            sessions: Mutex::default(),
             port,
             opened,
             used: Mutex::default(),
@@ -336,19 +427,137 @@ impl PhoneDoor {
         };
         let asked = read(Body::from(body.clone()), LARGE).await;
         if path == "/api/pair" {
-            return self.pair(&asked, owner);
+            return self.pair(&asked, owner, host);
         }
         // What there is; anything else is no address here, signed or not.
         let wants = match path {
             "/api/state" | "/api/talk" | "/api/goals" => Wants::Status,
             "/api/stop" => Wants::Stop,
+            "/api/session" | "/api/ask" => Wants::Ask,
+            // A no is a way to stop, and as free as that.
+            "/api/answer" if asked["yes"] == true => Wants::Approve,
+            "/api/answer" => Wants::Stop,
             _ => return no(StatusCode::NOT_FOUND, "Not found."),
         };
-        if let Err((known, why)) = self.may(headers, host, path, &body, owner, wants) {
-            let why = json!({"error": why, "known": known, "now": self.at()});
-            return told(StatusCode::UNAUTHORIZED, why);
+        let (phone, mut order) = match self.who(headers, host, path, &body, owner, wants) {
+            Ok(known) => known,
+            Err((known, why)) => {
+                let why = json!({"error": why, "known": known, "now": self.at()});
+                return told(StatusCode::UNAUTHORIZED, why);
+            }
+        };
+        let caller = self.caller(&phone, asked["session"].as_str().unwrap_or_default());
+        let question = caller.as_ref().and_then(|caller| self.house.asked_of(caller));
+        if wants == Wants::Approve {
+            // As the guard knows it, and not as the phone says.
+            let seal = question.as_ref().map(|(question, _)| question.seal());
+            order.risk = question.as_ref().map(|(question, _)| question.risk);
+            order.finger = phone
+                .finger
+                .as_ref()
+                .zip(seal)
+                .is_some_and(|(finger, seal)| finger.holds(&asked["finger"], host, &seal));
         }
-        self.wish(path, &asked).await
+        if let Err(why) = allowed(&order, &self.device(&phone)) {
+            tracing::warn!("the door for the phone refused {path}: {why}");
+            let why = match wants {
+                Wants::Approve if self.is_full && order.risk.is_none() => {
+                    "This question is not open any more, or it was asked somewhere else."
+                }
+                Wants::Approve if self.is_full && phone.finger.is_none() => {
+                    "This needs your fingerprint or face, and this phone was paired without it. Answer at the PC, or \
+                     forget this phone at the PC and pair it again."
+                }
+                Wants::Approve if self.is_full => "Your fingerprint or face was not confirmed. Nothing was approved.",
+                _ => &why,
+            };
+            return no(StatusCode::FORBIDDEN, why);
+        }
+        match (path, caller) {
+            ("/api/session", _) => told(StatusCode::OK, json!({"session": self.begin(&phone)})),
+            ("/api/ask" | "/api/answer", None) => told(
+                StatusCode::CONFLICT,
+                json!({"error": "This page was open for too long without a word. Try again.", "session": false}),
+            ),
+            ("/api/ask", Some(caller)) => self.ask(&asked, caller),
+            ("/api/answer", Some(caller)) => self.reply(&asked, &caller, order.finger),
+            (_, caller) => self.wish(path, &asked, &phone, caller.as_ref()).await,
+        }
+    }
+
+    fn device(&self, phone: &Phone) -> Device {
+        Device {
+            fingerprint: fingerprint(&phone.key),
+            full: self.is_full,
+            ..Device::default()
+        }
+    }
+
+    /// A new session of the page. The oldest of this phone makes room.
+    fn begin(&self, phone: &Phone) -> String {
+        let (id, mut all) = (secret(), lock(&self.sessions));
+        let mine = all.iter().filter(|one| one.phone == phone.id).count();
+        if mine >= SESSIONS
+            && let Some(oldest) = all.iter().position(|one| one.phone == phone.id)
+        {
+            all.remove(oldest);
+        }
+        all.push(Session {
+            id: id.clone(),
+            phone: phone.id.clone(),
+            seen: (self.now)(),
+        });
+        id
+    }
+
+    /// Who asks, when the session is one of this phone and still open.
+    fn caller(&self, phone: &Phone, session: &str) -> Option<Caller> {
+        let now = (self.now)();
+        let mut all = lock(&self.sessions);
+        all.retain(|one| now - one.seen <= SESSION_HOLDS);
+        let one = all
+            .iter_mut()
+            .find(|one| one.phone == phone.id && is_same(session, &one.id))?;
+        one.seen = now;
+        Some(Caller {
+            phone: phone.id.clone(),
+            session: one.id.clone(),
+            user: phone.owner.clone(),
+        })
+    }
+
+    fn ask(&self, asked: &Value, caller: Caller) -> Response {
+        let text = trim(asked["text"].as_str().unwrap_or_default());
+        if text.is_empty() || length(text) > WORDS {
+            return no(
+                StatusCode::BAD_REQUEST,
+                format!("Write something, of at most {WORDS} signs."),
+            );
+        }
+        tracing::info!("a request from the phone");
+        self.phones.lines.asked(&caller.phone, text, (self.now)());
+        self.house.hear_from(text.to_owned(), caller);
+        told(StatusCode::ACCEPTED, json!({"accepted": true}))
+    }
+
+    fn reply(&self, asked: &Value, caller: &Caller, finger: bool) -> Response {
+        let code = trim(asked["code"].as_str().unwrap_or_default());
+        let words = match (asked["yes"] == true, code) {
+            (false, _) => "no".to_owned(),
+            (true, "") => "approve".to_owned(),
+            (true, code) => format!("approve {code}"),
+        };
+        let reply = Phoned {
+            question: asked["question"].as_str().unwrap_or_default(),
+            seal: &unhex(asked["seal"].as_str().unwrap_or_default()),
+            from: caller,
+            words: &words,
+            finger,
+        };
+        match self.house.phoned(&reply) {
+            Ok(()) => told(StatusCode::OK, json!({"accepted": true})),
+            Err(why) => no(StatusCode::CONFLICT, why),
+        }
     }
 
     /// The page. There is nothing of the owner in it.
@@ -365,18 +574,21 @@ impl PhoneDoor {
             "/phone.webmanifest" => {
                 let about = json!({
                     "name": "JARVIS", "short_name": "JARVIS", "start_url": "/", "scope": "/", "display": "standalone",
-                    "background_color": "#071019", "theme_color": "#071019",
+                    "background_color": "#03070d", "theme_color": "#03070d",
                     "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png"}],
                 });
                 ("application/manifest+json", Body::from(about.to_string()))
             }
             "/api/time" => return told(StatusCode::OK, json!({"now": self.at()})),
-            _ => return no(StatusCode::NOT_FOUND, "Not found."),
+            _ => match PICTURES.iter().find(|(name, ..)| *name == path) {
+                Some((_, kind, body)) => (*kind, Body::from(*body)),
+                None => return no(StatusCode::NOT_FOUND, "Not found."),
+            },
         };
         sent(StatusCode::OK, kind, POLICY, body)
     }
 
-    fn pair(&self, asked: &Value, owner: &str) -> Response {
+    fn pair(&self, asked: &Value, owner: &str, host: &str) -> Response {
         let word = |name: &str| trim(asked[name].as_str().unwrap_or_default());
         let (name, key) = (first(word("name"), 40), word("key"));
         let is_key = STANDARD.decode(key).is_ok_and(|key| key.len() == 65 && key[0] == 4);
@@ -388,9 +600,22 @@ impl PhoneDoor {
             let why = "This code is wrong or too old. Say \"pair my phone\" at the PC for a new one.";
             return no(StatusCode::FORBIDDEN, why);
         }
-        match self.phones.pair(name, key, owner) {
+        // Only now: what is told before the code was used up would help to guess it.
+        let finger = match &asked["finger"] {
+            Value::Null => None,
+            given => {
+                let Some(finger) = Finger::new(given, host, &finger::to_pair(host, word("code"), key)) else {
+                    let why = "The phone did not confirm your fingerprint or face. Say \"pair my phone\" at the PC once \
+                               more.";
+                    return no(StatusCode::FORBIDDEN, why);
+                };
+                Some(finger)
+            }
+        };
+        let with = if finger.is_some() { "with" } else { "without" };
+        match self.phones.pair(name, key, owner, finger) {
             Ok(id) => {
-                tracing::info!("a phone was paired: {name}");
+                tracing::info!("a phone was paired, {with} the owner's fingerprint or face: {name}");
                 told(StatusCode::OK, json!({"id": id}))
             }
             Err(e) => {
@@ -400,8 +625,8 @@ impl PhoneDoor {
         }
     }
 
-    /// Whether this order counts. If not: whether the phone is known, and why.
-    fn may(
+    /// The phone this order comes from. If it does not count: whether the phone is known, and why.
+    fn who(
         &self,
         headers: &HeaderMap,
         host: &str,
@@ -409,14 +634,14 @@ impl PhoneDoor {
         body: &[u8],
         owner: &str,
         wants: Wants,
-    ) -> Result<(), (bool, String)> {
+    ) -> Result<(Phone, Order), (bool, String)> {
         let id = line(headers, "x-phone");
         let once = Some(line(headers, "x-once")).filter(|once| (16..=64).contains(&once.len()));
         let once = once.unwrap_or_default();
         let sent_at: u64 = line(headers, "x-sent").parse().unwrap_or(u64::MAX);
         let owner = fingerprint(owner);
-        let known = self.phones.known();
-        let phone = known.iter().find(|phone| phone.id == id && phone.owner == owner);
+        let all = self.phones.known();
+        let phone = all.iter().find(|phone| phone.id == id && phone.owner == owner);
         let holds = phone.is_some_and(|phone| {
             let key = STANDARD.decode(&phone.key).unwrap_or_default();
             let signature = STANDARD.decode(line(headers, "x-signature")).unwrap_or_default();
@@ -425,11 +650,10 @@ impl PhoneDoor {
                 .verify(words.as_bytes(), &signature)
                 .is_ok()
         });
-        let of = |phone: &Phone| Device {
-            fingerprint: fingerprint(&phone.key),
-            ..Device::default()
-        };
-        let devices: HashMap<String, Device> = phone.iter().map(|phone| (phone.id.clone(), of(phone))).collect();
+        let devices: HashMap<String, Device> = phone
+            .iter()
+            .map(|phone| (phone.id.clone(), self.device(phone)))
+            .collect();
         let order = Order {
             encrypted: true,
             device: Some(id.to_owned()),
@@ -440,6 +664,7 @@ impl PhoneDoor {
             wants,
             tool: None,
             risk: None,
+            finger: false,
         };
         let now = self.at();
         // What was used before this start is not known any more.
@@ -449,18 +674,22 @@ impl PhoneDoor {
         let mut used = lock(&self.used);
         let Used { all, order: came } = &mut *used;
         let was = all.len();
-        let decided = decide(&order, &devices, all, now, self.is_on);
+        let decided = known(&order, &devices, all, now, self.is_on).map(|_| ());
         if all.len() > was {
-            came.push_back((now, order.once));
+            came.push_back((now, order.once.clone()));
         }
         used.drop_old(now);
-        decided.map(|_| ()).map_err(|why| {
-            tracing::warn!("the door for the phone refused {path}: {why}");
-            (phone.is_some(), why)
-        })
+        match (decided, phone) {
+            (Ok(()), Some(phone)) => Ok((phone.clone(), order)),
+            (decided, phone) => {
+                let why = decided.err().unwrap_or_default();
+                tracing::warn!("the door for the phone refused {path}: {why}");
+                Err((phone.is_some(), why))
+            }
+        }
     }
 
-    async fn wish(&self, path: &str, asked: &Value) -> Response {
+    async fn wish(&self, path: &str, asked: &Value, phone: &Phone, caller: Option<&Caller>) -> Response {
         let view = async |name: &str| match self.house.view(name).await {
             Some(Ok(data)) => Ok(data),
             _ => Err(no(StatusCode::SERVICE_UNAVAILABLE, "JARVIS is still starting.")),
@@ -470,13 +699,25 @@ impl PhoneDoor {
                 let after = asked["after"].as_u64().unwrap_or_default();
                 let wait = Duration::from_millis(asked["wait"].as_u64().unwrap_or_default()).min(live::HOLD);
                 match self.live.ask(after, wait).await {
-                    Some(status) => told(StatusCode::OK, json!(status)),
+                    Some(status) => {
+                        let mut status = json!(status);
+                        status["phone"] = json!({
+                            "full": self.is_full, "finger": phone.finger.as_ref().map(Finger::id),
+                            "session": caller.is_some(),
+                            "asked": caller.and_then(|caller| self.house.asked_of(caller)).map(shown),
+                        });
+                        told(StatusCode::OK, status)
+                    }
                     None => no(StatusCode::TOO_MANY_REQUESTS, "Too many windows are waiting."),
                 }
             }
             "/api/talk" => match view("conversation").await {
                 Ok(mut data) => {
                     let all = data["messages"].as_array_mut().map(std::mem::take).unwrap_or_default();
+                    // A note of JARVIS to himself, and nothing that was said.
+                    let is_said = |line: &Value| !line["text"].as_str().is_some_and(|t| t.starts_with("[Planning]"));
+                    let all = all.into_iter().filter(is_said).collect();
+                    let all = self.phones.lines.with(&phone.id, all);
                     // The phone names the last line it has, and is not sent the same again.
                     let last = all.last().map(|one| &one["id"]);
                     if last.is_some_and(|id| !id.is_null() && *id == asked["last"]) {

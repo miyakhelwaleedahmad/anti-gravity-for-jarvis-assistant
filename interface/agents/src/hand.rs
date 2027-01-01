@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use jarvis_base::time::iso;
 use jarvis_core::words::delegation::specialist;
-use jarvis_guard::question::Source;
+use jarvis_guard::question::{Caller, Source};
 use jarvis_models::talk::Later;
 use jarvis_tools::{Tool, Work};
 use serde::Deserialize;
@@ -24,6 +24,8 @@ pub trait Home: Send + Sync {
     fn say(&self, text: &str);
     /// The whole of it, for the eyes.
     fn show(&self, text: &str);
+    /// Both, for the phone it was asked from.
+    fn tell(&self, _to: &Caller, _text: &str) {}
     /// A fact that was checked. `weight`: 1 to 10.
     fn remember(&self, fact: &str, weight: f64) -> Result<(), String>;
 }
@@ -107,7 +109,13 @@ impl Crew {
     }
 
     /// Waits for a task of the owner, has it checked, shows it, keeps it and says it.
-    async fn see_through(self: Arc<Self>, begun: crate::crew::Begun, request: String, home: Arc<dyn Home>) {
+    async fn see_through(
+        self: Arc<Self>,
+        begun: crate::crew::Begun,
+        request: String,
+        caller: Option<Caller>,
+        home: Arc<dyn Home>,
+    ) {
         let answer = begun.answer().await;
         let needs = self.needs_check(&answer);
         let checked = if needs {
@@ -123,8 +131,10 @@ impl Crew {
         home.show(&shown);
         self.keep_known(&answer, &request, checked.as_ref(), &*home);
         let said = speech(&answer, checked.as_ref());
-        if !said.is_empty() {
-            home.say(&said);
+        match &caller {
+            Some(caller) => home.tell(caller, &shown),
+            None if !said.is_empty() => home.say(&said),
+            None => {}
         }
     }
 }
@@ -152,6 +162,7 @@ impl Tool for HandOver {
             let order = Order {
                 request: task.clone(),
                 source: work.who.source.unwrap_or(Source::Cli),
+                caller: work.who.caller.clone(),
                 specialist: who.into(),
                 ..Order::default()
             };
@@ -168,7 +179,8 @@ impl Tool for HandOver {
                 ),
                 "rootTaskId": begun.root, "taskId": begun.task, "specialist": who,
             });
-            tokio::spawn(self.crew.clone().see_through(begun, task, self.home.clone()));
+            let caller = work.who.caller.clone();
+            tokio::spawn(self.crew.clone().see_through(begun, task, caller, self.home.clone()));
             Ok(said.to_string())
         })
     }

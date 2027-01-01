@@ -17,7 +17,7 @@ use jarvis_core::request::states::State;
 use jarvis_core::words::input;
 use jarvis_core::words::route::Busy;
 use jarvis_guard::Guard;
-use jarvis_guard::question::{self, Heard, Source};
+use jarvis_guard::question::{self, Caller, Heard, Source};
 use jarvis_health::ledger::{Did, Ledger, Part};
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -54,7 +54,7 @@ enum Happened {
     Speech(bool),
     /// A request has its answer.
     Answered,
-    Ask(String, Source),
+    Ask(String, Source, Option<Caller>),
 }
 
 /// How long things may take.
@@ -122,7 +122,14 @@ pub struct Way {
 impl Way {
     /// A request that was typed, or came from the window.
     pub fn ask(&self, text: &str, source: Source) {
-        let _ = self.to.send(Happened::Ask(text.to_owned(), source));
+        let _ = self.to.send(Happened::Ask(text.to_owned(), source, None));
+    }
+
+    /// A request from the owner's phone. Who asked is asked and answered there.
+    pub fn ask_from(&self, text: &str, caller: Caller) {
+        let _ = self
+            .to
+            .send(Happened::Ask(text.to_owned(), Source::Phone, Some(caller)));
     }
 
     fn shown(&self) -> MutexGuard<'_, Shown> {
@@ -284,7 +291,7 @@ impl Ear {
                 self.next_waiting();
                 self.idle();
             }
-            Happened::Ask(text, source) => self.ask(text, source),
+            Happened::Ask(text, source, caller) => self.ask(text, source, caller),
         }
     }
 
@@ -581,7 +588,7 @@ impl Ear {
             let route = self.parts.requests.route(&text);
             match route.map(|route| route.while_busy()) {
                 Some(Busy::Ignore) => tracing::info!("small talk; the work goes on"),
-                Some(Busy::Run) => self.ask(text, Source::Voice),
+                Some(Busy::Run) => self.ask(text, Source::Voice, None),
                 None => {
                     self.waiting = VecDeque::from([(text, Instant::now())]);
                     self.parts.mouth.speak(ONE_MOMENT, false);
@@ -590,13 +597,13 @@ impl Ear {
             return;
         }
         self.parts.requests.states.go(State::ProcessingStt);
-        self.ask(text, Source::Voice);
+        self.ask(text, Source::Voice, None);
     }
 
-    fn ask(&self, text: String, source: Source) {
+    fn ask(&self, text: String, source: Source, caller: Option<Caller>) {
         let (requests, way) = (self.parts.requests.clone(), self.way.to.clone());
         tokio::spawn(async move {
-            requests.ask(&text, source).await;
+            requests.ask_for(&text, source, caller).await;
             let _ = way.send(Happened::Answered);
         });
     }
@@ -614,7 +621,7 @@ impl Ear {
             return;
         }
         self.parts.requests.states.go(State::ProcessingStt);
-        self.ask(text, Source::Voice);
+        self.ask(text, Source::Voice, None);
     }
 
     /// Nothing is said and nothing is worked on: for a while the owner needs no "Jarvis".

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use jarvis_base::settings::Settings;
-use jarvis_guard::remote::{Device, Request, Wants, decide, is_switched_on, only_this_pc};
+use jarvis_guard::remote::{Device, Request, Wants, decide, has_full_power, is_switched_on, only_this_pc};
 use serde_json::{Value, json};
 
 fn device(v: &Value) -> Device {
@@ -17,6 +17,7 @@ fn device(v: &Value) -> Device {
             .iter()
             .map(|t| t.as_str().unwrap().into())
             .collect(),
+        full: false,
     }
 }
 
@@ -38,6 +39,7 @@ fn request(v: &Value) -> Request {
         },
         tool: text("tool"),
         risk: v["risk"].as_u64().map(|r| u8::try_from(r).unwrap()),
+        finger: false,
     }
 }
 
@@ -96,6 +98,7 @@ fn only_the_paired_phone_can_stop_and_only_when_it_is_switched_on() {
         wants: Wants::Stop,
         tool: None,
         risk: None,
+        finger: false,
     };
     let ask = |request: &Request, phone: &Device, used: &[&str], on: bool| {
         let devices = HashMap::from([("phone".to_owned(), phone.clone())]);
@@ -123,6 +126,49 @@ fn only_the_paired_phone_can_stop_and_only_when_it_is_switched_on() {
     }
     let is_on = |value: &str| is_switched_on(&Settings::of([("JARVIS_PHONE", value)]));
     assert!(is_on("on") && !is_on("") && !is_on("off") && !is_switched_on(&Settings::default()));
+}
+
+/// The power of the PC is the owner's setting, passes the same locks, and a dangerous yes needs the finger.
+#[test]
+fn the_phone_has_the_power_of_the_pc_only_when_the_owner_says_so() {
+    let phone = |full| Device {
+        full,
+        ..device(&json!({"keyFingerprint": "f1", "maxRisk": 0, "tools": []}))
+    };
+    let ask = |wants, full, risk, finger, holds, on| {
+        let request = Request {
+            encrypted: true,
+            device: Some("phone".into()),
+            signed_by: Some("f1".into()),
+            signature_holds: holds,
+            sent_at: 100_000,
+            once: "a".into(),
+            wants,
+            tool: None,
+            risk,
+            finger,
+        };
+        let devices = HashMap::from([("phone".to_owned(), phone(full))]);
+        decide(&request, &devices, &mut HashSet::new(), 100_000, on).is_ok()
+    };
+    let (words, yes) = (Wants::Ask, Wants::Approve);
+    assert!(ask(words, true, None, false, true, true));
+    assert!(ask(yes, true, Some(2), false, true, true));
+    assert!(ask(yes, true, Some(3), true, true, true) && ask(yes, true, Some(4), true, true, true));
+    // A dangerous one, or one of which nobody knows how dangerous it is.
+    for risk in [Some(3), Some(4), Some(9), None] {
+        assert!(!ask(yes, true, risk, false, true, true), "{risk:?}");
+    }
+    // Without the owner's setting, a good signature or the switch: nothing, also with the finger.
+    for (full, holds, on) in [(false, true, true), (true, false, true), (true, true, false)] {
+        assert!(!ask(words, full, None, true, holds, on) && !ask(yes, full, Some(2), true, holds, on));
+    }
+    assert!(
+        !ask(Wants::Admin, true, Some(0), true, true, true),
+        "phones are paired at the PC"
+    );
+    let full = |value: &str| has_full_power(&Settings::of([("JARVIS_PHONE_POWER", value)]));
+    assert!(full("full") && !full("on") && !full("") && !has_full_power(&Settings::default()));
 }
 
 /// A link inside an approved folder does not lead out of it.

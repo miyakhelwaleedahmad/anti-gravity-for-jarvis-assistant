@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use jarvis_base::stop::Stop;
 use jarvis_door::phone::{PhoneDoor, Phones};
-use jarvis_guard::remote::is_switched_on;
+use jarvis_guard::question::Caller;
+use jarvis_guard::remote::{has_full_power, is_switched_on};
+use jarvis_guard::risk::Policy;
 use jarvis_hands::run::{Program, Ran};
 use serde_json::Value;
 
@@ -67,7 +69,19 @@ async fn asks_tailscale(stop: &Stop) -> Option<Value> {
     serde_json::from_str(&ran.out).ok()
 }
 
+/// An order about phones. It counts at the PC only.
+pub(super) fn is_order(text: &str) -> bool {
+    order(text).is_some()
+}
+
 impl House {
+    /// For the phone that asked, and nobody else.
+    pub(super) fn tell_phone(&self, to: &Caller, text: &str) {
+        if let Some(phones) = self.rest().and_then(|rest| rest.phones.get()) {
+            phones.lines.answered(&to.phone, text, (self.now)());
+        }
+    }
+
     /// An order about the phone, from the owner at the PC. `None`: it is none.
     pub(super) fn phone_order(&self, text: &str) -> Option<Reply> {
         let order = order(text)?;
@@ -142,6 +156,21 @@ pub(super) async fn open(house: &Arc<House>, stop: &Stop) -> Option<tokio::task:
                  devices; {paired}"
             );
             let _ = rest.phones.set(phones);
+            if has_full_power(settings) {
+                rest.guard.gate.has_phone(true);
+                tracing::info!(
+                    "the phone has the power of this PC (JARVIS_PHONE_POWER=full): it may ask for anything and answer \
+                     the questions that are asked for it"
+                );
+                if Policy::of(settings) == Policy::Session {
+                    tracing::warn!(
+                        "changes need full control mode here, and that counts at the PC only: from the phone they are \
+                         refused. JARVIS_LEVEL2_POLICY=ask makes JARVIS ask for each of them instead"
+                    );
+                }
+            } else {
+                tracing::info!("the phone may look and stop; JARVIS_PHONE_POWER=full gives it the power of this PC");
+            }
             Some(serving)
         }
         Err(e) => {

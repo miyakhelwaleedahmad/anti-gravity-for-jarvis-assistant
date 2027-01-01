@@ -16,6 +16,8 @@ use jarvis_base::stop::Stop;
 use jarvis_base::text::{first, length};
 use jarvis_base::{found, hits};
 use jarvis_core::words::input::has_no_words;
+use jarvis_guard::gate::Phoned;
+use jarvis_guard::question::{Caller, Question};
 use jarvis_health::Time;
 use jarvis_health::heal::Later;
 use serde_json::{Map, Value, json};
@@ -53,6 +55,15 @@ pub trait House: Send + Sync {
     fn is_asked(&self) -> bool;
     /// A line of the owner, as if it was typed in JARVIS's own window. It is answered by itself.
     fn hear(&self, text: String);
+    /// A request of the owner from the phone. Who asked is asked and answered there.
+    fn hear_from(&self, text: String, caller: Caller);
+    /// The question that waits for this phone, and for how many milliseconds.
+    fn asked_of(&self, caller: &Caller) -> Option<(Question, u64)>;
+    /// An answer from the phone, for the guard.
+    ///
+    /// # Errors
+    /// Why it does not count.
+    fn phoned(&self, reply: &Phoned<'_>) -> Result<(), &'static str>;
     /// As Ctrl+C in JARVIS's own window.
     fn shut_down(&self);
 }

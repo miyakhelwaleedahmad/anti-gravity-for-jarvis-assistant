@@ -74,10 +74,14 @@ pub fn block(class: &str, small: (&str, &str), text: &str, small_first: bool) ->
 
 /// Does something at each click, for as long as the page is there.
 pub fn on_click(id: &str, work: impl FnMut() + 'static) -> Done<()> {
-    let work = Closure::<dyn FnMut()>::new(work);
-    part::<HtmlElement>(id)?.set_onclick(Some(work.as_ref().unchecked_ref()));
-    work.forget();
+    when_clicked(&part(id)?, work);
     Ok(())
+}
+
+pub fn when_clicked(what: &HtmlElement, work: impl FnMut() + 'static) {
+    let work = Closure::<dyn FnMut()>::new(work);
+    what.set_onclick(Some(work.as_ref().unchecked_ref()));
+    work.forget();
 }
 
 pub async fn sleep(ms: i32) {
@@ -163,6 +167,121 @@ pub async fn public(pair: &CryptoKeyPair) -> Done<String> {
     Ok(STANDARD.encode(Uint8Array::new(&raw).to_vec()))
 }
 
+/// The host of this page: the PC's name in Tailscale.
+pub fn host() -> Done<String> {
+    window()?.location().host()
+}
+
+fn bytes(of: &[u8]) -> JsValue {
+    Uint8Array::from(of).into()
+}
+
+fn read(from: &JsValue, name: &str) -> Done<String> {
+    let found = Reflect::get(from, &name.into())?;
+    if found.is_undefined() || found.is_null() {
+        return Err(missing(name));
+    }
+    Ok(STANDARD.encode(Uint8Array::new(&found).to_vec()))
+}
+
+/// Whether the phone has a lock that knows its owner by fingerprint or face.
+pub async fn has_lock() -> bool {
+    let asked = async {
+        // An old browser does not have it at all.
+        let kind = Reflect::get(&window()?.into(), &"PublicKeyCredential".into())?;
+        let asks: Function =
+            Reflect::get(&kind, &"isUserVerifyingPlatformAuthenticatorAvailable".into())?.dyn_into()?;
+        JsFuture::from(asks.call0(&kind)?.dyn_into::<Promise>()?).await
+    };
+    asked.await.is_ok_and(|has| has.is_truthy())
+}
+
+/// Asks the phone's own lock for the owner: fingerprint or face. Of that
+/// nothing comes here; the lock gives a signature, and it signs `what`.
+/// Without `known` it makes a new key.
+pub async fn finger(what: &[u8], known: Option<&str>) -> Done<serde_json::Value> {
+    let site = window()?.location().hostname()?;
+    let locks = window()?.navigator().credentials();
+    let text = |text: &str| JsValue::from_str(text);
+    let minute = || JsValue::from_f64(60_000.0);
+    let asked = if let Some(known) = known {
+        let id = STANDARD.decode(known).map_err(|_| missing("the key's number"))?;
+        let key = object(&[
+            ("type", text("public-key")),
+            ("id", bytes(&id)),
+            ("transports", Array::of1(&text("internal")).into()),
+        ])?;
+        let wish = object(&[
+            ("challenge", bytes(what)),
+            ("rpId", text(&site)),
+            ("allowCredentials", Array::of1(&key).into()),
+            ("userVerification", text("required")),
+            ("timeout", minute()),
+        ])?;
+        let wish = object(&[("publicKey", wish.into())])?;
+        locks.get_with_options(wish.unchecked_ref())?
+    } else {
+        let mut number = [0; 16];
+        window()?.crypto()?.get_random_values_with_u8_array(&mut number)?;
+        let user = object(&[
+            ("id", bytes(&number)),
+            ("name", text("JARVIS")),
+            ("displayName", text("JARVIS")),
+        ])?;
+        let kind = object(&[("type", text("public-key")), ("alg", JsValue::from_f64(-7.0))])?;
+        // The lock of this phone itself, and no key on a stick or another device.
+        let lock = object(&[
+            ("authenticatorAttachment", text("platform")),
+            ("userVerification", text("required")),
+            ("residentKey", text("discouraged")),
+        ])?;
+        let wish = object(&[
+            ("challenge", bytes(what)),
+            ("rp", object(&[("id", text(&site)), ("name", text("JARVIS"))])?.into()),
+            ("user", user.into()),
+            ("pubKeyCredParams", Array::of1(&kind).into()),
+            ("authenticatorSelection", lock.into()),
+            ("attestation", text("none")),
+            ("timeout", minute()),
+        ])?;
+        let wish = object(&[("publicKey", wish.into())])?;
+        locks.create_with_options(wish.unchecked_ref())?
+    };
+    let given = JsFuture::from(asked).await?;
+    let answer = Reflect::get(&given, &"response".into())?;
+    let client = read(&answer, "clientDataJSON")?;
+    if known.is_some() {
+        return Ok(serde_json::json!({
+            "id": read(&given, "rawId")?, "client": client, "data": read(&answer, "authenticatorData")?,
+            "signature": read(&answer, "signature")?,
+        }));
+    }
+    let data: Function = Reflect::get(&answer, &"getAuthenticatorData".into())?.dyn_into()?;
+    let data = Uint8Array::new(&data.call0(&answer)?).to_vec();
+    Ok(serde_json::json!({"client": client, "data": STANDARD.encode(data)}))
+}
+
+/// The look the owner chose on this phone.
+pub fn kept_look() -> Option<String> {
+    window().ok()?.local_storage().ok()??.get_item("look").ok()?
+}
+
+pub fn keep_look(look: &str) {
+    if let Ok(Ok(Some(place))) = window().map(|window| window.local_storage()) {
+        let _ = place.set_item("look", look);
+    }
+}
+
+/// Marks the page, for its style.
+pub fn mark(name: &str, value: &str) -> Done<()> {
+    let body = document()?.body().ok_or_else(|| missing("body"))?;
+    let name = format!("data-{name}");
+    if body.get_attribute(&name).as_deref() != Some(value) {
+        body.set_attribute(&name, value)?;
+    }
+    Ok(())
+}
+
 /// This phone, once it is paired.
 #[derive(Clone)]
 pub struct Paired {
@@ -229,6 +348,13 @@ impl Call<'_> {
             (status, text) => Err(Trouble::of(status, &text)),
         }
     }
+}
+
+/// Each element that fits.
+pub fn all(which: &str) -> Done<Vec<HtmlElement>> {
+    let found = document()?.query_selector_all(which)?;
+    let found = (0..found.length()).filter_map(|n| found.item(n));
+    Ok(found.filter_map(|one| one.dyn_into().ok()).collect())
 }
 
 /// The time of the PC.

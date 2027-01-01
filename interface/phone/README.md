@@ -1,6 +1,6 @@
 # The page on the owner's phone
 
-All logic is Rust (`src/`). The browser runs it as WebAssembly. `page/` holds the frame: HTML, CSS and one picture.
+All logic is Rust (`src/`). The browser runs it as WebAssembly. `page/` holds the frame: HTML, CSS and four pictures.
 `built/` is written by the tool `wasm-bindgen` and never by hand. The door of the brain (`../door/src/phone.rs`) carries `page/` and `built/`.
 
 After a change in `src/` or `Cargo.toml`, in the folder `interface` (the same in CMD, PowerShell and Linux; `dist` is the folder where Cargo builds):

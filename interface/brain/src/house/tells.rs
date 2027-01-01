@@ -5,8 +5,10 @@ use std::time::Duration;
 
 use jarvis_agents::hand as agents;
 use jarvis_base::text::first;
+use jarvis_core::request::around;
 use jarvis_goals as goals;
 use jarvis_guard::gate::Front;
+use jarvis_guard::question::Caller;
 use jarvis_health::first::{Failing, Goal as Told, Kind, Moment, words};
 use jarvis_health::heal::{Later, Voice, Voices};
 use jarvis_health::own::Said;
@@ -16,6 +18,7 @@ use jarvis_tools::registry::{Tried, Watch};
 
 use jarvis_voice::ear::Orders;
 use jarvis_voice::line::Role;
+use jarvis_voice::mouth::Mouth;
 use jarvis_voice::programs::Reports;
 
 use super::House;
@@ -38,6 +41,34 @@ impl Front for Of {
     fn listening(&self, how_long: Duration) {
         let seconds = how_long.as_secs_f64().ceil().max(1.0) as u64;
         self.0.line.order(Role::WakeWord, "context_active", Some(seconds));
+    }
+}
+
+/// The answers of JARVIS: aloud at the PC, or written on the phone that asked.
+pub struct Speaks {
+    pub mouth: Arc<Mouth>,
+    pub house: Of,
+}
+
+impl around::Voice for Speaks {
+    fn say(&self, text: &str) {
+        self.mouth.say(text);
+    }
+
+    fn show(&self, text: &str) {
+        self.mouth.show(text);
+    }
+
+    fn tell(&self, to: &Caller, text: &str) {
+        self.house.0.tell_phone(to, text);
+    }
+
+    fn hush(&self) {
+        self.mouth.hush();
+    }
+
+    fn is_speaking(&self) -> bool {
+        self.mouth.is_speaking()
     }
 }
 
@@ -118,6 +149,10 @@ impl agents::Home for Of {
 
     fn show(&self, text: &str) {
         print(text);
+    }
+
+    fn tell(&self, to: &Caller, text: &str) {
+        self.0.tell_phone(to, text);
     }
 
     fn remember(&self, fact: &str, weight: f64) -> Result<(), String> {
