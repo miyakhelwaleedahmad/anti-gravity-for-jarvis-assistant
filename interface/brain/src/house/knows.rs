@@ -381,11 +381,12 @@ impl Myself for Of {
                 Model::Offline => "offline",
                 Model::Unknown => "unknown",
             };
-            let service = |name: &str, status: &str, detail: String, fallback| Service {
+            let service = |name: &str, status: &str, detail: String| Service {
                 name: name.into(),
                 status: status.into(),
                 detail: Some(detail).filter(|detail| !detail.is_empty()),
-                fallback,
+                // Only the old brain has one: its own list instead of Redis.
+                fallback: false,
             };
             let count = rest.registry.names().count();
             let settings = &self.0.settings;
@@ -395,9 +396,9 @@ impl Myself for Of {
             };
             Whole {
                 services: vec![
-                    service("vector_memory", meaning.0, meaning.1, true),
-                    service("llm", model_is, model.detail, false),
-                    service("tool_registry", "online", format!("{count} tools registered"), false),
+                    service("vector_memory", meaning.0, meaning.1),
+                    service("llm", model_is, model.detail),
+                    service("tool_registry", "online", format!("{count} tools registered")),
                 ],
                 chrome: Chrome {
                     running: running.ok().flatten().map(|chrome| chrome.at.port),

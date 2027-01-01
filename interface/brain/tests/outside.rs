@@ -745,3 +745,25 @@ async fn damaged_files() {
     }
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// The Rust brain has no Redis. Its report once said "Redis is not connected" of the
+/// search by meaning, which has nothing to do with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_report_does_not_speak_of_redis() {
+    let folder = Outside::folder("report");
+    let mut jarvis = online(&folder, &[]).await;
+    jarvis.types("check yourself fully").await;
+    jarvis
+        .until("the report", |me| {
+            me.output.lock().unwrap().contains("service tool_registry:")
+        })
+        .await;
+    let output = jarvis.output.lock().unwrap().clone();
+    let line = output.lines().find(|line| line.contains("service vector_memory:"));
+    let line = line.expect("the search by meaning is in the report");
+    // Ready, loading or not there: each names the model.
+    assert!(line.contains("model"), "{line}");
+    assert!(!output.contains("Redis"), "{output}");
+    ends(jarvis).await;
+    let _ = std::fs::remove_dir_all(&folder);
+}
