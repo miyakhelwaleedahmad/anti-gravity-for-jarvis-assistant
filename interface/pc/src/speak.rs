@@ -55,8 +55,11 @@ mod here {
 
     /// What plays now. Windows reads it from here while it plays.
     static SOUND: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+    /// Windows' voice ends the program when it makes two sentences at once.
+    static TURN: Mutex<()> = Mutex::new(());
 
     pub fn make(text: &str) -> Read<Vec<u8>> {
+        let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
         // Some of them have only a number.
         let no = |e: windows::core::Error| NotRead::Refused(format!("{} {}", e.message(), e.code()).trim().to_owned());
         let _com = Com::here();
