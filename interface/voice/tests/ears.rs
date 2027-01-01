@@ -25,7 +25,7 @@ fn said(text: &str) -> Said {
 
 fn sound(loud: i16, ms: u64) -> Vec<i16> {
     let long = RATE * usize::try_from(ms).unwrap() / 1_000;
-    (0..long).map(|i| if i % 2 == 0 { loud } else { -loud }).collect()
+    (0..long).map(|i| if i / 16 % 2 == 0 { loud } else { -loud }).collect()
 }
 
 /// A room with a clock of its own.

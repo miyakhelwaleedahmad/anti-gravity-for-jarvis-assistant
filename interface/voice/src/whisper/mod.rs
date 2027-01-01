@@ -38,8 +38,8 @@ impl Said {
 struct Signs {
     /// What every text begins with.
     begin: Vec<usize>,
-    /// What may stand before it.
-    hint: Vec<usize>,
+    calls: Vec<Vec<usize>>,
+    like_it: Vec<Vec<usize>>,
     end: usize,
     /// "0.00 seconds"; each one after it is 20 ms later.
     times: usize,
@@ -50,14 +50,15 @@ struct Signs {
     not_first: Vec<usize>,
 }
 
-/// As if it had been said before. Without it the small model writes "Travis" or "Chavez" for
-/// the name in half of all cases. It holds no command: in noise Whisper finds again what the
-/// hint says.
-const HINT: &str = " Jarvis.";
-/// How well the name must fit the sound when Whisper has no hint (the logarithm of its share).
-/// Chosen with 178 sentences and noises, and tried with 104 others: the name was heard in 30 of
-/// 30, and three times of 74 where somebody said "Travis" or "Java".
-const NAME_FITS: f32 = -6.0;
+/// The small model writes "Travis" or "Chavez" for the name in half of all cases. So when the
+/// name is not in the text, Whisper is asked how well these fit the beginning of the sound …
+const CALLS: [&str; 4] = [" Jarvis", " Hey Jarvis", " Hello Jarvis", " Hey, Jarvis"];
+/// … and these, which sound like it.
+const LIKE_IT: [&str; 4] = [" Travis", " Chavez", " Java", " Service"];
+/// The logarithm of its share: so well the name must fit, and so much worse than one of the
+/// others it may be. Chosen and tried in `ai_workflows/runs/2027-01-01_rust-ears`.
+const FITS: f32 = -6.0;
+const FITS_BESIDE: f32 = -2.0;
 
 /// Whisper writes them for what is no speech.
 const NO_WORDS: [&str; 53] = [
@@ -124,8 +125,7 @@ impl Signs {
         if times >= words.pieces.len() {
             return Err("the model does not tell the time of its words".into());
         }
-        // Words that were said before, as Whisper is told: then it knows the name.
-        let hint = [vec![sign("<|startofprev|>")?], words.pieces_of(HINT.as_bytes())].concat();
+        let all = |names: [&str; 4]| names.map(|name| words.pieces_of(name.as_bytes())).to_vec();
         // A model for English only knows the other signs as well, and was not taught them.
         let is_english = words.pieces.len() < 51_865;
         let language = if is_english {
@@ -149,7 +149,8 @@ impl Signs {
             not_first: strokes.map(|(at, _)| at).chain(space).chain([end]).collect(),
             no_speech: words.sign("<|nospeech|>").or_else(|| words.sign("<|nocaptions|>")),
             begin: [vec![begin], language, vec![times]].concat(),
-            hint,
+            calls: all(CALLS),
+            like_it: all(LIKE_IT),
             end,
             times,
         })
@@ -217,15 +218,14 @@ impl Whisper {
             tracing::debug!("Whisper did not come to an end; once more with more silence");
             (heard, written) = self.listen(&sound, MORE_SILENCE);
         }
-        if has_name(&self.text(&written.pieces)).is_none() {
-            let begin = [&self.signs.hint[..], &self.signs.begin].concat();
-            let hinted = self.write_down(&heard, &begin, seconds(&sound));
-            if self.name_fits(&heard, &hinted.pieces) {
-                written = Written {
-                    no_speech: written.no_speech,
-                    ..hinted
-                };
-            }
+        // Not where nobody speaks: there any name would do.
+        if has_name(&self.text(&written.pieces)).is_none()
+            && let Some(call) = self.call(&heard)
+        {
+            written = Written {
+                no_speech: written.no_speech,
+                ..self.write_down(&heard, call, seconds(&sound))
+            };
         }
         Said {
             text: self.text(&written.pieces).trim().to_owned(),
@@ -237,7 +237,7 @@ impl Whisper {
     fn listen(&self, sound: &[f32], silence: usize) -> (Heard, Written) {
         let looks = ((sound.len() + silence) / STEP).min(self.net.longest());
         let heard = self.net.hear(&self.bands.of(sound, looks));
-        let written = self.write_down(&heard, &self.signs.begin, seconds(sound));
+        let written = self.write_down(&heard, &[], seconds(sound));
         (heard, written)
     }
 
@@ -248,26 +248,33 @@ impl Whisper {
         String::from_utf8_lossy(&bytes.collect::<Vec<u8>>()).into_owned()
     }
 
-    /// Whether the name is near the beginning of a text that came by the hint, and fits the
-    /// sound without the hint, too.
-    fn name_fits(&self, heard: &Heard, text: &[usize]) -> bool {
-        let Some(end) = (1..=text.len()).find(|end| has_name(&self.text(&text[..*end])).is_some()) else {
-            return false;
-        };
-        // "Hey Jarvis", and not a name in the middle of a sentence.
-        if self.text(&text[..end]).split_whitespace().count() > 2 {
-            return false;
+    /// The call that the sound begins with, when it fits well enough.
+    fn call(&self, heard: &Heard) -> Option<&[usize]> {
+        let (call, fits) = self
+            .signs
+            .calls
+            .iter()
+            .map(|call| (call, self.fits(heard, call)))
+            .max_by(|a, b| a.1.total_cmp(&b.1))?;
+        if fits <= FITS {
+            return None;
         }
-        let all = [&self.signs.begin[..], &text[..end]].concat();
+        let like_it = self.signs.like_it.iter().map(|name| self.fits(heard, name));
+        let like_it = like_it.fold(f32::MIN, f32::max);
+        tracing::debug!("the name fits by {fits:.1}, and what sounds like it by {like_it:.1}");
+        (fits - like_it > FITS_BESIDE).then_some(call)
+    }
+
+    /// How well a text fits the beginning of the sound (the logarithm of its share).
+    fn fits(&self, heard: &Heard, text: &[usize]) -> f32 {
+        let all = [&self.signs.begin[..], text].concat();
         let before: Vec<usize> = (self.signs.begin.len() - 1..all.len() - 1).collect();
         let fits = self.net.begin(heard).after(&all, &before);
         let fit = |(mut fit, piece): (Vec<f32>, &usize)| {
             self.without(&mut fit, false);
             share(&fit, *piece).max(1e-12).ln()
         };
-        let fits: f32 = fits.into_iter().zip(text).map(fit).sum();
-        tracing::debug!("the name, heard with a hint, fits by {fits:.1}");
-        fits > NAME_FITS
+        fits.into_iter().zip(text).map(fit).sum()
     }
 
     /// Takes away what is never written.
@@ -279,17 +286,19 @@ impl Whisper {
         }
     }
 
-    fn write_down(&self, heard: &Heard, begin: &[usize], seconds: f32) -> Written {
+    /// `text`: how it begins, when that is known.
+    fn write_down(&self, heard: &Heard, text: &[usize], seconds: f32) -> Written {
         /// So much earlier than the sound a text may end.
         const END: f32 = 1.0;
         let signs = &self.signs;
+        let begin = [&signs.begin[..], text].concat();
         let mut writing = self.net.begin(heard);
         // Nobody says more than eight pieces a second.
         let most = (10 + (seconds * 8.0) as usize).min(self.net.most() - begin.len());
         // Whether anybody speaks is asked where a text begins.
-        let mut fits = writing.after(begin, &[begin.len() - signs.begin.len(), begin.len() - 1]);
+        let mut fits = writing.after(&begin, &[0, begin.len() - 1]);
         let (mut fit, first) = (fits.pop().unwrap_or_default(), fits.pop().unwrap_or_default());
-        let (mut pieces, mut sure, mut is_right) = (Vec::new(), 0.0, false);
+        let (mut pieces, mut sure, mut is_right) = (text.to_vec(), 0.0, false);
         // A sign for the time may come between them, and takes two places.
         for _ in 0..most / 2 * 2 {
             if writing.places() + 2 > self.net.most() {

@@ -63,22 +63,26 @@ fn a_whole_evening() {
         .filter(|file| file.extension().is_some_and(|e| e == "wav"))
         .collect();
     files.sort();
+    // A little noise, or the sound of a real room.
     let mut noise = 1_u32;
+    let room = of("JARVIS_TEST_ROOM").map(|file| samples(&file)).unwrap_or_default();
+    let mut room = room.iter().cycle();
     for file in files {
         let quiet = vec![0; RATE * 8];
         let all = [samples(&file), quiet].concat();
-        let all: Vec<i16> = all
-            .iter()
-            .map(|x| {
-                noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                x.saturating_add((noise >> 25) as i16 - 64)
-            })
-            .collect();
+        let mut with = |x: &i16| {
+            noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let hiss = (noise >> 25) as i16 - 64;
+            x.saturating_add(room.next().copied().unwrap_or(hiss))
+        };
+        let all: Vec<i16> = all.iter().map(&mut with).collect();
+        let mut works = 0;
         let mut told = vec![];
         for part in all.chunks(RATE / 10) {
             now += std::time::Duration::from_millis(100);
             told.extend(ears.sound(part, now));
             while let Some(work) = ears.work() {
+                works += 1;
                 told.extend(ears.written(&whisper.understand(&work.sound), now));
             }
             told.extend(ears.look(now));
@@ -89,7 +93,7 @@ fn a_whole_evening() {
         }
         let texts = told.iter().filter_map(|(_, what)| what["payload"]["text"].as_str());
         println!(
-            "{}\t{}\t{}",
+            "{}\t{}\t{}\t{works}",
             file.file_name().unwrap().to_string_lossy(),
             told.len(),
             texts.collect::<Vec<_>>().join(" / ")
