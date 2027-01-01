@@ -61,6 +61,7 @@ use jarvis_models::wire::{Internet, Wire};
 use jarvis_repair::hand::Propose;
 use jarvis_repair::mend::{Mender, why_not};
 use jarvis_voice::ear::{self, Ear};
+use jarvis_voice::ears;
 use jarvis_voice::line::Line as Voices;
 use jarvis_voice::mouth::Mouth;
 use jarvis_voice::online::Online;
@@ -500,13 +501,21 @@ impl Built {
         let doors = door.into_iter().chain(phone).collect();
 
         let of: Arc<dyn Reports> = Arc::new(Of(house.clone()));
-        let which = programs::all(&house.settings);
+        let whisper = ears::ready(&house.settings).await;
+        let which = programs::all(&house.settings, whisper.is_some());
         let (voices, voice_tasks) = Programs::start(which, &house.jarvis, &house.settings, &of, &stop);
         let _ = rest.programs.set(voices);
         if own::is_wanted(&house.settings) {
             tracing::info!("JARVIS speaks itself, with Windows' voice (JARVIS_TTS_WINDOWS)");
             spawn(&house, &stop, |house, stop| async move {
                 own::speak(house.line.at, &house.settings, Arc::new(own::Windows), stop).await;
+            });
+        }
+        if let Some(whisper) = whisper {
+            tracing::info!("JARVIS hears without Python, with Whisper in Rust (JARVIS_STT_RUST)");
+            spawn(&house, &stop, |house, stop| async move {
+                let (opens, understands) = (Arc::new(ears::Windows), Arc::new(whisper));
+                ears::listen(house.line.at, &house.settings, opens, understands, stop).await;
             });
         }
         if stopword::is_wanted(&house.settings) {
@@ -802,9 +811,9 @@ async fn watch_the_files(house: &Arc<House>, stop: &Stop) {
         return;
     };
     // The one for the screen is not watched, as before.
-    let which = programs::all(&house.settings)
+    let which = programs::all(&house.settings, false)
         .into_iter()
-        .filter(|one| one.file.starts_with("voice/"));
+        .filter(|one| one.file.starts_with("voice/") && programs.how(one.name).is_some());
     let which: Vec<programs::Which> = which.collect();
     let mut files = Files::default();
     let mut waits: Vec<&'static str> = Vec::new();

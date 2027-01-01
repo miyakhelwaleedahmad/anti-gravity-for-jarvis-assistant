@@ -553,12 +553,15 @@ async fn the_programs_are_kept_running() {
 #[test]
 fn which_programs_there_are() {
     let names = |more: &[(&'static str, &str)]| -> Vec<&str> {
-        let all = jarvis_voice::programs::all(&settings(more));
+        let all = jarvis_voice::programs::all(&settings(more), false);
         all.iter().map(|one| one.name).collect()
     };
     assert_eq!(names(&[]), ["TTS", "STT", "WakeWord"]);
     assert_eq!(names(&[("JARVIS_VISION", "off")]), ["TTS", "STT", "WakeWord"]);
     assert_eq!(names(&[("JARVIS_VISION", "on")]), ["TTS", "STT", "WakeWord", "Vision"]);
+    // Whoever hears without them needs none of the two.
+    let all = jarvis_voice::programs::all(&settings(&[]), true);
+    assert_eq!(all.iter().map(|one| one.name).collect::<Vec<_>>(), ["TTS"]);
 }
 
 #[tokio::test(start_paused = true)]

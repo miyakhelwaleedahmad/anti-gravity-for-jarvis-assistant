@@ -11,8 +11,8 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 
 | Part | Purpose | Size | Needed? |
 |---|---|---|---|
-| `voice/wakeWords.py` | The microphone, "Jarvis", the sentence after it | 908 lines | **Today yes.** Goes with V2 and V3 |
-| `voice/stt.py` | One listening, written down by Google or Whisper | 807 lines | **Today yes.** Goes with V2 and V3 |
+| `voice/wakeWords.py` | The microphone, "Jarvis", the sentence after it | 908 lines | **No longer, once the owner says so.** `JARVIS_STT_RUST=on` hears from Rust; the owner has not tried it |
+| `voice/stt.py` | One listening, written down by Google or Whisper | 807 lines | The same |
 | `voice/tts.py` | JARVIS's voice (Edge) | 865 lines | **No longer.** `JARVIS_TTS_WINDOWS=on` speaks from Rust; the owner has not tried it |
 | `vision/screen_capture.py` | A program for the screen that nothing switches on | 198 lines | No. Starts only with `JARVIS_VISION=on` |
 
@@ -24,7 +24,7 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 |---|---|---|
 | V1 | Speaking: Windows' own voice, or a paid online voice; both are in Rust | built; the owner tries and chooses |
 | V2 | The microphone in Rust, with Windows' own part for calls, which takes JARVIS's voice out of the sound. No new package. "Jarvis, stop" uses it | built, checked with a calculated echo; the owner has not tried it |
-| V3 | "Jarvis" and the words, from that sound. To be measured on the owner's PC: Windows' own recogniser (free, offline), Whisper run by `tract`, which the camera uses already (free, offline, perhaps too slow here), or an online model with the owner's key (costs) | not begun; the owner chooses after the measurement |
+| V3 | "Jarvis" and the words, from that sound. To be measured on the owner's PC: Windows' own recogniser (free, offline), Whisper run by `tract`, which the camera uses already (free, offline, perhaps too slow here), or an online model with the owner's key (costs) | built with Whisper in Rust, without a new package (`JARVIS_STT_RUST`, off). Measured with computer voices only; the owner tries it with `jarvis-brain listen` and chooses |
 | V4 | The three files, `.venv` and `requirements.txt` are not needed any more | after V3 and the owner's yes |
 
 ## 2. Needed: JavaScript, HTML and CSS

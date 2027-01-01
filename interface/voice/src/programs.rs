@@ -49,8 +49,8 @@ pub struct Which {
     pub after: Duration,
 }
 
-/// All that JARVIS starts itself.
-pub fn all(settings: &Settings) -> Vec<Which> {
+/// All that JARVIS starts itself. `hears`: he listens without them (`ears.rs`).
+pub fn all(settings: &Settings, hears: bool) -> Vec<Which> {
     let which = |name, file, ms| Which {
         name,
         file,
@@ -63,6 +63,9 @@ pub fn all(settings: &Settings) -> Vec<Which> {
     ];
     if own::is_wanted(settings) {
         all.retain(|one| one.name != "TTS");
+    }
+    if hears {
+        all.retain(|one| !matches!(one.name, "STT" | "WakeWord"));
     }
     // Nothing ever switches this one on ("vision_start"): it only takes memory. So
     // it is started only for an owner who wants it.

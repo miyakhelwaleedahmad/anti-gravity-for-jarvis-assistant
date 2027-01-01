@@ -7,6 +7,8 @@
 //! jarvis-brain check   what it finds on this PC, without starting
 //! jarvis-brain models  whether the addresses, keys and models are right; costs nothing
 //! jarvis-brain try     starts, waits a moment, stops
+//! jarvis-brain microphone  whether JARVIS hears you while he speaks; keeps no sound
+//! jarvis-brain listen  what JARVIS hears without Python; only writes it here
 //! jarvis-brain what …  what it would make of a sentence; does nothing with it
 //! jarvis-brain memory …  what it finds in the memory about a question; changes nothing
 //! jarvis-brain copies  the copies of the memory and the goals that are there
@@ -18,6 +20,7 @@ mod ear;
 mod engine;
 mod house;
 mod life;
+mod listen;
 mod memory;
 mod place;
 mod what;
@@ -56,13 +59,14 @@ fn main() -> ExitCode {
     let asks_memory = word == Some("memory") && words.len() > 1;
     let is_one = matches!(
         (word, words.len()),
-        (None, 0) | (Some("check" | "models" | "try" | "copies" | "microphone"), 1) | (Some("back"), 2)
+        (None, 0) | (Some("check" | "models" | "try" | "copies" | "microphone" | "listen"), 1) | (Some("back"), 2)
     );
     if !asks_memory && !is_one {
         say!("jarvis-brain check   what it finds on this PC, without starting");
         say!("jarvis-brain models  whether the addresses, keys and models are right; costs nothing");
         say!("jarvis-brain try     starts, waits a moment, stops");
         say!("jarvis-brain microphone  whether JARVIS hears you while he speaks; keeps no sound");
+        say!("jarvis-brain listen  what JARVIS hears without Python; only writes it here");
         say!("jarvis-brain what …  what it would make of a sentence; does nothing with it");
         say!("jarvis-brain memory …  what it finds in the memory about a question; changes nothing");
         say!("jarvis-brain copies  the copies of the memory and the goals that are there");
@@ -94,6 +98,15 @@ fn main() -> ExitCode {
     }
     if word == Some("microphone") {
         return match ear::hear(&mut |text| say!("{text}")) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(why) => {
+                say!("It does not work on this PC: {why}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if word == Some("listen") {
+        return match listen::listen(&settings, &mut |text| say!("{text}")) {
             Ok(()) => ExitCode::SUCCESS,
             Err(why) => {
                 say!("It does not work on this PC: {why}");
@@ -230,6 +243,14 @@ fn check(jarvis: &std::path::Path, settings: &Settings) {
             "YES, this is wrong"
         } else {
             "no"
+        }
+    );
+    let begun = std::time::Instant::now();
+    say!(
+        "Hears without Python: {}",
+        match jarvis_voice::whisper::Whisper::load(settings) {
+            Ok(_) => format!("it could (ready after {:.1} s)", begun.elapsed().as_secs_f32()),
+            Err(why) => format!("it could not ({why})"),
         }
     );
     // Made, and not played: whether JARVIS could speak without its voice program.

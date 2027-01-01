@@ -155,6 +155,12 @@ it** (2026-12-31). Since then his own voice is taken out of the sound first; lea
 `jarvis-brain microphone` has shown on the PC that this works. The old brain
 does not know these two settings.
 
+`JARVIS_STT_RUST=on` lets the Rust brain hear by itself: the microphone, the name and the words, with Whisper in Rust
+(`voice/src/whisper`), and without `voice/wakeWords.py` and `voice/stt.py`. No sound leaves the PC; today's way sends it to
+Google. It reads the small model that the Python programs have downloaded, or the one in `JARVIS_STT_MODEL_DIR`. When the
+model is not there, the Python programs hear as before, and the log says so. It is off until `jarvis-brain listen` has
+shown on the owner's PC how well and how fast it hears.
+
 `JARVIS_PHONE=on` opens a second door for the owner's phone, also on this PC only (port 7791; `JARVIS_PHONE_PORT`
 changes it). `tailscale serve 7791` hands it on to the owner's own devices, never `tailscale funnel`. Typing or saying
 "pair my phone" shows a code for two minutes, and "forget my phone" locks every phone out. The phone sees the state, the
