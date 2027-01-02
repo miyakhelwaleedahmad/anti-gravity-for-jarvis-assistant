@@ -154,6 +154,11 @@ with Windows' own recogniser. **It does not work well enough: JARVIS stops himse
 with it** (2026-12-31). Leave it off. The old brain
 does not know these two settings.
 
+`JARVIS_HEARING=rust` lets the Rust brain hear itself, without `voice/wakeWords.py` and `voice/stt.py`. Google writes down what was
+said, as today, but the sound goes there encrypted and with a time limit; without Google the small Whisper on this PC does it. The key
+is the one of the Python package `SpeechRecognition`, read on this PC, or the owner's own in `JARVIS_GOOGLE_SPEECH_API_KEY`. Without a key
+Python hears as before. It is off until the owner has tried it. The old brain does not know these two settings.
+
 `JARVIS_PHONE=on` opens a second door for the owner's phone, also on this PC only (port 7791; `JARVIS_PHONE_PORT`
 changes it). `tailscale serve 7791` hands it on to the owner's own devices, never `tailscale funnel`. Typing or saying
 "pair my phone" shows a code for two minutes, and "forget my phone" locks every phone out. The phone sees the state, the

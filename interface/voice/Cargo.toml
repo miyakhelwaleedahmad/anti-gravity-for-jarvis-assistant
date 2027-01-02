@@ -14,6 +14,8 @@ jarvis-guard = { path = "../guard" }
 jarvis-health = { path = "../health" }
 jarvis-models = { path = "../models" }
 jarvis-pc = { path = "../pc" }
+# How it encrypts is chosen in models/Cargo.toml.
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

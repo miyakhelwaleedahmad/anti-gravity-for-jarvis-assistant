@@ -61,6 +61,8 @@ use jarvis_models::wire::{Internet, Wire};
 use jarvis_repair::hand::Propose;
 use jarvis_repair::mend::{Mender, why_not};
 use jarvis_voice::ear::{self, Ear};
+use jarvis_voice::ears;
+use jarvis_voice::hearing;
 use jarvis_voice::line::Line as Voices;
 use jarvis_voice::mouth::Mouth;
 use jarvis_voice::online::Online;
@@ -500,7 +502,21 @@ impl Built {
         let doors = door.into_iter().chain(phone).collect();
 
         let of: Arc<dyn Reports> = Arc::new(Of(house.clone()));
-        let which = programs::all(&house.settings);
+        let mut which = programs::all(&house.settings);
+        if let Some(hearing) = hearing::wanted(&house.settings, &house.jarvis) {
+            tracing::info!("JARVIS hears in Rust, and Google writes it down (JARVIS_HEARING)");
+            which = hearing::without_python(which);
+            spawn(&house, &stop, |house, stop| async move {
+                ears::listen(
+                    house.line.at,
+                    &house.settings,
+                    Arc::new(ears::Windows),
+                    Arc::new(hearing),
+                    stop,
+                )
+                .await;
+            });
+        }
         let (voices, voice_tasks) = Programs::start(which, &house.jarvis, &house.settings, &of, &stop);
         let _ = rest.programs.set(voices);
         if own::is_wanted(&house.settings) {

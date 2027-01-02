@@ -311,6 +311,8 @@ pub const KNOWN: &[Known] = &[
     plain("JARVIS_GOAL_RETRY_BASE_MS", Part::Agents),
     plain("JARVIS_GOAL_RETRY_MAX_MS", Part::Agents),
     plain("JARVIS_GOAL_RUNTIME", Part::Agents),
+    key("JARVIS_GOOGLE_SPEECH_API_KEY", Part::Voice),
+    plain("JARVIS_HEARING", Part::Voice),
     plain("JARVIS_INTERFACE", Part::Door),
     key("JARVIS_JEV_API_KEY", Part::Models),
     plain("JARVIS_JEV_BASE_URL", Part::Models),

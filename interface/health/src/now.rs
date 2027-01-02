@@ -241,6 +241,26 @@ fn span(ms: i64) -> String {
     }
 }
 
+/// A question about what JARVIS is made of. Without this a model says that it is only a model.
+fn myself(question: &str, reports: bool) -> Option<String> {
+    let asked = hits!(
+        r"\bself[- ]?aware(?:ness)?\b|\b(?:your|jarvis(?:'?s)?)(?: own)? (?:layers?|architecture|parts|components)\b|\bwhat are you made of\b",
+        "i",
+        question
+    );
+    asked.then(|| {
+        format!(
+            "JARVIS itself: it has a self-aware layer, a program of its own that watches which of JARVIS's parts and \
+             tools work or fail. It {}. That is knowledge of its own state, not consciousness or feelings.",
+            if reports {
+                "is running now"
+            } else {
+                "has not reported lately"
+            }
+        )
+    })
+}
+
 impl World {
     pub fn new(now: Time, eyes: Arc<dyn Eyes>, waiting: Waiting) -> Self {
         Self {
@@ -341,7 +361,8 @@ impl World {
     /// What a question is about, for the model; empty when there is nothing.
     pub fn about(&self, question: &str, picture: Option<&Picture>) -> String {
         let now = (self.now)();
-        let mut lines: Vec<String> = picture.and_then(failing).into_iter().collect();
+        let mut lines: Vec<String> = myself(question, picture.is_some()).into_iter().collect();
+        lines.extend(picture.and_then(failing));
         {
             let seen = free(&self.seen);
             for part in Part::of(question) {

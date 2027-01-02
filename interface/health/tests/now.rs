@@ -379,6 +379,40 @@ async fn whoever_asks_meanwhile_gets_the_same_look() {
     assert!(told.contains("not readable") && !told.contains(key), "{told}");
 }
 
+/// Seen on the owner's PC, 2027-01-02: "I don't have a self-aware layer, sir", while it was open.
+#[test]
+fn jarvis_knows_that_it_has_a_self_aware_layer() {
+    let stage = Arc::new(Stage::default());
+    let world = World::new(clock(&stage), stage.clone(), Arc::new(|| None));
+    let picture = picture(&stage);
+    for question in [
+        "do you have a self-aware layer",
+        "Are you self aware?",
+        "tell me about your self awareness",
+        "what are your parts",
+        "what are you made of",
+    ] {
+        let told = world.about(question, Some(&picture));
+        assert!(
+            told.contains("self-aware layer") && told.contains("is running now"),
+            "{question}: {told}"
+        );
+        assert!(told.contains("not consciousness"), "{told}");
+        // Its last report may only be old: that it does not run is not known.
+        assert!(
+            world.about(question, None).contains("has not reported lately"),
+            "{question}"
+        );
+    }
+    for question in [
+        "what are the parts of a car",
+        "is a dog aware of itself",
+        "tell me a story",
+    ] {
+        assert_eq!(world.about(question, Some(&picture)), "", "{question}");
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn two_at_once_are_not_both_the_last_of_the_day() {
     let root = folder("two");

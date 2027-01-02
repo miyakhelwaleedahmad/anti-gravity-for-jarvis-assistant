@@ -11,6 +11,7 @@ pub mod elements;
 pub mod holders;
 pub mod input;
 pub mod machine;
+pub mod microphone;
 pub mod parts;
 pub mod picture;
 pub mod programs;

@@ -2220,6 +2220,7 @@ dependencies = [
  "jarvis-health",
  "jarvis-models",
  "jarvis-pc",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",
