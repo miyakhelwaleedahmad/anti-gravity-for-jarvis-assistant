@@ -9,17 +9,16 @@ use std::time::Duration;
 use bench::until;
 use jarvis_base::settings::Settings;
 use jarvis_base::stop::Stop;
-use jarvis_voice::ears::{Ears, Limits, Opens, Sound, Understands, listen};
+use jarvis_voice::ears::{Ears, GOOGLE, Limits, Opens, Sound, Text, Understands, WHISPER, listen};
 use jarvis_voice::line::{Hears, Line, Role};
-use jarvis_voice::whisper::{RATE, Said};
+use jarvis_voice::whisper::RATE;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-fn said(text: &str) -> Said {
-    Said {
-        text: text.into(),
-        sure: -0.2,
-        no_speech: 0.0,
+fn said(text: &str) -> Text {
+    Text {
+        words: text.into(),
+        by: GOOGLE,
     }
 }
 
@@ -64,8 +63,13 @@ impl Room {
     fn says_so_loud(&mut self, text: &str, loud: i16) {
         self.hears(loud, 800);
         self.hears(40, 1_400);
-        assert!(self.ears.work().is_some(), "nobody heard \"{text}\"");
-        self.told.extend(self.ears.written(&said(text), self.now));
+        self.is_written(said(text));
+    }
+
+    /// The next phrase is there, and this is what it says.
+    fn is_written(&mut self, text: Text) {
+        let work = self.ears.work().unwrap_or_else(|| panic!("nobody heard {text:?}"));
+        self.told.extend(self.ears.written(work.number, text, self.now));
     }
 
     fn orders(&mut self, what: Value) {
@@ -137,8 +141,7 @@ fn a_sentence_that_stops_in_the_middle_waits_for_its_end() {
     room.hears(2_000, 2_500);
     assert!(room.told().is_empty());
     room.hears(40, 1_400);
-    assert!(room.ears.work().is_some());
-    room.told.extend(room.ears.written(&said("the moon."), room.now));
+    room.is_written(said("the moon."));
     assert_eq!(
         room.told(),
         [CALL, "wakeword stt_result tell me a story about the moon."]
@@ -229,8 +232,7 @@ fn listening_after_the_call_alone() {
     room.hears(40, 1_000);
     room.hears(2_000, 600);
     room.hears(40, 1_000);
-    assert!(room.ears.work().is_some());
-    room.told.extend(room.ears.written(&said("Open YouTube."), room.now));
+    room.is_written(said("Open YouTube."));
     assert_eq!(room.told(), ["stt stt_result Open YouTube."]);
 
     // Nobody says anything.
@@ -238,18 +240,12 @@ fn listening_after_the_call_alone() {
     room.hears(40, 5_200);
     assert_eq!(room.told(), ["stt stt_no_speech timeout"]);
 
-    // Whisper makes a sentence out of a noise.
+    // A noise, and nobody understands it.
     ask(&mut room);
     room.hears(40, 500);
     room.hears(2_000, 400);
     room.hears(40, 1_000);
-    assert!(room.ears.work().is_some());
-    let noise = Said {
-        text: "Thank you.".into(),
-        sure: -1.6,
-        no_speech: 0.8,
-    };
-    room.told.extend(room.ears.written(&noise, room.now));
+    room.is_written(said(" "));
     assert_eq!(room.told(), ["stt stt_no_speech empty_transcript"]);
 
     // The microphone is pulled out.
@@ -260,6 +256,110 @@ fn listening_after_the_call_alone() {
     room.hears(2_000, 600);
     room.hears(40, 1_500);
     assert!(room.ears.work().is_none());
+}
+
+#[test]
+fn what_was_said_first_counts_first() {
+    let mut room = Room::with(&[]);
+    let phrase = |room: &mut Room| {
+        room.hears(2_000, 800);
+        room.hears(40, 1_400);
+    };
+    for _ in 0..4 {
+        phrase(&mut room);
+    }
+    let works: Vec<u64> = std::iter::from_fn(|| room.ears.work())
+        .map(|work| work.number)
+        .collect();
+    assert_eq!(works.len(), 3, "not more than three at the same time");
+    // The short one is there before the long one.
+    let mut is = |number: u64, text: &str| {
+        let told = room.ears.written(number, said(text), room.now);
+        room.told.extend(told);
+        room.told()
+    };
+    assert!(is(works[1], "the moon.").is_empty());
+    assert!(is(works[2], "").is_empty());
+    let all = is(works[0], "Jarvis, tell me a story about");
+    assert_eq!(all, [CALL, "wakeword stt_result tell me a story about the moon."]);
+    // Somebody else's number does nothing.
+    assert!(is(99, "Jarvis, stop.").is_empty());
+    assert!(room.ears.work().is_some(), "the fourth has its turn now");
+}
+
+/// Google answers late. A "yes" to somebody in the room must not become the answer to a question
+/// that JARVIS asked only after it.
+#[test]
+fn what_was_said_before_a_question_is_no_answer_to_it() {
+    let mut room = Room::with(&[]);
+    room.hears(2_000, 800);
+    room.hears(40, 1_400);
+    room.opens(15);
+    room.is_written(said("Yes."));
+    room.hears(40, 2_000);
+    assert!(room.told().is_empty());
+    room.says("Yes.");
+    room.hears(40, 2_000);
+    assert_eq!(room.told(), ["wakeword stt_result Yes. follow_up"]);
+
+    // While JARVIS asks, calls do not count, and the time begins at the end of his words.
+    room.hears(40, 20_000);
+    room.hears(2_000, 800);
+    room.hears(40, 1_400);
+    room.opens(15);
+    room.does("pause");
+    room.hears(40, 1_000);
+    room.does("resume");
+    room.is_written(said("Yes."));
+    room.hears(40, 2_000);
+    assert!(room.told().is_empty());
+}
+
+#[test]
+fn what_is_nearly_the_name_is_a_call_as_today() {
+    // Google wrote it. Nothing comes after it, so it is the call alone.
+    let mut room = Room::with(&[("JARVIS_WW_WAKE_ALONE_WAIT_S", "0")]);
+    room.says("Jarves");
+    assert_eq!(room.told(), [CALL]);
+    room.does("resume");
+    room.hears(40, 6_000);
+    for other in ["Travis", "service", "Jarves open YouTube"] {
+        room.says(other);
+        assert!(room.told().is_empty(), "{other}");
+    }
+    // Whisper has its own rule, and was asked already.
+    room.hears(2_000, 800);
+    room.hears(40, 1_400);
+    room.is_written(Text {
+        words: "Jarves".into(),
+        by: WHISPER,
+    });
+    assert!(room.told().is_empty());
+}
+
+#[test]
+fn it_says_who_wrote_it_down() {
+    for by in [GOOGLE, WHISPER] {
+        let mut room = Room::with(&[]);
+        room.hears(2_000, 800);
+        room.hears(40, 1_400);
+        room.is_written(Text {
+            words: "Jarvis, stop.".into(),
+            by,
+        });
+        assert_eq!(room.told[1].1["payload"]["engine"], by);
+        room.told();
+        room.ears
+            .ordered(Role::Hearing, &json!({"type": "listen_start"}), room.now);
+        room.hears(40, 500);
+        room.hears(2_000, 600);
+        room.hears(40, 1_000);
+        room.is_written(Text {
+            words: "Yes.".into(),
+            by,
+        });
+        assert_eq!(room.told[0].1["payload"]["engine"], by);
+    }
 }
 
 /// A microphone that gives this, piece by piece, and then silence.
@@ -292,7 +392,7 @@ impl Opens for Opening {
 struct Writes;
 
 impl Understands for Writes {
-    fn understand(&self, sound: &[i16]) -> Said {
+    fn understand(&self, sound: &[i16]) -> Text {
         assert!(sound.len() > RATE / 2);
         said("Jarvis, what time is it?")
     }

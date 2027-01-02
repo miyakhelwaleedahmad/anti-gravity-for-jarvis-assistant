@@ -23,6 +23,41 @@ pub fn has_name(text: &str) -> Option<(usize, usize)> {
     with_comma.into_iter().chain(names).next()
 }
 
+/// How much of two texts is the same, from 0 to 1, as Python's `difflib` counts it: the longest
+/// piece that is in both, and then the same with what is before and after it.
+fn same(a: &[char], b: &[char]) -> f64 {
+    fn pieces(a: &[char], b: &[char]) -> usize {
+        let (mut long, mut at_a, mut at_b) = (0, 0, 0);
+        for from_a in 0..a.len() {
+            for from_b in 0..b.len() {
+                let both = a[from_a..].iter().zip(&b[from_b..]);
+                let here = both.take_while(|(one, other)| one == other).count();
+                // The first of the longest ones counts.
+                if here > long {
+                    (long, at_a, at_b) = (here, from_a, from_b);
+                }
+            }
+        }
+        if long == 0 {
+            return 0;
+        }
+        long + pieces(&a[..at_a], &b[..at_b]) + pieces(&a[at_a + long..], &b[at_b + long..])
+    }
+    2.0 * pieces(a, b) as f64 / (a.len() + b.len()).max(1) as f64
+}
+
+/// The whole text is nearly the name, and nothing else: "Jarves", "hey Jarvi". Today's program
+/// takes that for a call, too (`FUZZY_THRESHOLD`).
+pub fn is_like_a_call(text: &str) -> bool {
+    let text: Vec<char> = text.trim().to_lowercase().chars().collect();
+    // Longer ones cannot be: the longest name has 14 letters.
+    text.len() <= 21
+        && NAMES.iter().any(|name| {
+            let name: Vec<char> = name.chars().collect();
+            same(&text, &name) >= 0.8
+        })
+}
+
 /// With nothing after the name, one of these words just before it is the answer
 /// ("approved Jarvis"). Approved by the owner on 2026-12-07.
 const ANSWERS: [&str; 10] = [

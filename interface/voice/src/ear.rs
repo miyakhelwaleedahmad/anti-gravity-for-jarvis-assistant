@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::Instant;
 
+use crate::ears::{GOOGLE, WHISPER};
 use crate::line::{Hears, Line, Role};
 use crate::mouth::Mouth;
 use crate::words;
@@ -402,9 +403,12 @@ impl Ear {
                 let text = what["text"].as_str().unwrap_or_default();
                 if !text.is_empty() {
                     self.note(Part::SttToBrain, true, "transcript produced");
-                    // The wake-word program asks Google; the hearing program says when it does.
-                    let by_google = role == Role::WakeWord || what["engine"] == "Google STT";
-                    self.way.shown().heard_by = Some(if by_google { "Google STT" } else { "Whisper" });
+                    // The wake-word program asks Google and does not say so. The others say it.
+                    let by_google = match what["engine"].as_str() {
+                        Some(engine) => engine == GOOGLE,
+                        None => role == Role::WakeWord,
+                    };
+                    self.way.shown().heard_by = Some(if by_google { GOOGLE } else { WHISPER });
                 }
                 self.heard(text, what["via"] == "follow_up");
             }

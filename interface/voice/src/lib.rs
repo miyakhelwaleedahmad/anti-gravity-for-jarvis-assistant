@@ -4,6 +4,9 @@
 
 pub mod ear;
 pub mod ears;
+pub mod flac;
+pub mod google;
+pub mod hearing;
 pub mod line;
 pub mod mouth;
 pub mod name;

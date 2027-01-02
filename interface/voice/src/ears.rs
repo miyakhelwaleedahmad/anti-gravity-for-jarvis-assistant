@@ -1,7 +1,6 @@
-//! The rules for hearing without the two Python programs, with Whisper in Rust. **Nothing in
-//! JARVIS uses this yet**: he hears with Google, through Python, as before. Only the tests and
-//! the listening test (branch `claude/rust-ears-test`) run it. On the line it would be both
-//! programs at once, and say and hear there what `voice/wakeWords.py` and `voice/stt.py` do.
+//! The rules for hearing without the two Python programs, when the owner wants that
+//! (`hearing.rs`, `JARVIS_HEARING=rust`). On the line it is both programs at once, and says and
+//! hears there what `voice/wakeWords.py` and `voice/stt.py` do.
 //! What counts as an answer, an echo or a command is decided where it always was (`ear.rs`,
 //! the guard).
 
@@ -21,9 +20,9 @@ use tokio::time::Instant;
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::line::Role;
-use crate::name::{command, has_name, is_unfinished};
+use crate::name::{command, has_name, is_like_a_call, is_unfinished};
 use crate::phrases::{Phrases, level};
-use crate::whisper::{Said, Whisper};
+use crate::whisper::Whisper;
 
 /// The same call twice within this time is one.
 const ONCE: Duration = Duration::from_secs(5);
@@ -35,7 +34,9 @@ const AGAIN: Duration = Duration::from_millis(500);
 const LOOK: Duration = Duration::from_millis(100);
 /// A microphone that is gone is looked for again after this time.
 const MICROPHONE_AGAIN: Duration = Duration::from_secs(5);
-/// More phrases than this are not kept while Whisper writes: they would come too late.
+/// So many phrases are written down at the same time: nobody waits for what was said before.
+const AT_ONCE: usize = 3;
+/// More phrases than this are not kept meanwhile: they would come too late.
 const MOST_WAITING: usize = 10;
 
 /// Where the sound comes from. It belongs to the thread that opened it.
@@ -53,14 +54,30 @@ pub trait Opens: Send + Sync {
     fn open(&self) -> Result<Box<dyn Sound>, String>;
 }
 
-/// Who writes down what was said.
+/// Names as the brain and the window know them.
+pub const GOOGLE: &str = "Google STT";
+pub const WHISPER: &str = "Whisper";
+
+/// What was said, and who wrote it down.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Text {
+    /// Empty: nothing that anybody understands.
+    pub words: String,
+    pub by: &'static str,
+}
+
+/// Who writes down what was said. Called from several threads at once.
 pub trait Understands: Send + Sync {
-    fn understand(&self, sound: &[i16]) -> Said;
+    fn understand(&self, sound: &[i16]) -> Text;
 }
 
 impl Understands for Whisper {
-    fn understand(&self, sound: &[i16]) -> Said {
-        Self::understand(self, sound)
+    fn understand(&self, sound: &[i16]) -> Text {
+        let said = Self::understand(self, sound);
+        Text {
+            words: if said.is_speech() { said.text } else { String::new() },
+            by: WHISPER,
+        }
     }
 }
 
@@ -126,9 +143,23 @@ impl Limits {
 /// A phrase that is to be written down.
 #[derive(Debug)]
 pub struct Work {
+    /// It comes back with the text.
+    pub number: u64,
     pub sound: Vec<i16>,
     /// Said after the call alone, and not while waiting for a call.
     is_order: bool,
+    /// When its last word was heard.
+    said: Instant,
+}
+
+/// A phrase that is being written down.
+struct AtWork {
+    number: u64,
+    is_order: bool,
+    said: Instant,
+    loud: f64,
+    /// It is there already, but something that was said before is not.
+    text: Option<Text>,
 }
 
 /// The listening after the call alone.
@@ -165,8 +196,12 @@ pub struct Ears {
     listens: bool,
     order: Option<Order>,
     waiting: VecDeque<Work>,
-    /// What is being written down now.
-    at_work: Option<(bool, f64)>,
+    /// What is being written down now, in the order it was said.
+    at_work: VecDeque<AtWork>,
+    /// How many phrases there were.
+    number: u64,
+    /// Who wrote down the last of them.
+    by: &'static str,
     open: Option<Open>,
     /// A follow-up so far, and when its last words came.
     follow_up: Option<(String, Instant)>,
@@ -184,7 +219,9 @@ impl Ears {
             listens: true,
             order: None,
             waiting: VecDeque::new(),
-            at_work: None,
+            at_work: VecDeque::new(),
+            number: 0,
+            by: GOOGLE,
             open: None,
             follow_up: None,
             begun: None,
@@ -259,7 +296,13 @@ impl Ears {
                 tracing::warn!("more is said than can be written down; a phrase is left out");
                 continue;
             }
-            self.waiting.push_back(Work { sound, is_order });
+            self.number += 1;
+            self.waiting.push_back(Work {
+                number: self.number,
+                sound,
+                is_order,
+                said: now,
+            });
             if is_order {
                 self.order = Some(Order::Written);
                 self.phrases.listen_for(self.limits.call.0, self.limits.call.1);
@@ -292,40 +335,59 @@ impl Ears {
         told
     }
 
-    /// The next phrase to write down. One at a time, so they stay in their order.
+    /// The next phrase to write down, when there are not too many already.
     pub fn work(&mut self) -> Option<Work> {
-        if self.at_work.is_some() {
+        if self.at_work.len() >= AT_ONCE {
             return None;
         }
         let work = self.waiting.pop_front()?;
-        self.at_work = Some((work.is_order, level(&work.sound)));
+        self.at_work.push_back(AtWork {
+            number: work.number,
+            is_order: work.is_order,
+            said: work.said,
+            loud: level(&work.sound),
+            text: None,
+        });
         Some(work)
     }
 
-    /// It is written down.
-    pub fn written(&mut self, said: &Said, now: Instant) -> Told {
-        let Some((is_order, loud)) = self.at_work.take() else {
-            return Told::new();
-        };
-        let text = if said.is_speech() { said.text.trim() } else { "" };
-        if !is_order {
-            return if text.is_empty() {
-                Told::new()
-            } else {
-                self.heard(text, loud, now)
-            };
+    /// One is written down. It counts when all that was said before it is, too: "the moon" must
+    /// not come before "Jarvis, tell me a story about".
+    pub fn written(&mut self, number: u64, text: Text, now: Instant) -> Told {
+        if let Some(one) = self.at_work.iter_mut().find(|one| one.number == number) {
+            one.text = Some(text);
         }
-        if text.is_empty() {
+        let mut told = Told::new();
+        while let Some(text) = self.at_work.front_mut().and_then(|one| one.text.take()) {
+            if let Some(one) = self.at_work.pop_front() {
+                told.extend(self.is_next(&one, &text, now));
+            }
+        }
+        told
+    }
+
+    fn is_next(&mut self, one: &AtWork, text: &Text, now: Instant) -> Told {
+        let words = text.words.trim();
+        if !one.is_order {
+            if words.is_empty() {
+                return Told::new();
+            }
+            self.by = text.by;
+            return self.heard(words, one, now);
+        }
+        if words.is_empty() {
             return self.no_order("empty_transcript");
         }
         self.order = None;
-        let what = json!({"type": "stt_result", "payload": {"text": text, "engine": "Whisper"}});
+        let what = json!({"type": "stt_result", "payload": {"text": words, "engine": text.by}});
         vec![(Role::Hearing, what)]
     }
 
     /// A phrase while waiting for a call: a call, a follow-up, the rest of a command, or nothing.
-    fn heard(&mut self, text: &str, loud: f64, now: Instant) -> Told {
-        let name = has_name(text);
+    fn heard(&mut self, text: &str, one: &AtWork, now: Instant) -> Told {
+        // Whisper has a rule of its own for what sounds like the name.
+        let is_like_it = self.by == GOOGLE && is_like_a_call(text);
+        let name = has_name(text).or(is_like_it.then_some((0, text.len())));
         if let Some(begun) = self.begun.take() {
             if name.is_none() {
                 return self.call(format!("{} {text}", begun.words).trim());
@@ -334,14 +396,14 @@ impl Ears {
             self.called = None;
         }
         let Some(name) = name else {
-            self.beside(text, loud, now);
+            self.beside(text, one, now);
             return Told::new();
         };
         if self.called.is_some_and(|at| now - at < ONCE) {
             tracing::debug!("the same call once more");
             return Told::new();
         }
-        (self.called, self.owner) = (Some(now), Some(loud));
+        (self.called, self.owner) = (Some(now), Some(one.loud));
         if let Some(open) = &mut self.open {
             open.is_used = true;
         }
@@ -365,13 +427,15 @@ impl Ears {
     }
 
     /// Words without the name.
-    fn beside(&mut self, text: &str, loud: f64, now: Instant) {
-        let Some(open) = self.open.as_mut().filter(|open| now < open.until) else {
+    fn beside(&mut self, text: &str, one: &AtWork, now: Instant) {
+        // Who writes it down may be slow: a "yes" from before a question is no answer to it.
+        let counts = |open: &&mut Open| open.since <= one.said && now < open.until;
+        let Some(open) = self.open.as_mut().filter(counts) else {
             // Not what was said: it was not for JARVIS.
             tracing::debug!("something without \"Jarvis\" was heard; it does nothing");
             return;
         };
-        let share = self.owner.filter(|owner| *owner > 0.0).map(|owner| loud / owner);
+        let share = self.owner.filter(|owner| *owner > 0.0).map(|owner| one.loud / owner);
         if share.is_some_and(|share| share < self.limits.quietest) {
             tracing::info!("a follow-up that is too quiet to be the owner does nothing");
             return;
@@ -388,7 +452,7 @@ impl Ears {
         let what = json!({"detected": true, "has_command": !words.is_empty(), "partial_command": ""});
         let mut told = vec![(Role::WakeWord, json!({"type": "wake_word", "payload": what}))];
         if !words.is_empty() {
-            let what = json!({"type": "stt_result", "payload": {"text": words}});
+            let what = json!({"type": "stt_result", "payload": {"text": words, "engine": self.by}});
             told.push((Role::WakeWord, what));
         }
         // The brain says when calls count again.
@@ -398,7 +462,7 @@ impl Ears {
 
     /// What is due by now.
     pub fn look(&mut self, now: Instant) -> Told {
-        let still_comes = self.phrases.is_speaking() || self.at_work.is_some() || !self.waiting.is_empty();
+        let still_comes = self.phrases.is_speaking() || !self.at_work.is_empty() || !self.waiting.is_empty();
         let is_due = |until: Instant| now >= until && (!still_comes || now > until + AT_MOST);
         if self.begun.as_ref().is_some_and(|begun| is_due(begun.until)) {
             let words = self.begun.take().map_or(String::new(), |begun| begun.words);
@@ -416,7 +480,7 @@ impl Ears {
             return Told::new();
         }
         // Said without the name, so it may be anybody in the room: the brain is told.
-        let what = json!({"type": "stt_result", "payload": {"text": words, "via": "follow_up"}});
+        let what = json!({"type": "stt_result", "payload": {"text": words, "via": "follow_up", "engine": self.by}});
         self.follow_up = None;
         vec![(Role::WakeWord, what)]
     }
@@ -545,16 +609,10 @@ pub async fn listen(
         return;
     }
     let mut ears = Ears::new(Limits::of(settings));
-    let mut writes: Option<tokio::task::JoinHandle<Said>> = None;
+    let mut writes = tokio::task::JoinSet::new();
     let mut clock = tokio::time::interval(LOOK);
     clock.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        let written = async {
-            match &mut writes {
-                Some(work) => work.await,
-                None => std::future::pending().await,
-            }
-        };
         let told = tokio::select! {
             () = stop.stopped() => return,
             Some((role, what)) = orders.recv() => ears.ordered(role, &what, Instant::now()),
@@ -566,25 +624,33 @@ pub async fn listen(
                 }
                 None => return,
             },
-            said = written => {
-                writes = None;
-                let said = said.unwrap_or_else(|why| {
-                    tracing::error!("a phrase could not be written down: {why}");
-                    Said { text: String::new(), sure: 0.0, no_speech: 1.0 }
-                });
-                ears.written(&said, Instant::now())
-            }
+            Some(written) = writes.join_next() => match written {
+                Ok((number, text)) => ears.written(number, text, Instant::now()),
+                // The task below only waits, so it does not break.
+                Err(why) => {
+                    tracing::error!("a phrase was lost: {why}");
+                    Told::new()
+                }
+            },
             _ = clock.tick() => ears.look(Instant::now()),
         };
         for (role, what) in told {
             let to = if role == Role::WakeWord { &to_call } else { &to_hearing };
             let _ = to.send(what);
         }
-        if writes.is_none()
-            && let Some(work) = ears.work()
-        {
+        while let Some(work) = ears.work() {
             let understands = understands.clone();
-            writes = Some(tokio::task::spawn_blocking(move || understands.understand(&work.sound)));
+            writes.spawn(async move {
+                let text = tokio::task::spawn_blocking(move || understands.understand(&work.sound));
+                let text = text.await.unwrap_or_else(|why| {
+                    tracing::error!("a phrase could not be written down: {why}");
+                    Text {
+                        words: String::new(),
+                        by: GOOGLE,
+                    }
+                });
+                (work.number, text)
+            });
         }
     }
 }

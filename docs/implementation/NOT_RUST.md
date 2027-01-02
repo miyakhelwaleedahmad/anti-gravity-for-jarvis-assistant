@@ -11,8 +11,8 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 
 | Part | Purpose | Size | Needed? |
 |---|---|---|---|
-| `voice/wakeWords.py` | The microphone, "Jarvis", the sentence after it | 908 lines | **Today yes.** Goes with V2 and V3 |
-| `voice/stt.py` | One listening, written down by Google or Whisper | 807 lines | **Today yes.** Goes with V2 and V3 |
+| `voice/wakeWords.py` | The microphone, "Jarvis", the sentence after it | 908 lines | **Today yes.** `JARVIS_HEARING=rust` hears without it; the owner has not tried that |
+| `voice/stt.py` | One listening, written down by Google or Whisper | 807 lines | **Today yes.** The same |
 | `voice/tts.py` | JARVIS's voice (Edge) | 865 lines | **No longer.** `JARVIS_TTS_WINDOWS=on` speaks from Rust; the owner has not tried it |
 | `vision/screen_capture.py` | A program for the screen that nothing switches on | 198 lines | No. Starts only with `JARVIS_VISION=on` |
 
@@ -23,8 +23,8 @@ fails when a file under `interface/` is missing here. Sizes are from 2026-12-31.
 | Step | What | State |
 |---|---|---|
 | V1 | Speaking: Windows' own voice, or a paid online voice; both are in Rust | built; the owner tries and chooses |
-| V2 | The microphone in Rust, with Windows' own part for calls, which takes JARVIS's voice out of the sound. No new package. "Jarvis, stop" needs the same part | not begun |
-| V3 | "Jarvis" and the words, from that sound. To be measured on the owner's PC: Windows' own recogniser (free, offline), Whisper run by `tract`, which the camera uses already (free, offline, perhaps too slow here), or an online model with the owner's key (costs) | not begun; the owner chooses after the measurement |
+| V2 | The microphone in Rust, with Windows' own part for calls. No new package | built; taking JARVIS's own voice out of the sound is not used yet, so JARVIS does not listen while he speaks, as today |
+| V3 | "Jarvis" and the words, from that sound: Google writes them down, as today, and Whisper in Rust when Google cannot be asked | built and off (`JARVIS_HEARING=rust`). On 20 sentences of the owner (2027-01-02) Google gave Rust and Python the same words each time. The key belongs to a Python package: before JARVIS is sold, a paid service with a key of its own is needed |
 | V4 | The three files, `.venv` and `requirements.txt` are not needed any more | after V3 and the owner's yes |
 
 ## 2. Needed: JavaScript, HTML and CSS

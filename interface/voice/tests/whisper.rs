@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use jarvis_base::settings::Settings;
-use jarvis_voice::ears::{Ears, Limits};
+use jarvis_voice::ears::{Ears, Limits, Understands};
 use jarvis_voice::whisper::{RATE, Whisper};
 
 fn samples(file: &Path) -> Vec<i16> {
@@ -85,7 +85,8 @@ fn a_whole_evening() {
             told.extend(ears.sound(part, now));
             while let Some(work) = ears.work() {
                 works += 1;
-                told.extend(ears.written(&whisper.understand(&work.sound), now));
+                let text = Understands::understand(&whisper, &work.sound);
+                told.extend(ears.written(work.number, text, now));
             }
             told.extend(ears.look(now));
         }

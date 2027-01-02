@@ -390,6 +390,11 @@ async fn orders_to_jarvis_itself_and_the_screen() {
     assert_eq!(speaks(&mut tts).await, "healing true");
     assert_eq!(room.way.heard_by(), Some("Google STT"));
 
+    // The hearing in Rust says who wrote it down.
+    let with = json!({"text": "Jarvis, heal yourself now", "engine": "Whisper"});
+    room.wake.say("stt_result", with);
+    until(|| room.way.heard_by() == Some("Whisper")).await;
+
     assert!(room.way.screen().is_none());
     let eyes = room.comes(Role::Eyes).await;
     let frame = |window: &str| json!({"active_window": window, "ocr_text": "a page", "data": "..."});
