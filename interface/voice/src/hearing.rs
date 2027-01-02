@@ -29,11 +29,10 @@ type Loads = Box<dyn Fn() -> Result<Box<dyn Understands>, String> + Send + Sync>
 
 /// Who helps when Google cannot.
 enum Second {
-    /// It takes a second and some memory, so it comes only when it is needed.
-    NotYet(Loads),
+    /// It takes a second and some memory, so it comes only when it is needed. `Some`: it could
+    /// not be loaded, and is tried again then.
+    NotYet(Option<Instant>),
     Here(Box<dyn Understands>),
-    /// There is none on this PC.
-    None,
 }
 
 #[derive(Default)]
@@ -47,6 +46,7 @@ pub struct Hearing {
     state: Mutex<Asked>,
     /// One phrase at a time: it takes all the power of an old PC.
     second: Mutex<Second>,
+    loads: Loads,
     rests: Duration,
 }
 
@@ -55,11 +55,12 @@ fn open<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Hearing {
-    pub fn new(google: Google, second: Loads, rests: Duration) -> Self {
+    pub fn new(google: Google, loads: Loads, rests: Duration) -> Self {
         Self {
             google,
             state: Mutex::default(),
-            second: Mutex::new(Second::NotYet(second)),
+            second: Mutex::new(Second::NotYet(None)),
+            loads,
             rests,
         }
     }
@@ -92,18 +93,20 @@ impl Hearing {
 
     fn second(&self, sound: &[i16]) -> Text {
         let mut second = open(&self.second);
-        if let Second::NotYet(load) = &*second {
-            *second = match load() {
+        if let Second::NotYet(again) = &*second
+            && again.is_none_or(|again| Instant::now() >= again)
+        {
+            *second = match (self.loads)() {
                 Ok(here) => Second::Here(here),
                 Err(why) => {
                     tracing::error!("without Google JARVIS does not hear: Whisper cannot help ({why})");
-                    Second::None
+                    Second::NotYet(Some(Instant::now() + self.rests))
                 }
             };
         }
         match &*second {
             Second::Here(whisper) => whisper.understand(sound),
-            _ => Text {
+            Second::NotYet(_) => Text {
                 words: String::new(),
                 by: WHISPER,
             },

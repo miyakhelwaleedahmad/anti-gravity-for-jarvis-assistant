@@ -1,6 +1,5 @@
 //! The name in what was heard, and the command beside it (`voice/wakeWords.py`).
 
-/// The longest first, so that "hey" does not stay behind.
 const NAMES: [&str; 6] = [
     "wake up jarvis",
     "hello jarvis",
@@ -10,7 +9,8 @@ const NAMES: [&str; 6] = [
     "jarvis",
 ];
 
-/// Where the name begins and ends in a text, in bytes.
+/// Where the name begins and ends in a text, in bytes. Of two the first one counts, with the
+/// "hey" before it.
 pub fn has_name(text: &str) -> Option<(usize, usize)> {
     // The letters of the name are the same length in capitals, so the places stay right.
     let small = text.to_ascii_lowercase();
@@ -20,7 +20,7 @@ pub fn has_name(text: &str) -> Option<(usize, usize)> {
         Some((at, at + name.len()))
     });
     let with_comma = small.find("hey, jarvis").map(|at| (at, at + "hey, jarvis".len()));
-    with_comma.into_iter().chain(names).next()
+    with_comma.into_iter().chain(names).min_by_key(|(at, _)| *at)
 }
 
 /// How much of two texts is the same, from 0 to 1, as Python's `difflib` counts it: the longest
@@ -161,6 +161,12 @@ mod tests {
             ("Play music, Jarvis.", ""),
             ("Open, Jarvis.", ""),
             ("I told Jarvis about it.", "about it."),
+            // Said twice: the first one counts.
+            ("Jarvis, close Notepad, hey Jarvis!", "close Notepad, hey Jarvis!"),
+            (
+                "Hey, Jarvis, tell me how to wake up Jarvis",
+                "tell me how to wake up Jarvis",
+            ),
         ] {
             assert_eq!(heard(text).as_deref(), Some(right), "{text}");
         }

@@ -229,6 +229,28 @@ async fn whisper_helps_only_when_google_cannot() {
 }
 
 #[tokio::test]
+async fn a_whisper_that_did_not_load_is_tried_again_later() {
+    let (at, _) = stand_in(&[Does::Answers(500, "")]).await;
+    let tries = Arc::new(Mutex::new(0));
+    let all = tries.clone();
+    let second = move || {
+        *all.lock().unwrap() += 1;
+        if *all.lock().unwrap() == 1 {
+            return Err("no memory left".into());
+        }
+        Ok(Box::new(Whispers) as Box<dyn Understands>)
+    };
+    let rests = Duration::from_millis(400);
+    let hearing = Arc::new(Hearing::new(google(&at, LIMIT), Box::new(second), rests));
+    for _ in 0..3 {
+        assert_eq!(with(&hears(&hearing).await), (WHISPER, ""));
+    }
+    assert_eq!(*tries.lock().unwrap(), 1, "not with every phrase");
+    tokio::time::sleep(rests).await;
+    assert_eq!(with(&hears(&hearing).await), BY_WHISPER);
+}
+
+#[tokio::test]
 async fn without_both_nothing_is_heard_and_nothing_breaks() {
     let (at, _) = stand_in(&[Does::Answers(403, "")]).await;
     let none = || Err("no model on this PC".into());

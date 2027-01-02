@@ -398,7 +398,11 @@ fn jarvis_knows_that_it_has_a_self_aware_layer() {
             "{question}: {told}"
         );
         assert!(told.contains("not consciousness"), "{told}");
-        assert!(world.about(question, None).contains("is not running now"), "{question}");
+        // Its last report may only be old: that it does not run is not known.
+        assert!(
+            world.about(question, None).contains("has not reported lately"),
+            "{question}"
+        );
     }
     for question in [
         "what are the parts of a car",

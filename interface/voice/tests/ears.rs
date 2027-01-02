@@ -316,6 +316,28 @@ fn what_was_said_before_a_question_is_no_answer_to_it() {
 }
 
 #[test]
+fn an_order_is_heard_when_much_else_waits() {
+    let mut room = Room::with(&[]);
+    for _ in 0..12 {
+        room.hears(2_000, 800);
+        room.hears(40, 1_400);
+    }
+    room.ears
+        .ordered(Role::Hearing, &json!({"type": "listen_start"}), room.now);
+    room.hears(40, 500);
+    room.hears(2_000, 600);
+    room.hears(40, 1_000);
+    let mut works = Vec::new();
+    while let Some(work) = room.ears.work() {
+        works.push(work.number);
+        let told = room.ears.written(work.number, said("close Notepad"), room.now);
+        room.told.extend(told);
+    }
+    assert_eq!(works.len(), 11, "ten that waited, and the order");
+    assert_eq!(room.told(), ["stt stt_result close Notepad"]);
+}
+
+#[test]
 fn what_is_nearly_the_name_is_a_call_as_today() {
     // Google wrote it. Nothing comes after it, so it is the call alone.
     let mut room = Room::with(&[("JARVIS_WW_WAKE_ALONE_WAIT_S", "0")]);

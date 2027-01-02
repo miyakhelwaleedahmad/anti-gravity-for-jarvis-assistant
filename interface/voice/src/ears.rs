@@ -292,7 +292,7 @@ impl Ears {
             return Told::new();
         }
         for sound in self.phrases.take(sound) {
-            if self.waiting.len() >= MOST_WAITING {
+            if !is_order && self.waiting.len() >= MOST_WAITING {
                 tracing::warn!("more is said than can be written down; a phrase is left out");
                 continue;
             }
